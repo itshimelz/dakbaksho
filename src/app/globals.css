@@ -2221,13 +2221,13 @@
     .atlas-controls {
       background-color: var(--parchment-alt);
       border: 1px solid var(--rule-dark);
-      padding: 10px 14px;
-      margin-bottom: 12px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
     .atlas-control-group {
@@ -2245,14 +2245,14 @@
 
     .seg-btn {
       font-family: var(--font-stamp);
-      font-size: 0.7rem;
-      letter-spacing: 0.05em;
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
       background-color: transparent;
       color: var(--ink-primary);
       border: none;
       border-right: 1px solid var(--ink-primary);
-      padding: 7px 11px;
+      padding: 6px 9px;
       cursor: pointer;
       transition: background-color 0.12s ease, color 0.12s ease;
     }
@@ -2271,8 +2271,8 @@
     }
 
     .atlas-route-select {
-      min-width: 220px;
-      max-width: 300px;
+      min-width: 172px;
+      max-width: 225px;
     }
 
     .atlas-stage {

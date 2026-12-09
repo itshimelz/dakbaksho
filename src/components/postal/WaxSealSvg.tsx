@@ -3,7 +3,7 @@
 import React from 'react';
 import type { SealEmblemId } from '@/types/postal';
 
-export function WaxSealSvg({
+export const WaxSealSvg = React.memo(function WaxSealSvg({
   sealId,
   initials,
   size = 38,
@@ -33,4 +33,4 @@ export function WaxSealSvg({
       )}
     </svg>
   );
-}
+});

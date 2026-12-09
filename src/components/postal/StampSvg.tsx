@@ -4,7 +4,7 @@ import React from 'react';
 import { STAMP_MAP, STAMPS } from '@/lib/constants/stationery';
 import type { StampId } from '@/types/postal';
 
-export function StampSvg({ stampId, size = 40 }: { stampId: StampId; size?: number }) {
+export const StampSvg = React.memo(function StampSvg({ stampId, size = 40 }: { stampId: StampId; size?: number }) {
   const s = STAMP_MAP[stampId] ?? STAMPS[0];
   const h = Math.round(size * 1.22);
   return (
@@ -20,4 +20,4 @@ export function StampSvg({ stampId, size = 40 }: { stampId: StampId; size?: numb
       </text>
     </svg>
   );
-}
+});

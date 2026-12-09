@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import { getInitials } from '@/lib/postal/transit';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -17,19 +17,24 @@ export function FoldDispatchRitual({
   soundEnabled: boolean;
   onComplete: () => void;
 }) {
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const soundRef = useRef(soundEnabled);
+  soundRef.current = soundEnabled;
+
   useEffect(() => {
     if (!open || !letter) return;
-    playVintageSound('paper', soundEnabled);
-    const t1 = window.setTimeout(() => playVintageSound('stamp', soundEnabled), 700);
+    playVintageSound('paper', soundRef.current);
+    const t1 = window.setTimeout(() => playVintageSound('stamp', soundRef.current), 700);
     const t2 = window.setTimeout(() => {
-      playVintageSound('chime', soundEnabled);
-      onComplete();
+      playVintageSound('chime', soundRef.current);
+      onCompleteRef.current();
     }, 1800);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
     };
-  }, [open, letter, soundEnabled, onComplete]);
+  }, [open, letter?.id]);
 
   if (!open || !letter) return null;
 

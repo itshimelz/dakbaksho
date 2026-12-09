@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { geoEquirectangular, geoInterpolate } from 'd3-geo';
+import { getCityById } from '../constants/cities';
+import {
+  buildHistoricalTransitLog,
+  computeCameraTarget,
+  computeCarrierBearingRad,
+  computeScalebar,
+  countWords,
+  findNearestProjectedCity,
+  getVisibleCitiesForZoom,
+  isOrthographicVisible,
+  normalizeLon,
+  resolveRouteEndpoints,
+  sampleGreatCircleRoute,
+  shortestLonDelta,
+} from './atlas-engine';
+
+test('resolveRouteEndpoints calculates real distance and carrier for desk draft without 0 km fallback', () => {
+  const endpoints = resolveRouteEndpoints(null, {
+    senderCity: 'dhaka',
+    recipientCity: 'london',
+  });
+  assert.equal(endpoints.from.id, 'dhaka');
+  assert.equal(endpoints.to.id, 'london');
+  assert.ok(endpoints.distanceKm > 7000, `expected > 7000 km, got ${endpoints.distanceKm}`);
+  assert.equal(endpoints.carrier, 'Ocean Mail Steamer');
+  assert.ok(endpoints.totalHours > 200);
+});
+
+test('sampleGreatCircleRoute starts at origin and ends at destination', () => {
+  const dhaka = getCityById('dhaka');
+  const london = getCityById('london');
+  const pts = sampleGreatCircleRoute(dhaka, london, 32);
+  assert.equal(pts.length, 33);
+  assert.ok(Math.abs(pts[0].lon - dhaka.lng) < 0.01);
+  assert.ok(Math.abs(pts[0].lat - dhaka.lat) < 0.01);
+  assert.ok(Math.abs(pts[32].lon - london.lng) < 0.01);
+  assert.ok(Math.abs(pts[32].lat - london.lat) < 0.01);
+});
+
+test('computeCameraTarget frames sender, receiver, and route scales sensibly in 2D and 3D', () => {
+  const endpoints = resolveRouteEndpoints(null, { senderCity: 'dhaka', recipientCity: 'kolkata' });
+  const sender2d = computeCameraTarget(endpoints, '2d', 'city', 'sender');
+  assert.equal(sender2d.lon, endpoints.from.lng);
+  assert.equal(sender2d.lat, endpoints.from.lat);
+  assert.ok(sender2d.zoom >= 8);
+
+  const receiver3d = computeCameraTarget(endpoints, '3d', 'country', 'receiver');
+  assert.equal(receiver3d.lon, endpoints.to.lng);
+  assert.equal(receiver3d.lat, endpoints.to.lat);
+  assert.ok(receiver3d.zoom > 1.5);
+
+  const shortRoute2d = computeCameraTarget(endpoints, '2d', 'world', 'route');
+  const longEndpoints = resolveRouteEndpoints(null, { senderCity: 'dhaka', recipientCity: 'new_york' });
+  const longRoute2d = computeCameraTarget(longEndpoints, '2d', 'world', 'route');
+  assert.ok(shortRoute2d.zoom > longRoute2d.zoom, 'short routes should frame tighter than trans-oceanic routes');
+});
+
+test('computeScalebar produces clean cartographic steps that shrink as zoom increases', () => {
+  const worldBar = computeScalebar(140, 23, '2d');
+  const zoomedBar = computeScalebar(1400, 23, '2d');
+  assert.ok(worldBar.km > zoomedBar.km);
+  assert.ok(worldBar.widthPx >= 38 && worldBar.widthPx <= 124);
+  assert.match(zoomedBar.label, /km$/);
+});
+
+test('isOrthographicVisible culls cities on the far hemisphere', () => {
+  assert.equal(isOrthographicVisible(90.4, 23.8, 90.4, 23.8), true);
+  assert.equal(isOrthographicVisible(-90, -23.8, 90.4, 23.8), false);
+});
+
+test('getVisibleCitiesForZoom applies LOD culling and always keeps non-hub endpoints', () => {
+  const lowZoom = getVisibleCitiesForZoom('2d', 1.2, 'coxs_bazar', 'london');
+  assert.ok(lowZoom.some((c) => c.id === 'coxs_bazar'));
+  assert.ok(lowZoom.length < 30);
+
+  const highZoom = getVisibleCitiesForZoom('2d', 4.5, 'coxs_bazar', 'london');
+  assert.equal(highZoom.length, 79);
+});
+
+test('findNearestProjectedCity returns closest city within hit radius', () => {
+  const dhaka = getCityById('dhaka');
+  const london = getCityById('london');
+  const hit = findNearestProjectedCity(
+    102,
+    98,
+    [
+      { city: dhaka, x: 100, y: 100 },
+      { city: london, x: 300, y: 120 },
+    ],
+    14
+  );
+  assert.equal(hit?.city.id, 'dhaka');
+  const miss = findNearestProjectedCity(200, 200, [{ city: dhaka, x: 100, y: 100 }], 14);
+  assert.equal(miss, null);
+});
+
+test('computeCarrierBearingRad returns valid angle along projected route', () => {
+  const proj = geoEquirectangular().scale(150).translate([400, 220]);
+  const interp = geoInterpolate([90.4, 23.8], [-0.1, 51.5]);
+  const angle = computeCarrierBearingRad((c) => proj(c), interp, 0.5);
+  assert.ok(Number.isFinite(angle));
+  // Heading westward/northwestward from Dhaka to London -> angle in upper-left quadrant
+  assert.ok(angle < -Math.PI / 2 && angle > -Math.PI);
+});
+
+test('buildHistoricalTransitLog advances milestone statuses with progress', () => {
+  const endpoints = resolveRouteEndpoints(null, { senderCity: 'dhaka', recipientCity: 'london' });
+  const startLog = buildHistoricalTransitLog(endpoints, 5);
+  assert.equal(startLog[0].status, 'active');
+  assert.equal(startLog[1].status, 'pending');
+
+  const midLog = buildHistoricalTransitLog(endpoints, 70);
+  assert.equal(midLog[0].status, 'done');
+  assert.equal(midLog[1].status, 'done');
+  assert.equal(midLog[2].status, 'active');
+  assert.equal(midLog[3].status, 'pending');
+
+  const endLog = buildHistoricalTransitLog(endpoints, 100);
+  assert.ok(endLog.every((s) => s.status === 'done'));
+});
+
+test('longitude wrap and word counter helpers handle edge cases', () => {
+  assert.equal(normalizeLon(190), -170);
+  assert.equal(normalizeLon(-190), 170);
+  assert.equal(shortestLonDelta(170, -170), 20);
+  assert.equal(shortestLonDelta(-170, 170), -20);
+  assert.equal(countWords(''), 0);
+  assert.equal(countWords('   \n\t  '), 0);
+  assert.equal(countWords('Dear friend,\nWrite by candlelight.'), 5);
+});
+
+test('clamp2DLatitude eliminates empty polar gaps at world zoom and unlocks panning when zoomed in', async () => {
+  const { clamp2DLatitude } = await import('./atlas-engine');
+  // At world zoom (scale ~ 170, height 460), halfSpan ~ 77.5 deg -> maxCenterLat ~ 6.5 deg
+  const worldClamped = clamp2DLatitude(50, 460, 170);
+  assert.ok(worldClamped <= 10, `expected <= 10 deg at world zoom, got ${worldClamped}`);
+  // At zoomed-in scale (scale ~ 700, height 460), halfSpan ~ 18.8 deg -> London (51.5N) stays centered
+  const zoomedClamped = clamp2DLatitude(51.5, 460, 700);
+  assert.equal(zoomedClamped, 51.5);
+});

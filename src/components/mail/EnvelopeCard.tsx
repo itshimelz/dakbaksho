@@ -14,7 +14,7 @@ import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 
 export type EnvelopeCardMode = 'transit' | 'letterbox' | 'keepsakes';
 
-export function EnvelopeCard({
+export const EnvelopeCard = React.memo(function EnvelopeCard({
   letter,
   mode,
   eraMs,
@@ -166,4 +166,4 @@ export function EnvelopeCard({
       </div>
     </article>
   );
-}
+});

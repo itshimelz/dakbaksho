@@ -1,10 +1,16 @@
 'use client';
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CITIES, getCityById } from '@/lib/constants/cities';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 
-export function SearchableCitySelect({
+const SEARCH_INDEX = CITIES.map((city) => ({
+  city,
+  haystack: `${city.name} ${city.region} ${city.postCode}`.toLowerCase(),
+}));
+
+export const SearchableCitySelect = React.memo(function SearchableCitySelect({
   value,
   onChange,
   label,
@@ -15,22 +21,23 @@ export function SearchableCitySelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [isMobile, setIsMobile] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const isMobile = useIsMobile();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
   const current = getCityById(value);
 
   const matches = useMemo(() => {
+    if (!open) return [];
     const q = query.trim().toLowerCase();
     if (!q) return CITIES;
-    return CITIES.filter((c) => (c.name + ' ' + c.region + ' ' + c.postCode).toLowerCase().includes(q));
-  }, [query]);
+    return SEARCH_INDEX.filter((entry) => entry.haystack.includes(q)).map((e) => e.city);
+  }, [open, query]);
 
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 720);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
+  const close = useCallback(() => {
+    setOpen(false);
+    setQuery('');
+    setActiveIdx(0);
   }, []);
 
   useEffect(() => {
@@ -39,15 +46,11 @@ export function SearchableCitySelect({
       if (!rootRef.current?.contains(e.target as Node)) {
         const menu = document.getElementById(listId + '-menu');
         if (menu?.contains(e.target as Node)) return;
-        setOpen(false);
-        setQuery('');
+        close();
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        setQuery('');
-      }
+      if (e.key === 'Escape') close();
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
@@ -55,42 +58,56 @@ export function SearchableCitySelect({
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open, listId]);
+  }, [open, listId, close]);
 
-  const close = () => {
-    setOpen(false);
-    setQuery('');
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(matches.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter' && matches[activeIdx]) {
+      e.preventDefault();
+      onChange(matches[activeIdx].id);
+      close();
+    }
   };
 
-  const menu = (
-    <div
-      id={listId + '-menu'}
-      className={`dropdown-menu${open ? ' open' : ''}`}
-      role="presentation"
-    >
+  const menu = open ? (
+    <div id={listId + '-menu'} className="dropdown-menu open" role="presentation">
       <div className="dropdown-search-wrap">
         <input
           type="text"
           className="dropdown-search"
           placeholder="Search district, city, or post code..."
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIdx(0);
+          }}
+          onKeyDown={handleSearchKeyDown}
           aria-label={`Search ${label}`}
-          autoFocus={open}
+          autoFocus
         />
       </div>
       <ul id={listId} className="dropdown-list" role="listbox" aria-label={label}>
         {matches.length === 0 && (
-          <li className="dropdown-item" role="option" aria-disabled="true" style={{ cursor: 'default', color: 'var(--ink-muted)' }}>
+          <li
+            className="dropdown-item"
+            role="option"
+            aria-disabled="true"
+            style={{ cursor: 'default', color: 'var(--ink-muted)' }}
+          >
             No district or post code found
           </li>
         )}
-        {matches.map((c) => (
+        {matches.map((c, idx) => (
           <li
             key={c.id}
             role="option"
             aria-selected={c.id === value}
-            className={`dropdown-item${c.id === value ? ' selected' : ''}`}
+            className={`dropdown-item${c.id === value || idx === activeIdx ? ' selected' : ''}`}
             onClick={() => {
               onChange(c.id);
               close();
@@ -104,7 +121,7 @@ export function SearchableCitySelect({
         ))}
       </ul>
     </div>
-  );
+  ) : null;
 
   return (
     <div className="custom-dropdown" ref={rootRef}>
@@ -138,4 +155,4 @@ export function SearchableCitySelect({
         : menu}
     </div>
   );
-}
+});

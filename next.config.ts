@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
     unoptimized: false,
   },
   experimental: {
-    optimizePackageImports: ['d3', 'topojson-client'],
+    optimizePackageImports: ['d3-geo', 'topojson-client'],
   },
 };
 

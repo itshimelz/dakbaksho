@@ -5,7 +5,7 @@ import { getCityById } from '@/lib/constants/cities';
 import type { LetterRecord } from '@/types/postal';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
 
-export function LetterGridView({
+export const LetterGridView = React.memo(function LetterGridView({
   letters,
   mode,
   eraMs,
@@ -82,4 +82,4 @@ export function LetterGridView({
       )}
     </>
   );
-}
+});

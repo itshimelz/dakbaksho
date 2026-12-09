@@ -67,6 +67,12 @@ export async function checkRateLimit(
   }
 
   const buckets = (globalForRedis.memBuckets ??= new Map());
+  if (buckets.size > 5000) {
+    const staleCutoff = nowMs - 3600_000;
+    for (const [k, v] of buckets) {
+      if (v.ts < staleCutoff) buckets.delete(k);
+    }
+  }
   const cur = buckets.get(key) ?? { tokens: capacity, ts: nowMs };
   const deltaSec = Math.max(0, (nowMs - cur.ts) / 1000);
   const nextTokens = Math.min(capacity, cur.tokens + deltaSec * refillPerSec);

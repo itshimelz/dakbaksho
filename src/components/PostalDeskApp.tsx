@@ -1,16 +1,49 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
-import { MailStackOverlay } from '@/components/letterbox/MailStackOverlay';
-import { LetterReaderModal } from '@/components/letterbox/LetterReaderModal';
-import { RouteAtlasCanvas } from '@/components/atlas/RouteAtlasCanvas';
 import { TransitView } from '@/components/mail/TransitView';
 import { LetterGridView } from '@/components/mail/LetterGridView';
-import { ProfileView } from '@/components/profile/ProfileView';
-import { UnsealRitual } from '@/components/rituals/UnsealRitual';
-import { FoldDispatchRitual } from '@/components/rituals/FoldDispatchRitual';
+import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
+
+const RouteAtlasCanvas = dynamic(
+  () => import('@/components/atlas/RouteAtlasCanvas').then((m) => m.RouteAtlasCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="atlas-shell">
+        <div className="atlas-stage" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="atlas-overlay-badge" style={{ position: 'static' }}>
+            Unrolling 1886 Cartographic Atlas...
+          </div>
+        </div>
+      </div>
+    ),
+  }
+);
+
+const ProfileView = dynamic(
+  () => import('@/components/profile/ProfileView').then((m) => m.ProfileView),
+  { ssr: false }
+);
+const MailStackOverlay = dynamic(
+  () => import('@/components/letterbox/MailStackOverlay').then((m) => m.MailStackOverlay),
+  { ssr: false }
+);
+const LetterReaderModal = dynamic(
+  () => import('@/components/letterbox/LetterReaderModal').then((m) => m.LetterReaderModal),
+  { ssr: false }
+);
+const UnsealRitual = dynamic(
+  () => import('@/components/rituals/UnsealRitual').then((m) => m.UnsealRitual),
+  { ssr: false }
+);
+const FoldDispatchRitual = dynamic(
+  () => import('@/components/rituals/FoldDispatchRitual').then((m) => m.FoldDispatchRitual),
+  { ssr: false }
+);
 import {
   AtlasIcon,
   ClockIcon,
@@ -97,10 +130,33 @@ export function PostalDeskApp() {
     savePrefs(prefs);
   }, [hydrated, prefs]);
 
+  // Sync gaslamp-mode class onto document.body so body.gaslamp-mode styles take effect
+  useEffect(() => {
+    document.body.classList.toggle('gaslamp-mode', prefs.gaslampEnabled);
+    return () => {
+      document.body.classList.remove('gaslamp-mode');
+    };
+  }, [prefs.gaslampEnabled]);
+
+  // Debounce draft persistence so typing never blocks the main thread with sync localStorage writes
+  const draftLatestRef = useRef(draft);
+  draftLatestRef.current = draft;
+
   useEffect(() => {
     if (!hydrated) return;
-    saveDraft(draft);
+    const t = window.setTimeout(() => saveDraft(draft), 350);
+    return () => window.clearTimeout(t);
   }, [hydrated, draft]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const flush = () => saveDraft(draftLatestRef.current);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -178,10 +234,14 @@ export function PostalDeskApp() {
     };
   }, [notifOpen]);
 
-  const nowEra = Date.now() + almanacOffsetMs;
-  const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra, almanacOffsetMs, eraTick]);
-  const unreadNotifs = notifications.filter((n) => !n.read).length;
-  const showIncomingAlert = !alertDismissed && buckets.inTransit.some((l) => l.direction === 'incoming');
+  // Stable era clock (only changes on 30s tick or almanac offset change, never per keystroke)
+  const nowEra = eraTick + almanacOffsetMs;
+  const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
+  const unreadNotifs = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const showIncomingAlert = useMemo(
+    () => !alertDismissed && buckets.inTransit.some((l) => l.direction === 'incoming'),
+    [alertDismissed, buckets.inTransit]
+  );
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
@@ -189,14 +249,48 @@ export function PostalDeskApp() {
     setDraft((d) => ({ ...d, ...patch }));
   }, []);
 
-  function handleDispatched(letter: LetterRecord) {
-    setRitualLetter(letter);
-  }
+  const handleSaveContact = useCallback(
+    (c: DeskContact) => {
+      setContacts((prev) => [c, ...prev.filter((x) => !(x.name === c.name && x.city === c.city))]);
+      showToast('Contact saved to address book');
+    },
+    [showToast]
+  );
 
-  function finishRitual() {
-    if (!ritualLetter) return;
-    const letter = ritualLetter;
-    setLetters((prev) => [letter, ...prev]);
+  const handleClearReply = useCallback(() => {
+    patchDraft({ replyToId: null });
+  }, [patchDraft]);
+
+  const handlePreviewAtlas = useCallback(() => {
+    setAtlasLetterId('desk_draft');
+    setActiveTab('atlas');
+  }, []);
+
+  const prewarmAtlas = useCallback(() => {
+    void loadWorldAtlasGeometry();
+  }, []);
+
+  const draftRoute = useMemo(
+    () => ({
+      senderCity: draft.senderCity,
+      recipientCity: draft.recipientCity,
+    }),
+    [draft.senderCity, draft.recipientCity]
+  );
+
+  const ritualLetterRef = useRef(ritualLetter);
+  ritualLetterRef.current = ritualLetter;
+
+  const handleDispatched = useCallback((letter: LetterRecord) => {
+    setRitualLetter(letter);
+  }, []);
+
+  const finishRitual = useCallback(() => {
+    const letter = ritualLetterRef.current;
+    if (!letter) return;
+    ritualLetterRef.current = null;
+    setRitualLetter(null);
+    setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
     setContacts((prev) => {
       if (prev.some((c) => c.name === letter.recipientName && c.city === letter.recipientCity)) return prev;
       return [
@@ -222,28 +316,33 @@ export function PostalDeskApp() {
       seal: user?.defaultSeal || d.seal,
       waxColor: user?.defaultWaxColor || d.waxColor,
     }));
-    setRitualLetter(null);
     setActiveTab('transit');
     showToast('Letter posted · 1886');
     playVintageSound('chime', prefs.soundEnabled);
-  }
+  }, [user, prefs.soundEnabled, showToast]);
 
-  function openLetterFlow(id: string) {
-    const letter = letters.find((l) => l.id === id);
-    if (!letter) return;
-    if (!letter.opened) {
-      setUnsealLetter(letter);
-      return;
-    }
-    setReaderLetter(letter);
-  }
+  const openLetterFlow = useCallback(
+    (id: string) => {
+      const letter = letters.find((l) => l.id === id);
+      if (!letter) return;
+      if (!letter.opened) {
+        setUnsealLetter(letter);
+        return;
+      }
+      setReaderLetter(letter);
+    },
+    [letters]
+  );
 
-  function onUnsealed(letter: LetterRecord) {
-    setLetters((prev) => prev.map((l) => (l.id === letter.id ? { ...l, opened: true } : l)));
-    setUnsealLetter(null);
-    setReaderLetter({ ...letter, opened: true });
-    playVintageSound('paper', prefs.soundEnabled);
-  }
+  const onUnsealed = useCallback(
+    (letter: LetterRecord) => {
+      setLetters((prev) => prev.map((l) => (l.id === letter.id ? { ...l, opened: true } : l)));
+      setUnsealLetter(null);
+      setReaderLetter({ ...letter, opened: true });
+      playVintageSound('paper', prefs.soundEnabled);
+    },
+    [prefs.soundEnabled]
+  );
 
   function simulateIncoming() {
     const transit = calculate1886Transit('kolkata', user?.homeCity || 'dhaka');
@@ -479,7 +578,13 @@ export function PostalDeskApp() {
             <span className="nav-tab-label" data-short="Saved">Keepsakes</span>
             <span id="badgeKeepsakes" className="tab-badge">{buckets.keepsakes.length}</span>
           </button>
-          <button type="button" className={`nav-tab${activeTab === 'atlas' ? ' active' : ''}`} onClick={() => setActiveTab('atlas')}>
+          <button
+            type="button"
+            className={`nav-tab${activeTab === 'atlas' ? ' active' : ''}`}
+            onMouseEnter={prewarmAtlas}
+            onFocus={prewarmAtlas}
+            onClick={() => setActiveTab('atlas')}
+          >
             <AtlasIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Atlas">Route Atlas</span>
             <span className="tab-badge nav-atlas-badge">2D/3D</span>
@@ -491,17 +596,11 @@ export function PostalDeskApp() {
             draft={draft}
             onDraftChange={patchDraft}
             contacts={contacts}
-            onSaveContact={(c) => {
-              setContacts((prev) => [c, ...prev.filter((x) => !(x.name === c.name && x.city === c.city))]);
-              showToast('Contact saved to address book');
-            }}
+            onSaveContact={handleSaveContact}
             soundEnabled={prefs.soundEnabled}
             replyLabel={draft.replyToId ? `Replying to ${draft.recipientName}` : null}
-            onClearReply={() => patchDraft({ replyToId: null })}
-            onPreviewAtlas={() => {
-              setAtlasLetterId('desk_draft');
-              setActiveTab('atlas');
-            }}
+            onClearReply={handleClearReply}
+            onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
           />
         )}
@@ -529,7 +628,7 @@ export function PostalDeskApp() {
         {activeTab === 'letterbox' && (
           <section id="view-letterbox" className="view-panel active" aria-label="Delivered Letterbox">
             <LetterGridView
-              letters={letters.filter((l) => l.arrivesAtMs <= nowEra && !l.archived && l.collected)}
+              letters={buckets.inbox}
               mode="letterbox"
               eraMs={nowEra}
               onOpen={openLetterFlow}
@@ -539,7 +638,7 @@ export function PostalDeskApp() {
 
         {activeTab === 'keepsakes' && (
           <section id="view-keepsakes" className="view-panel active" aria-label="Keepsake Archive">
-            <LetterGridView letters={letters} mode="keepsakes" eraMs={nowEra} onOpen={openLetterFlow} />
+            <LetterGridView letters={buckets.keepsakes} mode="keepsakes" eraMs={nowEra} onOpen={openLetterFlow} />
           </section>
         )}
 
@@ -547,13 +646,10 @@ export function PostalDeskApp() {
           <section id="view-atlas" className="view-panel active" aria-label="1886 Postal Route Atlas">
             <RouteAtlasCanvas
               letters={letters}
-              selectedLetterId={atlasLetterId === 'desk_draft' ? null : atlasLetterId}
-              draftRoute={{
-                senderCity: draft.senderCity,
-                recipientCity: draft.recipientCity,
-                carrier: undefined,
-                distanceKm: undefined,
-              }}
+              selectedLetterId={atlasLetterId}
+              draftRoute={draftRoute}
+              eraMs={nowEra}
+              gaslampEnabled={prefs.gaslampEnabled}
               onSelectLetter={setAtlasLetterId}
             />
           </section>

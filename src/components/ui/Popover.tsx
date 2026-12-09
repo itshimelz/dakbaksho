@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 
 interface PopoverProps {
   open: boolean;
@@ -14,15 +15,8 @@ interface PopoverProps {
 }
 
 export function Popover({ open, onClose, title, children, align = 'left', triggerRef }: PopoverProps) {
-  const [isMobile, setIsMobile] = useState(false);
+  const isMobile = useIsMobile();
   const panelRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth <= 720);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
 
   useEffect(() => {
     if (!open) return;

@@ -2,24 +2,60 @@
 
 import React, { useEffect, useState } from 'react';
 
+const INTRO_SEEN_KEY = 'vintage_post_1886_intro_seen_v1';
+
 export function OpeningCurtain() {
-  const [phase, setPhase] = useState<'shown' | 'parting' | 'done'>('shown');
+  const [phase, setPhase] = useState<'checking' | 'shown' | 'parting' | 'done'>('checking');
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const autostart = params.get('autostart') === '1';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
+    let seen = false;
+    try {
+      seen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1';
+    } catch {
+      // ignore storage restrictions
+    }
+
+    if (autostart || reduced || seen) {
       setPhase('done');
       return;
     }
-    const t1 = setTimeout(() => setPhase('parting'), 1600);
-    const t2 = setTimeout(() => setPhase('done'), 2600);
+
+    try {
+      sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+
+    setPhase('shown');
+    const t1 = window.setTimeout(() => setPhase('parting'), 1100);
+    const t2 = window.setTimeout(() => setPhase('done'), 1850);
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
     };
   }, []);
 
-  if (phase === 'done') return null;
+  useEffect(() => {
+    if (phase !== 'shown') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        setPhase('parting');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'parting') return;
+    const t = window.setTimeout(() => setPhase('done'), 550);
+    return () => window.clearTimeout(t);
+  }, [phase]);
+
+  if (phase === 'checking' || phase === 'done') return null;
 
   return (
     <>

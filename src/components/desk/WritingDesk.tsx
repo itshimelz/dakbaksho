@@ -26,10 +26,11 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { Popover } from '@/components/ui/Popover';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
+import { countWords } from '@/lib/atlas/atlas-engine';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
-export function WritingDesk({
+export const WritingDesk = React.memo(function WritingDesk({
   draft,
   onDraftChange,
   contacts,
@@ -58,7 +59,7 @@ export function WritingDesk({
   const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const words = useMemo(() => draft.body.trim().split(/\s+/).filter(Boolean), [draft.body]);
+  const wordCount = useMemo(() => countWords(draft.body), [draft.body]);
   const transit = useMemo(
     () => calculate1886Transit(draft.senderCity, draft.recipientCity),
     [draft.senderCity, draft.recipientCity]
@@ -69,6 +70,8 @@ export function WritingDesk({
   const monogram = `${getInitials(draft.anonymous ? 'A C' : draft.senderName)
     .split('')
     .join('. ')}. · 1886`;
+  const todayLabel = useMemo(() => format1886Date(Date.now()), []);
+  const arrivalLabel = useMemo(() => format1886Date(Date.now() + transit.durationMs), [transit.durationMs]);
 
   useEffect(() => {
     setDraftPill('Drafting...');
@@ -81,7 +84,7 @@ export function WritingDesk({
     playVintageSound(sound, soundEnabled);
   }
 
-  async function handleDispatch() {
+  function handleDispatch() {
     if (!draft.body.trim() || !draft.recipientName.trim() || submitting) return;
     setSubmitting(true);
     const clientDispatchId = crypto.randomUUID();
@@ -119,10 +122,14 @@ export function WritingDesk({
       replyToId: draft.replyToId,
     };
 
+    // Fire-and-forget server sync so the local Fold & Seal ritual starts immediately with 0ms wait
     try {
-      await fetch('/api/letters/dispatch', {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 2000);
+      fetch('/api/letters/dispatch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           clientDispatchId,
           anonymous: draft.anonymous,
@@ -144,9 +151,13 @@ export function WritingDesk({
             waxColor: draft.waxColor,
           },
         }),
-      });
+      })
+        .catch(() => {
+          // Offline / local preview continues seamlessly
+        })
+        .finally(() => window.clearTimeout(timeoutId));
     } catch {
-      // offline preview continues
+      // Ignore abort / network errors
     }
 
     onRequestDispatch(letter);
@@ -393,7 +404,7 @@ export function WritingDesk({
                   {origin.name}, {origin.region}
                 </span>
                 <span id="sheetDatePreview" className="sheet-date-label">
-                  {format1886Date(Date.now())}
+                  {todayLabel}
                 </span>
               </div>
 
@@ -421,8 +432,9 @@ export function WritingDesk({
                   placeholder="Write by candlelight. Your letter will be folded, stamped, and carried by foot post, horse coach, steam railway, or ocean mail steamer according to 1886 geography..."
                   value={draft.body}
                   onChange={(e) => {
-                    const list = e.target.value.trim().split(/\s+/).filter(Boolean);
-                    if (list.length <= MAX_LETTER_WORDS) onDraftChange({ body: e.target.value });
+                    if (countWords(e.target.value) <= MAX_LETTER_WORDS) {
+                      onDraftChange({ body: e.target.value });
+                    }
                   }}
                 />
               </div>
@@ -437,13 +449,13 @@ export function WritingDesk({
                   />
                   <div className="word-limit-wrap">
                     <div id="wordCountDisplay" className="word-count">
-                      {words.length} / {MAX_LETTER_WORDS} words
+                      {wordCount} / {MAX_LETTER_WORDS} words
                     </div>
                     <div className="word-limit-bar" aria-hidden="true">
                       <div
                         id="wordLimitFill"
                         className="word-limit-fill"
-                        style={{ width: `${Math.min(100, (words.length / MAX_LETTER_WORDS) * 100)}%` }}
+                        style={{ width: `${Math.min(100, (wordCount / MAX_LETTER_WORDS) * 100)}%` }}
                       />
                     </div>
                   </div>
@@ -759,7 +771,7 @@ export function WritingDesk({
             <div className="dispatch-row">
               <span className="dispatch-label">Expected Arrival</span>
               <span id="calcArrival" className="dispatch-value">
-                {format1886Date(Date.now() + transit.durationMs)}
+                {arrivalLabel}
               </span>
             </div>
             <div className="dispatch-row">
@@ -797,4 +809,4 @@ export function WritingDesk({
       </div>
     </main>
   );
-}
+});

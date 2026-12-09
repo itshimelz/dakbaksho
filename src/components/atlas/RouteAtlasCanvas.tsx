@@ -1,15 +1,67 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as d3 from 'd3';
-import { feature } from 'topojson-client';
-import { CITIES, getCityById } from '@/lib/constants/cities';
-import { formatDurationHours, formatLatLng } from '@/lib/postal/transit';
-import type { LetterRecord } from '@/types/postal';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  geoEquirectangular,
+  geoGraticule10,
+  geoInterpolate,
+  geoOrthographic,
+  geoPath,
+  type GeoProjection,
+} from 'd3-geo';
+import { getCityById, type PostalCity } from '@/lib/constants/cities';
+import { formatDurationHours, formatLatLng, haversineKm } from '@/lib/postal/transit';
+import {
+  buildHistoricalTransitLog,
+  clamp,
+  clamp2DLatitude,
+  computeCameraTarget,
+  computeCarrierBearingRad,
+  computeScalebar,
+  findNearestProjectedCity,
+  getVisibleCitiesForZoom,
+  isOrthographicVisible,
+  normalizeLon,
+  resolveRouteEndpoints,
+  sampleGreatCircleRoute,
+  shortCityName,
+  shortestLonDelta,
+  type AtlasDim,
+  type AtlasFocus,
+  type AtlasScale,
+} from '@/lib/atlas/atlas-engine';
+import {
+  getCachedWorldAtlasGeometry,
+  loadWorldAtlasGeometry,
+  type WorldAtlasGeometry,
+} from '@/lib/atlas/world-data';
+import type { CarrierMode, LetterRecord } from '@/types/postal';
 
-type AtlasDim = '2d' | '3d';
-type AtlasScale = 'world' | 'country' | 'city';
-type AtlasFocus = 'route' | 'sender' | 'receiver';
+interface AtlasOption {
+  id: string;
+  label: string;
+  region: string;
+}
+
+interface ProjectedCity {
+  city: PostalCity;
+  x: number;
+  y: number;
+}
+
+interface TooltipState {
+  city: PostalCity;
+  x: number;
+  y: number;
+  distFromOriginKm: number;
+  role: 'origin' | 'destination' | 'hub';
+}
+
+const GRATICULE = geoGraticule10();
+const EQUATOR_LINE: GeoJSON.LineString = {
+  type: 'LineString',
+  coordinates: Array.from({ length: 73 }, (_, i) => [-180 + i * 5, 0]),
+};
 
 function AtlasRouteDropdown({
   routeId,
@@ -17,7 +69,7 @@ function AtlasRouteDropdown({
   onChange,
 }: {
   routeId: string;
-  options: { id: string; label: string; region: string }[];
+  options: AtlasOption[];
   onChange: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -55,51 +107,233 @@ function AtlasRouteDropdown({
           ▾
         </span>
       </button>
-      <div className={`dropdown-menu${open ? ' open' : ''}`}>
-        <ul className="dropdown-list" role="listbox">
-          {options.map((o) => (
-            <li
-              key={o.id}
-              role="option"
-              aria-selected={o.id === routeId}
-              className={`dropdown-item${o.id === routeId ? ' selected' : ''}`}
-              onClick={() => {
-                onChange(o.id);
-                setOpen(false);
-              }}
-            >
-              <span>{o.label}</span>
-              <span className="dropdown-item-region">{o.region}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {open && (
+        <div className="dropdown-menu open">
+          <ul className="dropdown-list" role="listbox">
+            {options.map((o) => (
+              <li
+                key={o.id}
+                role="option"
+                aria-selected={o.id === routeId}
+                className={`dropdown-item${o.id === routeId ? ' selected' : ''}`}
+                onClick={() => {
+                  onChange(o.id);
+                  setOpen(false);
+                }}
+              >
+                <span>{o.label}</span>
+                <span className="dropdown-item-region">{o.region}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
 
-export function RouteAtlasCanvas({
+function drawCarrierMedallion(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  bearingRad: number,
+  carrier: CarrierMode,
+  pulsePhase: number
+) {
+  // Subtle expanding crimson dispatch ring
+  const pulseR = 11 + pulsePhase * 11;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, pulseR, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(134, 32, 29, ${(1 - pulsePhase) * 0.55})`;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  // Parchment & crimson circular medallion
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#86201D';
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#F6EFE0';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+  ctx.strokeStyle = '#211914';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Direction arrow chevron on rim
+  ctx.save();
+  ctx.rotate(bearingRad);
+  ctx.beginPath();
+  ctx.moveTo(16.5, 0);
+  ctx.lineTo(11.5, -3.4);
+  ctx.lineTo(11.5, 3.4);
+  ctx.closePath();
+  ctx.fillStyle = '#211914';
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp vintage white/parchment carrier glyph inside medallion
+  ctx.strokeStyle = '#F6EFE0';
+  ctx.fillStyle = '#F6EFE0';
+  ctx.lineWidth = 1.3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (carrier === 'Ocean Mail Steamer') {
+    // Steamer hull + funnel
+    ctx.beginPath();
+    ctx.moveTo(-5.5, 1.5);
+    ctx.lineTo(5.5, 1.5);
+    ctx.lineTo(3.8, 4.5);
+    ctx.lineTo(-4, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-1.5, 1.5);
+    ctx.lineTo(-1.5, -3.5);
+    ctx.lineTo(1.5, -3.5);
+    ctx.lineTo(1.5, 1.5);
+    ctx.stroke();
+  } else if (carrier === 'Steam Railway Post') {
+    // Locomotive silhouette
+    ctx.fillRect(-4.8, -1.8, 9.6, 4.2);
+    ctx.fillRect(1.2, -4.6, 2.2, 3);
+    ctx.beginPath();
+    ctx.arc(-2.5, 3.6, 1.6, 0, Math.PI * 2);
+    ctx.arc(2.5, 3.6, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (carrier === 'Horse Mail Coach') {
+    // Mail coach / posthorn ring
+    ctx.beginPath();
+    ctx.arc(0, 0.5, 4.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-5.5, -2.8);
+    ctx.lineTo(5.5, -2.8);
+    ctx.stroke();
+  } else {
+    // Sealed letter envelope glyph
+    ctx.strokeRect(-4.8, -3.2, 9.6, 6.4);
+    ctx.beginPath();
+    ctx.moveTo(-4.8, -3.2);
+    ctx.lineTo(0, 0.6);
+    ctx.lineTo(4.8, -3.2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   letters,
   draftRoute,
   selectedLetterId,
+  eraMs,
+  gaslampEnabled = false,
   onSelectLetter,
 }: {
   letters: LetterRecord[];
-  draftRoute?: { senderCity: string; recipientCity: string; carrier?: string; distanceKm?: number } | null;
+  draftRoute?: { senderCity: string; recipientCity: string; carrier?: CarrierMode; distanceKm?: number } | null;
   selectedLetterId?: string | null;
+  eraMs?: number;
+  gaslampEnabled?: boolean;
   onSelectLetter?: (id: string) => void;
 }) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const offscreenRef = useRef<HTMLCanvasElement | null>(null);
+  const baseCacheKeyRef = useRef<string>('');
+
+  // Direct DOM refs for zero-React-rerender live telemetry updates
+  const coordsDomRef = useRef<HTMLDivElement | null>(null);
+  const progressDomRef = useRef<HTMLDivElement | null>(null);
+  const scrubberDomRef = useRef<HTMLInputElement | null>(null);
+  const scrubberPctDomRef = useRef<HTMLSpanElement | null>(null);
+  const scalebarRuleDomRef = useRef<HTMLSpanElement | null>(null);
+  const scalebarLabelDomRef = useRef<HTMLSpanElement | null>(null);
+  const zoomLabelDomRef = useRef<HTMLSpanElement | null>(null);
+
   const [dim, setDim] = useState<AtlasDim>('2d');
   const [scale, setScale] = useState<AtlasScale>('world');
   const [focus, setFocus] = useState<AtlasFocus>('route');
   const [playing, setPlaying] = useState(true);
   const [live, setLive] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [zoom, setZoom] = useState(1);
   const [routeId, setRouteId] = useState<string>(selectedLetterId || letters[0]?.id || 'desk_draft');
-  const [status, setStatus] = useState('Loading 1886 Cartographic Atlas...');
-  const animRef = useRef(0);
+  const [geoReady, setGeoReady] = useState<boolean>(() => Boolean(getCachedWorldAtlasGeometry()));
+  const [status, setStatus] = useState<string>(() =>
+    getCachedWorldAtlasGeometry() ? '1886 Cartographic Atlas Ready' : 'Engraving 1886 Cartographic Plate...'
+  );
+  const [milestoneStage, setMilestoneStage] = useState<number>(0);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  // Mutable animation & interaction state kept out of React render cycle
+  const geoRef = useRef<WorldAtlasGeometry | null>(getCachedWorldAtlasGeometry());
+  const progressRef = useRef<number>(0);
+  const lastReportedPctRef = useRef<number>(-1);
+  const lastMilestoneRef = useRef<number>(-1);
+  const lastZoomLabelRef = useRef<string>('1.0×');
+  const pulseRef = useRef<number>(0);
+  const hoveredCityIdRef = useRef<string | null>(null);
+  const projectedCitiesRef = useRef<ProjectedCity[]>([]);
+  const stageSizeRef = useRef<{ w: number; h: number }>({ w: 800, h: 460 });
+
+  const cameraRef = useRef<{
+    lon: number;
+    lat: number;
+    zoom: number;
+    velLon: number;
+    velLat: number;
+    tween: {
+      startMs: number;
+      durationMs: number;
+      fromLon: number;
+      fromLat: number;
+      fromZoom: number;
+      toLon: number;
+      toLat: number;
+      toZoom: number;
+    } | null;
+  }>({
+    lon: 45,
+    lat: 34,
+    zoom: 1.35,
+    velLon: 0,
+    velLat: 0,
+    tween: null,
+  });
+
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+    pointers: Map<number, { x: number; y: number }>;
+    pinchStartDist: number;
+    pinchStartZoom: number;
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    moved: false,
+    pointers: new Map(),
+    pinchStartDist: 0,
+    pinchStartZoom: 1,
+  });
+
+  const dirtyRef = useRef<boolean>(true);
+  const rafRef = useRef<number>(0);
+  const scheduleRenderRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (selectedLetterId) setRouteId(selectedLetterId);
@@ -110,188 +344,1005 @@ export function RouteAtlasCanvas({
     return letters.find((l) => l.id === routeId) || null;
   }, [letters, routeId]);
 
-  const endpoints = useMemo(() => {
-    if (activeLetter) {
-      return {
-        from: getCityById(activeLetter.senderCity),
-        to: getCityById(activeLetter.recipientCity),
-        carrier: activeLetter.carrier,
-        distanceKm: activeLetter.distanceKm,
-        totalHours: activeLetter.totalHours,
-      };
-    }
-    if (draftRoute) {
-      return {
-        from: getCityById(draftRoute.senderCity),
-        to: getCityById(draftRoute.recipientCity),
-        carrier: draftRoute.carrier || 'Ocean Mail Steamer',
-        distanceKm: draftRoute.distanceKm || 0,
-        totalHours: 0,
-      };
-    }
-    return {
-      from: getCityById('dhaka'),
-      to: getCityById('london'),
-      carrier: 'Ocean Mail Steamer',
-      distanceKm: 0,
-      totalHours: 0,
-    };
-  }, [activeLetter, draftRoute]);
+  const endpoints = useMemo(
+    () => resolveRouteEndpoints(activeLetter, draftRoute),
+    [activeLetter, draftRoute]
+  );
 
+  const sampledRoute = useMemo(
+    () => sampleGreatCircleRoute(endpoints.from, endpoints.to, 96),
+    [endpoints.from, endpoints.to]
+  );
+
+  const routeInterpolator = useMemo(
+    () =>
+      geoInterpolate(
+        [endpoints.from.lng, endpoints.from.lat],
+        [endpoints.to.lng, endpoints.to.lat]
+      ),
+    [endpoints.from, endpoints.to]
+  );
+
+  // Latest props/state refs so RAF loop never needs to tear down or restart listeners
+  const stateRef = useRef({
+    dim,
+    scale,
+    focus,
+    playing,
+    live,
+    endpoints,
+    sampledRoute,
+    routeInterpolator,
+    activeLetter,
+    eraMs,
+    gaslampEnabled,
+  });
+  stateRef.current = {
+    dim,
+    scale,
+    focus,
+    playing,
+    live,
+    endpoints,
+    sampledRoute,
+    routeInterpolator,
+    activeLetter,
+    eraMs,
+    gaslampEnabled,
+  };
+
+  // Load bundled world-atlas TopoJSON once per session (zero CDN fetch)
   useEffect(() => {
-    let rafId = 0;
-    let landFeature: GeoJSON.FeatureCollection | null = null;
-    let rotate = -45;
-
-    fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')
-      .then((r) => r.json())
-      .then((topo) => {
-        landFeature = feature(topo, topo.objects.countries) as unknown as GeoJSON.FeatureCollection;
+    if (geoRef.current) return;
+    let alive = true;
+    loadWorldAtlasGeometry()
+      .then((geo) => {
+        if (!alive) return;
+        geoRef.current = geo;
+        baseCacheKeyRef.current = '';
+        setGeoReady(true);
         setStatus('1886 Cartographic Atlas Ready');
+        dirtyRef.current = true;
+        scheduleRenderRef.current();
       })
-      .catch(() => setStatus('Atlas coastline unavailable — plotting cities only'));
+      .catch(() => {
+        if (!alive) return;
+        setStatus('Atlas coastline unavailable — plotting postal hubs');
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-    const render = () => {
+  // Helper to smoothly animate camera to a target
+  const tweenCameraTo = useCallback((target: { lon: number; lat: number; zoom: number }, durationMs = 420) => {
+    const cam = cameraRef.current;
+    cam.velLon = 0;
+    cam.velLat = 0;
+    cam.tween = {
+      startMs: performance.now(),
+      durationMs,
+      fromLon: cam.lon,
+      fromLat: cam.lat,
+      fromZoom: cam.zoom,
+      toLon: normalizeLon(target.lon),
+      toLat: clamp(target.lat, -78, 78),
+      toZoom: target.zoom,
+    };
+    dirtyRef.current = true;
+    scheduleRenderRef.current();
+  }, []);
+
+  // Reframe camera smoothly whenever route, dim, scale, or focus changes
+  useEffect(() => {
+    const target = computeCameraTarget(endpoints, dim, scale, focus);
+    tweenCameraTo(target, 420);
+  }, [endpoints, dim, scale, focus, tweenCameraTo]);
+
+  // Trigger redraw when gaslamp or playback flags toggle
+  useEffect(() => {
+    baseCacheKeyRef.current = '';
+    dirtyRef.current = true;
+    scheduleRenderRef.current();
+  }, [gaslampEnabled, playing, live, geoReady]);
+
+  // Track stage resize efficiently via ResizeObserver
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const updateSize = () => {
+      const rect = stage.getBoundingClientRect();
+      const w = Math.max(280, Math.round(rect.width));
+      const h = Math.max(260, Math.round(rect.height));
+      if (stageSizeRef.current.w !== w || stageSizeRef.current.h !== h) {
+        stageSizeRef.current = { w, h };
+        baseCacheKeyRef.current = '';
+        dirtyRef.current = true;
+        scheduleRenderRef.current();
+      }
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, []);
+
+  // Build active D3 projection for the current camera
+  const buildProjection = useCallback(
+    (w: number, h: number, currentDim: AtlasDim, fastPrecision = false): { proj: GeoProjection; projScale: number; centerLat: number } => {
+      const cam = cameraRef.current;
+      if (currentDim === '3d') {
+        const projScale = Math.min(w, h) * 0.43 * cam.zoom;
+        const proj = geoOrthographic()
+          .scale(projScale)
+          .translate([w / 2, h / 2])
+          .rotate([-cam.lon, -cam.lat, 0])
+          .clipAngle(90)
+          .precision(fastPrecision ? 0.9 : 0.35);
+        return { proj, projScale, centerLat: cam.lat };
+      }
+      const baseScale = w / (2 * Math.PI);
+      const projScale = baseScale * cam.zoom;
+      const centerLat = clamp2DLatitude(cam.lat, h, projScale, 84);
+      const proj = geoEquirectangular()
+        .scale(projScale)
+        .translate([w / 2, h / 2])
+        .rotate([-cam.lon, 0, 0])
+        .center([0, centerLat])
+        .precision(fastPrecision ? 0.8 : 0.35);
+      return { proj, projScale, centerLat };
+    },
+    []
+  );
+
+  // Main render + on-demand RAF loop (mounted ONCE, zero effect teardown)
+  useEffect(() => {
+    let lastFrameTime = performance.now();
+    let lastPlaybackDraw = 0;
+    let hidden = typeof document !== 'undefined' ? document.hidden : false;
+
+    const projectVisibleWith = (
+      proj: GeoProjection,
+      currentDim: AtlasDim,
+      lon: number,
+      lat: number
+    ): [number, number] | null => {
+      const cam = cameraRef.current;
+      if (currentDim === '3d' && !isOrthographicVisible(lon, lat, cam.lon, cam.lat)) {
+        return null;
+      }
+      return proj([lon, lat]);
+    };
+
+    const renderBaseLayer = (
+      w: number,
+      h: number,
+      dpr: number,
+      proj: GeoProjection,
+      currentDim: AtlasDim,
+      gaslamp: boolean
+    ): HTMLCanvasElement => {
+      let off = offscreenRef.current;
+      if (!off) {
+        off = document.createElement('canvas');
+        offscreenRef.current = off;
+      }
+      const s = stateRef.current;
+      const cam = cameraRef.current;
+      const geo = geoRef.current;
+      const routeKey = `${s.endpoints.from.id}>${s.endpoints.to.id}`;
+      const cacheKey = `${currentDim}|${w}|${h}|${dpr}|${cam.lon.toFixed(3)}|${cam.lat.toFixed(3)}|${cam.zoom.toFixed(4)}|${gaslamp ? 1 : 0}|${geo ? 1 : 0}|${routeKey}`;
+      if (baseCacheKeyRef.current === cacheKey && off.width === w * dpr && off.height === h * dpr) {
+        return off;
+      }
+
+      baseCacheKeyRef.current = cacheKey;
+      if (off.width !== w * dpr || off.height !== h * dpr) {
+        off.width = w * dpr;
+        off.height = h * dpr;
+      }
+
+      const octx = off.getContext('2d');
+      if (!octx) return off;
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const oceanColor = gaslamp ? '#D0BC96' : '#E3D4B7';
+      const deepBackdrop = gaslamp ? '#C4AE86' : '#D8C7A6';
+      const landColor = gaslamp ? '#E9DCC2' : '#F6EFE0';
+      const borderColor = gaslamp ? '#7E6C57' : '#8A7863';
+      const coastColor = '#3A2D24';
+      const graticuleColor = 'rgba(75, 59, 46, 0.18)';
+
+      const path = geoPath(proj, octx);
+
+      if (currentDim === '3d') {
+        octx.fillStyle = deepBackdrop;
+        octx.fillRect(0, 0, w, h);
+
+        // Subtle vintage drafting grid behind the globe
+        octx.strokeStyle = 'rgba(58, 45, 36, 0.08)';
+        octx.lineWidth = 1;
+        octx.beginPath();
+        for (let gx = 24; gx < w; gx += 32) {
+          octx.moveTo(gx, 0);
+          octx.lineTo(gx, h);
+        }
+        for (let gy = 24; gy < h; gy += 32) {
+          octx.moveTo(0, gy);
+          octx.lineTo(w, gy);
+        }
+        octx.stroke();
+
+        // Ocean sphere fill
+        octx.beginPath();
+        path({ type: 'Sphere' });
+        octx.fillStyle = oceanColor;
+        octx.fill();
+
+        // Graticule clipped to sphere
+        octx.beginPath();
+        path(GRATICULE);
+        octx.strokeStyle = graticuleColor;
+        octx.lineWidth = 0.7;
+        octx.stroke();
+
+        // Equator emphasis
+        octx.save();
+        octx.setLineDash([4, 4]);
+        octx.beginPath();
+        path(EQUATOR_LINE);
+        octx.strokeStyle = 'rgba(134, 32, 29, 0.25)';
+        octx.lineWidth = 0.9;
+        octx.stroke();
+        octx.restore();
+
+        if (geo) {
+          octx.beginPath();
+          path(geo.land);
+          octx.fillStyle = landColor;
+          octx.fill();
+
+          octx.beginPath();
+          path(geo.borders);
+          octx.strokeStyle = borderColor;
+          octx.lineWidth = 0.55;
+          octx.stroke();
+
+          octx.beginPath();
+          path(geo.land);
+          octx.strokeStyle = coastColor;
+          octx.lineWidth = 0.9;
+          octx.stroke();
+        }
+
+        // Double engraved ink meridian rim around globe
+        octx.beginPath();
+        path({ type: 'Sphere' });
+        octx.strokeStyle = '#211914';
+        octx.lineWidth = 1.6;
+        octx.stroke();
+      } else {
+        // 2D Atlas parchment sea chart
+        octx.fillStyle = oceanColor;
+        octx.fillRect(0, 0, w, h);
+
+        // Graticule
+        octx.beginPath();
+        path(GRATICULE);
+        octx.strokeStyle = graticuleColor;
+        octx.lineWidth = 0.7;
+        octx.stroke();
+
+        // Equator dotted line
+        octx.save();
+        octx.setLineDash([4, 4]);
+        octx.beginPath();
+        path(EQUATOR_LINE);
+        octx.strokeStyle = 'rgba(134, 32, 29, 0.24)';
+        octx.lineWidth = 0.9;
+        octx.stroke();
+        octx.restore();
+
+        if (geo) {
+          octx.beginPath();
+          path(geo.land);
+          octx.fillStyle = landColor;
+          octx.fill();
+
+          octx.beginPath();
+          path(geo.borders);
+          octx.strokeStyle = borderColor;
+          octx.lineWidth = 0.6;
+          octx.stroke();
+
+          octx.beginPath();
+          path(geo.land);
+          octx.strokeStyle = coastColor;
+          octx.lineWidth = 0.95;
+          octx.stroke();
+        }
+      }
+
+      // Bake planned dashed great-circle route onto static layer
+      const routePts = s.sampledRoute;
+      octx.save();
+      octx.beginPath();
+      octx.setLineDash([5, 5]);
+      let penDown = false;
+      let prevX = 0;
+      for (let i = 0; i < routePts.length; i++) {
+        const rp = routePts[i];
+        const p = projectVisibleWith(proj, currentDim, rp.lon, rp.lat);
+        if (!p) {
+          penDown = false;
+          continue;
+        }
+        if (penDown && Math.abs(p[0] - prevX) > w * 0.45) {
+          penDown = false;
+        }
+        if (!penDown) {
+          octx.moveTo(p[0], p[1]);
+          penDown = true;
+        } else {
+          octx.lineTo(p[0], p[1]);
+        }
+        prevX = p[0];
+      }
+      octx.strokeStyle = 'rgba(33, 25, 20, 0.58)';
+      octx.lineWidth = 1.6;
+      octx.lineCap = 'round';
+      octx.stroke();
+      octx.restore();
+
+      // Bake static LOD-filtered cities & cache screen coordinates for pointer hit-testing
+      const visibleCities = getVisibleCitiesForZoom(currentDim, cam.zoom, s.endpoints.from.id, s.endpoints.to.id);
+      const projectedList: ProjectedCity[] = [];
+      const placedLabels: { x: number; y: number; w: number; h: number }[] = [];
+
+      const reserveLabel = (lx: number, ly: number, text: string, fontSize: number): boolean => {
+        const approxW = text.length * (fontSize * 0.58) + 8;
+        const approxH = fontSize + 4;
+        for (let i = 0; i < placedLabels.length; i++) {
+          const b = placedLabels[i];
+          if (lx < b.x + b.w && lx + approxW > b.x && ly - approxH < b.y && ly > b.y - b.h) {
+            return false;
+          }
+        }
+        placedLabels.push({ x: lx, y: ly, w: approxW, h: approxH });
+        return true;
+      };
+
+      for (let i = 0; i < visibleCities.length; i++) {
+        const city = visibleCities[i];
+        const p = projectVisibleWith(proj, currentDim, city.lng, city.lat);
+        if (!p || p[0] < -20 || p[0] > w + 20 || p[1] < -20 || p[1] > h + 20) continue;
+        projectedList.push({ city, x: p[0], y: p[1] });
+        if (city.id === s.endpoints.from.id || city.id === s.endpoints.to.id) continue;
+
+        const r = city.hub ? 3 : 2.1;
+        octx.beginPath();
+        octx.arc(p[0], p[1], r + 1.4, 0, Math.PI * 2);
+        octx.fillStyle = 'rgba(246, 239, 224, 0.85)';
+        octx.fill();
+
+        octx.beginPath();
+        octx.arc(p[0], p[1], r, 0, Math.PI * 2);
+        octx.fillStyle = city.hub ? '#211914' : '#534438';
+        octx.fill();
+
+        if ((city.hub && cam.zoom >= 1.15) || cam.zoom >= 5.2) {
+          const label = shortCityName(city);
+          const fontSize = city.hub ? 9.5 : 8.5;
+          const lx = p[0] + 6;
+          const ly = p[1] + 3;
+          if (reserveLabel(lx, ly, label, fontSize)) {
+            octx.font = `500 ${fontSize}px Georgia, serif`;
+            octx.fillStyle = 'rgba(246, 239, 224, 0.86)';
+            octx.fillText(label, lx + 0.8, ly + 0.8);
+            octx.fillStyle = '#3A2D24';
+            octx.fillText(label, lx, ly);
+          }
+        }
+      }
+      projectedCitiesRef.current = projectedList;
+
+      // Bake prominent Origin & Destination postal pins onto static layer
+      const drawEndpointPin = (city: PostalCity, role: 'origin' | 'destination') => {
+        const p = projectVisibleWith(proj, currentDim, city.lng, city.lat);
+        if (!p) return;
+        const color = role === 'origin' ? '#20364F' : '#86201D';
+        const tag = `${shortCityName(city)} · ${city.postCode}`;
+
+        octx.beginPath();
+        octx.arc(p[0], p[1], 7.5, 0, Math.PI * 2);
+        octx.fillStyle = '#F6EFE0';
+        octx.fill();
+        octx.strokeStyle = color;
+        octx.lineWidth = 2;
+        octx.stroke();
+
+        octx.beginPath();
+        octx.arc(p[0], p[1], 3.3, 0, Math.PI * 2);
+        octx.fillStyle = color;
+        octx.fill();
+
+        octx.font = '700 10.5px "Courier New", monospace';
+        const tw = octx.measureText(tag).width;
+        const boxW = tw + 12;
+        const boxH = 18;
+        const bx = clamp(p[0] - boxW / 2, 10, w - boxW - 10);
+        const by = p[1] < 44 ? p[1] + 12 : p[1] - 28;
+
+        octx.fillStyle = 'rgba(246, 239, 224, 0.95)';
+        octx.fillRect(bx, by, boxW, boxH);
+        octx.strokeStyle = color;
+        octx.lineWidth = 1.2;
+        octx.strokeRect(bx, by, boxW, boxH);
+
+        octx.fillStyle = '#211914';
+        octx.fillText(tag, bx + 6, by + 12.5);
+      };
+
+      drawEndpointPin(s.endpoints.from, 'origin');
+      drawEndpointPin(s.endpoints.to, 'destination');
+
+      // Vintage engraved double-ruled cartographic neatline border
+      octx.strokeStyle = 'rgba(33, 25, 20, 0.35)';
+      octx.lineWidth = 1;
+      octx.strokeRect(5.5, 5.5, w - 11, h - 11);
+
+      return off;
+    };
+
+    const syncDomTelemetry = (t: number, projScale: number, centerLat: number) => {
+      const s = stateRef.current;
+      const pct = Math.round(clamp(t, 0, 1) * 100);
+      const cam = cameraRef.current;
+
+      const bar = computeScalebar(projScale, centerLat, s.dim, 88);
+      if (scalebarRuleDomRef.current) {
+        scalebarRuleDomRef.current.style.width = `${bar.widthPx}px`;
+      }
+      if (scalebarLabelDomRef.current && scalebarLabelDomRef.current.textContent !== bar.label) {
+        scalebarLabelDomRef.current.textContent = bar.label;
+      }
+
+      const nextZoomLabel = `${cam.zoom.toFixed(1)}×`;
+      if (lastZoomLabelRef.current !== nextZoomLabel) {
+        lastZoomLabelRef.current = nextZoomLabel;
+        if (zoomLabelDomRef.current) {
+          zoomLabelDomRef.current.textContent = nextZoomLabel;
+        }
+      }
+
+      if (lastReportedPctRef.current !== pct) {
+        lastReportedPctRef.current = pct;
+        const [lon, lat] = s.routeInterpolator(clamp(t, 0, 1));
+        if (coordsDomRef.current) {
+          coordsDomRef.current.textContent = formatLatLng(lon, lat);
+        }
+        if (progressDomRef.current) {
+          const suffix = s.endpoints.totalHours ? ` · ${formatDurationHours(s.endpoints.totalHours)}` : '';
+          progressDomRef.current.textContent = `${pct}%${suffix}`;
+        }
+        if (scrubberDomRef.current) {
+          scrubberDomRef.current.value = String(pct);
+        }
+        if (scrubberPctDomRef.current) {
+          scrubberPctDomRef.current.textContent = `${pct}%`;
+        }
+
+        const stage = pct >= 98 ? 3 : pct >= 62 ? 2 : pct >= 25 ? 1 : 0;
+        if (lastMilestoneRef.current !== stage) {
+          lastMilestoneRef.current = stage;
+          setMilestoneStage(stage);
+        }
+      }
+    };
+
+    const drawFrame = (now: number) => {
+      rafRef.current = 0;
+      if (hidden) return;
+
+      const s = stateRef.current;
+      const cam = cameraRef.current;
+      const isInteracting =
+        Boolean(cam.tween) ||
+        dragRef.current.active ||
+        Math.abs(cam.velLon) > 0.02 ||
+        Math.abs(cam.velLat) > 0.02;
+
+      // Pace steady voyage playback to crisp ~30fps so CPU & compositor stay light;
+      // render at full 60fps whenever dragging, tweening, zooming, or dirty
+      if (!isInteracting && !dirtyRef.current && now - lastPlaybackDraw < 32) {
+        if (s.playing || s.live) {
+          rafRef.current = requestAnimationFrame(drawFrame);
+        }
+        return;
+      }
+      lastPlaybackDraw = now;
+
+      const dt = Math.min(0.06, Math.max(0.001, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
       const canvas = canvasRef.current;
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
+      let needsNextFrame = false;
+
+      // 1. Advance camera tween if active
+      if (cam.tween) {
+        const elapsed = now - cam.tween.startMs;
+        const u = clamp(elapsed / cam.tween.durationMs, 0, 1);
+        const eased = 1 - Math.pow(1 - u, 3);
+        const dLon = shortestLonDelta(cam.tween.fromLon, cam.tween.toLon);
+        cam.lon = normalizeLon(cam.tween.fromLon + dLon * eased);
+        cam.lat = cam.tween.fromLat + (cam.tween.toLat - cam.tween.fromLat) * eased;
+        cam.zoom = cam.tween.fromZoom + (cam.tween.toZoom - cam.tween.fromZoom) * eased;
+        if (u >= 1) {
+          cam.lon = cam.tween.toLon;
+          cam.lat = cam.tween.toLat;
+          cam.zoom = cam.tween.toZoom;
+          cam.tween = null;
+        } else {
+          needsNextFrame = true;
+        }
+        dirtyRef.current = true;
+      } else if (!dragRef.current.active && (Math.abs(cam.velLon) > 0.02 || Math.abs(cam.velLat) > 0.02)) {
+        // 2. Apply smooth drag inertia
+        cam.lon = normalizeLon(cam.lon + cam.velLon * dt);
+        cam.lat = clamp(cam.lat + cam.velLat * dt, -78, 78);
+        const decay = Math.pow(0.04, dt);
+        cam.velLon *= decay;
+        cam.velLat *= decay;
+        if (Math.abs(cam.velLon) < 0.03) cam.velLon = 0;
+        if (Math.abs(cam.velLat) < 0.03) cam.velLat = 0;
+        needsNextFrame = true;
+        dirtyRef.current = true;
+      }
+
+      // 3. Advance voyage progress
+      let t = progressRef.current;
+      if (s.live && s.activeLetter) {
+        const clockMs = s.eraMs ?? Date.now();
+        t = clamp(
+          (clockMs - s.activeLetter.sentAtMs) /
+            Math.max(1, s.activeLetter.arrivesAtMs - s.activeLetter.sentAtMs),
+          0,
+          1
+        );
+        progressRef.current = t;
+        pulseRef.current = (pulseRef.current + dt * 0.7) % 1;
+        needsNextFrame = true;
+      } else if (s.playing) {
+        t = (progressRef.current + dt / 14) % 1;
+        progressRef.current = t;
+        pulseRef.current = (pulseRef.current + dt * 0.85) % 1;
+        needsNextFrame = true;
+      }
+
+      // 4. Blit cached offscreen base layer (<0.2ms when camera is steady!)
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = canvas.clientWidth || 800;
-      const h = 440;
+      const { w, h } = stageSizeRef.current;
       if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
         canvas.width = w * dpr;
         canvas.height = h * dpr;
       }
+
+      const { proj, projScale, centerLat } = buildProjection(w, h, s.dim, isInteracting);
+      const baseCanvas = renderBaseLayer(w, h, dpr, proj, s.dim, s.gaslampEnabled);
+
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#E5D5B6';
-      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(baseCanvas, 0, 0, w, h);
 
-      const baseScale =
-        scale === 'city' ? w / 2.2 : scale === 'country' ? w / 3.6 : w / 6.3;
-      const focusLon =
-        focus === 'sender'
-          ? endpoints.from.lng
-          : focus === 'receiver'
-            ? endpoints.to.lng
-            : (endpoints.from.lng + endpoints.to.lng) / 2;
-      const focusLat =
-        focus === 'sender'
-          ? endpoints.from.lat
-          : focus === 'receiver'
-            ? endpoints.to.lat
-            : (endpoints.from.lat + endpoints.to.lat) / 2;
-
-      const proj =
-        dim === '3d'
-          ? d3
-              .geoOrthographic()
-              .scale(h * 0.42 * zoom)
-              .translate([w / 2, h / 2])
-              .rotate([-focusLon + (playing ? rotate * 0.15 : 0), -focusLat * 0.35, 0])
-          : d3
-              .geoEquirectangular()
-              .scale(baseScale * zoom)
-              .translate([w / 2, h / 2])
-              .center([focusLon, focusLat]);
-
-      const path = d3.geoPath(proj, ctx);
-      if (landFeature) {
-        ctx.beginPath();
-        path(landFeature);
-        ctx.fillStyle = '#F6EFE0';
-        ctx.fill();
-        ctx.strokeStyle = '#534438';
-        ctx.lineWidth = 0.8;
-        ctx.stroke();
+      // 5. Draw ONLY the dynamic traveled crimson wake
+      const routePts = s.sampledRoute;
+      const activeIdx = Math.min(routePts.length - 1, Math.floor(t * (routePts.length - 1)));
+      if (activeIdx > 0) {
+        const drawWake = (strokeStyle: string, lineWidth: number) => {
+          ctx.beginPath();
+          let penDown = false;
+          let prevX = 0;
+          for (let i = 0; i <= activeIdx; i++) {
+            const rp = routePts[i];
+            const p = projectVisibleWith(proj, s.dim, rp.lon, rp.lat);
+            if (!p) {
+              penDown = false;
+              continue;
+            }
+            if (penDown && Math.abs(p[0] - prevX) > w * 0.45) penDown = false;
+            if (!penDown) {
+              ctx.moveTo(p[0], p[1]);
+              penDown = true;
+            } else {
+              ctx.lineTo(p[0], p[1]);
+            }
+            prevX = p[0];
+          }
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        };
+        drawWake('rgba(246, 239, 224, 0.85)', 4.2);
+        drawWake('#86201D', 2.4);
       }
 
-      const interp = d3.geoInterpolate(
-        [endpoints.from.lng, endpoints.from.lat],
-        [endpoints.to.lng, endpoints.to.lat]
-      );
-      const t = live && activeLetter
-        ? Math.min(
-            0.99,
-            Math.max(
-              0,
-              (Date.now() - activeLetter.sentAtMs) /
-                Math.max(1, activeLetter.arrivesAtMs - activeLetter.sentAtMs)
-            )
-          )
-        : progress / 100;
-
-      ctx.beginPath();
-      for (let i = 0; i <= 64; i++) {
-        const p = proj(interp(i / 64));
-        if (!p) continue;
-        if (i === 0) ctx.moveTo(p[0], p[1]);
-        else ctx.lineTo(p[0], p[1]);
-      }
-      ctx.strokeStyle = '#86201D';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      const cur = interp(t);
-      const pt = proj(cur);
-      if (pt) {
-        ctx.beginPath();
-        ctx.arc(pt[0], pt[1], 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#86201D';
-        ctx.fill();
+      // 6. Draw hovered city highlight (only when user hovers a hub)
+      if (hoveredCityIdRef.current) {
+        const hovered = projectedCitiesRef.current.find((c) => c.city.id === hoveredCityIdRef.current);
+        if (hovered) {
+          ctx.beginPath();
+          ctx.arc(hovered.x, hovered.y, 6.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#AF8E4B';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(hovered.x, hovered.y, 3.8, 0, Math.PI * 2);
+          ctx.fillStyle = '#86201D';
+          ctx.fill();
+        }
       }
 
-      CITIES.filter((c) => c.hub).forEach((city) => {
-        const hp = proj([city.lng, city.lat]);
-        if (!hp) return;
-        ctx.beginPath();
-        ctx.arc(hp[0], hp[1], 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#211914';
-        ctx.fill();
-      });
-
-      if (playing && !live) {
-        animRef.current = (animRef.current + 0.002) % 1;
-        setProgress(Math.round(animRef.current * 100));
-        if (dim === '3d') rotate += 0.25;
+      // 7. Draw animated 1886 carrier medallion along great-circle path
+      const [curLon, curLat] = s.routeInterpolator(t);
+      const carrierPt = projectVisibleWith(proj, s.dim, curLon, curLat);
+      if (carrierPt) {
+        const bearing = computeCarrierBearingRad(
+          (coords) => projectVisibleWith(proj, s.dim, coords[0], coords[1]),
+          s.routeInterpolator,
+          t
+        );
+        drawCarrierMedallion(ctx, carrierPt[0], carrierPt[1], bearing, s.endpoints.carrier, pulseRef.current);
       }
 
-      rafId = requestAnimationFrame(render);
+      // 8. Sync lightweight DOM telemetry (zero React re-renders)
+      syncDomTelemetry(t, projScale, centerLat);
+
+      dirtyRef.current = false;
+      if (needsNextFrame) {
+        rafRef.current = requestAnimationFrame(drawFrame);
+      }
     };
 
-    rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
-  }, [dim, scale, focus, playing, live, zoom, progress, endpoints, activeLetter]);
+    const scheduleRender = () => {
+      if (rafRef.current || hidden) return;
+      lastFrameTime = performance.now();
+      rafRef.current = requestAnimationFrame(drawFrame);
+    };
 
-  const routeOptions = useMemo(() => {
-    const opts: { id: string; label: string; region: string }[] = [
+    scheduleRenderRef.current = scheduleRender;
+    scheduleRender();
+
+    const onVisibility = () => {
+      hidden = document.hidden;
+      if (!hidden) {
+        dirtyRef.current = true;
+        scheduleRender();
+      } else if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    };
+  }, [buildProjection]);
+
+  // Smooth non-passive wheel zoom toward cursor
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const s = stateRef.current;
+      const cam = cameraRef.current;
+      cam.tween = null;
+      cam.velLon = 0;
+      cam.velLat = 0;
+
+      const factor = Math.exp(-e.deltaY * 0.0018);
+      const minZ = s.dim === '3d' ? 0.65 : 0.85;
+      const maxZ = s.dim === '3d' ? 5.0 : 12.0;
+      const nextZoom = clamp(cam.zoom * factor, minZ, maxZ);
+
+      if (s.dim === '2d' && Math.abs(nextZoom - cam.zoom) > 0.0001) {
+        // Zoom toward mouse pointer position for natural cartographic feel
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const { proj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, '2d');
+        const before = proj.invert?.([px, py]);
+        cam.zoom = nextZoom;
+        if (before) {
+          const { proj: afterProj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, '2d');
+          const after = afterProj.invert?.([px, py]);
+          if (after) {
+            cam.lon = normalizeLon(cam.lon + (before[0] - after[0]));
+            cam.lat = clamp(cam.lat + (before[1] - after[1]), -78, 78);
+          }
+        }
+      } else {
+        cam.zoom = nextZoom;
+      }
+
+      dirtyRef.current = true;
+      scheduleRenderRef.current();
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [buildProjection]);
+
+  // Pointer drag, pinch zoom, hover hit-testing & city click-to-focus
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture(e.pointerId);
+    const drag = dragRef.current;
+    drag.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (drag.pointers.size === 2) {
+      const pts = Array.from(drag.pointers.values());
+      drag.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      drag.pinchStartZoom = cameraRef.current.zoom;
+      drag.active = false;
+      cameraRef.current.tween = null;
+      return;
+    }
+
+    drag.active = true;
+    drag.pointerId = e.pointerId;
+    drag.startX = e.clientX;
+    drag.startY = e.clientY;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    drag.moved = false;
+    cameraRef.current.tween = null;
+    cameraRef.current.velLon = 0;
+    cameraRef.current.velLat = 0;
+  }, []);
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const drag = dragRef.current;
+
+      if (drag.pointers.has(e.pointerId)) {
+        drag.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger pinch zoom
+      if (drag.pointers.size === 2) {
+        const pts = Array.from(drag.pointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (drag.pinchStartDist > 0) {
+          const s = stateRef.current;
+          const minZ = s.dim === '3d' ? 0.65 : 0.85;
+          const maxZ = s.dim === '3d' ? 5.0 : 12.0;
+          cameraRef.current.zoom = clamp(
+            drag.pinchStartZoom * (dist / drag.pinchStartDist),
+            minZ,
+            maxZ
+          );
+          dirtyRef.current = true;
+          scheduleRenderRef.current();
+        }
+        return;
+      }
+
+      // Single-pointer drag pan / globe rotate
+      if (drag.active && drag.pointerId === e.pointerId) {
+        const dx = e.clientX - drag.lastX;
+        const dy = e.clientY - drag.lastY;
+        drag.lastX = e.clientX;
+        drag.lastY = e.clientY;
+        if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 4) {
+          drag.moved = true;
+          setTooltip(null);
+        }
+        const s = stateRef.current;
+        const { projScale } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, s.dim);
+        const degPerPx = 180 / (Math.PI * Math.max(40, projScale));
+        const dLon = -dx * degPerPx;
+        const dLat = dy * degPerPx;
+        cameraRef.current.lon = normalizeLon(cameraRef.current.lon + dLon);
+        cameraRef.current.lat = clamp(cameraRef.current.lat + dLat, -78, 78);
+        cameraRef.current.velLon = dLon * 18;
+        cameraRef.current.velLat = dLat * 18;
+        dirtyRef.current = true;
+        scheduleRenderRef.current();
+        return;
+      }
+
+      // Hover hit-test against projected cities
+      const hit = findNearestProjectedCity(px, py, projectedCitiesRef.current, 14);
+      const nextId = hit ? hit.city.id : null;
+      if (hoveredCityIdRef.current !== nextId) {
+        hoveredCityIdRef.current = nextId;
+        dirtyRef.current = true;
+        scheduleRenderRef.current();
+      }
+
+      if (hit) {
+        const s = stateRef.current;
+        const role =
+          hit.city.id === s.endpoints.from.id
+            ? 'origin'
+            : hit.city.id === s.endpoints.to.id
+              ? 'destination'
+              : 'hub';
+        const distFromOriginKm = Math.round(haversineKm(s.endpoints.from, hit.city));
+        setTooltip({
+          city: hit.city,
+          x: clamp(hit.x + 14, 10, stageSizeRef.current.w - 220),
+          y: clamp(hit.y - 54, 10, stageSizeRef.current.h - 86),
+          distFromOriginKm,
+          role,
+        });
+      } else {
+        setTooltip((prev) => (prev ? null : prev));
+      }
+    },
+    [buildProjection]
+  );
+
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const drag = dragRef.current;
+      drag.pointers.delete(e.pointerId);
+      if (drag.active && drag.pointerId === e.pointerId) {
+        const wasClick = !drag.moved;
+        drag.active = false;
+        if (wasClick && canvasRef.current) {
+          const rect = canvasRef.current.getBoundingClientRect();
+          const hit = findNearestProjectedCity(
+            e.clientX - rect.left,
+            e.clientY - rect.top,
+            projectedCitiesRef.current,
+            16
+          );
+          if (hit) {
+            const targetZoom = stateRef.current.dim === '3d' ? Math.max(cameraRef.current.zoom, 2.0) : Math.max(cameraRef.current.zoom, 4.2);
+            tweenCameraTo({ lon: hit.city.lng, lat: hit.city.lat, zoom: targetZoom }, 380);
+          }
+        }
+      }
+    },
+    [tweenCameraTo]
+  );
+
+  const handleDoubleClick = useCallback(
+    (e: React.MouseEvent<HTMLCanvasElement>) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const s = stateRef.current;
+      const maxZ = s.dim === '3d' ? 5.0 : 12.0;
+      const nextZoom = clamp(cameraRef.current.zoom * 1.65, 1, maxZ);
+      const { proj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, s.dim);
+      const inverted = proj.invert?.([px, py]);
+      if (inverted && Number.isFinite(inverted[0]) && Number.isFinite(inverted[1])) {
+        tweenCameraTo({ lon: inverted[0], lat: inverted[1], zoom: nextZoom }, 320);
+      } else {
+        tweenCameraTo({ lon: cameraRef.current.lon, lat: cameraRef.current.lat, zoom: nextZoom }, 320);
+      }
+    },
+    [buildProjection, tweenCameraTo]
+  );
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+      const s = stateRef.current;
+      const cam = cameraRef.current;
+      const step = 12 / Math.max(1, cam.zoom);
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        tweenCameraTo({ lon: cam.lon, lat: cam.lat, zoom: clamp(cam.zoom * 1.35, 0.7, s.dim === '3d' ? 5 : 12) }, 220);
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        tweenCameraTo({ lon: cam.lon, lat: cam.lat, zoom: clamp(cam.zoom / 1.35, s.dim === '3d' ? 0.65 : 0.85, 12) }, 220);
+      } else if (e.key === '0') {
+        e.preventDefault();
+        tweenCameraTo(computeCameraTarget(s.endpoints, s.dim, s.scale, s.focus), 360);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        tweenCameraTo({ lon: cam.lon - step, lat: cam.lat, zoom: cam.zoom }, 160);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        tweenCameraTo({ lon: cam.lon + step, lat: cam.lat, zoom: cam.zoom }, 160);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        tweenCameraTo({ lon: cam.lon, lat: cam.lat + step * 0.75, zoom: cam.zoom }, 160);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        tweenCameraTo({ lon: cam.lon, lat: cam.lat - step * 0.75, zoom: cam.zoom }, 160);
+      }
+    },
+    [tweenCameraTo]
+  );
+
+  const routeOptions = useMemo<AtlasOption[]>(() => {
+    const now = eraMs ?? Date.now();
+    const opts: AtlasOption[] = [
       {
         id: 'desk_draft',
         label: draftRoute
-          ? `${getCityById(draftRoute.senderCity).name.split(' (')[0]} → ${getCityById(draftRoute.recipientCity).name.split(' (')[0]}`
+          ? `${shortCityName(getCityById(draftRoute.senderCity))} → ${shortCityName(getCityById(draftRoute.recipientCity))}`
           : 'Current Desk Draft Route',
         region: 'DRAFT',
       },
     ];
-    letters.forEach((l) => {
+    for (const l of letters) {
       opts.push({
         id: l.id,
-        label: `${getCityById(l.senderCity).name.split(' (')[0]} → ${getCityById(l.recipientCity).name.split(' (')[0]}`,
-        region: l.arrivesAtMs > Date.now() ? 'IN TRANSIT' : l.archived ? 'KEEPSAKE' : 'DELIVERED',
+        label: `${shortCityName(getCityById(l.senderCity))} → ${shortCityName(getCityById(l.recipientCity))}`,
+        region: l.arrivesAtMs > now ? 'IN TRANSIT' : l.archived ? 'KEEPSAKE' : 'DELIVERED',
       });
-    });
+    }
     return opts;
-  }, [letters, draftRoute]);
+  }, [letters, draftRoute, eraMs]);
 
-  const curCoords = useMemo(() => {
-    const interp = d3.geoInterpolate(
-      [endpoints.from.lng, endpoints.from.lat],
-      [endpoints.to.lng, endpoints.to.lat]
+  // Historical transit log only recomputes when route or milestone stage changes (max 4x per voyage)
+  const transitLog = useMemo(() => {
+    const pct = milestoneStage === 3 ? 100 : milestoneStage === 2 ? 70 : milestoneStage === 1 ? 35 : 5;
+    return buildHistoricalTransitLog(endpoints, pct);
+  }, [endpoints, milestoneStage]);
+
+  const initialCoords = useMemo(
+    () => formatLatLng(endpoints.from.lng, endpoints.from.lat),
+    [endpoints.from]
+  );
+
+  const zoomStep = useCallback(
+    (factor: number) => {
+      const cam = cameraRef.current;
+      const minZ = dim === '3d' ? 0.65 : 0.85;
+      const maxZ = dim === '3d' ? 5.0 : 12.0;
+      tweenCameraTo({ lon: cam.lon, lat: cam.lat, zoom: clamp(cam.zoom * factor, minZ, maxZ) }, 240);
+    },
+    [dim, tweenCameraTo]
+  );
+
+  const centerOnCarrier = useCallback(() => {
+    const [lon, lat] = routeInterpolator(progressRef.current);
+    tweenCameraTo(
+      {
+        lon,
+        lat,
+        zoom: Math.max(cameraRef.current.zoom, dim === '3d' ? 1.8 : 3.2),
+      },
+      360
     );
-    const [lon, lat] = interp(progress / 100);
-    return formatLatLng(lon, lat);
-  }, [endpoints, progress]);
+  }, [dim, routeInterpolator, tweenCameraTo]);
+
+  const resetCamera = useCallback(() => {
+    tweenCameraTo(computeCameraTarget(endpoints, dim, scale, focus), 380);
+  }, [endpoints, dim, scale, focus, tweenCameraTo]);
+
+  const jumpToProgress = useCallback((pct: number) => {
+    const clamped = clamp(pct, 0, 100);
+    setPlaying(false);
+    setLive(false);
+    progressRef.current = clamped / 100;
+    lastReportedPctRef.current = -1;
+    dirtyRef.current = true;
+    scheduleRenderRef.current();
+  }, []);
 
   return (
     <div className="atlas-shell">
@@ -302,16 +1353,28 @@ export function RouteAtlasCanvas({
             options={routeOptions}
             onChange={(id) => {
               setRouteId(id);
+              progressRef.current = 0;
+              lastReportedPctRef.current = -1;
               if (id !== 'desk_draft') onSelectLetter?.(id);
             }}
           />
         </div>
         <div className="atlas-control-group">
           <div className="seg-group" role="group" aria-label="Map Dimension">
-            <button type="button" className={`seg-btn${dim === '2d' ? ' active' : ''}`} onClick={() => setDim('2d')}>
+            <button
+              type="button"
+              className={`seg-btn${dim === '2d' ? ' active' : ''}`}
+              aria-pressed={dim === '2d'}
+              onClick={() => setDim('2d')}
+            >
               2D Atlas
             </button>
-            <button type="button" className={`seg-btn${dim === '3d' ? ' active' : ''}`} onClick={() => setDim('3d')}>
+            <button
+              type="button"
+              className={`seg-btn${dim === '3d' ? ' active' : ''}`}
+              aria-pressed={dim === '3d'}
+              onClick={() => setDim('3d')}
+            >
               3D Globe
             </button>
           </div>
@@ -321,6 +1384,7 @@ export function RouteAtlasCanvas({
                 key={s}
                 type="button"
                 className={`seg-btn${scale === s ? ' active' : ''}`}
+                aria-pressed={scale === s}
                 onClick={() => setScale(s)}
               >
                 {s[0].toUpperCase() + s.slice(1)}
@@ -339,6 +1403,7 @@ export function RouteAtlasCanvas({
                 key={id}
                 type="button"
                 className={`seg-btn${focus === id ? ' active' : ''}`}
+                aria-pressed={focus === id}
                 onClick={() => setFocus(id)}
               >
                 {label}
@@ -350,47 +1415,162 @@ export function RouteAtlasCanvas({
           <button
             type="button"
             id="atlasPlayBtn"
-            className={`icon-btn${playing ? ' active' : ''}`}
-            onClick={() => setPlaying((p) => !p)}
+            className={`icon-btn${playing && !live ? ' active' : ''}`}
+            aria-pressed={playing && !live}
+            onClick={() => {
+              setLive(false);
+              setPlaying((p) => !p);
+            }}
           >
-            {playing ? 'Pause Voyage' : 'Play Voyage'}
+            {playing && !live ? 'Pause Voyage' : 'Play Voyage'}
           </button>
           <button
             type="button"
             id="atlasLiveBtn"
             className={`icon-btn${live ? ' active' : ''}`}
-            onClick={() => setLive((v) => !v)}
+            aria-pressed={live}
+            disabled={!activeLetter}
+            title={activeLetter ? 'Lock onto actual 1886 transit position' : 'Select a dispatched letter to track live position'}
+            onClick={() => {
+              setLive((v) => !v);
+              setPlaying(false);
+            }}
           >
             Live Position
           </button>
         </div>
       </div>
 
-      <div id="atlasStage" className="atlas-stage">
-        <canvas id="atlasCanvas" ref={canvasRef} className="atlas-canvas" aria-label="Interactive 1886 Postal Route Map" />
+      <div
+        id="atlasStage"
+        ref={stageRef}
+        className="atlas-stage"
+        data-testid="atlas-stage"
+        data-dim={dim}
+        data-geo-ready={geoReady ? 'true' : 'false'}
+      >
+        <canvas
+          id="atlasCanvas"
+          ref={canvasRef}
+          className="atlas-canvas"
+          tabIndex={0}
+          role="img"
+          aria-label={`Interactive 1886 ${dim === '3d' ? '3D Globe' : '2D Atlas'} showing ${shortCityName(endpoints.from)} to ${shortCityName(endpoints.to)}`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          onPointerLeave={() => {
+            hoveredCityIdRef.current = null;
+            setTooltip(null);
+            dirtyRef.current = true;
+            scheduleRenderRef.current();
+          }}
+          onDoubleClick={handleDoubleClick}
+          onKeyDown={handleKeyDown}
+        />
+
         <div id="atlasOverlayBadge" className="atlas-overlay-badge">
-          {status}
+          {status} · <span ref={zoomLabelDomRef}>1.0×</span>
         </div>
         <div id="atlasBulletin" className="atlas-bulletin">
-          1886 Dispatch Bulletin · {endpoints.carrier} · {endpoints.distanceKm.toLocaleString()} km
+          1886 Dispatch · {endpoints.carrier} · {endpoints.distanceKm.toLocaleString()} km ({endpoints.leagues} leagues)
         </div>
+
         <div className="atlas-zoom-controls" aria-label="Map Zoom Controls">
-          <button type="button" id="atlasZoomInBtn" className="atlas-zoom-btn" onClick={() => setZoom((z) => Math.min(4, z + 0.2))}>
+          <button
+            type="button"
+            id="atlasZoomInBtn"
+            className="atlas-zoom-btn"
+            aria-label="Zoom in"
+            title="Zoom In (+)"
+            onClick={() => zoomStep(1.4)}
+          >
             +
           </button>
-          <button type="button" id="atlasZoomOutBtn" className="atlas-zoom-btn" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
+          <button
+            type="button"
+            id="atlasZoomOutBtn"
+            className="atlas-zoom-btn"
+            aria-label="Zoom out"
+            title="Zoom Out (-)"
+            onClick={() => zoomStep(1 / 1.4)}
+          >
             −
           </button>
-          <button type="button" id="atlasCenterBtn" className="atlas-zoom-btn" onClick={() => setZoom(1)} title="Center on Letter">
+          <button
+            type="button"
+            id="atlasCenterBtn"
+            className="atlas-zoom-btn"
+            aria-label="Center on carrier"
+            title="Center on Letter Carrier"
+            onClick={centerOnCarrier}
+          >
+            ◎
+          </button>
+          <button
+            type="button"
+            id="atlasResetBtn"
+            className="atlas-zoom-btn"
+            aria-label="Reset map view"
+            title="Reset Route Framing (0)"
+            onClick={resetCamera}
+          >
             ⌂
           </button>
         </div>
-        <div id="atlasScalebar" className="atlas-scalebar" aria-hidden="true">
-          <span id="scalebarRule" className="scalebar-rule" style={{ width: 56 }} />
-          <span id="scalebarLabel">1,000 km</span>
+
+        <div
+          id="atlasTooltip"
+          className={`atlas-tooltip${tooltip ? ' visible' : ''}`}
+          style={tooltip ? { left: tooltip.x, top: tooltip.y } : undefined}
+          role="status"
+          aria-live="polite"
+        >
+          {tooltip && (
+            <>
+              <div style={{ fontWeight: 700, fontSize: '0.72rem' }}>
+                {tooltip.city.name} ({tooltip.city.postCode})
+              </div>
+              <div style={{ color: 'var(--ink-secondary)' }}>
+                {tooltip.city.region} · {formatLatLng(tooltip.city.lng, tooltip.city.lat)}
+              </div>
+              <div style={{ color: 'var(--wax-red)', marginTop: 2 }}>
+                {tooltip.role === 'origin'
+                  ? 'Origin Post Office · Click to focus'
+                  : tooltip.role === 'destination'
+                    ? 'Destination Post Office · Click to focus'
+                    : `${tooltip.distFromOriginKm.toLocaleString()} km from ${shortCityName(endpoints.from)} · Click to inspect`}
+              </div>
+            </>
+          )}
         </div>
+
+        <div id="atlasScalebar" className="atlas-scalebar" aria-hidden="true">
+          <span id="scalebarRule" ref={scalebarRuleDomRef} className="scalebar-rule" style={{ width: 72 }} />
+          <span id="scalebarLabel" ref={scalebarLabelDomRef}>
+            1,000 km
+          </span>
+        </div>
+
+        <div className="atlas-compass" aria-hidden="true" title="True North">
+          <svg width="42" height="42" viewBox="0 0 42 42" fill="none">
+            <circle cx="21" cy="21" r="18.5" stroke="#211914" strokeWidth="1" strokeDasharray="2 2" />
+            <polygon points="21,4 24.2,21 21,18.2 17.8,21" fill="#86201D" />
+            <polygon points="21,38 24.2,21 21,23.8 17.8,21" fill="#211914" />
+            <polygon points="38,21 21,23.2 23.4,21 21,18.8" fill="#534438" />
+            <polygon points="4,21 21,23.2 18.6,21 21,18.8" fill="#534438" />
+            <circle cx="21" cy="21" r="2.2" fill="#F6EFE0" stroke="#211914" strokeWidth="1" />
+            <text x="21" y="10.5" textAnchor="middle" fontFamily="serif" fontSize="6.5" fontWeight="700" fill="#86201D">
+              N
+            </text>
+          </svg>
+        </div>
+
         <div id="atlasHint" className="atlas-hint">
-          {dim === '2d' ? '2D Atlas · Scale & Focus controls active' : '3D Globe · Voyage rotation active'}
+          {dim === '2d'
+            ? 'Drag to pan · Scroll or double-click to zoom · Click any hub to inspect'
+            : 'Drag to spin 3D globe · Scroll to zoom · Click any hub to focus'}
         </div>
       </div>
 
@@ -398,7 +1578,7 @@ export function RouteAtlasCanvas({
         <div className="telemetry-cell">
           <span className="field-caption">Active Dispatch Route</span>
           <div id="telRoute" className="telemetry-value">
-            {endpoints.from.name.split(' (')[0]} → {endpoints.to.name.split(' (')[0]}
+            {shortCityName(endpoints.from)} → {shortCityName(endpoints.to)}
           </div>
         </div>
         <div className="telemetry-cell">
@@ -409,14 +1589,14 @@ export function RouteAtlasCanvas({
         </div>
         <div className="telemetry-cell">
           <span className="field-caption">Letter Coordinates</span>
-          <div id="telCoords" className="telemetry-value">
-            {curCoords}
+          <div id="telCoords" ref={coordsDomRef} className="telemetry-value">
+            {initialCoords}
           </div>
         </div>
         <div className="telemetry-cell">
           <span className="field-caption">Voyage Progress</span>
-          <div id="telProgress" className="telemetry-value">
-            {progress}%{endpoints.totalHours ? ` · ${formatDurationHours(endpoints.totalHours)}` : ''}
+          <div id="telProgress" ref={progressDomRef} className="telemetry-value">
+            0%{endpoints.totalHours ? ` · ${formatDurationHours(endpoints.totalHours)}` : ''}
           </div>
         </div>
       </div>
@@ -427,35 +1607,52 @@ export function RouteAtlasCanvas({
         </span>
         <input
           id="atlasScrubber"
+          ref={scrubberDomRef}
           type="range"
           min={0}
           max={100}
-          value={progress}
+          defaultValue={0}
           className="atlas-scrubber-input"
           aria-label="Scrub letter position along route"
-          onChange={(e) => {
-            setPlaying(false);
-            setLive(false);
-            const v = Number(e.target.value);
-            setProgress(v);
-            animRef.current = v / 100;
+          onInput={(e) => {
+            const v = Number((e.target as HTMLInputElement).value);
+            jumpToProgress(v);
           }}
         />
-        <span id="atlasScrubberPct" className="word-count">
-          {progress}%
+        <span id="atlasScrubberPct" ref={scrubberPctDomRef} className="word-count">
+          0%
         </span>
       </div>
 
       <div className="transit-log-card">
         <h3 className="section-heading" style={{ marginBottom: 4 }}>
-          1886 Historical Transit Log
+          <span>1886 Historical Transit Log</span>
+          <span className="word-count">{endpoints.postage}</span>
         </h3>
         <div id="transitLogList" className="transit-log-list">
-          <div className="transit-log-item">Departed {endpoints.from.name} by {endpoints.carrier}</div>
-          <div className="transit-log-item">En route — {progress}% complete</div>
-          <div className="transit-log-item">Destination {endpoints.to.name} ({endpoints.to.postCode})</div>
+          {transitLog.map((step) => (
+            <button
+              key={step.id}
+              type="button"
+              className={`log-step ${step.status}`}
+              style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}
+              onClick={() => jumpToProgress(step.threshold)}
+            >
+              <div className="log-step-status">
+                {step.status === 'done'
+                  ? 'Completed'
+                  : step.status === 'active'
+                    ? 'Current Relay'
+                    : 'Scheduled'}
+              </div>
+              <div className="log-step-title">{step.title}</div>
+              <div style={{ color: 'var(--ink-secondary)', fontSize: '0.8rem', marginTop: 3 }}>
+                {step.detail}
+              </div>
+            </button>
+          ))}
         </div>
       </div>
     </div>
   );
-}
+});

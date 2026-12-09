@@ -12,7 +12,7 @@ function almanacLabel(offsetMs: number): string {
   return `Advanced +${days > 0 ? `${days}d ` : ''}${rem}h ahead of live 1886 clock`;
 }
 
-export function TransitView({
+export const TransitView = React.memo(function TransitView({
   letters,
   eraMs,
   almanacOffsetMs,
@@ -79,4 +79,4 @@ export function TransitView({
       )}
     </>
   );
-}
+});
