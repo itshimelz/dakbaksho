@@ -31,6 +31,8 @@ export function EnvelopeCard({
   const dest = getCityById(letter.recipientCity);
   const waxCol = letter.waxColor || '#7A1F1F';
   const clickable = mode !== 'transit';
+  const isOpened = mode === 'keepsakes' || (mode === 'letterbox' && !!letter.opened);
+  const initials = getInitials(letter.senderName);
   const postmarkDate =
     mode === 'transit' ? format1886ShortDate(letter.sentAtMs) : format1886ShortDate(letter.arrivesAtMs);
 
@@ -52,7 +54,7 @@ export function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}`}
+      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}`}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -66,10 +68,19 @@ export function EnvelopeCard({
             }
           : undefined
       }
+      data-opened={isOpened ? 'true' : 'false'}
     >
       <div className="env-flap-header">
         <svg className="env-flap-svg" viewBox="0 0 360 68" preserveAspectRatio="none" aria-hidden="true">
-          <polygon points="0,0 360,0 180,66" fill="#DAC8A4" stroke="#241C18" strokeWidth="1.5" />
+          {isOpened ? (
+            <>
+              <polygon points="0,0 360,0 180,58" fill="#E8D9B8" stroke="#241C18" strokeWidth="1.5" />
+              <line x1="0" y1="0" x2="180" y2="58" stroke="#241C18" strokeWidth="1" opacity="0.35" />
+              <line x1="360" y1="0" x2="180" y2="58" stroke="#241C18" strokeWidth="1" opacity="0.35" />
+            </>
+          ) : (
+            <polygon points="0,0 360,0 180,66" fill="#DAC8A4" stroke="#241C18" strokeWidth="1.5" />
+          )}
         </svg>
         <div className="env-postmark-corner">
           <div className="postmark-circle">
@@ -80,8 +91,19 @@ export function EnvelopeCard({
         <div className="env-stamp-corner">
           <StampSvg stampId={letter.stamp} size={38} />
         </div>
-        <div className="env-flap-seal">
-          <WaxSealSvg sealId={letter.seal} initials={getInitials(letter.senderName)} size={38} color={waxCol} />
+        <div className={`env-flap-seal${isOpened ? ' seal-broken' : ''}`}>
+          {isOpened ? (
+            <div className="stage-wax-halves env-card-wax-halves" aria-hidden="true">
+              <div className="wax-half wax-half-left">
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={38} color={waxCol} />
+              </div>
+              <div className="wax-half wax-half-right">
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={38} color={waxCol} />
+              </div>
+            </div>
+          ) : (
+            <WaxSealSvg sealId={letter.seal} initials={initials} size={38} color={waxCol} />
+          )}
         </div>
       </div>
 
@@ -129,15 +151,15 @@ export function EnvelopeCard({
         )}
         {mode === 'letterbox' && (
           <>
-            <span className="seal-status-text">
-              {letter.opened ? 'Unsealed · Read Again' : 'Break Wax Seal & Open'}
+            <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
+              {isOpened ? 'Unsealed · Read Again' : 'Break Wax Seal & Open'}
             </span>
             <span>{formatDurationHours(letter.totalHours)}</span>
           </>
         )}
         {mode === 'keepsakes' && (
           <>
-            <span style={{ color: 'var(--ink-secondary)' }}>Keepsake Ribbon · Re-Read</span>
+            <span className="seal-status-text unsealed">Keepsake Ribbon · Re-Read</span>
             <span>{format1886ShortDate(letter.sentAtMs)}</span>
           </>
         )}

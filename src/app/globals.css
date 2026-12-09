@@ -1835,6 +1835,71 @@
       color: var(--wax-red);
     }
 
+    .seal-status-text.unsealed {
+      color: var(--ink-secondary);
+    }
+
+    /* Opened letterbox / keepsake envelopes: cracked seal + quieter flap */
+    .real-envelope.opened {
+      background-color: var(--parchment);
+      border-color: var(--rule-dark);
+    }
+
+    .real-envelope.opened .env-flap-header {
+      background-color: var(--parchment-alt);
+      border-bottom-style: dotted;
+    }
+
+    .real-envelope.opened .env-footer-strip {
+      background-color: var(--parchment-alt);
+      border-top: 1px dotted var(--rule-dark);
+    }
+
+    .real-envelope.opened .envelope-mode-badge {
+      background-color: var(--parchment-alt);
+      border-style: dotted;
+    }
+
+    .env-card-wax-halves {
+      width: 38px;
+      height: 38px;
+    }
+
+    .env-flap-seal.seal-broken .wax-half-left {
+      transform: translate(-7px, 4px) rotate(-16deg);
+      opacity: 0.82;
+    }
+
+    .env-flap-seal.seal-broken .wax-half-right {
+      transform: translate(7px, 5px) rotate(14deg);
+      opacity: 0.82;
+    }
+
+    .real-envelope.opened .env-flap-seal.seal-broken::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 4px;
+      bottom: 4px;
+      width: 1px;
+      background: repeating-linear-gradient(
+        to bottom,
+        var(--ink-primary) 0 3px,
+        transparent 3px 6px
+      );
+      transform: translateX(-50%) rotate(8deg);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .real-envelope.sealed .env-flap-seal {
+      filter: none;
+    }
+
+    .real-envelope.opened.clickable:hover {
+      border-color: var(--ink-primary);
+    }
+
     /* Keepsake Search Bar */
     .filter-bar {
       background-color: var(--parchment);
