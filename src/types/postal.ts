@@ -1,0 +1,87 @@
+export type PaperStockId =
+  | 'stock-cream'
+  | 'stock-parchment'
+  | 'stock-foreign'
+  | 'stock-botanical';
+
+export type FrameStyleId =
+  | 'frame-classic'
+  | 'frame-ornate'
+  | 'frame-airmail'
+  | 'frame-plain';
+
+export type InkColorId =
+  | 'ink-sepia'
+  | 'ink-indigo'
+  | 'ink-pine'
+  | 'ink-charcoal';
+
+export type LetterFontId = 'font-literary' | 'font-hand' | 'font-typewriter';
+export type StampId = 'bengal' | 'packet' | 'rail' | 'imperial';
+export type SealEmblemId = 'rose' | 'compass' | 'owl' | 'anchor' | 'monogram';
+export type CarrierMode =
+  | 'City Foot Post'
+  | 'Horse Mail Coach'
+  | 'Steam Railway Post'
+  | 'Ocean Mail Steamer';
+
+export type DeliveryState =
+  | 'QUEUED'
+  | 'IN_TRANSIT'
+  | 'ARRIVED_AT_POSTBOX'
+  | 'COLLECTED'
+  | 'OPENED'
+  | 'ARCHIVED'
+  | 'QUARANTINED'
+  | 'PENDING_CLAIM';
+
+export type ActiveTab =
+  | 'desk'
+  | 'transit'
+  | 'letterbox'
+  | 'keepsakes'
+  | 'atlas'
+  | 'profile';
+
+export interface StationerySpec {
+  paper: PaperStockId;
+  frame: FrameStyleId;
+  ink: InkColorId;
+  font: LetterFontId;
+  stamp: StampId;
+  seal: SealEmblemId;
+  waxColor: string;
+}
+
+export interface LetterRecord {
+  id: string;
+  direction: 'incoming' | 'outgoing';
+  senderType: 'USER' | 'ANONYMOUS';
+  senderName: string;
+  senderCity: string;
+  recipientName: string;
+  recipientCity: string;
+  recipientPoBoxCode?: string;
+  salutation: string;
+  body: string;
+  closing: string;
+  paper: PaperStockId;
+  frame: FrameStyleId;
+  ink: InkColorId;
+  font: LetterFontId;
+  stamp: StampId;
+  seal: SealEmblemId;
+  waxColor: string;
+  sentAtMs: number;
+  arrivesAtMs: number;
+  distanceKm: number;
+  leagues: number;
+  carrier: CarrierMode;
+  totalHours: number;
+  postage: string;
+  opened: boolean;
+  archived: boolean;
+  collected: boolean;
+  version: number;
+  replyToId?: string | null;
+}

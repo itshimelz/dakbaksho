@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { letters, userMailboxCounters } from '@/db/schema';
+import { auth } from '@/lib/auth';
+
+export async function POST(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const collectedIds = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(letters)
+      .set({
+        deliveryState: 'COLLECTED',
+        collectedAt: new Date(),
+        version: sql`${letters.version} + 1`,
+      })
+      .where(
+        and(
+          eq(letters.recipientUserId, session.user.id),
+          eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX')
+        )
+      )
+      .returning({ id: letters.letterId });
+
+    if (rows.length > 0) {
+      await tx
+        .update(userMailboxCounters)
+        .set({
+          uncollectedCount: sql`GREATEST(0, ${userMailboxCounters.uncollectedCount} - ${rows.length})`,
+          unreadInboxCount: sql`${userMailboxCounters.unreadInboxCount} + ${rows.length}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(userMailboxCounters.userId, session.user.id));
+    }
+    return rows.map((r) => r.id);
+  });
+
+  return NextResponse.json({ collectedCount: collectedIds.length, collectedIds });
+}

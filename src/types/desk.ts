@@ -1,0 +1,60 @@
+import type { LetterRecord, SealEmblemId } from '@/types/postal';
+
+export interface DeskContact {
+  name: string;
+  city: string;
+  poBox: string;
+}
+
+export interface DeskNotification {
+  id: string;
+  letterId: string;
+  title: string;
+  message: string;
+  createdAtMs: number;
+  read: boolean;
+}
+
+export interface DeskUser {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  homeCity: string;
+  bio: string;
+  poBox: string;
+  defaultSeal: SealEmblemId;
+  defaultWaxColor: string;
+  joinedMs: number;
+}
+
+export interface DeskPrefs {
+  soundEnabled: boolean;
+  gaslampEnabled: boolean;
+}
+
+export interface DeskDraft {
+  senderName: string;
+  senderCity: string;
+  recipientName: string;
+  recipientCity: string;
+  recipientIdentifier: string;
+  anonymous: boolean;
+  salutation: string;
+  body: string;
+  closing: string;
+  paper: LetterRecord['paper'];
+  frame: LetterRecord['frame'];
+  ink: LetterRecord['ink'];
+  font: LetterRecord['font'];
+  stamp: LetterRecord['stamp'];
+  seal: LetterRecord['seal'];
+  waxColor: string;
+  replyToId: string | null;
+}
+
+export interface DeskPersistedState {
+  letters: LetterRecord[];
+  almanacOffsetMs: number;
+  currentUserId: string | null;
+}

@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# next.js
+.next/
+out/
+next-env.d.ts
+
+# build / typescript
+build/
+*.tsbuildinfo
+
+# env files
+.env*
+!.env.example
+
+# logs and OS
+npm-debug.log*
+.DS_Store
+
+# local scratch
+.tmp-*
+.tmp-docs/
