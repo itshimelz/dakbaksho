@@ -386,9 +386,10 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
               <img
                 className="letter-watermark-art"
-                src="/assets/images/brass-posthorn-crest.webp"
+                src="/assets/images/brass-posthorn-emblem.jpg"
                 alt=""
                 aria-hidden="true"
+                referrerPolicy="no-referrer"
               />
               <div className="letter-crease-top" aria-hidden="true" />
               <div className="letter-crease-bottom" aria-hidden="true" />
@@ -443,9 +444,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <div className="signoff-left-group">
                   <img
                     className="desk-pen-art"
-                    src="/assets/images/fountain-pen-inkwell.webp"
+                    src="/assets/images/vintage-pen-inkwell.jpg"
                     alt=""
                     aria-hidden="true"
+                    referrerPolicy="no-referrer"
                   />
                   <div className="word-limit-wrap">
                     <div id="wordCountDisplay" className="word-count">
@@ -491,6 +493,21 @@ export const WritingDesk = React.memo(function WritingDesk({
         </section>
 
         <aside id="deskDispatchPane" className="side-panel" aria-label="Envelope Addressing and Postal Dispatch">
+          <figure className="desk-editorial-plate">
+            <div className="desk-editorial-plate-frame">
+              <img
+                src="/assets/images/postal-dispatch-banner.jpg"
+                alt="1886 candlelit postal dispatch table with wax-sealed envelopes, brass compass, and route charts"
+                className="desk-editorial-plate-img"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <figcaption className="desk-editorial-caption">
+              <span>Plate I · Dispatch Room</span>
+              <span>Imperial &amp; Bengal Post</span>
+            </figcaption>
+          </figure>
+
           <div className="desk-envelope-preview" aria-label="Live Envelope Preview">
             <svg className="env-seam-bg" viewBox="0 0 360 190" preserveAspectRatio="none" fill="none" aria-hidden="true">
               <path d="M0 0L180 96L360 0" stroke="#5A4B3F" strokeWidth="1.1" strokeDasharray="4 3" />

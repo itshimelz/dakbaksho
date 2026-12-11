@@ -39,9 +39,32 @@ export const TransitView = React.memo(function TransitView({
 
   return (
     <>
+      <div className="folio-banner">
+        <div className="folio-banner-media">
+          <img
+            src="/assets/images/royal-mail-steamer.jpg"
+            alt="1886 Royal Mail paddle steamer, stone semaphore lighthouse, and overland steam packet"
+            className="folio-banner-img folio-img-steamer"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+        <div className="folio-banner-copy">
+          <div className="folio-banner-kicker">Plate II · Overland Rail &amp; Maritime Packet Service</div>
+          <h2 className="folio-banner-title">Active Dispatches in Transit</h2>
+          <p className="folio-banner-desc">
+            Track sealed correspondence travelling by foot post, horse coach, narrow-gauge railway, and twin-funnel Royal Mail steamers across 1886 geography.
+          </p>
+          <div className="folio-banner-meta">
+            <span>{inTransit.length} {inTransit.length === 1 ? 'Packet' : 'Packets'} En Route</span>
+            <span>·</span>
+            <span>{almanacLabel(almanacOffsetMs)}</span>
+          </div>
+        </div>
+      </div>
+
       <div className="almanac-bar">
         <div className="almanac-info">
-          <strong>Almanac Preview Clock:</strong>
+          <strong>Almanac Preview Clock: </strong>
           <span id="almanacOffsetLabel">{almanacLabel(almanacOffsetMs)}</span>
         </div>
         <div className="almanac-actions">

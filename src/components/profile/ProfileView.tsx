@@ -211,6 +211,29 @@ export function ProfileView({
 
   return (
     <>
+      <div className="folio-banner folio-banner-compact">
+        <div className="folio-banner-media">
+          <img
+            src="/assets/images/postal-dispatch-banner.jpg"
+            alt="1886 General Post Office dispatch table with philatelic ledgers and brass compass"
+            className="folio-banner-img"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+        <div className="folio-banner-copy">
+          <div className="folio-banner-kicker">Plate V · Imperial &amp; Bengal Postal Registry</div>
+          <h2 className="folio-banner-title">Correspondent Dossier &amp; Stamp Album</h2>
+          <p className="folio-banner-desc">
+            Manage your registered 1886 Post Office Box, personal wax seal emblem, and philatelic stamp collection across {stats.km.toLocaleString()} km of dispatches.
+          </p>
+          <div className="folio-banner-meta">
+            <span>{user.poBox}</span>
+            <span>·</span>
+            <span>{collectedStamps.size} / {STAMPS.length} Stamps Collected</span>
+          </div>
+        </div>
+      </div>
+
       <div id="profileSection" className="profile-grid">
         <div className="registry-card">
           <div className="registry-inner">

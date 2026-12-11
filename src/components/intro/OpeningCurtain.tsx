@@ -79,10 +79,11 @@ export function OpeningCurtain() {
           <div className="intro-mailbox-wrap" aria-hidden="true">
             <img
               className="intro-mailbox-art"
-              src="/assets/images/pillar-postbox.webp"
+              src="/assets/images/victorian-pillar-postbox.jpg"
               alt=""
               width={118}
-              height={162}
+              height={158}
+              referrerPolicy="no-referrer"
             />
             <svg className="intro-stamp-ring" viewBox="0 0 68 68" fill="none">
               <circle cx="34" cy="34" r="30" stroke="#7A1F1F" strokeWidth="2" />

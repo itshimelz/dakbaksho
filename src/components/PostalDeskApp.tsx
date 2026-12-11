@@ -408,9 +408,15 @@ export function PostalDeskApp() {
           <div className="masthead-inner">
             <div className="brand-block">
               <div className="brand-crest" aria-hidden="true">
-                <img className="brand-crest-art" src="/assets/images/brass-posthorn-crest.webp" alt="" />
+                <img
+                  className="brand-crest-art"
+                  src="/assets/images/brass-posthorn-emblem.jpg"
+                  alt=""
+                  referrerPolicy="no-referrer"
+                />
               </div>
               <div>
+                <div className="brand-eyebrow">Est. 1886 · General Post Office · Folio IV</div>
                 <h1 className="brand-title">The 1886 Postal Desk</h1>
                 <div className="brand-sub">Overland Rail · Horse Coach · Royal Mail Steamer</div>
               </div>
@@ -719,7 +725,14 @@ export function PostalDeskApp() {
           <span id="arrivalMailboxBadge" className="arrival-mailbox-badge">
             {buckets.uncollected.length} New · Collect
           </span>
-          <img className="arrival-pillar-art" src="/assets/images/pillar-postbox.webp" alt="Collect incoming mail" />
+          <span className="arrival-pillar-frame">
+            <img
+              className="arrival-pillar-art"
+              src="/assets/images/victorian-pillar-postbox.jpg"
+              alt="Collect incoming mail"
+              referrerPolicy="no-referrer"
+            />
+          </span>
         </button>
       )}
 

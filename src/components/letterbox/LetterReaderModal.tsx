@@ -166,7 +166,13 @@ export function LetterReaderModal({
             <div className="sheet-corner-ornament tr"><CornerFiligreeSvg /></div>
             <div className="sheet-corner-ornament bl"><CornerFiligreeSvg /></div>
             <div className="sheet-corner-ornament br"><CornerFiligreeSvg /></div>
-            <img className="letter-watermark-art" src="/assets/images/brass-posthorn-crest.webp" alt="" aria-hidden="true" />
+            <img
+              className="letter-watermark-art"
+              src="/assets/images/brass-posthorn-emblem.jpg"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+            />
             <div className="letter-crease-top" aria-hidden="true" />
             <div className="letter-crease-bottom" aria-hidden="true" />
 
@@ -210,7 +216,13 @@ export function LetterReaderModal({
                       <strong>{origin.name.split(' (')[0].slice(0, 9)}</strong>
                       <span>{format1886ShortDate(letter.sentAtMs)}</span>
                     </div>
-                    <img className="reader-pen-flourish" src="/assets/images/fountain-pen-inkwell.webp" alt="" aria-hidden="true" />
+                    <img
+                      className="reader-pen-flourish"
+                      src="/assets/images/vintage-pen-inkwell.jpg"
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                    />
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     <div className="reader-closing">{letter.closing}</div>

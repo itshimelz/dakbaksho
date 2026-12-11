@@ -5548,3 +5548,379 @@
         font-size: 0.96rem !important;
       }
     }
+
+    /* =====================================================================
+       ARCHIVAL 1886 VISUAL UPGRADE — MAHOGANY DESK, ENGRAVED PLATES & FOLIO
+       ===================================================================== */
+    body {
+      background-color: #16100C;
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(175, 142, 75, 0.08) 0%, transparent 56%),
+        linear-gradient(180deg, rgba(16, 11, 8, 0.62) 0%, rgba(20, 14, 10, 0.48) 46%, rgba(12, 8, 6, 0.74) 100%),
+        url('/assets/images/mahogany-desk-surface.jpg');
+      background-size: cover, cover, cover;
+      background-position: center top, center center, center center;
+      background-attachment: fixed, fixed, fixed;
+      background-repeat: no-repeat;
+    }
+
+    body.gaslamp-mode {
+      background-image:
+        radial-gradient(ellipse at 50% 10%, rgba(214, 154, 62, 0.2) 0%, rgba(134, 66, 24, 0.08) 42%, transparent 70%),
+        linear-gradient(180deg, rgba(22, 13, 7, 0.62) 0%, rgba(28, 16, 8, 0.45) 48%, rgba(12, 7, 4, 0.78) 100%),
+        url('/assets/images/mahogany-desk-surface.jpg');
+    }
+
+    /* Accessible crisp focus-visible outline across interactive controls */
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--wax-red);
+      outline-offset: 2px;
+    }
+
+    /* Masthead curatorial refinement */
+    .masthead {
+      background-color: var(--parchment);
+      background-image: linear-gradient(180deg, rgba(255, 250, 238, 0.55) 0%, rgba(237, 227, 203, 0.35) 100%);
+      border: 2px solid var(--ink-primary);
+      outline: 1px solid rgba(175, 142, 75, 0.55);
+      outline-offset: -5px;
+      padding: 13px 18px;
+      margin-bottom: 16px;
+    }
+
+    .masthead-inner {
+      border: 1px solid var(--rule-light);
+      padding: 12px 16px;
+    }
+
+    .brand-eyebrow {
+      font-family: var(--font-stamp);
+      font-size: 0.62rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--wax-red);
+      margin-bottom: 2px;
+      line-height: 1.2;
+    }
+
+    .brand-crest {
+      width: 56px;
+      height: 56px;
+      padding: 3px;
+      background-color: var(--parchment);
+      border: 1.5px solid var(--ink-primary);
+      outline: 1px solid var(--brass);
+      outline-offset: -4px;
+      overflow: hidden;
+    }
+
+    .brand-crest-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      mix-blend-mode: multiply;
+      transform: scale(1.08);
+    }
+
+    /* Seamless engraved ink blending on parchment substrates */
+    .letter-watermark-art {
+      width: 248px;
+      height: 248px;
+      object-fit: contain;
+      opacity: 0.1;
+      mix-blend-mode: multiply;
+      filter: contrast(1.06) sepia(0.18);
+    }
+
+    .desk-pen-art {
+      width: 112px;
+      height: 84px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      filter: contrast(1.05);
+    }
+
+    .reader-pen-flourish {
+      width: 72px;
+      height: 54px;
+      object-fit: contain;
+      opacity: 0.92;
+      mix-blend-mode: multiply;
+    }
+
+    .intro-mailbox-art {
+      width: 116px;
+      height: 154px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      border: 1px solid var(--rule-light);
+      padding: 4px;
+      background-color: var(--parchment);
+    }
+
+    /* Framed Archival Medallion for Floating Red Pillar Postbox */
+    .arrival-pillar-frame {
+      display: block;
+      width: 78px;
+      height: 102px;
+      padding: 4px;
+      background-color: var(--parchment);
+      border: 2px solid var(--ink-primary);
+      outline: 1px solid var(--brass);
+      outline-offset: -4px;
+      overflow: hidden;
+    }
+
+    .arrival-pillar-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 45%;
+      display: block;
+      mix-blend-mode: multiply;
+    }
+
+    /* Navigation Tabs — Brass-Inlaid Archival Rail */
+    .nav-tab {
+      background-color: rgba(34, 25, 19, 0.92);
+      border: 1px solid rgba(175, 142, 75, 0.42);
+      color: #E5D7BF;
+    }
+
+    .nav-tab:hover {
+      background-color: rgba(48, 36, 27, 0.96);
+      border-color: var(--brass);
+      color: var(--parchment);
+    }
+
+    .nav-tab.active {
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      border: 2px solid var(--ink-primary);
+      border-top: 4px solid var(--wax-red);
+    }
+
+    /* Compact Editorial Dispatch Room Plate (Writing Desk right column) */
+    .desk-editorial-plate {
+      margin: 0;
+      padding: 8px;
+      background-color: var(--parchment-alt);
+      border: 1px solid var(--rule-dark);
+    }
+
+    .desk-editorial-plate-frame {
+      width: 100%;
+      aspect-ratio: 16 / 7.5;
+      overflow: hidden;
+      border: 1px solid var(--ink-primary);
+      background-color: #1E1713;
+    }
+
+    .desk-editorial-plate-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 54%;
+      display: block;
+      filter: contrast(1.04) saturate(0.96);
+    }
+
+    .desk-editorial-caption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid var(--rule-light);
+      font-family: var(--font-stamp);
+      font-size: 0.62rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    /* Curatorial Folio Banners (In Transit, Letterbox, Keepsakes, Profile) */
+    .folio-banner {
+      display: grid;
+      grid-template-columns: minmax(260px, 1.12fr) minmax(0, 1.38fr);
+      gap: 18px;
+      align-items: stretch;
+      background-color: var(--parchment);
+      border: 2px solid var(--ink-primary);
+      outline: 1px solid var(--rule-light);
+      outline-offset: -6px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .folio-banner-compact {
+      grid-template-columns: minmax(210px, 0.85fr) minmax(0, 1.55fr);
+      padding: 12px 14px;
+    }
+
+    .folio-banner-media {
+      border: 1.5px solid var(--ink-primary);
+      background-color: var(--parchment-alt);
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      min-height: 148px;
+      max-height: 196px;
+    }
+
+    .folio-banner-compact .folio-banner-media {
+      min-height: 122px;
+      max-height: 154px;
+    }
+
+    .folio-banner-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      display: block;
+    }
+
+    .folio-banner-img.folio-img-steamer {
+      transform: scale(1.07);
+      object-position: center 50%;
+    }
+
+    .folio-banner-img.folio-img-blend {
+      object-fit: cover;
+      object-position: center 48%;
+      mix-blend-mode: multiply;
+      padding: 0;
+      background-color: transparent;
+    }
+
+    .folio-banner-copy {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 6px;
+    }
+
+    .folio-banner-kicker {
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--wax-red);
+    }
+
+    .folio-banner-title {
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1.12;
+      margin: 0;
+      color: var(--ink-primary);
+    }
+
+    .folio-banner-desc {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 0.98rem;
+      line-height: 1.48;
+      color: var(--ink-secondary);
+      max-width: 62ch;
+    }
+
+    .folio-banner-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 7px;
+      border-top: 1px solid var(--rule-light);
+      font-family: var(--font-stamp);
+      font-size: 0.68rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    /* Warm Gaslamp harmonization for editorial plates */
+    body.gaslamp-mode .desk-editorial-plate-img,
+    body.gaslamp-mode .folio-banner-img {
+      filter: sepia(0.24) brightness(0.92) contrast(1.06);
+    }
+
+    body.gaslamp-mode .brand-crest,
+    body.gaslamp-mode .arrival-pillar-frame {
+      background-color: #E6D6B7;
+    }
+
+    /* Responsive adjustments for new archival visuals */
+    @media (max-width: 780px) {
+      .folio-banner,
+      .folio-banner-compact {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 12px;
+      }
+
+      .folio-banner-media,
+      .folio-banner-compact .folio-banner-media {
+        min-height: 132px;
+        max-height: 168px;
+      }
+
+      .folio-banner-title {
+        font-size: 1.35rem;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .masthead {
+        margin: 0;
+        padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+        border-left: none;
+        border-right: none;
+        border-top: none;
+        outline: none;
+      }
+
+      .masthead-inner {
+        border: none;
+        padding: 0;
+      }
+
+      .brand-eyebrow {
+        display: none;
+      }
+
+      .brand-crest {
+        width: 34px;
+        height: 34px;
+        padding: 2px;
+        outline-offset: -3px;
+      }
+
+      .desk-pen-art {
+        width: 78px;
+        height: 58px;
+      }
+
+      .letter-watermark-art {
+        width: 176px;
+        height: 176px;
+      }
+
+      .arrival-pillar-frame {
+        width: 58px;
+        height: 76px;
+      }
+    }
+

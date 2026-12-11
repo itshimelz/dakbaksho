@@ -43,6 +43,37 @@ export const LetterGridView = React.memo(function LetterGridView({
 
   return (
     <>
+      <div className="folio-banner folio-banner-compact">
+        <div className="folio-banner-media">
+          <img
+            src={mode === 'letterbox' ? '/assets/images/postal-dispatch-banner.jpg' : '/assets/images/vintage-pen-inkwell.jpg'}
+            alt={
+              mode === 'letterbox'
+                ? 'Candlelit 1886 sorting table with wax-sealed envelopes and brass postal instruments'
+                : 'Victorian dip fountain pen, faceted crystal inkwell, and crimson sealing wax stick'
+            }
+            className={`folio-banner-img${mode === 'keepsakes' ? ' folio-img-blend' : ''}`}
+            referrerPolicy="no-referrer"
+          />
+        </div>
+        <div className="folio-banner-copy">
+          <div className="folio-banner-kicker">
+            {mode === 'letterbox' ? 'Plate III · Post Office Sorting Ledger' : 'Plate IV · Permanent Keepsake Cabinet'}
+          </div>
+          <h2 className="folio-banner-title">
+            {mode === 'letterbox' ? 'Delivered Correspondence' : 'Archived Keepsake Letters'}
+          </h2>
+          <p className="folio-banner-desc">
+            {mode === 'letterbox'
+              ? 'Break the crimson wax seal on arrived correspondence to read folded cotton sheets in full.'
+              : 'Preserve treasured letters, postmarks, and hand-inked notes inside your permanent archival cabinet.'}
+          </p>
+          <div className="folio-banner-meta">
+            <span>{list.length} {list.length === 1 ? 'Letter' : 'Letters'} {mode === 'letterbox' ? 'Delivered' : 'Preserved'}</span>
+          </div>
+        </div>
+      </div>
+
       {mode === 'keepsakes' && (
         <div className="filter-bar">
           <input
