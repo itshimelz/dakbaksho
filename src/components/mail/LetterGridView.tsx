@@ -44,16 +44,19 @@ export const LetterGridView = React.memo(function LetterGridView({
   return (
     <>
       <div className="folio-banner folio-banner-compact">
-        <div className="folio-banner-media">
+        <div className="folio-banner-media folio-banner-media-transparent">
           <img
-            src={mode === 'letterbox' ? '/assets/images/postal-dispatch-banner.jpg' : '/assets/images/vintage-pen-inkwell.jpg'}
+            src={
+              mode === 'letterbox'
+                ? '/assets/images/sealed-correspondence-cutout.webp'
+                : '/assets/images/fountain-pen-inkwell.webp'
+            }
             alt={
               mode === 'letterbox'
-                ? 'Candlelit 1886 sorting table with wax-sealed envelopes and brass postal instruments'
-                : 'Victorian dip fountain pen, faceted crystal inkwell, and crimson sealing wax stick'
+                ? 'Twine-tied 1886 wax-sealed envelopes with antique brass compass and magnifying glass'
+                : 'Victorian ebony dip pen, faceted crystal inkwell, and crimson sealing wax stick'
             }
-            className={`folio-banner-img${mode === 'keepsakes' ? ' folio-img-blend' : ''}`}
-            referrerPolicy="no-referrer"
+            className="folio-banner-img folio-img-cutout"
           />
         </div>
         <div className="folio-banner-copy">

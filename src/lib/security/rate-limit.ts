@@ -1,4 +1,4 @@
-import Redis from 'ioredis';
+import type Redis from 'ioredis';
 
 const LUA_TOKEN_BUCKET = `
 local data = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
@@ -20,19 +20,27 @@ const globalForRedis = globalThis as unknown as {
   memBuckets?: Map<string, { tokens: number; ts: number }>;
 };
 
-function getRedis(): Redis | null {
+async function getRedis(): Promise<Redis | null> {
   if (globalForRedis.redisClient !== undefined) return globalForRedis.redisClient;
   if (!process.env.REDIS_URL) {
     globalForRedis.redisClient = null;
     return null;
   }
-  const client = new Redis(process.env.REDIS_URL, {
-    maxRetriesPerRequest: 2,
-    enableReadyCheck: false,
-    lazyConnect: true,
-  });
-  globalForRedis.redisClient = client;
-  return client;
+  try {
+    // Loaded lazily so ioredis is never evaluated unless REDIS_URL is set
+    // (it needs raw TCP sockets, which are not available in demo mode).
+    const { default: IORedis } = await import('ioredis');
+    const client = new IORedis(process.env.REDIS_URL, {
+      maxRetriesPerRequest: 2,
+      enableReadyCheck: false,
+      lazyConnect: true,
+    });
+    globalForRedis.redisClient = client;
+    return client;
+  } catch {
+    globalForRedis.redisClient = null;
+    return null;
+  }
 }
 
 export interface RateLimitResult {
@@ -47,7 +55,7 @@ export async function checkRateLimit(
   cost = 1
 ): Promise<RateLimitResult> {
   const nowMs = Date.now();
-  const redis = getRedis();
+  const redis = await getRedis();
 
   if (redis) {
     try {

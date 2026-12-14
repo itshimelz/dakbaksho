@@ -55,9 +55,27 @@ export const CloseIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
 );
 
 export const CornerFiligreeSvg = () => (
-  <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
-    <path d="M2 20V2H20" stroke="currentColor" strokeWidth="1.3" />
-    <path d="M6 16V6H16" stroke="currentColor" strokeWidth="0.9" />
-    <circle cx="6" cy="6" r="1.4" fill="currentColor" />
+  <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    <path d="M2 34V6C2 3.8 3.8 2 6 2H34" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M6 28V8.5C6 7.1 7.1 6 8.5 6H28" stroke="currentColor" strokeWidth="0.95" opacity="0.82" />
+    <path d="M6 15C9.5 15 12 12.5 12 9C12 7.5 11 6.5 9.8 6.5" stroke="currentColor" strokeWidth="0.95" strokeLinecap="round" />
+    <path d="M15 6C15 9.5 12.5 12 9 12" stroke="currentColor" strokeWidth="0.95" strokeLinecap="round" />
+    <circle cx="6.2" cy="6.2" r="2" fill="currentColor" />
+    <circle cx="15" cy="15" r="0.9" fill="currentColor" opacity="0.65" />
+    <path d="M21 2L23 4.2L21 6.4" stroke="currentColor" strokeWidth="0.85" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+    <path d="M2 21L4.2 23L6.4 21" stroke="currentColor" strokeWidth="0.85" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+  </svg>
+);
+
+export const FolioDividerSvg = ({ className = 'folio-divider-svg' }: IconProps) => (
+  <svg className={className} viewBox="0 0 280 20" fill="none" aria-hidden="true">
+    <line x1="4" y1="10" x2="112" y2="10" stroke="currentColor" strokeWidth="1" opacity="0.55" />
+    <line x1="168" y1="10" x2="276" y2="10" stroke="currentColor" strokeWidth="1" opacity="0.55" />
+    <path d="M112 10C118 6 123 6 128 10C123 14 118 14 112 10Z" stroke="currentColor" strokeWidth="1.05" fill="none" />
+    <path d="M168 10C162 6 157 6 152 10C157 14 162 14 168 10Z" stroke="currentColor" strokeWidth="1.05" fill="none" />
+    <path d="M140 3.5L146.5 10L140 16.5L133.5 10Z" stroke="currentColor" strokeWidth="1.2" fill="none" />
+    <circle cx="140" cy="10" r="2" fill="currentColor" />
+    <circle cx="104" cy="10" r="1.2" fill="currentColor" opacity="0.65" />
+    <circle cx="176" cy="10" r="1.2" fill="currentColor" opacity="0.65" />
   </svg>
 );

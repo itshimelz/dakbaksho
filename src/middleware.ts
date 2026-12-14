@@ -1,8 +1,20 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+// Demo mode: the database / auth / AI backends are not configured yet, so the
+// API answers with a clean 503 instead of crashing.
+const DEMO_API_PREFIXES = ['/api/auth', '/api/letters', '/api/ai', '/api/cron'];
+
 export function middleware(request: NextRequest) {
-  const response = NextResponse.next();
+  const isDemoApi =
+    !process.env.DATABASE_URL &&
+    DEMO_API_PREFIXES.some((p) => request.nextUrl.pathname.startsWith(p));
+  const response = isDemoApi
+    ? NextResponse.json(
+        { error: 'Demo mode: backend services are not configured yet.', demo: true },
+        { status: 503, headers: { 'Retry-After': '3600' } }
+      )
+    : NextResponse.next();
 
   // Industry-standard security headers
   response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -35,6 +47,7 @@ export function middleware(request: NextRequest) {
 
   // Enforce JSON Content-Type on mutating API routes (except Better Auth & multipart)
   if (
+    !isDemoApi &&
     request.nextUrl.pathname.startsWith('/api/letters') &&
     ['POST', 'PATCH', 'PUT'].includes(request.method)
   ) {

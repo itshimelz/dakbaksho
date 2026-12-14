@@ -5620,68 +5620,63 @@
     .brand-crest-art {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
-      mix-blend-mode: multiply;
-      transform: scale(1.08);
     }
 
-    /* Seamless engraved ink blending on parchment substrates */
+    /* True alpha-transparent engraved illustrations on parchment substrates */
     .letter-watermark-art {
       width: 248px;
       height: 248px;
       object-fit: contain;
-      opacity: 0.1;
-      mix-blend-mode: multiply;
-      filter: contrast(1.06) sepia(0.18);
+      opacity: 0.085;
+      filter: sepia(0.24) contrast(1.05);
     }
 
     .desk-pen-art {
       width: 112px;
       height: 84px;
       object-fit: contain;
-      mix-blend-mode: multiply;
-      filter: contrast(1.05);
+      filter: contrast(1.04);
     }
 
     .reader-pen-flourish {
-      width: 72px;
-      height: 54px;
+      width: 78px;
+      height: 58px;
       object-fit: contain;
-      opacity: 0.92;
-      mix-blend-mode: multiply;
+      opacity: 0.94;
     }
 
     .intro-mailbox-art {
-      width: 116px;
-      height: 154px;
+      width: 118px;
+      height: auto;
       object-fit: contain;
-      mix-blend-mode: multiply;
-      border: 1px solid var(--rule-light);
-      padding: 4px;
-      background-color: var(--parchment);
+      border: none;
+      padding: 0;
+      background-color: transparent;
+      filter: drop-shadow(0 6px 14px rgba(18, 12, 8, 0.22));
     }
 
-    /* Framed Archival Medallion for Floating Red Pillar Postbox */
-    .arrival-pillar-frame {
+    .intro-folio-divider {
+      width: 240px;
+      height: 18px;
+      color: var(--brass);
+      margin: 4px auto 6px;
       display: block;
-      width: 78px;
-      height: 102px;
-      padding: 4px;
-      background-color: var(--parchment);
-      border: 2px solid var(--ink-primary);
-      outline: 1px solid var(--brass);
-      outline-offset: -4px;
-      overflow: hidden;
     }
 
+    /* Transparent Floating Red Pillar Postbox Silhouette */
     .arrival-pillar-art {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 45%;
+      width: 88px;
+      height: auto;
+      object-fit: contain;
       display: block;
-      mix-blend-mode: multiply;
+      filter: drop-shadow(0 8px 16px rgba(14, 9, 6, 0.48));
+      transition: transform 0.2s ease;
+    }
+
+    .arrival-mailbox-btn:hover .arrival-pillar-art {
+      transform: translateY(-2px);
     }
 
     /* Navigation Tabs — Brass-Inlaid Archival Rail */
@@ -5788,17 +5783,22 @@
       display: block;
     }
 
-    .folio-banner-img.folio-img-steamer {
-      transform: scale(1.07);
-      object-position: center 50%;
+    .folio-banner-media.folio-banner-media-transparent {
+      background: radial-gradient(ellipse at 50% 48%, rgba(249, 244, 232, 0.98) 0%, rgba(235, 223, 198, 0.92) 100%);
+      padding: 10px 14px;
     }
 
-    .folio-banner-img.folio-img-blend {
-      object-fit: cover;
-      object-position: center 48%;
-      mix-blend-mode: multiply;
-      padding: 0;
-      background-color: transparent;
+    .folio-banner-img.folio-img-cutout {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center center;
+    }
+
+    .folio-banner-img.folio-img-steamer {
+      transform: none;
+      object-fit: contain;
+      object-position: center center;
     }
 
     .folio-banner-copy {
@@ -5857,9 +5857,12 @@
       filter: sepia(0.24) brightness(0.92) contrast(1.06);
     }
 
-    body.gaslamp-mode .brand-crest,
-    body.gaslamp-mode .arrival-pillar-frame {
+    body.gaslamp-mode .brand-crest {
       background-color: #E6D6B7;
+    }
+
+    body.gaslamp-mode .folio-banner-media.folio-banner-media-transparent {
+      background: radial-gradient(ellipse at 50% 48%, rgba(232, 214, 180, 0.96) 0%, rgba(212, 188, 146, 0.92) 100%);
     }
 
     /* Responsive adjustments for new archival visuals */
@@ -5918,9 +5921,8 @@
         height: 176px;
       }
 
-      .arrival-pillar-frame {
-        width: 58px;
-        height: 76px;
+      .arrival-pillar-art {
+        width: 66px;
       }
     }
 

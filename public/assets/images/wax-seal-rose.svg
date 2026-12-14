@@ -1,1 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="19" fill="#86201D" stroke="#4A1110" stroke-width="1.6"/><circle cx="22" cy="22" r="15" stroke="#F6EFE0" stroke-width="1" stroke-dasharray="2 2" opacity="0.7"/><circle cx="22" cy="22" r="6" stroke="#F6EFE0" stroke-width="1.4"/><circle cx="22" cy="22" r="2.2" fill="#F6EFE0"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <path d="M24 2.5C29.4 2.4 33.4 4.8 36.8 6.8C40.4 8.9 44.2 12.1 44.9 17.5C45.5 22.1 45.8 25.9 44.1 30.8C42.5 35.6 39.2 40.6 34.1 43.2C29.4 45.6 25.1 45.3 20.1 44.8C14.8 44.3 9.7 42.3 6.8 37.9C3.9 33.5 2.4 28.4 2.8 23.1C3.2 17.7 4.7 12.8 8.7 8.9C12.7 5 18.1 2.6 24 2.5Z" fill="#7A1F1F" stroke="#241C18" stroke-width="1.45"/>
+  <path d="M9.5 14.5C12.5 8.8 18.8 6 25.5 6.4C30.2 6.7 34.4 8.9 37.2 12.3" stroke="#F6EFE0" stroke-width="1.15" stroke-linecap="round" opacity="0.35"/>
+  <circle cx="24" cy="24" r="15.5" stroke="#241C18" stroke-width="1" opacity="0.45"/>
+  <circle cx="24" cy="24" r="14.2" stroke="#F6EFE0" stroke-width="0.95" stroke-dasharray="1.8 1.8" opacity="0.72"/>
+  <path d="M24 14.5C26.4 14.5 28 16.2 27.6 18.3C29.8 18.2 31.8 19.9 31.4 22.1C33 23.6 32.5 26.5 30.4 27.5C30.4 29.8 28.3 31.6 26.1 31.1C24.8 32.9 22 32.9 20.8 31.1C18.5 31.5 16.6 29.7 16.7 27.5C14.7 26.4 14.3 23.6 15.9 22.1C15.5 19.9 17.5 18.2 19.7 18.3C19.4 16.2 21.5 14.5 24 14.5Z" stroke="#F6EFE0" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="23.5" r="4.2" stroke="#F6EFE0" stroke-width="1.1"/>
+  <circle cx="24" cy="23.5" r="1.6" fill="#F6EFE0"/>
+</svg>

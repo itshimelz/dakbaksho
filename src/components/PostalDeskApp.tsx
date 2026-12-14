@@ -8,21 +8,72 @@ import { TransitView } from '@/components/mail/TransitView';
 import { LetterGridView } from '@/components/mail/LetterGridView';
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
 
-const RouteAtlasCanvas = dynamic(
-  () => import('@/components/atlas/RouteAtlasCanvas').then((m) => m.RouteAtlasCanvas),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="atlas-shell">
-        <div className="atlas-stage" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="atlas-overlay-badge" style={{ position: 'static' }}>
-            Unrolling 1886 Cartographic Atlas...
-          </div>
+function loadAtlasModule() {
+  return import('@/components/atlas/RouteAtlasCanvas')
+    .then((m) => m.RouteAtlasCanvas)
+    .catch(
+      () =>
+        new Promise<typeof import('@/components/atlas/RouteAtlasCanvas').RouteAtlasCanvas>((resolve, reject) => {
+          window.setTimeout(() => {
+            import('@/components/atlas/RouteAtlasCanvas')
+              .then((m) => resolve(m.RouteAtlasCanvas))
+              .catch(reject);
+          }, 250);
+        })
+    );
+}
+
+const RouteAtlasCanvas = dynamic(loadAtlasModule, {
+  ssr: false,
+  loading: () => (
+    <div className="atlas-shell">
+      <div className="atlas-stage" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="atlas-overlay-badge" style={{ position: 'static' }}>
+          Unrolling 1886 Cartographic Atlas...
         </div>
       </div>
-    ),
+    </div>
+  ),
+});
+
+class AtlasErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
   }
-);
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="atlas-shell">
+          <div
+            className="atlas-stage"
+            style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}
+          >
+            <div className="atlas-overlay-badge" style={{ position: 'static' }}>
+              The Route Atlas chunk went out of date after a local rebuild.
+            </div>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => window.location.reload()}
+            >
+              Reload Postal Desk
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const ProfileView = dynamic(
   () => import('@/components/profile/ProfileView').then((m) => m.ProfileView),
@@ -268,6 +319,7 @@ export function PostalDeskApp() {
 
   const prewarmAtlas = useCallback(() => {
     void loadWorldAtlasGeometry();
+    void loadAtlasModule().catch(() => {});
   }, []);
 
   const draftRoute = useMemo(
@@ -410,9 +462,8 @@ export function PostalDeskApp() {
               <div className="brand-crest" aria-hidden="true">
                 <img
                   className="brand-crest-art"
-                  src="/assets/images/brass-posthorn-emblem.jpg"
+                  src="/assets/images/brass-posthorn-crest.webp"
                   alt=""
-                  referrerPolicy="no-referrer"
                 />
               </div>
               <div>
@@ -472,6 +523,8 @@ export function PostalDeskApp() {
                   className={`icon-btn${notifOpen ? ' open' : ''}`}
                   aria-expanded={notifOpen}
                   aria-haspopup="dialog"
+                  onMouseEnter={prewarmAtlas}
+                  onFocus={prewarmAtlas}
                   onClick={() => setNotifOpen((o) => !o)}
                 >
                   <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -554,7 +607,7 @@ export function PostalDeskApp() {
               <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setActiveTab('transit')}>
                 Track Progress
               </button>
-              <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setActiveTab('atlas')}>
+              <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onMouseEnter={prewarmAtlas} onFocus={prewarmAtlas} onClick={() => setActiveTab('atlas')}>
                 2D/3D Map
               </button>
               <button type="button" className="popover-close" aria-label="Dismiss notification" onClick={() => setAlertDismissed(true)}>
@@ -650,14 +703,16 @@ export function PostalDeskApp() {
 
         {activeTab === 'atlas' && (
           <section id="view-atlas" className="view-panel active" aria-label="1886 Postal Route Atlas">
-            <RouteAtlasCanvas
-              letters={letters}
-              selectedLetterId={atlasLetterId}
-              draftRoute={draftRoute}
-              eraMs={nowEra}
-              gaslampEnabled={prefs.gaslampEnabled}
-              onSelectLetter={setAtlasLetterId}
-            />
+            <AtlasErrorBoundary>
+              <RouteAtlasCanvas
+                letters={letters}
+                selectedLetterId={atlasLetterId}
+                draftRoute={draftRoute}
+                eraMs={nowEra}
+                gaslampEnabled={prefs.gaslampEnabled}
+                onSelectLetter={setAtlasLetterId}
+              />
+            </AtlasErrorBoundary>
           </section>
         )}
 
@@ -725,14 +780,11 @@ export function PostalDeskApp() {
           <span id="arrivalMailboxBadge" className="arrival-mailbox-badge">
             {buckets.uncollected.length} New · Collect
           </span>
-          <span className="arrival-pillar-frame">
-            <img
-              className="arrival-pillar-art"
-              src="/assets/images/victorian-pillar-postbox.jpg"
-              alt="Collect incoming mail"
-              referrerPolicy="no-referrer"
-            />
-          </span>
+          <img
+            className="arrival-pillar-art"
+            src="/assets/images/pillar-postbox.webp"
+            alt="Collect incoming mail"
+          />
         </button>
       )}
 

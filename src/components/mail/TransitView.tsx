@@ -40,12 +40,11 @@ export const TransitView = React.memo(function TransitView({
   return (
     <>
       <div className="folio-banner">
-        <div className="folio-banner-media">
+        <div className="folio-banner-media folio-banner-media-transparent">
           <img
-            src="/assets/images/royal-mail-steamer.jpg"
-            alt="1886 Royal Mail paddle steamer, stone semaphore lighthouse, and overland steam packet"
-            className="folio-banner-img folio-img-steamer"
-            referrerPolicy="no-referrer"
+            src="/assets/images/royal-mail-steamer-cutout.webp"
+            alt="1886 Royal Mail twin-funnel paddle steamer engraving"
+            className="folio-banner-img folio-img-cutout folio-img-steamer"
           />
         </div>
         <div className="folio-banner-copy">

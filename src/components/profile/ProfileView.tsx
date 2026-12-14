@@ -212,12 +212,11 @@ export function ProfileView({
   return (
     <>
       <div className="folio-banner folio-banner-compact">
-        <div className="folio-banner-media">
+        <div className="folio-banner-media folio-banner-media-transparent">
           <img
-            src="/assets/images/postal-dispatch-banner.jpg"
-            alt="1886 General Post Office dispatch table with philatelic ledgers and brass compass"
-            className="folio-banner-img"
-            referrerPolicy="no-referrer"
+            src="/assets/images/philatelic-album-cutout.webp"
+            alt="Open 1886 leather-bound postage stamp album with brass stamp tongs and hand-cancel postmark stamper"
+            className="folio-banner-img folio-img-cutout"
           />
         </div>
         <div className="folio-banner-copy">

@@ -168,10 +168,9 @@ export function LetterReaderModal({
             <div className="sheet-corner-ornament br"><CornerFiligreeSvg /></div>
             <img
               className="letter-watermark-art"
-              src="/assets/images/brass-posthorn-emblem.jpg"
+              src="/assets/images/brass-posthorn-crest.webp"
               alt=""
               aria-hidden="true"
-              referrerPolicy="no-referrer"
             />
             <div className="letter-crease-top" aria-hidden="true" />
             <div className="letter-crease-bottom" aria-hidden="true" />
@@ -218,10 +217,9 @@ export function LetterReaderModal({
                     </div>
                     <img
                       className="reader-pen-flourish"
-                      src="/assets/images/vintage-pen-inkwell.jpg"
+                      src="/assets/images/fountain-pen-inkwell.webp"
                       alt=""
                       aria-hidden="true"
-                      referrerPolicy="no-referrer"
                     />
                   </div>
                   <div style={{ textAlign: 'right' }}>

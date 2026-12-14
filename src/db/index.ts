@@ -1,21 +1,46 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema';
 
-const globalForDb = globalThis as unknown as { pgPool?: Pool };
+type Db = NodePgDatabase<typeof schema>;
 
-const pool =
-  globalForDb.pgPool ??
-  new Pool({
-    connectionString: process.env.DATABASE_URL,
-    max: 20,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 5_000,
-  });
+const globalForDb = globalThis as unknown as { pgPool?: Pool; drizzleDb?: Db };
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForDb.pgPool = pool;
+/** True when a database connection string is configured (false in demo mode). */
+export function isDbConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL);
 }
 
-export const db = drizzle(pool, { schema });
-export { pool };
+function getPool(): Pool {
+  if (!globalForDb.pgPool) {
+    if (!process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL is not set (demo mode)');
+    }
+    globalForDb.pgPool = new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 20,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+    });
+  }
+  return globalForDb.pgPool;
+}
+
+function getDb(): Db {
+  return (globalForDb.drizzleDb ??= drizzle(getPool(), { schema }));
+}
+
+// Lazy proxies: importing this module never opens a connection or reads env,
+// so the app can build and boot without DATABASE_URL.
+function lazy<T extends object>(resolve: () => T): T {
+  return new Proxy({} as T, {
+    get(_t, prop) {
+      const target = resolve();
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+export const db = lazy(getDb);
+export const pool = lazy(getPool);

@@ -386,10 +386,9 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
               <img
                 className="letter-watermark-art"
-                src="/assets/images/brass-posthorn-emblem.jpg"
+                src="/assets/images/brass-posthorn-crest.webp"
                 alt=""
                 aria-hidden="true"
-                referrerPolicy="no-referrer"
               />
               <div className="letter-crease-top" aria-hidden="true" />
               <div className="letter-crease-bottom" aria-hidden="true" />
@@ -444,10 +443,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <div className="signoff-left-group">
                   <img
                     className="desk-pen-art"
-                    src="/assets/images/vintage-pen-inkwell.jpg"
+                    src="/assets/images/fountain-pen-inkwell.webp"
                     alt=""
                     aria-hidden="true"
-                    referrerPolicy="no-referrer"
                   />
                   <div className="word-limit-wrap">
                     <div id="wordCountDisplay" className="word-count">
