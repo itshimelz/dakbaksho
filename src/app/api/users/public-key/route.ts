@@ -1,19 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { users } from '@/db/schema';
+import { userPoBoxAliases, users } from '@/db/schema';
+import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
+import { getClientIp } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
   const startedAt = Date.now();
-  const poBox = request.nextUrl.searchParams.get('poBox')?.trim().toUpperCase();
+  const rawPoBox = request.nextUrl.searchParams.get('poBox') ?? '';
 
-  if (!poBox || poBox.length < 5 || poBox.length > 32 || poBox.includes('@')) {
+  if (!rawPoBox || !isAcceptedPoBoxCode(rawPoBox)) {
     return NextResponse.json({ error: 'Valid PO Box code required' }, { status: 400 });
   }
 
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+  const poBox = normalizePoBoxCode(rawPoBox);
+
+  const ip = getClientIp(request);
   const ua = request.headers.get('user-agent') || 'unknown';
   const fp = hashAnonFingerprint(ip, ua);
   const rl = await checkRateLimit(`rl:pubkey:${fp}`, 20, 20 / 300);
@@ -21,7 +25,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Too many key lookups. Please wait.' }, { status: 429 });
   }
 
-  const [row] = await db
+  let [row] = await db
     .select({
       publicKeyJwk: users.publicKeyJwk,
       keyVersion: users.keyVersion,
@@ -29,6 +33,24 @@ export async function GET(request: NextRequest) {
     .from(users)
     .where(eq(users.poBoxCode, poBox))
     .limit(1);
+
+  if (!row) {
+    const [alias] = await db
+      .select({ userId: userPoBoxAliases.userId })
+      .from(userPoBoxAliases)
+      .where(eq(userPoBoxAliases.poBoxCode, poBox))
+      .limit(1);
+    if (alias) {
+      [row] = await db
+        .select({
+          publicKeyJwk: users.publicKeyJwk,
+          keyVersion: users.keyVersion,
+        })
+        .from(users)
+        .where(eq(users.id, alias.userId))
+        .limit(1);
+    }
+  }
 
   await constantTimePadding(startedAt, 120);
 

@@ -110,16 +110,18 @@ import {
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
-  createDefaultUser,
   defaultDraft,
+  defaultPrefs,
   formatEraClockLabel,
   letterBuckets,
+  loadBlockedSenders,
   loadContacts,
   loadDraft,
   loadNotifications,
   loadPersistedState,
   loadPrefs,
   loadUsers,
+  saveBlockedSenders,
   saveContacts,
   saveDraft,
   saveNotifications,
@@ -127,8 +129,9 @@ import {
   savePrefs,
   saveUsers,
 } from '@/lib/postal/desk-state';
+import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date } from '@/lib/postal/transit';
-import type { DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
+import type { BlockedSenderEntry, DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
 export function PostalDeskApp() {
@@ -137,10 +140,11 @@ export function PostalDeskApp() {
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
   const [users, setUsers] = useState<DeskUser[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string | null>('usr_demo_rahman');
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
-  const [prefs, setPrefs] = useState<DeskPrefs>({ soundEnabled: false, gaslampEnabled: false, compactMode: false, defaultAnonymous: false });
+  const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
+  const [blockedSenders, setBlockedSenders] = useState<BlockedSenderEntry[]>([]);
   const [draft, setDraft] = useState<DeskDraft>(defaultDraft());
   const [eraTick, setEraTick] = useState(Date.now());
 
@@ -163,13 +167,14 @@ export function PostalDeskApp() {
   useEffect(() => {
     const state = loadPersistedState();
     const loadedUsers = loadUsers();
-    const u = loadedUsers.find((x) => x.id === state.currentUserId) || loadedUsers[0] || createDefaultUser();
+    const u = loadedUsers.find((x) => x.id === state.currentUserId) || null;
     setLetters(state.letters);
     setAlmanacOffsetMs(state.almanacOffsetMs);
-    setCurrentUserId(state.currentUserId);
-    setUsers(loadedUsers.length ? loadedUsers : [u]);
+    setCurrentUserId(u?.id ?? null);
+    setUsers(loadedUsers);
     setContacts(loadContacts());
-    setNotifications(loadNotifications(state.letters));
+    setBlockedSenders(loadBlockedSenders());
+    setNotifications(loadNotifications());
     setPrefs(loadPrefs());
     setDraft(loadDraft(u));
     setHydrated(true);
@@ -217,6 +222,11 @@ export function PostalDeskApp() {
     if (!hydrated) return;
     saveContacts(contacts);
   }, [hydrated, contacts]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveBlockedSenders(blockedSenders);
+  }, [hydrated, blockedSenders]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -289,6 +299,120 @@ export function PostalDeskApp() {
   const handleDispatched = useCallback((letter: LetterRecord) => {
     setRitualLetter(letter);
   }, []);
+
+  const handleRecallLetter = useCallback(
+    (letter: LetterRecord) => {
+      setLetters((prev) =>
+        prev.map((x) =>
+          x.id === letter.id ? { ...x, deliveryState: 'RECALLED' } : x
+        )
+      );
+      void fetch(`/api/letters/${encodeURIComponent(letter.id)}/recall`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: letter.version }),
+      }).catch(() => {});
+      showToast('Letter recalled before leaving the post office');
+    },
+    [showToast]
+  );
+
+  const handleBlockSender = useCallback(
+    (letter: LetterRecord) => {
+      const entry: BlockedSenderEntry = {
+        id: crypto.randomUUID(),
+        label: letter.senderName,
+        poBoxCode: null,
+        isAnonymous: letter.senderType === 'ANONYMOUS',
+        reason: 'Blocked from letter reader',
+        createdAtMs: Date.now(),
+      };
+      setBlockedSenders((prev) => [entry, ...prev]);
+      setLetters((prev) => prev.filter((x) => x.id !== letter.id));
+      setReaderLetter(null);
+      void fetch('/api/users/block', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ letterId: letter.id }),
+      }).catch(() => {});
+      showToast(`Blocked ${letter.senderName}`);
+    },
+    [showToast]
+  );
+
+  const handleBlockPoBox = useCallback(
+    (poBoxCode: string) => {
+      const entry: BlockedSenderEntry = {
+        id: crypto.randomUUID(),
+        label: poBoxCode,
+        poBoxCode,
+        isAnonymous: false,
+        reason: 'Blocked manually',
+        createdAtMs: Date.now(),
+      };
+      setBlockedSenders((prev) => [
+        entry,
+        ...prev.filter((x) => x.poBoxCode !== poBoxCode),
+      ]);
+      void fetch('/api/users/block', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ poBoxCode }),
+      }).catch(() => {});
+      showToast(`Blocked PO Box ${poBoxCode}`);
+    },
+    [showToast]
+  );
+
+  const handleUnblockSender = useCallback(
+    (blockId: string) => {
+      setBlockedSenders((prev) => prev.filter((x) => x.id !== blockId));
+      void fetch('/api/users/block', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ blockId }),
+      }).catch(() => {});
+      showToast('Correspondent unblocked');
+    },
+    [showToast]
+  );
+
+  const handleQuarantineDecision = useCallback(
+    (letter: LetterRecord, action: 'accept' | 'reject', blockSender = false) => {
+      if (action === 'accept') {
+        setLetters((prev) =>
+          prev.map((x) =>
+            x.id === letter.id
+              ? { ...x, quarantined: false, deliveryState: 'ARRIVED_AT_POSTBOX' }
+              : x
+          )
+        );
+        showToast('Letter released into your postbox');
+      } else {
+        setLetters((prev) => prev.filter((x) => x.id !== letter.id));
+        if (blockSender) {
+          setBlockedSenders((prev) => [
+            {
+              id: crypto.randomUUID(),
+              label: letter.senderName,
+              poBoxCode: null,
+              isAnonymous: letter.senderType === 'ANONYMOUS',
+              reason: 'Rejected from quarantine',
+              createdAtMs: Date.now(),
+            },
+            ...prev,
+          ]);
+        }
+        showToast(blockSender ? 'Letter burned and sender blocked' : 'Quarantined letter burned');
+      }
+      void fetch(`/api/letters/${encodeURIComponent(letter.id)}/quarantine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, blockSender, version: letter.version }),
+      }).catch(() => {});
+    },
+    [showToast]
+  );
 
   const finishRitual = useCallback(() => {
     const letter = ritualLetterRef.current;
@@ -584,6 +708,7 @@ export function PostalDeskApp() {
                 setAtlasLetterId(id);
                 setActiveTab('atlas');
               }}
+              onRecall={handleRecallLetter}
               onJumpDesk={() => setActiveTab('desk')}
             />
           </section>
@@ -648,7 +773,7 @@ export function PostalDeskApp() {
                   password: data.password,
                   homeCity: city,
                   bio: data.bio || 'A new correspondent of the 1886 postal world.',
-                  poBox: `PO-${city.slice(0, 3).toUpperCase()}-${String(Date.now()).slice(-4)}`,
+                  poBox: buildCanonicalPoBoxCode(city),
                   defaultSeal: 'rose',
                   defaultWaxColor: '#7A1F1F',
                   joinedMs: Date.now(),
@@ -689,6 +814,8 @@ export function PostalDeskApp() {
               user={user}
               prefs={prefs}
               letters={letters}
+              quarantinedLetters={buckets.quarantined}
+              blockedSenders={blockedSenders}
               unreadCount={unreadNotifs}
               onUpdatePrefs={(patch) => {
                 setPrefs((prev) => {
@@ -698,7 +825,21 @@ export function PostalDeskApp() {
                   }
                   return next;
                 });
+                const serverPatch: Record<string, unknown> = {};
+                if (patch.receivingPolicy !== undefined) serverPatch.receivingPolicy = patch.receivingPolicy;
+                if (patch.allowAnonymousMail !== undefined) serverPatch.allowAnonymousMail = patch.allowAnonymousMail;
+                if (patch.anonDailyCap !== undefined) serverPatch.anonDailyCap = patch.anonDailyCap;
+                if (Object.keys(serverPatch).length > 0) {
+                  void fetch('/api/users/preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(serverPatch),
+                  }).catch(() => {});
+                }
               }}
+              onBlockPoBox={handleBlockPoBox}
+              onUnblockSender={handleUnblockSender}
+              onQuarantineDecision={handleQuarantineDecision}
               onSaveDefaults={(patch) => {
                 if (user) {
                   setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
@@ -811,6 +952,7 @@ export function PostalDeskApp() {
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Filed in Keepsakes');
         }}
+        onBlockSender={handleBlockSender}
       />
 
       <div id="toastBar" className={`toast-bar${toast ? ' visible' : ''}`}>

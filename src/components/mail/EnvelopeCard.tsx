@@ -2,9 +2,10 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { canRecallLetter } from '@/lib/postal/addressing';
 import {
   format1886ShortDate,
-  formatDurationHours,
+  formatDurationMs,
   formatRemainingMs,
   getInitials,
 } from '@/lib/postal/transit';
@@ -20,12 +21,14 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   eraMs,
   onOpen,
   onTrack,
+  onRecall,
 }: {
   letter: LetterRecord;
   mode: EnvelopeCardMode;
   eraMs: number;
   onOpen?: (id: string) => void;
   onTrack?: (id: string) => void;
+  onRecall?: (letter: LetterRecord) => void;
 }) {
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
@@ -47,6 +50,11 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const elapsed = Math.max(0, eraMs - letter.sentAtMs);
   const pct = Math.min(99, Math.max(2, Math.round((elapsed / totalSpan) * 100)));
   const remMs = letter.arrivesAtMs - eraMs;
+  const recallable =
+    mode === 'transit' &&
+    letter.direction === 'outgoing' &&
+    Boolean(onRecall) &&
+    canRecallLetter(letter.sentAtMs, Date.now(), letter.deliveryState);
 
   const handleActivate = () => {
     if (clickable && onOpen) onOpen(letter.id);
@@ -136,17 +144,33 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
       <div className="env-footer-strip">
         {mode === 'transit' && (
           <>
-            <span className="seal-status-text">Wax Seal Locked</span>
-            <button
-              type="button"
-              className="env-track-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTrack?.(letter.id);
-              }}
-            >
-              Track on Map
-            </button>
+            <span className="seal-status-text">
+              {recallable ? 'Queued · Recallable' : 'Wax Seal Locked'}
+            </span>
+            <div className="env-footer-actions">
+              {recallable && (
+                <button
+                  type="button"
+                  className="env-track-btn env-recall-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRecall?.(letter);
+                  }}
+                >
+                  Recall
+                </button>
+              )}
+              <button
+                type="button"
+                className="env-track-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTrack?.(letter.id);
+                }}
+              >
+                Track on Map
+              </button>
+            </div>
           </>
         )}
         {mode === 'letterbox' && (
@@ -154,7 +178,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
               {isOpened ? 'Unsealed · Read Again' : 'Break Wax Seal & Open'}
             </span>
-            <span>{formatDurationHours(letter.totalHours)}</span>
+            <span>{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</span>
           </>
         )}
         {mode === 'keepsakes' && (

@@ -18,7 +18,7 @@ import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
   calculate1886Transit,
   format1886Date,
-  formatDurationHours,
+  formatDurationMinutes,
   getInitials,
 } from '@/lib/postal/transit';
 import { CornerFiligreeSvg } from '@/components/icons/PostalIcons';
@@ -28,6 +28,11 @@ import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { countWords } from '@/lib/atlas/atlas-engine';
+import {
+  isAcceptedPoBoxCode,
+  isValidEmailAddress,
+  normalizePoBoxCode,
+} from '@/lib/postal/addressing';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -57,6 +62,10 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
   const [draftPill, setDraftPill] = useState('Draft Saved');
   const [submitting, setSubmitting] = useState(false);
+  const [addressStatus, setAddressStatus] = useState<{
+    tone: 'idle' | 'checking' | 'ok' | 'warn' | 'err';
+    label: string;
+  }>({ tone: 'idle', label: '' });
   const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
   const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -73,13 +82,107 @@ export const WritingDesk = React.memo(function WritingDesk({
     .split('')
     .join('. ')}. · 1886`;
   const todayLabel = useMemo(() => format1886Date(Date.now()), []);
-  const arrivalLabel = useMemo(() => format1886Date(Date.now() + transit.durationMs), [transit.durationMs]);
+  const arrivalLabel = useMemo(() => {
+    const targetMs = Date.now() + transit.durationMs;
+    const d = new Date(targetMs);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${format1886Date(targetMs)} · ${hh}:${mm}`;
+  }, [transit.durationMs]);
 
   useEffect(() => {
     setDraftPill('Drafting...');
     const t = setTimeout(() => setDraftPill('Draft Saved'), 700);
     return () => clearTimeout(t);
   }, [draft]);
+
+  useEffect(() => {
+    const raw = draft.recipientIdentifier.trim();
+    if (!raw) {
+      setAddressStatus({ tone: 'idle', label: '' });
+      return;
+    }
+    if (raw.includes('@')) {
+      if (isValidEmailAddress(raw)) {
+        setAddressStatus({
+          tone: 'ok',
+          label: 'Email Delivery · Held 30d if Unregistered',
+        });
+      } else {
+        setAddressStatus({ tone: 'err', label: 'Invalid Email Format' });
+      }
+      return;
+    }
+    const normalized = normalizePoBoxCode(raw);
+    if (!isAcceptedPoBoxCode(normalized)) {
+      setAddressStatus({
+        tone: 'warn',
+        label: 'Expected PO Box Format (e.g. BD-1000-8842A)',
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    setAddressStatus({ tone: 'checking', label: 'Verifying PO Box...' });
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/address/resolve?code=${encodeURIComponent(normalized)}`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            destinationCitySlug?: string;
+            acceptsAnonymous?: boolean;
+            receivingPolicy?: string;
+            hasPublicKey?: boolean;
+          };
+          if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
+            onDraftChange({ recipientCity: data.destinationCitySlug });
+          }
+          if (data.receivingPolicy === 'PAUSED') {
+            setAddressStatus({ tone: 'warn', label: 'Recipient Mailbox Paused' });
+          } else if (draft.anonymous && data.acceptsAnonymous === false) {
+            setAddressStatus({
+              tone: 'warn',
+              label: 'Verified · Recipient Holds Anonymous Mail',
+            });
+          } else {
+            setAddressStatus({
+              tone: 'ok',
+              label: data.hasPublicKey
+                ? 'Verified PO Box · E2EE Ready'
+                : 'Verified PO Box',
+            });
+          }
+          return;
+        }
+        if (res.status === 404) {
+          setAddressStatus({ tone: 'err', label: 'PO Box Not Found' });
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+
+      const localMatch = contacts.find(
+        (c) => normalizePoBoxCode(c.poBox) === normalized
+      );
+      if (localMatch) {
+        if (localMatch.city !== draft.recipientCity) {
+          onDraftChange({ recipientCity: localMatch.city });
+        }
+        setAddressStatus({ tone: 'ok', label: 'Verified in Address Book' });
+      } else {
+        setAddressStatus({ tone: 'ok', label: 'Valid PO Box Format' });
+      }
+    }, 320);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [draft.recipientIdentifier, draft.anonymous, draft.recipientCity, contacts, onDraftChange]);
 
   function pickStyle(patch: Partial<DeskDraft>, sound: 'paper' | 'stamp' = 'paper') {
     onDraftChange(patch);
@@ -120,6 +223,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       opened: false,
       archived: false,
       collected: true,
+      deliveryState: 'QUEUED',
       version: 1,
       replyToId: draft.replyToId,
     };
@@ -738,6 +842,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                 value={draft.recipientIdentifier}
                 onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
               />
+              {addressStatus.tone !== 'idle' && (
+                <div className={`addr-resolve-pill tone-${addressStatus.tone}`} role="status">
+                  {addressStatus.label}
+                </div>
+              )}
             </div>
           </div>
 
@@ -792,7 +901,7 @@ export const WritingDesk = React.memo(function WritingDesk({
             <div className="dispatch-row">
               <span className="dispatch-label">1886 Transit Duration</span>
               <span id="calcDuration" className="dispatch-value">
-                {formatDurationHours(transit.totalHours)}
+                {formatDurationMinutes(transit.totalMinutes)}
               </span>
             </div>
             <div className="dispatch-row">

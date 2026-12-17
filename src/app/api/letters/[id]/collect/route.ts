@@ -3,6 +3,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 import { versionedMutationSchema } from '@/lib/security/validation';
 
 export async function POST(
@@ -14,8 +17,22 @@ export async function POST(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const rl = await checkRateLimit(`rl:collect:${session.user.id}`, 60, 1);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+  }
+
   const { id } = await context.params;
-  const parsed = versionedMutationSchema.safeParse(await request.json());
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: 'Invalid letter identifier.' }, { status: 400 });
+  }
+
+  const rawBody = await readJsonBody(request);
+  if (!rawBody.ok) {
+    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+  }
+
+  const parsed = versionedMutationSchema.safeParse(rawBody.data);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Valid version required' }, { status: 400 });
   }
@@ -58,5 +75,5 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ letter: updated });
+  return NextResponse.json({ letter: sanitizeLetterForClient(updated) });
 }

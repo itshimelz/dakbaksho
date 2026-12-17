@@ -3,6 +3,7 @@ import type {
   LetterFontId,
   LetterRecord,
   PaperStockId,
+  ReceivingPolicy,
   SealEmblemId,
 } from '@/types/postal';
 
@@ -10,6 +11,15 @@ export interface DeskContact {
   name: string;
   city: string;
   poBox: string;
+}
+
+export interface BlockedSenderEntry {
+  id: string;
+  label: string;
+  poBoxCode?: string | null;
+  isAnonymous: boolean;
+  reason?: string | null;
+  createdAtMs: number;
 }
 
 export interface DeskNotification {
@@ -42,6 +52,9 @@ export interface DeskPrefs {
   gaslampEnabled: boolean;
   compactMode: boolean;
   defaultAnonymous: boolean;
+  receivingPolicy: ReceivingPolicy;
+  allowAnonymousMail: boolean;
+  anonDailyCap: number;
 }
 
 export interface DeskDraft {

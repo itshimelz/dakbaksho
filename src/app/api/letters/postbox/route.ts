@@ -3,11 +3,18 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`rl:postbox:${session.user.id}`, 60, 1);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many postbox requests.' }, { status: 429 });
   }
 
   const waiting = await db
@@ -22,5 +29,7 @@ export async function GET(request: NextRequest) {
     .orderBy(desc(letters.arrivesAt))
     .limit(50);
 
-  return NextResponse.json({ letters: waiting });
+  return NextResponse.json({
+    letters: waiting.map((row) => sanitizeLetterForClient(row)),
+  });
 }

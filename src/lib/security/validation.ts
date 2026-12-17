@@ -1,5 +1,13 @@
 import { z } from 'zod';
 import { MAX_LETTER_WORDS } from '@/lib/constants/stationery';
+import { CITY_MAP } from '@/lib/constants/cities';
+
+export const receivingPolicySchema = z.enum([
+  'EVERYONE',
+  'REGISTERED_ONLY',
+  'CONTACTS_ONLY',
+  'PAUSED',
+]);
 
 export const stationerySpecSchema = z.object({
   paper: z.enum(['stock-cream', 'stock-parchment', 'stock-foreign', 'stock-botanical']),
@@ -26,14 +34,21 @@ export const stationerySpecSchema = z.object({
 
 const base64Regex = /^[A-Za-z0-9+/]+=*$/;
 
+const cityIdSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(48)
+  .refine((val) => Object.prototype.hasOwnProperty.call(CITY_MAP, val), 'Unknown postal city.');
+
 const baseDispatchFields = {
   clientDispatchId: z.string().uuid(),
   anonymous: z.boolean().default(false),
   senderName: z.string().trim().min(1).max(80),
-  senderCity: z.string().trim().min(2).max(48),
+  senderCity: cityIdSchema,
   recipientIdentifier: z.string().trim().min(3).max(160).optional(),
   recipientName: z.string().trim().min(1).max(80),
-  recipientCity: z.string().trim().min(2).max(48),
+  recipientCity: cityIdSchema,
   stationery: stationerySpecSchema,
   replyToLetterId: z.string().uuid().nullable().optional(),
 };
@@ -90,5 +105,45 @@ export const registerUserKeysSchema = z.object({
 });
 
 export const versionedMutationSchema = z.object({
+  version: z.number().int().positive(),
+});
+
+export const archiveLetterSchema = z.object({
+  archived: z.boolean(),
+  version: z.number().int().positive(),
+});
+
+export const updatePreferencesSchema = z
+  .object({
+    receivingPolicy: receivingPolicySchema.optional(),
+    allowAnonymousMail: z.boolean().optional(),
+    anonDailyCap: z.number().int().min(0).max(100).optional(),
+    homeCitySlug: cityIdSchema.optional(),
+    defaultPaper: stationerySpecSchema.shape.paper.optional(),
+    defaultFrame: stationerySpecSchema.shape.frame.optional(),
+    defaultInk: stationerySpecSchema.shape.ink.optional(),
+    defaultFont: stationerySpecSchema.shape.font.optional(),
+    rotatePoBox: z.boolean().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, 'At least one preference field is required.');
+
+export const blockSenderSchema = z
+  .object({
+    letterId: z.string().uuid().optional(),
+    poBoxCode: z.string().trim().min(5).max(32).optional(),
+    reason: z.string().trim().max(160).optional(),
+  })
+  .refine(
+    (data) => Boolean(data.letterId || data.poBoxCode),
+    'Either letterId or poBoxCode is required.'
+  );
+
+export const unblockSenderSchema = z.object({
+  blockId: z.string().uuid(),
+});
+
+export const quarantineActionSchema = z.object({
+  action: z.enum(['accept', 'reject']),
+  blockSender: z.boolean().optional().default(false),
   version: z.number().int().positive(),
 });

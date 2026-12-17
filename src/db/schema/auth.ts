@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  index,
   jsonb,
   pgTable,
   smallint,
@@ -9,6 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { gpoOffices } from './geo';
+import type { ReceivingPolicy } from '@/types/postal';
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
@@ -27,6 +29,10 @@ export const users = pgTable('users', {
   defaultFrame: text('default_frame').notNull().default('frame-classic'),
   defaultInk: text('default_ink').notNull().default('ink-sepia'),
   defaultFont: text('default_font').notNull().default('font-literary'),
+  receivingPolicy: text('receiving_policy')
+    .$type<ReceivingPolicy>()
+    .notNull()
+    .default('EVERYONE'),
   allowAnonymousMail: boolean('allow_anonymous_mail').notNull().default(true),
   anonDailyCap: smallint('anon_daily_cap').notNull().default(15),
   status: text('status').notNull().default('ACTIVE'),
@@ -41,6 +47,19 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const userPoBoxAliases = pgTable(
+  'user_po_box_aliases',
+  {
+    aliasId: uuid('alias_id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    poBoxCode: text('po_box_code').notNull().unique(),
+    retiredAt: timestamp('retired_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_user_po_box_aliases_user').on(t.userId)]
+);
 
 export const sessions = pgTable('sessions', {
   id: text('id').primaryKey(),

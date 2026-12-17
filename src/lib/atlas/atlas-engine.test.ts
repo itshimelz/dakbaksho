@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { geoEquirectangular, geoInterpolate } from 'd3-geo';
 import { getCityById } from '../constants/cities';
+import { calculate1886Transit, formatDurationMinutes } from '../postal/transit';
 import {
   buildHistoricalTransitLog,
   computeCameraTarget,
@@ -26,7 +27,7 @@ test('resolveRouteEndpoints calculates real distance and carrier for desk draft 
   assert.equal(endpoints.to.id, 'london');
   assert.ok(endpoints.distanceKm > 7000, `expected > 7000 km, got ${endpoints.distanceKm}`);
   assert.equal(endpoints.carrier, 'Ocean Mail Steamer');
-  assert.ok(endpoints.totalHours > 200);
+  assert.ok(endpoints.totalMinutes >= 1440 && endpoints.totalMinutes <= 2400);
 });
 
 test('sampleGreatCircleRoute starts at origin and ends at destination', () => {
@@ -137,4 +138,27 @@ test('clamp2DLatitude eliminates empty polar gaps at world zoom and unlocks pann
   assert.ok(worldClamped <= 10, `expected <= 10 deg at world zoom, got ${worldClamped}`);
   const zoomedClamped = clamp2DLatitude(51.5, 460, 700);
   assert.equal(zoomedClamped, 51.5);
+});
+
+test('calculate1886Transit scales domestic and international routes monotonically with distance', () => {
+  const local = calculate1886Transit('dhaka', 'dhaka');
+  const narayanganj = calculate1886Transit('dhaka', 'narayanganj');
+  const sylhet = calculate1886Transit('dhaka', 'sylhet');
+  const chattogram = calculate1886Transit('dhaka', 'chittagong');
+  const delhi = calculate1886Transit('dhaka', 'delhi');
+  const london = calculate1886Transit('dhaka', 'london');
+  const newYork = calculate1886Transit('dhaka', 'new_york');
+
+  assert.equal(local.totalMinutes, 20);
+  assert.ok(narayanganj.totalMinutes >= 40 && narayanganj.totalMinutes <= 55);
+  assert.ok(local.totalMinutes < narayanganj.totalMinutes);
+  assert.ok(narayanganj.totalMinutes < sylhet.totalMinutes);
+  assert.ok(sylhet.totalMinutes < chattogram.totalMinutes);
+  assert.ok(chattogram.totalMinutes < delhi.totalMinutes);
+  assert.ok(delhi.totalMinutes < london.totalMinutes);
+  assert.ok(london.totalMinutes < newYork.totalMinutes);
+  assert.ok(newYork.totalMinutes <= 3000);
+  assert.equal(formatDurationMinutes(48), '48 min');
+  assert.equal(formatDurationMinutes(207), '3h 27m');
+  assert.equal(formatDurationMinutes(1892), '1d 7h');
 });

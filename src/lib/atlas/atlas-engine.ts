@@ -1,6 +1,6 @@
 import { geoDistance, geoInterpolate } from 'd3-geo';
 import { CITIES, getCityById, type PostalCity } from '@/lib/constants/cities';
-import { calculate1886Transit, formatDurationHours, haversineKm } from '@/lib/postal/transit';
+import { calculate1886Transit, formatDurationMinutes, haversineKm } from '@/lib/postal/transit';
 import type { CarrierMode, LetterRecord } from '@/types/postal';
 
 export type AtlasDim = '2d' | '3d';
@@ -18,6 +18,7 @@ export interface RouteEndpoints {
   carrier: CarrierMode;
   distanceKm: number;
   leagues: number;
+  totalMinutes: number;
   totalHours: number;
   postage: string;
 }
@@ -81,6 +82,7 @@ export function resolveRouteEndpoints(
       carrier: activeLetter.carrier,
       distanceKm: activeLetter.distanceKm,
       leagues: activeLetter.leagues,
+      totalMinutes: Math.max(1, Math.round((activeLetter.arrivesAtMs - activeLetter.sentAtMs) / 60000)),
       totalHours: activeLetter.totalHours,
       postage: activeLetter.postage,
     };
@@ -95,6 +97,7 @@ export function resolveRouteEndpoints(
     carrier: draftRoute?.carrier || estimate.carrier,
     distanceKm: draftRoute?.distanceKm && draftRoute.distanceKm > 0 ? draftRoute.distanceKm : estimate.distanceKm,
     leagues: estimate.leagues,
+    totalMinutes: estimate.totalMinutes,
     totalHours: estimate.totalHours,
     postage: estimate.postage,
   };
@@ -346,7 +349,7 @@ export function buildHistoricalTransitLog(
     {
       id: 'arrival',
       title: `${toName} Post Office (${endpoints.to.postCode})`,
-      detail: `Scheduled arrival after ${formatDurationHours(endpoints.totalHours)} — placed in the Red Pillar Box.`,
+      detail: `Scheduled arrival after ${formatDurationMinutes(endpoints.totalMinutes)} — placed in the Red Pillar Box.`,
       threshold: 98,
     },
   ];

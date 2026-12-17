@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { z } from 'zod';
-
-const archiveSchema = z.object({
-  archived: z.boolean(),
-  version: z.number().int().positive(),
-});
+import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { archiveLetterSchema } from '@/lib/security/validation';
 
 export async function PATCH(
   request: NextRequest,
@@ -19,8 +17,22 @@ export async function PATCH(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const rl = await checkRateLimit(`rl:archive:${session.user.id}`, 60, 1);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+  }
+
   const { id } = await context.params;
-  const parsed = archiveSchema.safeParse(await request.json());
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: 'Invalid letter identifier.' }, { status: 400 });
+  }
+
+  const rawBody = await readJsonBody(request);
+  if (!rawBody.ok) {
+    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+  }
+
+  const parsed = archiveLetterSchema.safeParse(rawBody.data);
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid archive payload' }, { status: 400 });
   }
@@ -36,6 +48,7 @@ export async function PATCH(
       and(
         eq(letters.letterId, id),
         eq(letters.recipientUserId, session.user.id),
+        inArray(letters.deliveryState, ['OPENED', 'ARCHIVED', 'COLLECTED']),
         eq(letters.version, parsed.data.version)
       )
     )
@@ -45,5 +58,5 @@ export async function PATCH(
     return NextResponse.json({ error: 'Letter not found or version conflict' }, { status: 409 });
   }
 
-  return NextResponse.json({ letter: row });
+  return NextResponse.json({ letter: sanitizeLetterForClient(row) });
 }

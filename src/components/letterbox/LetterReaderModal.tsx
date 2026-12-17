@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
-import { format1886Date, format1886ShortDate, formatDurationHours, getInitials, paginateLetterText } from '@/lib/postal/transit';
+import { format1886Date, format1886ShortDate, formatDurationMs, getInitials, paginateLetterText } from '@/lib/postal/transit';
 import { CloseIcon, CornerFiligreeSvg, KeepsakeIcon, ReplyIcon } from '@/components/icons/PostalIcons';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -14,11 +14,13 @@ export function LetterReaderModal({
   onClose,
   onReply,
   onToggleArchive,
+  onBlockSender,
 }: {
   letter: LetterRecord | null;
   onClose: () => void;
   onReply: (letter: LetterRecord) => void;
   onToggleArchive: (letter: LetterRecord) => void;
+  onBlockSender?: (letter: LetterRecord) => void;
 }) {
   const [pageIdx, setPageIdx] = useState(0);
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
@@ -137,6 +139,15 @@ export function LetterReaderModal({
             >
               <span>Save PNG</span>
             </button>
+            {letter.direction === 'incoming' && onBlockSender && (
+              <button
+                type="button"
+                className="icon-btn reader-block-btn"
+                onClick={() => onBlockSender(letter)}
+              >
+                <span>Block</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -235,7 +246,7 @@ export function LetterReaderModal({
                 </div>
                 <div className="reader-postscript">
                   <span>Carrier: {letter.carrier} ({letter.distanceKm.toLocaleString()} km)</span>
-                  <span>Transit: {formatDurationHours(letter.totalHours)} · Arrived {format1886Date(letter.arrivesAtMs)}</span>
+                  <span>Transit: {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)} · Arrived {format1886Date(letter.arrivesAtMs)}</span>
                 </div>
               </>
             ) : (

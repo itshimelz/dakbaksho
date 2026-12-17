@@ -1,0 +1,183 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, desc, eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { letters, userBlockedSenders, users } from '@/db/schema';
+import { auth } from '@/lib/auth';
+import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
+import { readJsonBody } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { blockSenderSchema, unblockSenderSchema } from '@/lib/security/validation';
+
+export async function GET(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rows = await db
+    .select({
+      id: userBlockedSenders.id,
+      blockedUserId: userBlockedSenders.blockedUserId,
+      hasAnonHash: userBlockedSenders.blockedAnonFpHash,
+      reason: userBlockedSenders.reason,
+      createdAt: userBlockedSenders.createdAt,
+      blockedName: users.name,
+      blockedPoBox: users.poBoxCode,
+    })
+    .from(userBlockedSenders)
+    .leftJoin(users, eq(userBlockedSenders.blockedUserId, users.id))
+    .where(eq(userBlockedSenders.userId, session.user.id))
+    .orderBy(desc(userBlockedSenders.createdAt))
+    .limit(100);
+
+  return NextResponse.json({
+    blocked: rows.map((r) => ({
+      id: r.id,
+      label: r.blockedName || 'Anonymous Correspondent',
+      poBoxCode: r.blockedPoBox ?? null,
+      isAnonymous: Boolean(r.hasAnonHash && !r.blockedUserId),
+      reason: r.reason ?? null,
+      createdAtMs: r.createdAt.getTime(),
+    })),
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`rl:block:${session.user.id}`, 20, 20 / 300);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many block requests.' }, { status: 429 });
+  }
+
+  const rawBody = await readJsonBody(request);
+  if (!rawBody.ok) {
+    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+  }
+
+  const parsed = blockSenderSchema.safeParse(rawBody.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid block request.' }, { status: 400 });
+  }
+
+  let blockedUserId: string | null = null;
+  let blockedAnonFpHash: string | null = null;
+
+  if (parsed.data.letterId) {
+    const [letter] = await db
+      .select({
+        senderUserId: letters.senderUserId,
+        senderAnonFpHash: letters.senderAnonFpHash,
+      })
+      .from(letters)
+      .where(
+        and(
+          eq(letters.letterId, parsed.data.letterId),
+          eq(letters.recipientUserId, session.user.id)
+        )
+      )
+      .limit(1);
+
+    if (!letter) {
+      return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
+    }
+    blockedUserId = letter.senderUserId;
+    blockedAnonFpHash = letter.senderAnonFpHash;
+  } else if (parsed.data.poBoxCode) {
+    if (!isAcceptedPoBoxCode(parsed.data.poBoxCode)) {
+      return NextResponse.json({ error: 'Invalid PO Box code format.' }, { status: 400 });
+    }
+    const normalized = normalizePoBoxCode(parsed.data.poBoxCode);
+    const [target] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.poBoxCode, normalized))
+      .limit(1);
+    if (!target) {
+      return NextResponse.json({ error: 'Correspondent PO Box not found.' }, { status: 404 });
+    }
+    blockedUserId = target.id;
+  }
+
+  if (blockedUserId === session.user.id) {
+    return NextResponse.json({ error: 'You cannot block your own account.' }, { status: 400 });
+  }
+
+  if (!blockedUserId && !blockedAnonFpHash) {
+    return NextResponse.json(
+      { error: 'Unable to identify a blockable sender on this letter.' },
+      { status: 400 }
+    );
+  }
+
+  const duplicate = await db
+    .select({ id: userBlockedSenders.id })
+    .from(userBlockedSenders)
+    .where(
+      blockedUserId
+        ? and(
+            eq(userBlockedSenders.userId, session.user.id),
+            eq(userBlockedSenders.blockedUserId, blockedUserId)
+          )
+        : and(
+            eq(userBlockedSenders.userId, session.user.id),
+            eq(userBlockedSenders.blockedAnonFpHash, blockedAnonFpHash!)
+          )
+    )
+    .limit(1);
+
+  if (duplicate.length > 0) {
+    return NextResponse.json({ status: 'already_blocked', id: duplicate[0].id });
+  }
+
+  const [created] = await db
+    .insert(userBlockedSenders)
+    .values({
+      userId: session.user.id,
+      blockedUserId,
+      blockedAnonFpHash,
+      reason: parsed.data.reason ?? null,
+    })
+    .returning({ id: userBlockedSenders.id, createdAt: userBlockedSenders.createdAt });
+
+  return NextResponse.json(
+    { status: 'blocked', id: created.id, createdAtMs: created.createdAt.getTime() },
+    { status: 201 }
+  );
+}
+
+export async function DELETE(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rawBody = await readJsonBody(request);
+  if (!rawBody.ok) {
+    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+  }
+
+  const parsed = unblockSenderSchema.safeParse(rawBody.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Valid blockId required.' }, { status: 400 });
+  }
+
+  const [deleted] = await db
+    .delete(userBlockedSenders)
+    .where(
+      and(
+        eq(userBlockedSenders.id, parsed.data.blockId),
+        eq(userBlockedSenders.userId, session.user.id)
+      )
+    )
+    .returning({ id: userBlockedSenders.id });
+
+  if (!deleted) {
+    return NextResponse.json({ error: 'Block entry not found.' }, { status: 404 });
+  }
+
+  return NextResponse.json({ status: 'unblocked', id: deleted.id });
+}

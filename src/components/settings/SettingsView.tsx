@@ -2,23 +2,49 @@
 
 import React, { useState } from 'react';
 import { INKS, PAPERS, SEALS, WAX_COLORS } from '@/lib/constants/stationery';
-import { getInitials } from '@/lib/postal/transit';
+import { getCityById } from '@/lib/constants/cities';
+import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
+import { format1886ShortDate, getInitials } from '@/lib/postal/transit';
 import { exportPublicKeyJwk, generateIdentityKeyPair, wrapPrivateKeyWithPassphrase } from '@/lib/security/e2ee';
 import { ShieldLockIcon } from '@/components/icons/PostalIcons';
 import { FontPicker } from '@/components/ui/FontPicker';
+import { VintageSelect } from '@/components/ui/VintageSelect';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import type { DeskPrefs, DeskUser } from '@/types/desk';
-import type { InkColorId, LetterFontId, LetterRecord, PaperStockId, SealEmblemId } from '@/types/postal';
+import type { BlockedSenderEntry, DeskPrefs, DeskUser } from '@/types/desk';
+import type {
+  InkColorId,
+  LetterFontId,
+  LetterRecord,
+  PaperStockId,
+  ReceivingPolicy,
+  SealEmblemId,
+} from '@/types/postal';
 
 type SettingsSection = 'desk' | 'stationery' | 'security' | 'account';
+
+const RECEIVING_POLICIES: ReadonlyArray<{
+  id: ReceivingPolicy;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered and anonymous dispatches.' },
+  { id: 'REGISTERED_ONLY', label: 'Registered Only', hint: 'Holds anonymous mail in quarantine.' },
+  { id: 'CONTACTS_ONLY', label: 'Address Book Only', hint: 'Holds strangers and anonymous mail.' },
+  { id: 'PAUSED', label: 'Paused', hint: 'Temporarily stops new incoming letters.' },
+];
 
 export function SettingsView({
   user,
   prefs,
   letters,
+  quarantinedLetters,
+  blockedSenders,
   unreadCount,
   onUpdatePrefs,
   onSaveDefaults,
+  onBlockPoBox,
+  onUnblockSender,
+  onQuarantineDecision,
   onClearNotifications,
   onSignOut,
   onOpenProfile,
@@ -27,6 +53,8 @@ export function SettingsView({
   user: DeskUser | null;
   prefs: DeskPrefs;
   letters: LetterRecord[];
+  quarantinedLetters: LetterRecord[];
+  blockedSenders: BlockedSenderEntry[];
   unreadCount: number;
   onUpdatePrefs: (patch: Partial<DeskPrefs>) => void;
   onSaveDefaults: (patch: {
@@ -36,6 +64,13 @@ export function SettingsView({
     defaultSeal: SealEmblemId;
     defaultWaxColor: string;
   }) => void;
+  onBlockPoBox: (poBoxCode: string) => void;
+  onUnblockSender: (blockId: string) => void;
+  onQuarantineDecision: (
+    letter: LetterRecord,
+    action: 'accept' | 'reject',
+    blockSender?: boolean
+  ) => void;
   onClearNotifications: () => void;
   onSignOut: () => void;
   onOpenProfile: () => void;
@@ -52,7 +87,8 @@ export function SettingsView({
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
-  const [keyStatus, setKeyStatus] = useState<string | null>(null);
+  const [keyStatus, setKeyStatus] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
+  const [blockInput, setBlockInput] = useState('');
 
   React.useEffect(() => {
     if (!user) return;
@@ -66,15 +102,15 @@ export function SettingsView({
   async function handleSetupEncryptionKey(e: React.FormEvent) {
     e.preventDefault();
     if (passphrase.length < 10) {
-      setKeyStatus('Passphrase must be at least 10 characters.');
+      setKeyStatus({ text: 'Passphrase must be at least 10 characters.', tone: 'error' });
       return;
     }
     if (passphrase !== confirmPassphrase) {
-      setKeyStatus('Passphrases do not match.');
+      setKeyStatus({ text: 'Passphrases do not match.', tone: 'error' });
       return;
     }
     if (typeof window === 'undefined' || !window.crypto?.subtle) {
-      setKeyStatus('Web Crypto API is unavailable in this browser context.');
+      setKeyStatus({ text: 'Web Crypto API is unavailable in this browser context.', tone: 'error' });
       return;
     }
     setKeyBusy(true);
@@ -93,15 +129,18 @@ export function SettingsView({
         }),
       });
       if (res.ok) {
-        setKeyStatus('End-to-end encryption keys generated and backed up.');
+        setKeyStatus({ text: 'End-to-end encryption keys generated and backed up.', tone: 'success' });
         onToast('Encryption vault ready');
       } else {
-        setKeyStatus('Keys generated locally. Sign in to sync backup to your PO Box.');
+        setKeyStatus({
+          text: 'Keys generated locally. Sign in to sync backup to your PO Box.',
+          tone: 'error',
+        });
       }
       setPassphrase('');
       setConfirmPassphrase('');
     } catch {
-      setKeyStatus('Could not reach key server — local browser vault unchanged.');
+      setKeyStatus({ text: 'Could not reach key server — local browser vault unchanged.', tone: 'error' });
     } finally {
       setKeyBusy(false);
     }
@@ -121,6 +160,17 @@ export function SettingsView({
     a.click();
     URL.revokeObjectURL(url);
     onToast('Ledger exported as JSON');
+  }
+
+  function handleBlockSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = normalizePoBoxCode(blockInput);
+    if (!isAcceptedPoBoxCode(cleaned)) {
+      onToast('Enter a valid PO Box code (e.g. BD-1000-8842A)');
+      return;
+    }
+    onBlockPoBox(cleaned);
+    setBlockInput('');
   }
 
   return (
@@ -151,7 +201,7 @@ export function SettingsView({
           className={`profile-subtab${section === 'security' ? ' active' : ''}`}
           onClick={() => setSection('security')}
         >
-          <span>Privacy</span>
+          <span>Privacy{quarantinedLetters.length > 0 ? ` (${quarantinedLetters.length})` : ''}</span>
         </button>
         <button
           type="button"
@@ -323,14 +373,67 @@ export function SettingsView({
         <div className="registry-card settings-card">
           <div className="registry-inner">
             <div className="section-heading">
-              <span>Privacy &amp; End-to-End Encryption</span>
+              <span>Receiving Rules &amp; Mailbox Privacy</span>
               <span className="e2ee-badge">
                 <ShieldLockIcon className="pobox-copy-ico" />
                 <span>RSA-2048 · AES-GCM</span>
               </span>
             </div>
 
+            <div className="auth-field" style={{ marginBottom: 14 }}>
+              <span className="field-caption">Who May Dispatch Mail to Your PO Box</span>
+              <div className="policy-grid">
+                {RECEIVING_POLICIES.map((pol) => (
+                  <button
+                    key={pol.id}
+                    type="button"
+                    aria-pressed={prefs.receivingPolicy === pol.id}
+                    className={`policy-card${prefs.receivingPolicy === pol.id ? ' active' : ''}`}
+                    onClick={() => onUpdatePrefs({ receivingPolicy: pol.id })}
+                  >
+                    <strong>{pol.label}</strong>
+                    <span>{pol.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="settings-list" style={{ marginBottom: 14 }}>
+              <label className="setting-toggle-row">
+                <div className="setting-copy">
+                  <div className="setting-title">Accept Anonymous Mail</div>
+                  <div className="setting-desc">
+                    When disabled, anonymous dispatches are silently routed to Held Mail.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="vintage-switch"
+                  checked={prefs.allowAnonymousMail}
+                  onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
+                />
+              </label>
+
+              <div className="setting-action-row">
+                <div className="setting-copy">
+                  <div className="setting-title">Daily Anonymous Shield Cap</div>
+                  <div className="setting-desc">
+                    Maximum anonymous letters accepted per 24 hours before auto-quarantine.
+                  </div>
+                </div>
+                <VintageSelect
+                  ariaLabel="Daily Anonymous Shield Cap"
+                  className="cap-select"
+                  value={prefs.anonDailyCap}
+                  disabled={!prefs.allowAnonymousMail}
+                  options={[0, 3, 5, 10, 15, 25, 50].map((cap) => ({
+                    value: cap,
+                    label: `${cap} / day`,
+                  }))}
+                  onChange={(cap) => onUpdatePrefs({ anonDailyCap: cap })}
+                />
+              </div>
+
               <label className="setting-toggle-row">
                 <div className="setting-copy">
                   <div className="setting-title">Default Anonymous Dispatch</div>
@@ -343,6 +446,95 @@ export function SettingsView({
                   onChange={(e) => onUpdatePrefs({ defaultAnonymous: e.target.checked })}
                 />
               </label>
+            </div>
+
+            <div className="vault-box" style={{ marginBottom: 14 }}>
+              <div className="setting-title" style={{ marginBottom: 4 }}>
+                Held / Quarantined Mail ({quarantinedLetters.length})
+              </div>
+              {quarantinedLetters.length === 0 ? (
+                <p className="setting-desc" style={{ margin: 0 }}>
+                  No letters are currently held by your receiving rules.
+                </p>
+              ) : (
+                <div className="quarantine-list">
+                  {quarantinedLetters.map((ltr) => (
+                    <div key={ltr.id} className="quarantine-item">
+                      <div className="quarantine-meta">
+                        <strong>{ltr.senderName}</strong>
+                        <span>
+                          {getCityById(ltr.senderCity).name} · {format1886ShortDate(ltr.sentAtMs)}
+                        </span>
+                      </div>
+                      <div className="quarantine-actions">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => onQuarantineDecision(ltr, 'accept')}
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => onQuarantineDecision(ltr, 'reject', false)}
+                        >
+                          Burn
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn reader-block-btn"
+                          onClick={() => onQuarantineDecision(ltr, 'reject', true)}
+                        >
+                          Burn &amp; Block
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="vault-box" style={{ marginBottom: 14 }}>
+              <div className="setting-title" style={{ marginBottom: 4 }}>
+                Blocked Senders ({blockedSenders.length})
+              </div>
+              <p className="setting-desc" style={{ marginBottom: 8 }}>
+                Blocked correspondents and anonymous fingerprints are silently quarantined and cannot probe your status.
+              </p>
+              <form className="block-add-row" onSubmit={handleBlockSubmit}>
+                <input
+                  type="text"
+                  className="panel-input"
+                  placeholder="Block PO Box (e.g. BD-1000-8842A)"
+                  value={blockInput}
+                  onChange={(e) => setBlockInput(e.target.value)}
+                />
+                <button type="submit" className="icon-btn reader-block-btn">
+                  Block
+                </button>
+              </form>
+              {blockedSenders.length > 0 && (
+                <div className="blocked-list">
+                  {blockedSenders.map((entry) => (
+                    <div key={entry.id} className="blocked-item">
+                      <div>
+                        <strong>{entry.label}</strong>
+                        <span className="setting-desc" style={{ display: 'block' }}>
+                          {entry.poBoxCode || (entry.isAnonymous ? 'Anonymous Fingerprint' : 'Registered User')}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => onUnblockSender(entry.id)}
+                      >
+                        Unblock
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <form className="vault-box" onSubmit={handleSetupEncryptionKey}>
@@ -361,7 +553,7 @@ export function SettingsView({
                     id="vaultPassphrase"
                     type="password"
                     className="panel-input"
-                    placeholder="Min. 8 characters"
+                    placeholder="Min. 10 characters"
                     value={passphrase}
                     onChange={(e) => setPassphrase(e.target.value)}
                   />
@@ -380,7 +572,14 @@ export function SettingsView({
                   />
                 </div>
               </div>
-              {keyStatus && <div className="vault-status">{keyStatus}</div>}
+              {keyStatus && (
+                <div
+                  role={keyStatus.tone === 'error' ? 'alert' : 'status'}
+                  className={`vault-status${keyStatus.tone === 'error' ? ' error' : ''}`}
+                >
+                  {keyStatus.text}
+                </div>
+              )}
               <button type="submit" className="icon-btn btn-crimson" disabled={keyBusy}>
                 <ShieldLockIcon />
                 <span>{keyBusy ? 'Generating Keys...' : 'Generate / Rotate Vault Keys'}</span>
@@ -443,8 +642,7 @@ export function SettingsView({
                   <button
                     type="button"
                     id="signOutBtn"
-                    className="icon-btn"
-                    style={{ borderColor: 'var(--wax-red)', color: 'var(--wax-red)' }}
+                    className="icon-btn reader-block-btn"
                     onClick={onSignOut}
                   >
                     Sign Out

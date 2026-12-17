@@ -9,6 +9,24 @@ const MONTHS = [
 
 const SHORT_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
+const FOOT_POST_MAX_KM = 30;
+const HORSE_COACH_MAX_KM = 350;
+const STEAM_RAIL_MAX_KM = 3500;
+
+const MIN_FOOT_POST_MINUTES = 20;
+const FOOT_POST_BASE_MINUTES = 15;
+const FOOT_POST_MINUTES_PER_KM = 1.45;
+
+const HORSE_COACH_BASE_MINUTES = 35;
+const HORSE_COACH_MINUTES_PER_KM = 0.9;
+
+const STEAM_RAIL_BASE_MINUTES = 350;
+const STEAM_RAIL_MINUTES_PER_KM = 0.25;
+
+const OCEAN_STEAMER_PORT_MINUTES = 180;
+const OCEAN_STEAMER_EXPONENT = 0.78;
+const OCEAN_STEAMER_SCALE = 1.55;
+
 export function getOrdinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -48,6 +66,7 @@ export interface TransitEstimate {
   distanceKm: number;
   leagues: number;
   carrier: CarrierMode;
+  totalMinutes: number;
   totalHours: number;
   durationMs: number;
   postage: string;
@@ -62,23 +81,31 @@ export function calculate1886Transit(originId: string, destId: string): TransitE
   const sameLandmass = origin.landmass === dest.landmass;
 
   let carrier: CarrierMode;
-  let hours: number;
+  let minutes: number;
 
-  if (rawKm < 30) {
+  if (rawKm < FOOT_POST_MAX_KM) {
     carrier = 'City Foot Post';
-    hours = Math.max(3, 2 + rawKm / 8);
-  } else if (sameLandmass && rawKm <= 350) {
+    minutes = Math.max(
+      MIN_FOOT_POST_MINUTES,
+      FOOT_POST_BASE_MINUTES + rawKm * FOOT_POST_MINUTES_PER_KM
+    );
+  } else if (sameLandmass && rawKm <= HORSE_COACH_MAX_KM) {
     carrier = 'Horse Mail Coach';
-    hours = 4 + rawKm / 12;
-  } else if (sameLandmass && rawKm <= 3500) {
+    minutes = HORSE_COACH_BASE_MINUTES + rawKm * HORSE_COACH_MINUTES_PER_KM;
+  } else if (sameLandmass && rawKm <= STEAM_RAIL_MAX_KM) {
     carrier = 'Steam Railway Post';
-    hours = 8 + rawKm / 35;
+    minutes =
+      STEAM_RAIL_BASE_MINUTES +
+      (rawKm - HORSE_COACH_MAX_KM) * STEAM_RAIL_MINUTES_PER_KM;
   } else {
     carrier = 'Ocean Mail Steamer';
-    hours = 18 + (rawKm * 1.35) / 22;
+    minutes =
+      OCEAN_STEAMER_PORT_MINUTES +
+      Math.pow(rawKm, OCEAN_STEAMER_EXPONENT) * OCEAN_STEAMER_SCALE;
   }
 
-  const totalHours = Math.max(3, Math.round(hours));
+  const totalMinutes = Math.max(MIN_FOOT_POST_MINUTES, Math.round(minutes));
+  const totalHours = Math.max(1, Math.round(totalMinutes / 60));
   const isDomesticBD =
     origin.region.includes('Div.') && dest.region.includes('Div.');
   let postage = '4d (4 Pence)';
@@ -98,17 +125,32 @@ export function calculate1886Transit(originId: string, destId: string): TransitE
     distanceKm,
     leagues,
     carrier,
+    totalMinutes,
     totalHours,
-    durationMs: totalHours * 3600 * 1000,
+    durationMs: totalMinutes * 60 * 1000,
     postage,
   };
 }
 
+export function formatDurationMinutes(totalMinutes: number): string {
+  const safeMins = Math.max(1, Math.round(totalMinutes));
+  if (safeMins < 60) return `${safeMins} min`;
+  const totalHrs = Math.floor(safeMins / 60);
+  const remMins = safeMins % 60;
+  if (totalHrs < 24) {
+    return remMins === 0 ? `${totalHrs}h` : `${totalHrs}h ${remMins}m`;
+  }
+  const days = Math.floor(totalHrs / 24);
+  const remHrs = totalHrs % 24;
+  return remHrs === 0 ? `${days}d` : `${days}d ${remHrs}h`;
+}
+
+export function formatDurationMs(durationMs: number): string {
+  return formatDurationMinutes(Math.max(1, Math.round(durationMs / 60_000)));
+}
+
 export function formatDurationHours(totalHours: number): string {
-  if (totalHours < 24) return `${totalHours} hrs`;
-  const days = Math.floor(totalHours / 24);
-  const rem = totalHours % 24;
-  return rem === 0 ? `${days}d` : `${days}d ${rem}h`;
+  return formatDurationMinutes(Math.round(totalHours * 60));
 }
 
 export function formatRemainingMs(ms: number): string {

@@ -10,7 +10,7 @@ import {
   type GeoProjection,
 } from 'd3-geo';
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
-import { formatDurationHours, formatLatLng, haversineKm } from '@/lib/postal/transit';
+import { formatDurationMinutes, formatLatLng, haversineKm } from '@/lib/postal/transit';
 import {
   ATLAS_ZOOM_LIMITS,
   buildHistoricalTransitLog,
@@ -883,7 +883,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           coordsDomRef.current.textContent = formatLatLng(lon, lat);
         }
         if (progressDomRef.current) {
-          const suffix = s.endpoints.totalHours ? ` · ${formatDurationHours(s.endpoints.totalHours)}` : '';
+          const suffix = s.endpoints.totalHours ? ` · ${formatDurationMinutes(s.endpoints.totalMinutes)}` : '';
           progressDomRef.current.textContent = `${pct}%${suffix}`;
         }
         if (scrubberDomRef.current) {
@@ -1655,7 +1655,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         <div className="telemetry-cell">
           <span className="field-caption">Voyage Progress</span>
           <div id="telProgress" ref={progressDomRef} className="telemetry-value">
-            0%{endpoints.totalHours ? ` · ${formatDurationHours(endpoints.totalHours)}` : ''}
+            0%{endpoints.totalHours ? ` · ${formatDurationMinutes(endpoints.totalMinutes)}` : ''}
           </div>
         </div>
       </div>

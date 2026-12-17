@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, eq, gte, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { letters, userMailboxCounters } from '@/db/schema';
+import { auth } from '@/lib/auth';
+import { RECALL_WINDOW_MS, sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { versionedMutationSchema } from '@/lib/security/validation';
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`rl:recall:${session.user.id}`, 10, 10 / 300);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many recall requests.' }, { status: 429 });
+  }
+
+  const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: 'Invalid letter identifier.' }, { status: 400 });
+  }
+
+  const rawBody = await readJsonBody(request);
+  if (!rawBody.ok) {
+    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+  }
+
+  const parsed = versionedMutationSchema.safeParse(rawBody.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Valid version required' }, { status: 400 });
+  }
+
+  const recallCutoff = new Date(Date.now() - RECALL_WINDOW_MS);
+
+  const recalled = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(letters)
+      .set({
+        deliveryState: 'RECALLED',
+        version: sql`${letters.version} + 1`,
+      })
+      .where(
+        and(
+          eq(letters.letterId, id),
+          eq(letters.senderUserId, session.user.id),
+          eq(letters.deliveryState, 'QUEUED'),
+          gte(letters.sentAt, recallCutoff),
+          eq(letters.version, parsed.data.version)
+        )
+      )
+      .returning();
+
+    if (row?.recipientUserId) {
+      await tx
+        .update(userMailboxCounters)
+        .set({
+          inTransitCount: sql`GREATEST(0, ${userMailboxCounters.inTransitCount} - 1)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(userMailboxCounters.userId, row.recipientUserId));
+    }
+
+    return row;
+  });
+
+  if (!recalled) {
+    return NextResponse.json(
+      { error: 'Recall window expired or letter has already entered postal transit.' },
+      { status: 409 }
+    );
+  }
+
+  return NextResponse.json({ letter: sanitizeLetterForClient(recalled) });
+}

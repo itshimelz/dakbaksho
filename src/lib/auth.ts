@@ -1,12 +1,30 @@
-const SECONDS_PER_DAY = 60 * 60 * 24;
-const SESSION_TTL_DAYS = 14;
-
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
-import { generatePoBoxCode, hashEmailLookup } from '@/lib/security/crypto';
+import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
+import { hashEmailLookup } from '@/lib/security/crypto';
 import { getInitials } from '@/lib/postal/transit';
+
+const SECONDS_PER_DAY = 60 * 60 * 24;
+const SESSION_TTL_DAYS = 14;
+const MAX_POBOX_GENERATION_ATTEMPTS = 5;
+
+async function generateUniquePoBoxForCity(citySlug: string): Promise<string> {
+  for (let attempt = 0; attempt < MAX_POBOX_GENERATION_ATTEMPTS; attempt++) {
+    const candidate = buildCanonicalPoBoxCode(citySlug);
+    const [existing] = await db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.poBoxCode, candidate))
+      .limit(1);
+    if (!existing) {
+      return candidate;
+    }
+  }
+  return buildCanonicalPoBoxCode(citySlug);
+}
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -37,7 +55,9 @@ export const auth = betterAuth({
       emailLookupHash: { type: 'string', required: false },
       monogram: { type: 'string', required: false },
       homeCitySlug: { type: 'string', required: false, defaultValue: 'dhaka' },
+      receivingPolicy: { type: 'string', required: false, defaultValue: 'EVERYONE' },
       allowAnonymousMail: { type: 'boolean', required: false, defaultValue: true },
+      anonDailyCap: { type: 'number', required: false, defaultValue: 15 },
     },
   },
   databaseHooks: {
@@ -45,25 +65,67 @@ export const auth = betterAuth({
       create: {
         before: async (user) => {
           const emailHash = hashEmailLookup(user.email);
-          const initials = getInitials(user.name || 'E R')
-            .split('')
-            .join('. ') + '.';
+          const homeCitySlug =
+            (user as { homeCitySlug?: string }).homeCitySlug || 'dhaka';
+          const poBoxCode =
+            (user as { poBoxCode?: string }).poBoxCode ||
+            (await generateUniquePoBoxForCity(homeCitySlug));
+          const initials =
+            getInitials(user.name || 'E R')
+              .split('')
+              .join('. ') + '.';
           return {
             data: {
               ...user,
-              poBoxCode: (user as { poBoxCode?: string }).poBoxCode || generatePoBoxCode('BD', '1000'),
+              poBoxCode,
               emailLookupHash: emailHash,
               monogram: initials,
-              homeCitySlug: (user as { homeCitySlug?: string }).homeCitySlug || 'dhaka',
+              homeCitySlug,
+              receivingPolicy: 'EVERYONE',
               allowAnonymousMail: true,
+              anonDailyCap: 15,
             },
           };
         },
         after: async (user) => {
-          await db
-            .insert(schema.userMailboxCounters)
-            .values({ userId: user.id })
-            .onConflictDoNothing();
+          const emailHash = hashEmailLookup(user.email);
+          await db.transaction(async (tx) => {
+            await tx
+              .insert(schema.userMailboxCounters)
+              .values({ userId: user.id })
+              .onConflictDoNothing();
+
+            const claimed = await tx
+              .update(schema.letters)
+              .set({
+                recipientUserId: user.id,
+                deliveryState: sql`CASE WHEN ${schema.letters.arrivesAt} <= NOW() THEN 'ARRIVED_AT_POSTBOX' ELSE 'IN_TRANSIT' END`,
+                version: sql`${schema.letters.version} + 1`,
+              })
+              .where(
+                and(
+                  eq(schema.letters.recipientEmailHash, emailHash),
+                  eq(schema.letters.deliveryState, 'PENDING_CLAIM'),
+                  isNull(schema.letters.recipientUserId)
+                )
+              )
+              .returning({ deliveryState: schema.letters.deliveryState });
+
+            if (claimed.length > 0) {
+              const arrived = claimed.filter(
+                (row) => row.deliveryState === 'ARRIVED_AT_POSTBOX'
+              ).length;
+              const inTransit = claimed.length - arrived;
+              await tx
+                .update(schema.userMailboxCounters)
+                .set({
+                  uncollectedCount: sql`${schema.userMailboxCounters.uncollectedCount} + ${arrived}`,
+                  inTransitCount: sql`${schema.userMailboxCounters.inTransitCount} + ${inTransit}`,
+                  updatedAt: new Date(),
+                })
+                .where(eq(schema.userMailboxCounters.userId, user.id));
+            }
+          });
         },
       },
     },

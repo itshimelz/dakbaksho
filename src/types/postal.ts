@@ -38,6 +38,12 @@ export type CarrierMode =
   | 'Steam Railway Post'
   | 'Ocean Mail Steamer';
 
+export type ReceivingPolicy =
+  | 'EVERYONE'
+  | 'REGISTERED_ONLY'
+  | 'CONTACTS_ONLY'
+  | 'PAUSED';
+
 export type DeliveryState =
   | 'QUEUED'
   | 'IN_TRANSIT'
@@ -46,7 +52,10 @@ export type DeliveryState =
   | 'OPENED'
   | 'ARCHIVED'
   | 'QUARANTINED'
-  | 'PENDING_CLAIM';
+  | 'PENDING_CLAIM'
+  | 'RECALLED'
+  | 'RETURNED_TO_SENDER'
+  | 'UNDELIVERABLE';
 
 export type ActiveTab =
   | 'desk'
@@ -101,6 +110,8 @@ export interface LetterRecord {
   opened: boolean;
   archived: boolean;
   collected: boolean;
+  quarantined?: boolean;
+  deliveryState?: DeliveryState;
   version: number;
   replyToId?: string | null;
 }

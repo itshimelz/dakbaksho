@@ -8,17 +8,25 @@ export const TransitView = React.memo(function TransitView({
   letters,
   eraMs,
   onTrack,
+  onRecall,
   onJumpDesk,
 }: {
   letters: LetterRecord[];
   eraMs: number;
   onTrack?: (id: string) => void;
+  onRecall?: (letter: LetterRecord) => void;
   onJumpDesk?: () => void;
 }) {
   const inTransit = useMemo(
     () =>
       letters
-        .filter((l) => l.arrivesAtMs > eraMs)
+        .filter(
+          (l) =>
+            l.arrivesAtMs > eraMs &&
+            !l.quarantined &&
+            l.deliveryState !== 'RECALLED' &&
+            l.deliveryState !== 'QUARANTINED'
+        )
         .sort((a, b) => a.arrivesAtMs - b.arrivesAtMs),
     [letters, eraMs]
   );
@@ -38,7 +46,14 @@ export const TransitView = React.memo(function TransitView({
       ) : (
         <div className="envelope-grid">
           {inTransit.map((l) => (
-            <EnvelopeCard key={l.id} letter={l} mode="transit" eraMs={eraMs} onTrack={onTrack} />
+            <EnvelopeCard
+              key={l.id}
+              letter={l}
+              mode="transit"
+              eraMs={eraMs}
+              onTrack={onTrack}
+              onRecall={onRecall}
+            />
           ))}
         </div>
       )}

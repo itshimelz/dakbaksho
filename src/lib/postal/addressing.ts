@@ -1,0 +1,187 @@
+import { getCityById } from '@/lib/constants/cities';
+import type { ReceivingPolicy } from '@/types/postal';
+
+export const CROCKFORD_POBOX_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const RECALL_WINDOW_MS = 5 * 60 * 1000;
+export const PENDING_CLAIM_EXPIRY_DAYS = 30;
+
+const CITY_COUNTRY_ISO2: Record<string, string> = {
+  kolkata: 'IN',
+  delhi: 'IN',
+  mumbai: 'IN',
+  singapore: 'SG',
+  tokyo: 'JP',
+  cairo: 'EG',
+  istanbul: 'TR',
+  vienna: 'AT',
+  rome: 'IT',
+  paris: 'FR',
+  london: 'GB',
+  new_york: 'US',
+  boston: 'US',
+  san_francisco: 'US',
+  sydney: 'AU',
+};
+
+const CANONICAL_PO_BOX_REGEX = /^[A-Z]{2}-[A-Z0-9]{3,6}-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5}$/;
+const LEGACY_PO_BOX_REGEX = /^PO-[A-Z]{3}-[0-9]{4}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function getCityCountryIso2(cityId: string): string {
+  return CITY_COUNTRY_ISO2[cityId] ?? 'BD';
+}
+
+export function normalizePoBoxCode(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/-+/g, '-');
+}
+
+export function isCanonicalPoBoxCode(raw: string): boolean {
+  return CANONICAL_PO_BOX_REGEX.test(normalizePoBoxCode(raw));
+}
+
+export function isAcceptedPoBoxCode(raw: string): boolean {
+  const normalized = normalizePoBoxCode(raw);
+  return CANONICAL_PO_BOX_REGEX.test(normalized) || LEGACY_PO_BOX_REGEX.test(normalized);
+}
+
+export function isValidEmailAddress(raw: string): boolean {
+  const trimmed = raw.trim();
+  return trimmed.length <= 160 && EMAIL_REGEX.test(trimmed);
+}
+
+export function buildCanonicalPoBoxCode(cityId: string, entropyBytes?: Uint8Array): string {
+  const city = getCityById(cityId);
+  const iso2 = getCityCountryIso2(city.id);
+  const postSegment = city.postCode.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 6) || '1000';
+  const bytes = entropyBytes && entropyBytes.length >= 5 ? entropyBytes : new Uint8Array(5);
+  if (!entropyBytes) {
+    globalThis.crypto.getRandomValues(bytes);
+  }
+  let suffix = '';
+  for (let i = 0; i < 5; i++) {
+    suffix += CROCKFORD_POBOX_ALPHABET[bytes[i] % CROCKFORD_POBOX_ALPHABET.length];
+  }
+  return `${iso2}-${postSegment}-${suffix}`;
+}
+
+export function canRecallLetter(
+  sentAtMs: number,
+  nowMs = Date.now(),
+  deliveryState?: string
+): boolean {
+  if (deliveryState && deliveryState !== 'QUEUED') {
+    return false;
+  }
+  const elapsed = nowMs - sentAtMs;
+  return elapsed >= 0 && elapsed <= RECALL_WINDOW_MS;
+}
+
+export interface ReceivingEvaluationInput {
+  isAnon: boolean;
+  isSelf: boolean;
+  isBlocked: boolean;
+  isContact: boolean;
+  policy: ReceivingPolicy;
+  allowAnonymousMail: boolean;
+  withinAnonCap: boolean;
+}
+
+export interface ReceivingDecision {
+  outcome: 'ACCEPT' | 'QUARANTINE' | 'REJECT';
+  deliveryState?: 'QUEUED' | 'QUARANTINED';
+  reason?:
+    | 'SELF_SEND_FORBIDDEN'
+    | 'SENDER_BLOCKED'
+    | 'MAILBOX_PAUSED'
+    | 'ANONYMOUS_DISALLOWED'
+    | 'ANON_CAP_EXCEEDED'
+    | 'NOT_IN_CONTACTS';
+  httpStatus?: number;
+}
+
+export function evaluateReceivingDecision(input: ReceivingEvaluationInput): ReceivingDecision {
+  if (input.isSelf) {
+    return {
+      outcome: 'REJECT',
+      reason: 'SELF_SEND_FORBIDDEN',
+      httpStatus: 400,
+    };
+  }
+
+  if (input.isBlocked) {
+    return {
+      outcome: 'QUARANTINE',
+      deliveryState: 'QUARANTINED',
+      reason: 'SENDER_BLOCKED',
+    };
+  }
+
+  if (input.policy === 'PAUSED') {
+    if (input.isAnon) {
+      return {
+        outcome: 'QUARANTINE',
+        deliveryState: 'QUARANTINED',
+        reason: 'MAILBOX_PAUSED',
+      };
+    }
+    return {
+      outcome: 'REJECT',
+      reason: 'MAILBOX_PAUSED',
+      httpStatus: 403,
+    };
+  }
+
+  if (input.isAnon) {
+    if (
+      !input.allowAnonymousMail ||
+      input.policy === 'REGISTERED_ONLY' ||
+      input.policy === 'CONTACTS_ONLY'
+    ) {
+      return {
+        outcome: 'QUARANTINE',
+        deliveryState: 'QUARANTINED',
+        reason: 'ANONYMOUS_DISALLOWED',
+      };
+    }
+    if (!input.withinAnonCap) {
+      return {
+        outcome: 'QUARANTINE',
+        deliveryState: 'QUARANTINED',
+        reason: 'ANON_CAP_EXCEEDED',
+      };
+    }
+    return { outcome: 'ACCEPT', deliveryState: 'QUEUED' };
+  }
+
+  if (input.policy === 'CONTACTS_ONLY' && !input.isContact) {
+    return {
+      outcome: 'QUARANTINE',
+      deliveryState: 'QUARANTINED',
+      reason: 'NOT_IN_CONTACTS',
+    };
+  }
+
+  return { outcome: 'ACCEPT', deliveryState: 'QUEUED' };
+}
+
+const SENSITIVE_LETTER_FIELDS = new Set([
+  'senderAnonFpHash',
+  'anonReplyTokenHash',
+  'recipientEmailHash',
+]);
+
+export function sanitizeLetterForClient<T extends Record<string, unknown>>(
+  row: T
+): Omit<T, 'senderAnonFpHash' | 'anonReplyTokenHash' | 'recipientEmailHash'> {
+  const clean: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (!SENSITIVE_LETTER_FIELDS.has(key)) {
+      clean[key] = value;
+    }
+  }
+  return clean as Omit<T, 'senderAnonFpHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
+}

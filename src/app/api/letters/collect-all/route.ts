@@ -3,11 +3,17 @@ import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`rl:collect_all:${session.user.id}`, 20, 20 / 300);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
   }
 
   const collectedIds = await db.transaction(async (tx) => {
