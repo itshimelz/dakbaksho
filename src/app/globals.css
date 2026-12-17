@@ -1226,13 +1226,14 @@
     .pillar-mailbox-stage {
       position: fixed;
       bottom: 18px;
-      z-index: 160;
+      z-index: 330;
       pointer-events: none;
       display: flex;
       flex-direction: column;
       align-items: center;
       opacity: 0;
-      transform: translateY(190px) scale(0.92);
+      transform: translate3d(0, 190px, 0) scale(0.92);
+      will-change: transform, opacity;
       transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
     }
 
@@ -1248,7 +1249,7 @@
 
     .pillar-mailbox-stage.visible {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translate3d(0, 0, 0) scale(1);
     }
 
     .pillar-mailbox-stage.receiving {
@@ -1257,7 +1258,7 @@
 
     .pillar-mailbox-stage.leaving {
       opacity: 0;
-      transform: translateY(190px) scale(0.94);
+      transform: translate3d(0, 190px, 0) scale(0.94);
       transition: transform 0.45s cubic-bezier(0.55, 0.06, 0.68, 0.19), opacity 0.35s ease;
     }
 
@@ -1294,12 +1295,13 @@
       left: 0;
       width: 112px;
       height: 70px;
-      z-index: 170;
+      z-index: 340;
       pointer-events: none;
       display: none;
       background-color: var(--envelope-kraft);
       border: 2px solid var(--ink-primary);
       transform-origin: center center;
+      will-change: transform, opacity;
     }
 
     .flying-post-envelope.active {
@@ -2900,46 +2902,190 @@
     }
 
     /* Tri-Fold Dispatch Animation Stage */
+    .ritual-portal-backdrop {
+      z-index: 320 !important;
+    }
+
+    .ritual-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .ritual-step-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ritual-step-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1.2px solid var(--ink-primary);
+      background-color: transparent;
+      transition: background-color 0.24s ease, transform 0.24s ease;
+    }
+
+    .ritual-step-dot.active {
+      background-color: var(--wax-red);
+      border-color: var(--wax-red);
+      transform: scale(1.15);
+    }
+
+    .ritual-skip-btn {
+      background: transparent;
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      font-family: var(--font-stamp);
+      font-size: 0.64rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+
+    .ritual-skip-btn:hover {
+      border-color: var(--ink-primary);
+      color: var(--ink-primary);
+    }
+
+    .ritual-route-pill {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 5px 10px;
+      border: 1px dashed var(--rule-dark);
+      background-color: var(--paper-warm);
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
     .fold-stage {
       position: relative;
       width: 280px;
+      max-width: 100%;
+      height: 196px;
+      margin: 14px auto 12px;
+      perspective: 820px;
+    }
+
+    .fold-envelope-assembly {
+      position: relative;
+      width: 280px;
       height: 175px;
-      margin: 10px auto 14px;
-      perspective: 700px;
+      margin: 21px auto 0;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease;
+    }
+
+    .fold-env-back {
+      position: absolute;
+      inset: 0;
+      background-color: #D6C39E;
+      border: 2px solid var(--ink-primary);
+      z-index: 1;
+    }
+
+    .fold-letter-sheet {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      top: -28px;
+      height: 146px;
+      background-color: var(--parchment);
+      border: 1.5px solid var(--ink-primary);
+      padding: 10px 12px;
+      text-align: left;
+      overflow: hidden;
+      transform: translate3d(0, 0, 0) scaleY(1);
+      transform-origin: bottom center;
+      will-change: transform, opacity;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+      z-index: 2;
+    }
+
+    .fold-sheet-crease {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(36, 28, 24, 0.14);
+    }
+
+    .fold-sheet-salutation {
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fold-sheet-excerpt {
+      font-size: 0.7rem;
+      line-height: 1.38;
+      opacity: 0.85;
+    }
+
+    .fold-stage.step-fold .fold-letter-sheet {
+      transform: translate3d(0, 48px, 0) scaleY(0.48);
+      opacity: 0.94;
+    }
+
+    .fold-stage.step-flap .fold-letter-sheet,
+    .fold-stage.step-seal .fold-letter-sheet {
+      transform: translate3d(0, 74px, 0) scaleY(0.18);
+      opacity: 0;
     }
 
     .fold-env-pocket {
       position: absolute;
       inset: 0;
-      background-color: var(--envelope-kraft);
-      border: 2px solid var(--ink-primary);
+      pointer-events: none;
       overflow: hidden;
+      z-index: 3;
     }
 
-    .fold-letter-sheet {
+    .fold-pocket-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .fold-env-address-tag {
       position: absolute;
-      left: 18px;
-      right: 18px;
-      top: -26px;
-      height: 145px;
-      background-color: var(--parchment);
-      border: 1.5px solid var(--ink-primary);
-      padding: 10px;
-      text-align: left;
-      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-      transform-origin: bottom center;
-      z-index: 2;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-family: var(--font-display);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      max-width: 190px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .fold-stage.step-fold .fold-letter-sheet {
-      transform: translateY(38px) scaleY(0.45);
-      opacity: 0.85;
-    }
-
-    .fold-stage.step-flap .fold-letter-sheet,
-    .fold-stage.step-seal .fold-letter-sheet {
-      transform: translateY(52px) scaleY(0.18);
-      opacity: 0;
+    .fold-env-address-tag small {
+      font-family: var(--font-stamp);
+      font-size: 0.56rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
     }
 
     .fold-env-flap {
@@ -2947,11 +3093,18 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 98px;
+      height: 102px;
       transform-origin: top center;
-      transform: rotateX(175deg);
-      transition: transform 0.45s cubic-bezier(0.25, 0.9, 0.35, 1);
+      transform: rotateX(176deg);
+      will-change: transform;
+      transition: transform 0.48s cubic-bezier(0.22, 0.9, 0.32, 1);
       z-index: 4;
+    }
+
+    .fold-flap-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .fold-stage.step-flap .fold-env-flap,
@@ -2959,26 +3112,71 @@
       transform: rotateX(0deg);
     }
 
+    .fold-stamp-mark {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      opacity: 0;
+      transform: scale(1.25) rotate(6deg);
+      will-change: transform, opacity;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      z-index: 5;
+    }
+
+    .fold-postmark-ring {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1.5px solid var(--ink-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-stamp);
+      font-size: 0.46rem;
+      line-height: 1.15;
+      color: var(--ink-primary);
+      background-color: rgba(246, 239, 224, 0.72);
+      opacity: 0;
+      transform: scale(1.35) rotate(-14deg);
+      will-change: transform, opacity;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.08s, opacity 0.22s ease 0.08s;
+      z-index: 5;
+    }
+
+    .fold-stage.step-seal .fold-stamp-mark {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+
+    .fold-stage.step-seal .fold-postmark-ring {
+      opacity: 0.88;
+      transform: scale(1) rotate(-8deg);
+    }
+
     .fold-seal-stamp {
       position: absolute;
       left: 50%;
       top: 72px;
-      transform: translateX(-50%) scale(1.6);
+      transform: translate3d(-50%, -12px, 0) scale(1.75);
       opacity: 0;
+      will-change: transform, opacity;
       z-index: 6;
-      transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.22s ease;
     }
 
     .fold-stage.step-seal .fold-seal-stamp {
       opacity: 1;
-      animation: sealImpact 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: sealImpact 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     @keyframes sealImpact {
-      0% { transform: translateX(-50%) scale(1.7); opacity: 0.2; }
-      55% { transform: translateX(-50%) scale(0.9); opacity: 1; }
-      80% { transform: translateX(-50%) scale(1.04); opacity: 1; }
-      100% { transform: translateX(-50%) scale(1); opacity: 1; }
+      0% { transform: translate3d(-50%, -14px, 0) scale(1.75); opacity: 0.15; }
+      55% { transform: translate3d(-50%, 0, 0) scale(0.9); opacity: 1; }
+      80% { transform: translate3d(-50%, 0, 0) scale(1.05); opacity: 1; }
+      100% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 1; }
     }
 
     /* Interactive 2D/3D Map Controls, Tooltip, Scrubber & Transit Log */
@@ -3045,6 +3243,50 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 12px;
+    }
+
+    .atlas-intransit-strip {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 10px;
+      background-color: var(--parchment-alt);
+      border: 1.5px solid var(--ink-primary);
+    }
+
+    .atlas-intransit-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      background-color: var(--parchment);
+      border: 1px solid var(--rule-dark);
+      color: var(--ink-primary);
+      font-family: var(--font-stamp);
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .atlas-intransit-chip:hover {
+      border-color: var(--wax-red);
+      background-color: var(--envelope-kraft);
+    }
+
+    .atlas-intransit-chip.active {
+      background-color: var(--ink-primary);
+      border-color: var(--ink-primary);
+      color: var(--parchment);
+    }
+
+    .atlas-chip-dir {
+      padding: 1px 4px;
+      border: 1px solid currentColor;
+      font-size: 0.58rem;
+      line-height: 1.2;
     }
 
     .atlas-scrubber-input {

@@ -260,7 +260,12 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const [playing, setPlaying] = useState(true);
   const [live, setLive] = useState(false);
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
-  const [routeId, setRouteId] = useState<string>(selectedLetterId || letters[0]?.id || 'desk_draft');
+  const [routeId, setRouteId] = useState<string>(() => {
+    if (selectedLetterId) return selectedLetterId;
+    const now = eraMs ?? Date.now();
+    if (letters.some((l) => l.arrivesAtMs > now)) return 'all_in_transit';
+    return letters[0]?.id || 'desk_draft';
+  });
   const [geoReady, setGeoReady] = useState<boolean>(() => Boolean(getCachedWorldAtlasGeometry()));
   const [status, setStatus] = useState<string>(() =>
     getCachedWorldAtlasGeometry() ? '1886 Cartographic Atlas Ready' : 'Engraving 1886 Cartographic Plate...'
@@ -340,14 +345,37 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     if (selectedLetterId) setRouteId(selectedLetterId);
   }, [selectedLetterId]);
 
+  const inTransitItems = useMemo(() => {
+    const now = eraMs ?? Date.now();
+    return letters
+      .filter((l) => l.arrivesAtMs > now)
+      .map((l) => {
+        const from = getCityById(l.senderCity);
+        const to = getCityById(l.recipientCity);
+        return {
+          letter: l,
+          from,
+          to,
+          sampledPts: sampleGreatCircleRoute(from, to, 64),
+          interpolator: geoInterpolate([from.lng, from.lat], [to.lng, to.lat]),
+        };
+      });
+  }, [letters, eraMs]);
+
+  const isAllInTransit = routeId === 'all_in_transit' && inTransitItems.length > 0;
+
   const activeLetter = useMemo(() => {
-    if (routeId === 'desk_draft') return null;
+    if (routeId === 'desk_draft' || routeId === 'all_in_transit') return null;
     return letters.find((l) => l.id === routeId) || null;
   }, [letters, routeId]);
 
   const endpoints = useMemo(
-    () => resolveRouteEndpoints(activeLetter, draftRoute),
-    [activeLetter, draftRoute]
+    () =>
+      resolveRouteEndpoints(
+        activeLetter || (isAllInTransit ? inTransitItems[0]?.letter || null : null),
+        draftRoute
+      ),
+    [activeLetter, isAllInTransit, inTransitItems, draftRoute]
   );
 
   const sampledRoute = useMemo(
@@ -374,6 +402,8 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     sampledRoute,
     routeInterpolator,
     activeLetter,
+    inTransitItems,
+    isAllInTransit,
     eraMs,
     gaslampEnabled,
   });
@@ -387,6 +417,8 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     sampledRoute,
     routeInterpolator,
     activeLetter,
+    inTransitItems,
+    isAllInTransit,
     eraMs,
     gaslampEnabled,
   };
@@ -708,38 +740,42 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
       }
 
-      const routePts = s.sampledRoute;
-      const cachedPts: ([number, number] | null)[] = new Array(routePts.length);
-      octx.save();
-      octx.beginPath();
-      octx.setLineDash([5, 5]);
-      let penDown = false;
-      let prevX = 0;
-      for (let i = 0; i < routePts.length; i++) {
-        const rp = routePts[i];
-        const p = projectVisibleWith(proj, currentDim, rp.lon, rp.lat);
-        cachedPts[i] = p ? [p[0], p[1]] : null;
-        if (!p) {
-          penDown = false;
-          continue;
+      if (!s.isAllInTransit) {
+        const routePts = s.sampledRoute;
+        const cachedPts: ([number, number] | null)[] = new Array(routePts.length);
+        octx.save();
+        octx.beginPath();
+        octx.setLineDash([5, 5]);
+        let penDown = false;
+        let prevX = 0;
+        for (let i = 0; i < routePts.length; i++) {
+          const rp = routePts[i];
+          const p = projectVisibleWith(proj, currentDim, rp.lon, rp.lat);
+          cachedPts[i] = p ? [p[0], p[1]] : null;
+          if (!p) {
+            penDown = false;
+            continue;
+          }
+          if (penDown && Math.abs(p[0] - prevX) > w * 0.45) {
+            penDown = false;
+          }
+          if (!penDown) {
+            octx.moveTo(p[0], p[1]);
+            penDown = true;
+          } else {
+            octx.lineTo(p[0], p[1]);
+          }
+          prevX = p[0];
         }
-        if (penDown && Math.abs(p[0] - prevX) > w * 0.45) {
-          penDown = false;
-        }
-        if (!penDown) {
-          octx.moveTo(p[0], p[1]);
-          penDown = true;
-        } else {
-          octx.lineTo(p[0], p[1]);
-        }
-        prevX = p[0];
+        projectedRouteRef.current = cachedPts;
+        octx.strokeStyle = 'rgba(33, 25, 20, 0.58)';
+        octx.lineWidth = 1.6;
+        octx.lineCap = 'round';
+        octx.stroke();
+        octx.restore();
+      } else {
+        projectedRouteRef.current = [];
       }
-      projectedRouteRef.current = cachedPts;
-      octx.strokeStyle = 'rgba(33, 25, 20, 0.58)';
-      octx.lineWidth = 1.6;
-      octx.lineCap = 'round';
-      octx.stroke();
-      octx.restore();
 
       const visibleCities = getVisibleCitiesForZoom(currentDim, cam.zoom, s.endpoints.from.id, s.endpoints.to.id);
       const projectedList: ProjectedCity[] = [];
@@ -968,7 +1004,10 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       }
 
       let t = progressRef.current;
-      if (s.live && s.activeLetter) {
+      if (s.isAllInTransit) {
+        pulseRef.current = (pulseRef.current + dt * 0.7) % 1;
+        needsNextFrame = true;
+      } else if (s.live && s.activeLetter) {
         const clockMs = s.eraMs ?? Date.now();
         t = clamp(
           (clockMs - s.activeLetter.sentAtMs) /
@@ -1047,15 +1086,120 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
       }
 
-      const [curLon, curLat] = s.routeInterpolator(t);
-      const carrierPt = projectVisibleWith(proj, s.dim, curLon, curLat);
-      if (carrierPt) {
-        const bearing = computeCarrierBearingRad(
-          (coords) => projectVisibleWith(proj, s.dim, coords[0], coords[1]),
-          s.routeInterpolator,
-          t
-        );
-        drawCarrierMedallion(ctx, carrierPt[0], carrierPt[1], bearing, s.endpoints.carrier, pulseRef.current);
+      if (s.inTransitItems.length > 0) {
+        const clockMs = s.eraMs ?? Date.now();
+        for (const item of s.inTransitItems) {
+          if (!s.isAllInTransit && s.activeLetter?.id === item.letter.id) continue;
+          const lt = clamp(
+            (clockMs - item.letter.sentAtMs) /
+              Math.max(1, item.letter.arrivesAtMs - item.letter.sentAtMs),
+            0,
+            1
+          );
+          const pts = item.sampledPts;
+          const activeCount = Math.floor(lt * (pts.length - 1));
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          let penDown = false;
+          let prevX = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const p = projectVisibleWith(proj, s.dim, pts[i].lon, pts[i].lat);
+            if (!p) {
+              penDown = false;
+              continue;
+            }
+            if (penDown && Math.abs(p[0] - prevX) > w * 0.45) penDown = false;
+            if (!penDown) {
+              ctx.moveTo(p[0], p[1]);
+              penDown = true;
+            } else {
+              ctx.lineTo(p[0], p[1]);
+            }
+            prevX = p[0];
+          }
+          ctx.strokeStyle = s.isAllInTransit ? 'rgba(33, 25, 20, 0.46)' : 'rgba(33, 25, 20, 0.24)';
+          ctx.lineWidth = s.isAllInTransit ? 1.45 : 1.05;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+          ctx.restore();
+
+          if (activeCount > 0) {
+            ctx.beginPath();
+            let wakeDown = false;
+            let wakePrevX = 0;
+            for (let i = 0; i <= activeCount; i++) {
+              const p = projectVisibleWith(proj, s.dim, pts[i].lon, pts[i].lat);
+              if (!p) {
+                wakeDown = false;
+                continue;
+              }
+              if (wakeDown && Math.abs(p[0] - wakePrevX) > w * 0.45) wakeDown = false;
+              if (!wakeDown) {
+                ctx.moveTo(p[0], p[1]);
+                wakeDown = true;
+              } else {
+                ctx.lineTo(p[0], p[1]);
+              }
+              wakePrevX = p[0];
+            }
+            ctx.strokeStyle = s.isAllInTransit ? '#86201D' : 'rgba(175, 142, 75, 0.85)';
+            ctx.lineWidth = s.isAllInTransit ? 2.1 : 1.4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+
+          if (s.isAllInTransit) {
+            for (const endCity of [item.from, item.to]) {
+              const ep = projectVisibleWith(proj, s.dim, endCity.lng, endCity.lat);
+              if (!ep) continue;
+              ctx.beginPath();
+              ctx.arc(ep[0], ep[1], 4.2, 0, Math.PI * 2);
+              ctx.fillStyle = '#F6EFE0';
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(ep[0], ep[1], 2.8, 0, Math.PI * 2);
+              ctx.fillStyle = endCity.id === item.from.id ? '#211914' : '#86201D';
+              ctx.fill();
+            }
+          }
+
+          const [cLon, cLat] = item.interpolator(lt);
+          const cPt = projectVisibleWith(proj, s.dim, cLon, cLat);
+          if (cPt) {
+            if (s.isAllInTransit) {
+              const bearing = computeCarrierBearingRad(
+                (coords) => projectVisibleWith(proj, s.dim, coords[0], coords[1]),
+                item.interpolator,
+                lt
+              );
+              drawCarrierMedallion(ctx, cPt[0], cPt[1], bearing, item.letter.carrier, pulseRef.current);
+            } else {
+              ctx.beginPath();
+              ctx.arc(cPt[0], cPt[1], 5, 0, Math.PI * 2);
+              ctx.fillStyle = '#F6EFE0';
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(cPt[0], cPt[1], 3.4, 0, Math.PI * 2);
+              ctx.fillStyle = '#AF8E4B';
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      if (!s.isAllInTransit) {
+        const [curLon, curLat] = s.routeInterpolator(t);
+        const carrierPt = projectVisibleWith(proj, s.dim, curLon, curLat);
+        if (carrierPt) {
+          const bearing = computeCarrierBearingRad(
+            (coords) => projectVisibleWith(proj, s.dim, coords[0], coords[1]),
+            s.routeInterpolator,
+            t
+          );
+          drawCarrierMedallion(ctx, carrierPt[0], carrierPt[1], bearing, s.endpoints.carrier, pulseRef.current);
+        }
       }
 
       syncDomTelemetry(t, projScale, centerLat);
@@ -1332,15 +1476,21 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
   const routeOptions = useMemo<AtlasOption[]>(() => {
     const now = eraMs ?? Date.now();
-    const opts: AtlasOption[] = [
-      {
-        id: 'desk_draft',
-        label: draftRoute
-          ? `${shortCityName(getCityById(draftRoute.senderCity))} → ${shortCityName(getCityById(draftRoute.recipientCity))}`
-          : 'Current Desk Draft Route',
-        region: 'DRAFT',
-      },
-    ];
+    const opts: AtlasOption[] = [];
+    if (inTransitItems.length > 0) {
+      opts.push({
+        id: 'all_in_transit',
+        label: `All In-Transit Mail (${inTransitItems.length})`,
+        region: 'LIVE',
+      });
+    }
+    opts.push({
+      id: 'desk_draft',
+      label: draftRoute
+        ? `${shortCityName(getCityById(draftRoute.senderCity))} → ${shortCityName(getCityById(draftRoute.recipientCity))}`
+        : 'Current Desk Draft Route',
+      region: 'DRAFT',
+    });
     for (const l of letters) {
       opts.push({
         id: l.id,
@@ -1349,7 +1499,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       });
     }
     return opts;
-  }, [letters, draftRoute, eraMs]);
+  }, [letters, draftRoute, eraMs, inTransitItems.length]);
 
   const transitLog = useMemo(() => {
     const pct = milestoneStage === 3 ? 100 : milestoneStage === 2 ? 70 : milestoneStage === 1 ? 35 : 5;
@@ -1633,29 +1783,84 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
       </div>
 
+      {inTransitItems.length > 0 && (
+        <div className="atlas-intransit-strip" aria-label="All In-Transit Dispatches">
+          <button
+            type="button"
+            className={`atlas-intransit-chip${isAllInTransit ? ' active' : ''}`}
+            onClick={() => {
+              setRouteId('all_in_transit');
+              setLive(true);
+              setPlaying(false);
+            }}
+          >
+            <span className="atlas-chip-dir">ALL</span>
+            <span>In Transit ({inTransitItems.length})</span>
+          </button>
+          {inTransitItems.map((item) => {
+            const now = eraMs ?? Date.now();
+            const pct = Math.round(
+              clamp(
+                (now - item.letter.sentAtMs) /
+                  Math.max(1, item.letter.arrivesAtMs - item.letter.sentAtMs),
+                0,
+                1
+              ) * 100
+            );
+            const active = routeId === item.letter.id;
+            return (
+              <button
+                key={item.letter.id}
+                type="button"
+                className={`atlas-intransit-chip${active ? ' active' : ''}`}
+                onClick={() => {
+                  setRouteId(item.letter.id);
+                  setLive(true);
+                  setPlaying(false);
+                  onSelectLetter?.(item.letter.id);
+                }}
+              >
+                <span className="atlas-chip-dir">
+                  {item.letter.direction === 'outgoing' ? 'OUT' : 'IN'}
+                </span>
+                <span>
+                  {shortCityName(item.from)} → {shortCityName(item.to)} · {pct}%
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="atlas-telemetry">
         <div className="telemetry-cell">
           <span className="field-caption">Active Dispatch Route</span>
           <div id="telRoute" className="telemetry-value">
-            {shortCityName(endpoints.from)} → {shortCityName(endpoints.to)}
+            {isAllInTransit
+              ? `All In-Transit Mail (${inTransitItems.length})`
+              : `${shortCityName(endpoints.from)} → ${shortCityName(endpoints.to)}`}
           </div>
         </div>
         <div className="telemetry-cell">
           <span className="field-caption">1886 Carrier &amp; Distance</span>
           <div id="telCarrier" className="telemetry-value">
-            {endpoints.carrier} · {endpoints.distanceKm.toLocaleString()} km
+            {isAllInTransit
+              ? `${inTransitItems.length} Active Dispatch${inTransitItems.length === 1 ? '' : 'es'}`
+              : `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km`}
           </div>
         </div>
         <div className="telemetry-cell">
           <span className="field-caption">Letter Coordinates</span>
           <div id="telCoords" ref={coordsDomRef} className="telemetry-value">
-            {initialCoords}
+            {isAllInTransit ? 'Multi-Route Live View' : initialCoords}
           </div>
         </div>
         <div className="telemetry-cell">
           <span className="field-caption">Voyage Progress</span>
           <div id="telProgress" ref={progressDomRef} className="telemetry-value">
-            0%{endpoints.totalHours ? ` · ${formatDurationMinutes(endpoints.totalMinutes)}` : ''}
+            {isAllInTransit
+              ? 'Live · Select a route to scrub'
+              : `0%${endpoints.totalHours ? ` · ${formatDurationMinutes(endpoints.totalMinutes)}` : ''}`}
           </div>
         </div>
       </div>

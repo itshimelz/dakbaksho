@@ -423,7 +423,7 @@ export function PostalDeskApp() {
     setContacts((prev) => {
       if (prev.some((c) => c.name === letter.recipientName && c.city === letter.recipientCity)) return prev;
       return [
-        { name: letter.recipientName, city: letter.recipientCity, poBox: letter.recipientPoBoxCode || `PO-${letter.recipientCity}` },
+        { name: letter.recipientName, city: letter.recipientCity, poBox: letter.recipientPoBoxCode || buildCanonicalPoBoxCode(letter.recipientCity) },
         ...prev,
       ];
     });
