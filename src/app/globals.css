@@ -21,8 +21,17 @@
       --brass: #AF8E4B;
       --font-display: var(--font-display-next), 'Cormorant Garamond', Georgia, serif;
       --font-body: var(--font-body-next), 'EB Garamond', var(--font-bengali-next), 'Noto Serif Bengali', Georgia, serif;
-      --font-hand: var(--font-hand-next), 'Caveat', 'Cormorant Garamond', cursive;
+      --font-hand: var(--font-hand-next), 'Caveat', var(--font-bn-calligraphy-next), 'Cormorant Garamond', cursive;
       --font-stamp: var(--font-stamp-next), 'Special Elite', 'Courier New', monospace;
+      --font-chancery: var(--font-chancery-next), 'Libre Baskerville', var(--font-bengali-next), Georgia, serif;
+      --font-gazette: var(--font-gazette-next), 'Playfair Display', var(--font-bengali-next), Georgia, serif;
+      --font-cursive: var(--font-cursive-next), 'Dancing Script', var(--font-bn-calligraphy-next), cursive;
+      --font-inkpen: var(--font-inkpen-next), 'Kalam', var(--font-bn-calligraphy-next), cursive;
+      --font-bn-serif: var(--font-bengali-next), 'Noto Serif Bengali', var(--font-body-next), Georgia, serif;
+      --font-bn-official: var(--font-bn-official-next), 'Hind Siliguri', var(--font-body-next), sans-serif;
+      --font-bn-classic: var(--font-bn-classic-next), 'Tiro Bangla', var(--font-body-next), Georgia, serif;
+      --font-bn-hand: var(--font-bn-hand-next), 'Galada', var(--font-hand-next), cursive;
+      --font-bn-calligraphy: var(--font-bn-calligraphy-next), 'Atma', var(--font-hand-next), cursive;
     }
 
     /* Strictly zero shadows anywhere in the application */
@@ -1238,18 +1247,17 @@
       position: fixed;
       inset: 0;
       z-index: 245;
-      background-color: rgba(28, 22, 18, 0.24);
-      backdrop-filter: blur(11px);
-      -webkit-backdrop-filter: blur(11px);
+      background-color: rgba(28, 22, 18, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       opacity: 1;
       pointer-events: none;
-      transition: opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 0.68s ease, -webkit-backdrop-filter 0.68s ease;
+      will-change: opacity;
+      transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .intro-blur-veil.clearing {
       opacity: 0;
-      backdrop-filter: blur(0px);
-      -webkit-backdrop-filter: blur(0px);
     }
 
     .intro-blur-veil.done {
@@ -1257,11 +1265,10 @@
     }
 
     .app-shell {
-      transition: filter 0.68s cubic-bezier(0.22, 1, 0.36, 1), transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     body.intro-blurring .app-shell {
-      filter: blur(8px);
       transform: scale(0.992);
     }
 
@@ -1434,9 +1441,12 @@
 
     .word-limit-fill {
       height: 100%;
-      width: 0%;
+      width: 100%;
+      transform: scaleX(0);
+      transform-origin: left center;
+      will-change: transform;
       background-color: var(--ink-secondary);
-      transition: width 0.14s ease, background-color 0.14s ease;
+      transition: transform 0.14s ease, background-color 0.14s ease;
     }
 
     .word-limit-fill.near-limit {
@@ -1678,6 +1688,9 @@
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
+      contain: layout style paint;
+      content-visibility: auto;
+      contain-intrinsic-size: 260px;
       transition: transform 0.16s ease, border-color 0.16s ease;
     }
 
@@ -1806,8 +1819,11 @@
 
     .transit-bar-fill {
       height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      will-change: transform;
       background-color: var(--wax-red);
-      transition: width 0.3s ease;
+      transition: transform 0.3s ease;
     }
 
     .transit-stats {
@@ -5571,6 +5587,13 @@
         url('/assets/images/mahogany-desk-surface.jpg');
     }
 
+    @media (max-width: 900px), (hover: none) {
+      body,
+      body.gaslamp-mode {
+        background-attachment: scroll, scroll, scroll;
+      }
+    }
+
     /* Accessible crisp focus-visible outline across interactive controls */
     button:focus-visible,
     input:focus-visible,
@@ -5926,3 +5949,963 @@
       }
     }
 
+    /* =====================================================================
+       EXTENDED ENGLISH & BENGALI LETTER FONTS (OFFICIAL + HANDWRITTEN)
+       ===================================================================== */
+    .font-literary .salutation-input,
+    .font-literary .closing-input,
+    .font-literary .vintage-textarea,
+    .font-literary .reader-salutation,
+    .font-literary .reader-body-text,
+    .font-literary .reader-closing {
+      font-family: var(--font-body);
+    }
+
+    .font-chancery .salutation-input,
+    .font-chancery .closing-input,
+    .font-chancery .vintage-textarea,
+    .font-chancery .reader-salutation,
+    .font-chancery .reader-body-text,
+    .font-chancery .reader-closing {
+      font-family: var(--font-chancery);
+      font-size: 0.98rem;
+      line-height: 32px;
+    }
+
+    .font-gazette .salutation-input,
+    .font-gazette .closing-input,
+    .font-gazette .vintage-textarea,
+    .font-gazette .reader-salutation,
+    .font-gazette .reader-body-text,
+    .font-gazette .reader-closing {
+      font-family: var(--font-gazette);
+      font-size: 1.04rem;
+      line-height: 32px;
+    }
+
+    .font-cursive .salutation-input,
+    .font-cursive .closing-input,
+    .font-cursive .vintage-textarea,
+    .font-cursive .reader-salutation,
+    .font-cursive .reader-body-text,
+    .font-cursive .reader-closing {
+      font-family: var(--font-cursive);
+      font-size: 1.42rem;
+      line-height: 32px;
+    }
+
+    .font-inkpen .salutation-input,
+    .font-inkpen .closing-input,
+    .font-inkpen .vintage-textarea,
+    .font-inkpen .reader-salutation,
+    .font-inkpen .reader-body-text,
+    .font-inkpen .reader-closing {
+      font-family: var(--font-inkpen);
+      font-size: 1.12rem;
+      line-height: 32px;
+    }
+
+    .font-bn-serif .salutation-input,
+    .font-bn-serif .closing-input,
+    .font-bn-serif .vintage-textarea,
+    .font-bn-serif .reader-salutation,
+    .font-bn-serif .reader-body-text,
+    .font-bn-serif .reader-closing {
+      font-family: var(--font-bn-serif);
+      font-size: 1.04rem;
+      line-height: 32px;
+    }
+
+    .font-bn-official .salutation-input,
+    .font-bn-official .closing-input,
+    .font-bn-official .vintage-textarea,
+    .font-bn-official .reader-salutation,
+    .font-bn-official .reader-body-text,
+    .font-bn-official .reader-closing {
+      font-family: var(--font-bn-official);
+      font-size: 1.02rem;
+      line-height: 32px;
+    }
+
+    .font-bn-classic .salutation-input,
+    .font-bn-classic .closing-input,
+    .font-bn-classic .vintage-textarea,
+    .font-bn-classic .reader-salutation,
+    .font-bn-classic .reader-body-text,
+    .font-bn-classic .reader-closing {
+      font-family: var(--font-bn-classic);
+      font-size: 1.06rem;
+      line-height: 32px;
+    }
+
+    .font-bn-hand .salutation-input,
+    .font-bn-hand .closing-input,
+    .font-bn-hand .vintage-textarea,
+    .font-bn-hand .reader-salutation,
+    .font-bn-hand .reader-body-text,
+    .font-bn-hand .reader-closing {
+      font-family: var(--font-bn-hand);
+      font-size: 1.24rem;
+      line-height: 32px;
+    }
+
+    .font-bn-calligraphy .salutation-input,
+    .font-bn-calligraphy .closing-input,
+    .font-bn-calligraphy .vintage-textarea,
+    .font-bn-calligraphy .reader-salutation,
+    .font-bn-calligraphy .reader-body-text,
+    .font-bn-calligraphy .reader-closing {
+      font-family: var(--font-bn-calligraphy);
+      font-size: 1.14rem;
+      line-height: 32px;
+    }
+
+    /* =====================================================================
+       FONT PICKER (ENGLISH & BENGALI LIVE PREVIEW CARDS)
+       ===================================================================== */
+    .font-picker {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .font-picker-compact {
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .font-picker-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1px solid var(--ink-primary);
+      background-color: var(--parchment-alt);
+    }
+
+    .font-lang-tab {
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 6px 8px;
+      border: none;
+      border-right: 1px solid var(--rule-light);
+      background-color: transparent;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .font-lang-tab:last-child {
+      border-right: none;
+    }
+
+    .font-lang-tab.active {
+      background-color: var(--ink-primary);
+      color: var(--parchment);
+    }
+
+    .font-picker-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .font-group-label {
+      font-family: var(--font-stamp);
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .font-card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .font-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding: 7px 9px;
+      border: 1px solid var(--rule-light);
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .font-card:hover {
+      background-color: var(--parchment-alt);
+      border-color: var(--ink-secondary);
+    }
+
+    .font-card.active {
+      border-color: var(--wax-red);
+      background-color: var(--parchment-alt);
+      outline: 1px solid var(--wax-red);
+      outline-offset: -2px;
+    }
+
+    .font-card-sample {
+      font-size: 1.02rem;
+      line-height: 1.25;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .font-card-sample.is-hand {
+      font-size: 1.16rem;
+    }
+
+    .font-card-sample.is-bn {
+      font-size: 1.04rem;
+    }
+
+    .font-card-meta {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .font-card-name {
+      font-family: var(--font-stamp);
+      font-size: 0.6rem;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .font-card-lang {
+      font-family: var(--font-stamp);
+      font-size: 0.54rem;
+      letter-spacing: 0.06em;
+      padding: 1px 4px;
+      border: 1px solid var(--rule-light);
+      background-color: var(--parchment-alt);
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    .font-card.active .font-card-lang {
+      border-color: var(--wax-red);
+      color: var(--wax-red);
+    }
+
+    /* =====================================================================
+       REDESIGNED PROFILE & DEDICATED SETTINGS PAGE
+       ===================================================================== */
+    .profile-shell,
+    .settings-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .profile-hero-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .profile-hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .profile-hero-identity {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      flex: 1 1 260px;
+      min-width: 0;
+    }
+
+    .profile-seal-wrap {
+      flex-shrink: 0;
+    }
+
+    .profile-hero-meta {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .profile-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pobox-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-stamp);
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border: 1px solid var(--wax-red);
+      background-color: var(--parchment-alt);
+      color: var(--wax-red);
+      cursor: pointer;
+    }
+
+    .pobox-copy-btn:hover {
+      background-color: var(--wax-red);
+      color: var(--parchment);
+    }
+
+    .pobox-copy-ico {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+
+    .profile-meta-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+      font-family: var(--font-stamp);
+      font-size: 0.68rem;
+      color: var(--ink-secondary);
+    }
+
+    .profile-hero-bio {
+      margin: 6px 0 0;
+      font-size: 0.92rem;
+    }
+
+    .profile-hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .profile-stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 0;
+    }
+
+    .profile-stats-strip .stat-cell {
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .profile-subtabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 2px solid var(--ink-primary);
+      background-color: var(--desk-surface);
+    }
+
+    .settings-subtabs {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .profile-subtab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-stamp);
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 10px 8px;
+      border: none;
+      border-right: 1px solid var(--desk-border);
+      border-top: 3px solid transparent;
+      background-color: var(--desk-surface);
+      color: #DDD0BA;
+      cursor: pointer;
+    }
+
+    .profile-subtab:last-child {
+      border-right: none;
+    }
+
+    .profile-subtab.active {
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      border-top-color: var(--wax-red);
+      font-weight: 700;
+    }
+
+    .subtab-count {
+      font-size: 0.6rem;
+      padding: 1px 5px;
+      border: 1px solid currentColor;
+      opacity: 0.85;
+    }
+
+    .profile-panel-card {
+      margin-top: 0;
+    }
+
+    .postmark-section {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--rule-light);
+    }
+
+    .album-stamp-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    /* Address Book */
+    .address-book-search {
+      margin-bottom: 10px;
+    }
+
+    .address-book-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .contact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--rule-light);
+      background-color: var(--parchment-alt);
+    }
+
+    .contact-row-main {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .contact-row-name {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+
+    .contact-row-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .contact-row-pobox {
+      color: var(--wax-red);
+    }
+
+    .contact-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .contact-write-btn {
+      padding: 5px 10px;
+      font-size: 0.66rem;
+    }
+
+    .add-contact-form {
+      padding-top: 12px;
+      border-top: 1px solid var(--rule-light);
+    }
+
+    .add-contact-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr 1fr auto;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .profile-edit-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Settings Page */
+    .settings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .setting-toggle-row,
+    .setting-action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--rule-light);
+      background-color: var(--parchment-alt);
+    }
+
+    .setting-toggle-row {
+      cursor: pointer;
+    }
+
+    .setting-copy {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .setting-title {
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+
+    .setting-desc {
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .vintage-switch {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 44px;
+      height: 24px;
+      border: 1.5px solid var(--ink-primary);
+      background-color: var(--parchment);
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.16s ease;
+    }
+
+    .vintage-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 17px;
+      height: 17px;
+      background-color: var(--ink-primary);
+      transition: transform 0.16s ease, background-color 0.16s ease;
+    }
+
+    .vintage-switch:checked {
+      background-color: var(--wax-red);
+      border-color: var(--wax-red-dark);
+    }
+
+    .vintage-switch:checked::after {
+      transform: translateX(20px);
+      background-color: var(--parchment);
+    }
+
+    .e2ee-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-stamp);
+      font-size: 0.62rem;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border: 1px solid var(--wax-pine);
+      color: var(--wax-pine);
+      background-color: var(--parchment-alt);
+    }
+
+    .vault-box {
+      padding: 12px;
+      border: 1px solid var(--rule-dark);
+      background-color: var(--parchment-alt);
+    }
+
+    .vault-status {
+      font-family: var(--font-stamp);
+      font-size: 0.7rem;
+      color: var(--wax-pine);
+      margin-bottom: 10px;
+    }
+
+    /* Compact Density Mode */
+    body.compact-mode .app-shell {
+      padding-top: 10px;
+    }
+
+    body.compact-mode .registry-inner,
+    body.compact-mode .album-card {
+      padding: 12px;
+    }
+
+    body.compact-mode .envelope-grid {
+      gap: 10px;
+    }
+
+    /* =====================================================================
+       IMPECCABLE MOBILE TOP NAV & ZERO-OVERLAP SPACE-SAVING LAYOUT
+       ===================================================================== */
+    @media (max-width: 720px) {
+      /* Sticky top bar in normal flow: content NEVER slips underneath! */
+      .app-shell {
+        padding: 0 6px calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+
+      .masthead {
+        position: sticky !important;
+        top: 0 !important;
+        left: auto !important;
+        right: auto !important;
+        z-index: 95;
+        margin: 0 -6px 8px !important;
+        padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px !important;
+        border-left: none !important;
+        border-right: none !important;
+        border-top: none !important;
+        border-bottom: 2px solid var(--ink-primary) !important;
+        outline: none !important;
+      }
+
+      .masthead-inner {
+        border: none !important;
+        padding: 2px 0 !important;
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+      }
+
+      .brand-block {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        gap: 8px !important;
+      }
+
+      .brand-crest {
+        width: 30px !important;
+        height: 30px !important;
+        padding: 2px !important;
+      }
+
+      .brand-title {
+        font-size: 0.94rem !important;
+        letter-spacing: 0.03em !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .brand-eyebrow,
+      .brand-sub,
+      .era-clock,
+      .masthead-utility-group,
+      #profileNavLabel,
+      #settingsNavLabel {
+        display: none !important;
+      }
+
+      .clock-and-tools {
+        width: auto !important;
+        flex: 0 0 auto !important;
+        flex-wrap: nowrap !important;
+        justify-content: flex-end !important;
+        gap: 6px !important;
+      }
+
+      #notifNavBtn,
+      #profileNavBtn,
+      #settingsNavBtn {
+        width: 36px !important;
+        height: 36px !important;
+        min-height: 36px !important;
+        max-width: 36px !important;
+        padding: 0 !important;
+        justify-content: center !important;
+        align-items: center !important;
+        position: relative !important;
+        border: 1.5px solid var(--ink-primary) !important;
+      }
+
+      #notifNavBtn .btn-svg-ico,
+      #profileNavBtn .btn-svg-ico,
+      #settingsNavBtn .btn-svg-ico {
+        width: 16px !important;
+        height: 16px !important;
+      }
+
+      #badgeNotif {
+        position: absolute !important;
+        top: -5px !important;
+        right: -5px !important;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px !important;
+        font-size: 0.56rem !important;
+        line-height: 16px !important;
+        text-align: center;
+      }
+
+      /* Sleeker, space-saving Bottom Navigation */
+      .nav-tab {
+        min-height: 50px !important;
+        padding: 5px 2px 5px !important;
+        gap: 2px !important;
+      }
+
+      .nav-tab-ico {
+        width: 17px !important;
+        height: 17px !important;
+      }
+
+      /* Tighter Mobile Writing Desk & Sheets */
+      .desk-mobile-subtabs {
+        margin-bottom: 6px !important;
+      }
+
+      .desk-subtab {
+        min-height: 38px !important;
+        padding: 7px 6px !important;
+      }
+
+      .desk-toolbar {
+        padding: 6px !important;
+        gap: 6px !important;
+        margin-bottom: 6px !important;
+      }
+
+      .popover-trigger {
+        min-height: 36px !important;
+        padding: 6px 8px !important;
+      }
+
+      .letter-sheet-frame {
+        padding: 4px !important;
+      }
+
+      .letter-sheet {
+        padding: 11px 10px 10px !important;
+      }
+
+      .letterhead-crest {
+        margin-bottom: 6px !important;
+        padding-bottom: 5px !important;
+      }
+
+      .letter-dateline {
+        margin-bottom: 6px !important;
+      }
+
+      .vintage-textarea {
+        min-height: 176px !important;
+      }
+
+      /* Tighter Cards, Envelopes, Profile & Settings on Mobile */
+      .envelope-grid {
+        gap: 8px !important;
+      }
+
+      .registry-inner,
+      .album-card {
+        padding: 11px !important;
+      }
+
+      .profile-hero-top {
+        gap: 10px;
+      }
+
+      .profile-hero-identity {
+        gap: 10px;
+      }
+
+      .profile-hero-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .profile-hero-actions .icon-btn {
+        justify-content: center;
+        min-height: 38px !important;
+        padding: 6px 8px !important;
+      }
+
+      .profile-stats-strip {
+        gap: 5px;
+      }
+
+      .profile-stats-strip .stat-cell {
+        padding: 6px 4px;
+      }
+
+      .profile-stats-strip .stat-num {
+        font-size: 1.05rem;
+      }
+
+      .profile-subtab {
+        font-size: 0.6rem;
+        padding: 8px 4px;
+        min-height: 38px !important;
+      }
+
+      .subtab-count {
+        display: none;
+      }
+
+      .album-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+
+      .album-stamp {
+        padding: 6px 4px !important;
+      }
+
+      .add-contact-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+
+      .setting-toggle-row,
+      .setting-action-row {
+        padding: 9px 10px;
+        gap: 8px;
+      }
+
+      .font-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .arrival-mailbox-btn {
+        bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 8px !important;
+      }
+    }
+
+    /* =====================================================================
+       MOBILE BOTTOM SHEET POLISH, BACKDROP SCRIM & NOTIFICATIONS LAYOUT
+       ===================================================================== */
+    .arrival-mailbox-btn {
+      z-index: 80 !important;
+    }
+
+    .notif-item {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      gap: 3px !important;
+      width: 100% !important;
+      text-align: left !important;
+      padding: 9px 10px !important;
+    }
+
+    .notif-item-title {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--ink-primary);
+      line-height: 1.2;
+    }
+
+    .notif-item-msg {
+      display: block;
+      font-family: var(--font-body);
+      font-size: 0.84rem;
+      color: var(--ink-secondary);
+      line-height: 1.32;
+    }
+
+    .notif-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--rule-light);
+    }
+
+    @media (max-width: 720px) {
+      .mobile-sheet-backdrop.visible {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 250 !important;
+        background-color: rgba(16, 11, 8, 0.64) !important;
+      }
+
+      .popover-panel,
+      .popover-panel.mobile-fixed,
+      .notif-popover {
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        top: auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 82dvh !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        z-index: 260 !important;
+        background-color: var(--parchment) !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-left: none !important;
+        border-right: none !important;
+        border-bottom: none !important;
+        border-radius: 12px 12px 0 0 !important;
+        padding: 20px 14px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+
+      .popover-panel::before {
+        top: 8px !important;
+        width: 38px !important;
+        height: 4px !important;
+        border-radius: 2px !important;
+        background-color: var(--rule-dark) !important;
+        opacity: 0.65;
+      }
+
+      .popover-header {
+        padding-bottom: 8px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--rule-light);
+      }
+
+      .dropdown-menu,
+      .atlas-route-select .dropdown-menu,
+      .profile-dropdown-wrap .dropdown-menu {
+        z-index: 270 !important;
+        max-height: 76dvh !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-radius: 12px 12px 0 0 !important;
+      }
+    }

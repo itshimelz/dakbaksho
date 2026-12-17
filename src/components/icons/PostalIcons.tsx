@@ -41,6 +41,38 @@ export const AtlasIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   </svg>
 );
 
+export const SettingsIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <circle cx="10" cy="10" r="2.8" stroke="currentColor" strokeWidth="1.5" />
+    <path
+      d="M10 2.6V4.6M10 15.4V17.4M2.6 10H4.6M15.4 10H17.4M4.8 4.8L6.2 6.2M13.8 13.8L15.2 15.2M15.2 4.8L13.8 6.2M6.2 13.8L4.8 15.2"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+export const CopyIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="7" y="7" width="9.5" height="9.5" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M13 7V3.5H3.5V13H7" stroke="currentColor" strokeWidth="1.4" />
+  </svg>
+);
+
+export const CheckIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M4.2 10.4L8.1 14.3L16 6.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ShieldLockIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M10 2.6L16.2 5.2V9.8C16.2 13.6 13.5 16.4 10 17.6C6.5 16.4 3.8 13.6 3.8 9.8V5.2L10 2.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M7.6 10.2L9.3 11.9L12.7 8.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 export const ReplyIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M8.5 5.5L3.5 10L8.5 14.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />

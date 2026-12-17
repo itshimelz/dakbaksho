@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  jsonb,
   pgTable,
   smallint,
   text,
@@ -32,6 +33,13 @@ export const users = pgTable('users', {
   anonDailyCap: smallint('anon_daily_cap').notNull().default(15),
   status: text('status').notNull().default('ACTIVE'),
   version: bigint('version', { mode: 'number' }).notNull().default(1),
+
+  // End-to-End Encryption (E2EE) identity keypair & passphrase-wrapped backup
+  publicKeyJwk: jsonb('public_key_jwk').$type<JsonWebKey>(),
+  encryptedPrivateKey: text('encrypted_private_key'),
+  privateKeySalt: text('private_key_salt'),
+  privateKeyIv: text('private_key_iv'),
+  keyVersion: smallint('key_version').notNull().default(1),
 
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -1,5 +1,19 @@
 import type { Metadata, Viewport } from 'next';
-import { Caveat, Cormorant_Garamond, EB_Garamond, Noto_Serif_Bengali, Special_Elite } from 'next/font/google';
+import {
+  Atma,
+  Caveat,
+  Cormorant_Garamond,
+  Dancing_Script,
+  EB_Garamond,
+  Galada,
+  Hind_Siliguri,
+  Kalam,
+  Libre_Baskerville,
+  Noto_Serif_Bengali,
+  Playfair_Display,
+  Special_Elite,
+  Tiro_Bangla,
+} from 'next/font/google';
 import './globals.css';
 
 const cormorant = Cormorant_Garamond({
@@ -30,6 +44,7 @@ const caveat = Caveat({
   weight: ['500', '600', '700'],
   variable: '--font-hand-next',
   display: 'swap',
+  preload: false,
 });
 
 const specialElite = Special_Elite({
@@ -37,7 +52,91 @@ const specialElite = Special_Elite({
   weight: ['400'],
   variable: '--font-stamp-next',
   display: 'swap',
+  preload: false,
 });
+
+const libreBaskerville = Libre_Baskerville({
+  subsets: ['latin'],
+  weight: ['400', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-chancery-next',
+  display: 'swap',
+  preload: false,
+});
+
+const playfairDisplay = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['400', '600', '700'],
+  style: ['normal', 'italic'],
+  variable: '--font-gazette-next',
+  display: 'swap',
+  preload: false,
+});
+
+const dancingScript = Dancing_Script({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-cursive-next',
+  display: 'swap',
+  preload: false,
+});
+
+const kalam = Kalam({
+  subsets: ['latin'],
+  weight: ['400', '700'],
+  variable: '--font-inkpen-next',
+  display: 'swap',
+  preload: false,
+});
+
+const hindSiliguri = Hind_Siliguri({
+  subsets: ['bengali', 'latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-bn-official-next',
+  display: 'swap',
+  preload: false,
+});
+
+const tiroBangla = Tiro_Bangla({
+  subsets: ['bengali', 'latin'],
+  weight: ['400'],
+  style: ['normal', 'italic'],
+  variable: '--font-bn-classic-next',
+  display: 'swap',
+  preload: false,
+});
+
+const galada = Galada({
+  subsets: ['bengali', 'latin'],
+  weight: ['400'],
+  variable: '--font-bn-hand-next',
+  display: 'swap',
+  preload: false,
+});
+
+const atma = Atma({
+  subsets: ['bengali', 'latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-bn-calligraphy-next',
+  display: 'swap',
+  preload: false,
+});
+
+const FONT_VARIABLES = [
+  cormorant.variable,
+  ebGaramond.variable,
+  notoBengali.variable,
+  caveat.variable,
+  specialElite.variable,
+  libreBaskerville.variable,
+  playfairDisplay.variable,
+  dancingScript.variable,
+  kalam.variable,
+  hindSiliguri.variable,
+  tiroBangla.variable,
+  galada.variable,
+  atma.variable,
+].join(' ');
 
 export const metadata: Metadata = {
   title: 'The 1886 Postal Desk — Vintage Letter Post',
@@ -53,10 +152,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${cormorant.variable} ${ebGaramond.variable} ${notoBengali.variable} ${caveat.variable} ${specialElite.variable}`}
-    >
+    <html lang="en" className={FONT_VARIABLES}>
       <body>{children}</body>
     </html>
   );

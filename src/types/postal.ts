@@ -16,7 +16,20 @@ export type InkColorId =
   | 'ink-pine'
   | 'ink-charcoal';
 
-export type LetterFontId = 'font-literary' | 'font-hand' | 'font-typewriter';
+export type LetterFontId =
+  | 'font-literary'
+  | 'font-chancery'
+  | 'font-gazette'
+  | 'font-typewriter'
+  | 'font-hand'
+  | 'font-cursive'
+  | 'font-inkpen'
+  | 'font-bn-serif'
+  | 'font-bn-official'
+  | 'font-bn-classic'
+  | 'font-bn-hand'
+  | 'font-bn-calligraphy';
+
 export type StampId = 'bengal' | 'packet' | 'rail' | 'imperial';
 export type SealEmblemId = 'rose' | 'compass' | 'owl' | 'anchor' | 'monogram';
 export type CarrierMode =
@@ -41,7 +54,8 @@ export type ActiveTab =
   | 'letterbox'
   | 'keepsakes'
   | 'atlas'
-  | 'profile';
+  | 'profile'
+  | 'settings';
 
 export interface StationerySpec {
   paper: PaperStockId;
@@ -65,6 +79,11 @@ export interface LetterRecord {
   salutation: string;
   body: string;
   closing: string;
+  encryptionVersion?: number;
+  encryptedPayload?: string | null;
+  payloadIv?: string | null;
+  recipientWrappedKey?: string | null;
+  senderWrappedKey?: string | null;
   paper: PaperStockId;
   frame: FrameStyleId;
   ink: InkColorId;

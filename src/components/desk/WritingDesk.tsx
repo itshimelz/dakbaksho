@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import {
-  FONTS,
+  FONT_MAP,
   FRAMES,
   INKS,
   INK_MAP,
@@ -24,9 +24,11 @@ import {
 import { CornerFiligreeSvg } from '@/components/icons/PostalIcons';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { countWords } from '@/lib/atlas/atlas-engine';
+import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
@@ -66,7 +68,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   );
   const origin = getCityById(draft.senderCity);
   const dest = getCityById(draft.recipientCity);
-  const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label}`;
+  const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label} · ${FONT_MAP[draft.font]?.label || 'Literary Serif'}`;
   const monogram = `${getInitials(draft.anonymous ? 'A C' : draft.senderName)
     .split('')
     .join('. ')}. · 1886`;
@@ -122,25 +124,20 @@ export const WritingDesk = React.memo(function WritingDesk({
       replyToId: draft.replyToId,
     };
 
-    // Fire-and-forget server sync so the local Fold & Seal ritual starts immediately with 0ms wait
-    try {
+    // Fire-and-forget server sync (with automatic client-side E2EE when recipient has a registered public key)
+    void (async () => {
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 2000);
-      fetch('/api/letters/dispatch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
+      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
+      try {
+        const ident = draft.recipientIdentifier.trim();
+        const basePayload = {
           clientDispatchId,
           anonymous: draft.anonymous,
           senderName: letter.senderName,
           senderCity: draft.senderCity,
-          recipientIdentifier: draft.recipientIdentifier.trim() || undefined,
+          recipientIdentifier: ident || undefined,
           recipientName: draft.recipientName,
           recipientCity: draft.recipientCity,
-          salutation: draft.salutation,
-          body: draft.body,
-          closing: draft.closing,
           stationery: {
             paper: draft.paper,
             frame: draft.frame,
@@ -150,15 +147,60 @@ export const WritingDesk = React.memo(function WritingDesk({
             seal: draft.seal,
             waxColor: draft.waxColor,
           },
-        }),
-      })
-        .catch(() => {
-          // Offline / local preview continues seamlessly
-        })
-        .finally(() => window.clearTimeout(timeoutId));
-    } catch {
-      // Ignore abort / network errors
-    }
+        };
+
+        let requestBody: Record<string, unknown> = {
+          ...basePayload,
+          encryptionVersion: 0,
+          salutation: draft.salutation,
+          body: draft.body,
+          closing: draft.closing,
+        };
+
+        if (ident && !ident.includes('@') && typeof window !== 'undefined' && window.crypto?.subtle) {
+          const pubRes = await fetch(
+            `/api/users/public-key?poBox=${encodeURIComponent(ident.toUpperCase())}`,
+            { signal: controller.signal }
+          );
+          if (pubRes.ok) {
+            const { publicKeyJwk: recipientPub } = (await pubRes.json()) as {
+              publicKeyJwk?: JsonWebKey;
+            };
+            if (recipientPub) {
+              let senderPub: JsonWebKey | null = null;
+              if (!draft.anonymous) {
+                const meRes = await fetch('/api/users/keys', { signal: controller.signal });
+                if (meRes.ok) {
+                  const meData = (await meRes.json()) as { publicKeyJwk?: JsonWebKey };
+                  senderPub = meData.publicKeyJwk ?? null;
+                }
+              }
+              const envelope = await encryptLetterForPair(
+                { salutation: draft.salutation, body: draft.body, closing: draft.closing },
+                recipientPub,
+                senderPub
+              );
+              requestBody = {
+                ...basePayload,
+                ...envelope,
+                wordCount,
+              };
+            }
+          }
+        }
+
+        await fetch('/api/letters/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify(requestBody),
+        });
+      } catch {
+        // Offline / local preview continues seamlessly
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    })();
 
     onRequestDispatch(letter);
     setSubmitting(false);
@@ -266,19 +308,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                     </div>
                   </div>
                   <div className="popover-section">
-                    <span className="field-caption">Letter Script</span>
-                    <div className="swatch-row">
-                      {FONTS.map((fn) => (
-                        <button
-                          key={fn.id}
-                          type="button"
-                          className={`choice-chip${draft.font === fn.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ font: fn.id })}
-                        >
-                          {fn.label}
-                        </button>
-                      ))}
-                    </div>
+                    <span className="field-caption">Letter Script (English &amp; বাংলা)</span>
+                    <FontPicker
+                      compact
+                      value={draft.font}
+                      onChange={(font) => pickStyle({ font })}
+                    />
                   </div>
                 </Popover>
               </div>
@@ -445,6 +480,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                     className="desk-pen-art"
                     src="/assets/images/fountain-pen-inkwell.webp"
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     aria-hidden="true"
                   />
                   <div className="word-limit-wrap">
@@ -455,7 +492,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       <div
                         id="wordLimitFill"
                         className="word-limit-fill"
-                        style={{ width: `${Math.min(100, (wordCount / MAX_LETTER_WORDS) * 100)}%` }}
+                        style={{ transform: `scaleX(${Math.min(1, wordCount / MAX_LETTER_WORDS)})` }}
                       />
                     </div>
                   </div>
@@ -491,21 +528,6 @@ export const WritingDesk = React.memo(function WritingDesk({
         </section>
 
         <aside id="deskDispatchPane" className="side-panel" aria-label="Envelope Addressing and Postal Dispatch">
-          <figure className="desk-editorial-plate">
-            <div className="desk-editorial-plate-frame">
-              <img
-                src="/assets/images/postal-dispatch-banner.jpg"
-                alt="1886 candlelit postal dispatch table with wax-sealed envelopes, brass compass, and route charts"
-                className="desk-editorial-plate-img"
-                referrerPolicy="no-referrer"
-              />
-            </div>
-            <figcaption className="desk-editorial-caption">
-              <span>Plate I · Dispatch Room</span>
-              <span>Imperial &amp; Bengal Post</span>
-            </figcaption>
-          </figure>
-
           <div className="desk-envelope-preview" aria-label="Live Envelope Preview">
             <svg className="env-seam-bg" viewBox="0 0 360 190" preserveAspectRatio="none" fill="none" aria-hidden="true">
               <path d="M0 0L180 96L360 0" stroke="#5A4B3F" strokeWidth="1.1" strokeDasharray="4 3" />
@@ -795,10 +817,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <span id="calcPostage">{transit.postage}</span>
                 <span className="postage-paid-chip">Paid</span>
               </span>
-            </div>
-            <div className="dispatch-note">
-              Transit time is fixed by 1880s distance and overland/sea-packet routes. Senders cannot alter delivery
-              speed.
             </div>
             <button
               type="button"

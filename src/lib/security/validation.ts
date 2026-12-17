@@ -5,13 +5,28 @@ export const stationerySpecSchema = z.object({
   paper: z.enum(['stock-cream', 'stock-parchment', 'stock-foreign', 'stock-botanical']),
   frame: z.enum(['frame-classic', 'frame-ornate', 'frame-airmail', 'frame-plain']),
   ink: z.enum(['ink-sepia', 'ink-indigo', 'ink-pine', 'ink-charcoal']),
-  font: z.enum(['font-literary', 'font-hand', 'font-typewriter']),
+  font: z.enum([
+    'font-literary',
+    'font-chancery',
+    'font-gazette',
+    'font-typewriter',
+    'font-hand',
+    'font-cursive',
+    'font-inkpen',
+    'font-bn-serif',
+    'font-bn-official',
+    'font-bn-classic',
+    'font-bn-hand',
+    'font-bn-calligraphy',
+  ]),
   stamp: z.enum(['bengal', 'packet', 'rail', 'imperial']),
   seal: z.enum(['rose', 'compass', 'owl', 'anchor', 'monogram']),
   waxColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
 });
 
-export const dispatchLetterSchema = z.object({
+const base64Regex = /^[A-Za-z0-9+/]+=*$/;
+
+const baseDispatchFields = {
   clientDispatchId: z.string().uuid(),
   anonymous: z.boolean().default(false),
   senderName: z.string().trim().min(1).max(80),
@@ -19,6 +34,13 @@ export const dispatchLetterSchema = z.object({
   recipientIdentifier: z.string().trim().min(3).max(160).optional(), // PO Box code or email for anonymous/direct delivery
   recipientName: z.string().trim().min(1).max(80),
   recipientCity: z.string().trim().min(2).max(48),
+  stationery: stationerySpecSchema,
+  replyToLetterId: z.string().uuid().nullable().optional(),
+};
+
+const plaintextDispatchSchema = z.object({
+  ...baseDispatchFields,
+  encryptionVersion: z.literal(0).optional().default(0),
   salutation: z.string().trim().min(1).max(120),
   body: z
     .string()
@@ -30,8 +52,41 @@ export const dispatchLetterSchema = z.object({
       `Letters may not exceed ${MAX_LETTER_WORDS} words.`
     ),
   closing: z.string().trim().min(1).max(120),
-  stationery: stationerySpecSchema,
-  replyToLetterId: z.string().uuid().nullable().optional(),
+});
+
+const encryptedDispatchSchema = z.object({
+  ...baseDispatchFields,
+  encryptionVersion: z.literal(1),
+  encryptedPayload: z.string().min(16).max(24576).regex(base64Regex, 'Invalid base64 ciphertext'),
+  payloadIv: z.string().min(12).max(32).regex(base64Regex, 'Invalid base64 IV'),
+  recipientWrappedKey: z.string().min(64).max(1024).regex(base64Regex, 'Invalid wrapped key'),
+  senderWrappedKey: z
+    .string()
+    .min(64)
+    .max(1024)
+    .regex(base64Regex, 'Invalid sender wrapped key')
+    .nullable()
+    .optional(),
+  wordCount: z.number().int().min(0).max(MAX_LETTER_WORDS).optional().default(0),
+});
+
+export const dispatchLetterSchema = z.union([encryptedDispatchSchema, plaintextDispatchSchema]);
+
+export const registerUserKeysSchema = z.object({
+  publicKeyJwk: z
+    .object({
+      kty: z.literal('RSA'),
+      n: z.string().min(64),
+      e: z.string().min(2),
+      alg: z.string().optional(),
+      ext: z.boolean().optional(),
+      key_ops: z.array(z.string()).optional(),
+    })
+    .passthrough(),
+  encryptedPrivateKey: z.string().min(64).max(16384).regex(base64Regex),
+  privateKeySalt: z.string().min(16).max(64).regex(base64Regex),
+  privateKeyIv: z.string().min(12).max(32).regex(base64Regex),
+  keyVersion: z.number().int().positive().max(100).default(1),
 });
 
 export const versionedMutationSchema = z.object({

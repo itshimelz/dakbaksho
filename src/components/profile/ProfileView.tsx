@@ -2,26 +2,34 @@
 
 import React, { useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
-import { SEALS, STAMPS, WAX_COLORS } from '@/lib/constants/stationery';
+import { STAMPS } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
+import { CheckIcon, CopyIcon, QuillIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import type { DeskUser } from '@/types/desk';
-import type { LetterRecord, SealEmblemId } from '@/types/postal';
+import type { DeskContact, DeskUser } from '@/types/desk';
+import type { LetterRecord } from '@/types/postal';
+
+type ProfileSubTab = 'collection' | 'contacts' | 'identity';
 
 export function ProfileView({
   user,
   letters,
+  contacts,
   onSignIn,
   onSignUp,
-  onDemoLogin,
-  onSignOut,
   onSaveProfile,
+  onAddContact,
+  onDeleteContact,
+  onComposeToContact,
   onJumpDesk,
+  onOpenSettings,
+  onToast,
 }: {
   user: DeskUser | null;
   letters: LetterRecord[];
+  contacts: DeskContact[];
   onSignIn: (email: string, password: string) => string | null;
   onSignUp: (data: {
     name: string;
@@ -30,34 +38,41 @@ export function ProfileView({
     bio: string;
     homeCity: string;
   }) => string | null;
-  onDemoLogin: () => void;
-  onSignOut: () => void;
   onSaveProfile: (patch: Partial<DeskUser>) => void;
+  onAddContact: (contact: DeskContact) => void;
+  onDeleteContact: (contact: DeskContact) => void;
+  onComposeToContact: (contact: DeskContact) => void;
   onJumpDesk: () => void;
+  onOpenSettings: () => void;
+  onToast: (msg: string) => void;
 }) {
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [error, setError] = useState('');
-  const [loginEmail, setLoginEmail] = useState('e.rahman@1886post.org');
-  const [loginPassword, setLoginPassword] = useState('1886');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupBio, setSignupBio] = useState('');
   const [signupCity, setSignupCity] = useState('dhaka');
 
+  const [subTab, setSubTab] = useState<ProfileSubTab>('collection');
+  const [copiedPoBox, setCopiedPoBox] = useState(false);
+
   const [editName, setEditName] = useState(user?.name || '');
   const [editCity, setEditCity] = useState(user?.homeCity || 'dhaka');
   const [editBio, setEditBio] = useState(user?.bio || '');
-  const [editSeal, setEditSeal] = useState<SealEmblemId>(user?.defaultSeal || 'rose');
-  const [editWax, setEditWax] = useState(user?.defaultWaxColor || '#7A1F1F');
+
+  const [contactSearch, setContactSearch] = useState('');
+  const [newContactName, setNewContactName] = useState('');
+  const [newContactCity, setNewContactCity] = useState('dhaka');
+  const [newContactPoBox, setNewContactPoBox] = useState('');
 
   React.useEffect(() => {
     if (!user) return;
     setEditName(user.name);
     setEditCity(user.homeCity);
     setEditBio(user.bio);
-    setEditSeal(user.defaultSeal);
-    setEditWax(user.defaultWaxColor);
   }, [user]);
 
   const stats = useMemo(() => {
@@ -68,10 +83,25 @@ export function ProfileView({
     return { sent, received, keepsakes, km };
   }, [letters]);
 
-  const collectedStamps = useMemo(() => {
-    const set = new Set(letters.map((l) => l.stamp));
-    return set;
-  }, [letters]);
+  const collectedStamps = useMemo(() => new Set(letters.map((l) => l.stamp)), [letters]);
+
+  const postmarkCities = useMemo(
+    () => Array.from(new Set(letters.map((l) => l.senderCity))).slice(0, 12),
+    [letters]
+  );
+
+  const filteredContacts = useMemo(() => {
+    const q = contactSearch.trim().toLowerCase();
+    if (!q) return contacts;
+    return contacts.filter((c) => {
+      const cityName = getCityById(c.city).name.toLowerCase();
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.poBox.toLowerCase().includes(q) ||
+        cityName.includes(q)
+      );
+    });
+  }, [contacts, contactSearch]);
 
   if (!user) {
     return (
@@ -143,10 +173,6 @@ export function ProfileView({
               <button type="submit" className="primary-dispatch-btn">
                 Open My PO Box
               </button>
-              <div className="auth-divider">or</div>
-              <button type="button" id="demoLoginBtn" className="icon-btn" style={{ width: '100%', justifyContent: 'center' }} onClick={onDemoLogin}>
-                Enter as Demo Correspondent (E. Rahman)
-              </button>
             </form>
           ) : (
             <form
@@ -209,138 +235,305 @@ export function ProfileView({
 
   const city = getCityById(user.homeCity);
 
+  async function handleCopyPoBox() {
+    if (!user) return;
+    try {
+      await navigator.clipboard.writeText(user.poBox);
+      setCopiedPoBox(true);
+      onToast(`Copied ${user.poBox}`);
+      window.setTimeout(() => setCopiedPoBox(false), 1800);
+    } catch {
+      onToast(user.poBox);
+    }
+  }
+
   return (
-    <>
-      <div className="folio-banner folio-banner-compact">
-        <div className="folio-banner-media folio-banner-media-transparent">
-          <img
-            src="/assets/images/philatelic-album-cutout.webp"
-            alt="Open 1886 leather-bound postage stamp album with brass stamp tongs and hand-cancel postmark stamper"
-            className="folio-banner-img folio-img-cutout"
-          />
-        </div>
-        <div className="folio-banner-copy">
-          <div className="folio-banner-kicker">Plate V · Imperial &amp; Bengal Postal Registry</div>
-          <h2 className="folio-banner-title">Correspondent Dossier &amp; Stamp Album</h2>
-          <p className="folio-banner-desc">
-            Manage your registered 1886 Post Office Box, personal wax seal emblem, and philatelic stamp collection across {stats.km.toLocaleString()} km of dispatches.
-          </p>
-          <div className="folio-banner-meta">
-            <span>{user.poBox}</span>
-            <span>·</span>
-            <span>{collectedStamps.size} / {STAMPS.length} Stamps Collected</span>
+    <div id="profileSection" className="profile-shell">
+      <div className="registry-card profile-hero-card">
+        <div className="registry-inner profile-hero-inner">
+          <div className="profile-hero-top">
+            <div className="profile-hero-identity">
+              <div id="profileSealDisplay" className="profile-seal-wrap">
+                <WaxSealSvg
+                  sealId={user.defaultSeal}
+                  initials={getInitials(user.name)}
+                  size={56}
+                  color={user.defaultWaxColor}
+                />
+              </div>
+              <div className="profile-hero-meta">
+                <div className="profile-name-row">
+                  <h2 id="profileDisplayName" className="dossier-name">
+                    {user.name}
+                  </h2>
+                  <button
+                    type="button"
+                    id="profilePoBox"
+                    className="pobox-copy-btn"
+                    title="Copy PO Box code"
+                    onClick={handleCopyPoBox}
+                  >
+                    <span>{user.poBox}</span>
+                    {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
+                  </button>
+                </div>
+                <div className="profile-meta-line">
+                  <span id="profileDisplayCity">{city.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="profileDisplayEmail">{user.email}</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="profileDisplayJoined">Est. {format1886Date(user.joinedMs)}</span>
+                </div>
+                {user.bio && (
+                  <p id="profileDisplayBio" className="dossier-bio profile-hero-bio">
+                    {user.bio}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="profile-hero-actions">
+              <button type="button" className="icon-btn btn-crimson" onClick={onJumpDesk}>
+                <QuillIcon />
+                <span>Write</span>
+              </button>
+              <button type="button" className="icon-btn" onClick={onOpenSettings}>
+                <SettingsIcon />
+                <span>Settings</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="profile-stats-grid profile-stats-strip">
+            <div className="stat-cell">
+              <div id="statSent" className="stat-num">
+                {stats.sent}
+              </div>
+              <div className="field-caption">Sent</div>
+            </div>
+            <div className="stat-cell">
+              <div id="statReceived" className="stat-num">
+                {stats.received}
+              </div>
+              <div className="field-caption">Received</div>
+            </div>
+            <div className="stat-cell">
+              <div id="statKeepsakes" className="stat-num">
+                {stats.keepsakes}
+              </div>
+              <div className="field-caption">Keepsakes</div>
+            </div>
+            <div className="stat-cell">
+              <div id="statKm" className="stat-num">
+                {stats.km.toLocaleString()}
+              </div>
+              <div className="field-caption">Km</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div id="profileSection" className="profile-grid">
-        <div className="registry-card">
+      <div className="profile-subtabs" role="tablist" aria-label="Profile Sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'collection'}
+          className={`profile-subtab${subTab === 'collection' ? ' active' : ''}`}
+          onClick={() => setSubTab('collection')}
+        >
+          <span>Stamps &amp; Postmarks</span>
+          <span className="subtab-count">
+            {collectedStamps.size}/{STAMPS.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'contacts'}
+          className={`profile-subtab${subTab === 'contacts' ? ' active' : ''}`}
+          onClick={() => setSubTab('contacts')}
+        >
+          <span>Address Book</span>
+          <span className="subtab-count">{contacts.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === 'identity'}
+          className={`profile-subtab${subTab === 'identity' ? ' active' : ''}`}
+          onClick={() => setSubTab('identity')}
+        >
+          <span>Edit Profile</span>
+        </button>
+      </div>
+
+      {subTab === 'collection' && (
+        <div id="albumSection" className="album-card profile-panel-card">
+          <div className="section-heading">
+            <span>Philatelist Stamp Album</span>
+            <span id="albumProgressBadge" className="word-count">
+              {collectedStamps.size} / {STAMPS.length} collected
+            </span>
+          </div>
+          <div id="stampAlbumGrid" className="album-grid">
+            {STAMPS.map((s) => (
+              <div key={s.id} className={`album-stamp${collectedStamps.has(s.id) ? ' collected' : ''}`}>
+                <StampSvg stampId={s.id} size={40} />
+                <span className="album-stamp-title">{s.label}</span>
+                <span className="field-caption">{s.sub}</span>
+              </div>
+            ))}
+          </div>
+          {postmarkCities.length > 0 && (
+            <div className="postmark-section">
+              <div className="field-caption" style={{ marginBottom: 6 }}>
+                Postmark Passport
+              </div>
+              <div id="postmarkAlbumStrip" className="postmark-strip">
+                {postmarkCities.map((cityId) => (
+                  <span key={cityId} className="postmark-chip">
+                    {getCityById(cityId).name.split(' ')[0].toUpperCase()} · 1886
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'contacts' && (
+        <div className="registry-card profile-panel-card">
           <div className="registry-inner">
-            <div className="dossier-header">
-              <div id="profileSealDisplay">
-                <WaxSealSvg sealId={user.defaultSeal} initials={getInitials(user.name)} size={54} color={user.defaultWaxColor} />
-              </div>
-              <div>
-                <div id="profileDisplayName" className="dossier-name">
-                  {user.name}
-                </div>
-                <div id="profilePoBox" className="dossier-pobox">
-                  {user.poBox}
-                </div>
-              </div>
+            <div className="section-heading">
+              <span>Saved Correspondents</span>
+              <span className="word-count">{contacts.length} saved</span>
             </div>
-            <p id="profileDisplayBio" className="dossier-bio">
-              {user.bio}
-            </p>
-            <div className="dispatch-slip">
-              <div className="dispatch-row">
-                <span className="dispatch-label">Email</span>
-                <span id="profileDisplayEmail" className="dispatch-value">
-                  {user.email}
-                </span>
-              </div>
-              <div className="dispatch-row">
-                <span className="dispatch-label">Home City</span>
-                <span id="profileDisplayCity" className="dispatch-value">
-                  {city.name}
-                </span>
-              </div>
-              <div className="dispatch-row">
-                <span className="dispatch-label">Coordinates</span>
-                <span id="profileDisplayCoords" className="dispatch-value">
-                  {city.lat.toFixed(2)}°, {city.lng.toFixed(2)}°
-                </span>
-              </div>
-              <div className="dispatch-row">
-                <span className="dispatch-label">Joined</span>
-                <span id="profileDisplayJoined" className="dispatch-value">
-                  {format1886Date(user.joinedMs)}
-                </span>
-              </div>
+
+            <div className="address-book-search">
+              <input
+                type="search"
+                className="panel-input"
+                placeholder="Search by name, city, or PO Box..."
+                value={contactSearch}
+                onChange={(e) => setContactSearch(e.target.value)}
+              />
             </div>
-            <div className="profile-stats-grid">
-              <div className="stat-cell">
-                <div id="statSent" className="stat-num">
-                  {stats.sent}
-                </div>
-                <div className="field-caption">Sent</div>
-              </div>
-              <div className="stat-cell">
-                <div id="statReceived" className="stat-num">
-                  {stats.received}
-                </div>
-                <div className="field-caption">Received</div>
-              </div>
-              <div className="stat-cell">
-                <div id="statKeepsakes" className="stat-num">
-                  {stats.keepsakes}
-                </div>
-                <div className="field-caption">Keepsakes</div>
-              </div>
-              <div className="stat-cell">
-                <div id="statKm" className="stat-num">
-                  {stats.km.toLocaleString()}
-                </div>
-                <div className="field-caption">Km Travelled</div>
-              </div>
+
+            <div className="address-book-list">
+              {filteredContacts.length === 0 ? (
+                <div className="empty-ledger">No matching correspondents.</div>
+              ) : (
+                filteredContacts.map((c) => {
+                  const cCity = getCityById(c.city);
+                  return (
+                    <div key={`${c.name}-${c.city}-${c.poBox}`} className="contact-row">
+                      <div className="contact-row-main">
+                        <div className="contact-row-name">{c.name}</div>
+                        <div className="contact-row-meta">
+                          <span>{cCity.name}</span>
+                          {c.poBox && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="contact-row-pobox">{c.poBox}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="contact-row-actions">
+                        <button
+                          type="button"
+                          className="icon-btn contact-write-btn"
+                          onClick={() => onComposeToContact(c)}
+                        >
+                          Write
+                        </button>
+                        <button
+                          type="button"
+                          className="popover-close"
+                          aria-label={`Remove ${c.name}`}
+                          onClick={() => onDeleteContact(c)}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
-            <div className="profile-actions-row">
-              <button type="button" className="icon-btn" style={{ flex: 1, justifyContent: 'center' }} onClick={onJumpDesk}>
-                Go to Writing Desk
-              </button>
-              <button
-                type="button"
-                id="signOutBtn"
-                className="icon-btn"
-                style={{ flex: 1, justifyContent: 'center', borderColor: 'var(--wax-red)', color: 'var(--wax-red)' }}
-                onClick={onSignOut}
-              >
-                Sign Out / Switch
-              </button>
-            </div>
+
+            <form
+              className="add-contact-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newContactName.trim()) return;
+                onAddContact({
+                  name: newContactName.trim(),
+                  city: newContactCity,
+                  poBox:
+                    newContactPoBox.trim().toUpperCase() ||
+                    `PO-${newContactCity.slice(0, 3).toUpperCase()}-1886`,
+                });
+                setNewContactName('');
+                setNewContactPoBox('');
+              }}
+            >
+              <div className="field-caption" style={{ marginBottom: 6 }}>
+                Add Correspondent
+              </div>
+              <div className="add-contact-grid">
+                <input
+                  className="panel-input"
+                  placeholder="Full name"
+                  value={newContactName}
+                  onChange={(e) => setNewContactName(e.target.value)}
+                />
+                <div className="profile-dropdown-wrap">
+                  <SearchableCitySelect
+                    value={newContactCity}
+                    onChange={setNewContactCity}
+                    label="Correspondent City"
+                  />
+                </div>
+                <input
+                  className="panel-input"
+                  placeholder="PO Box (optional)"
+                  value={newContactPoBox}
+                  onChange={(e) => setNewContactPoBox(e.target.value)}
+                />
+                <button type="submit" className="icon-btn btn-crimson" style={{ justifyContent: 'center' }}>
+                  Add
+                </button>
+              </div>
+            </form>
           </div>
         </div>
+      )}
 
-        <div className="registry-card">
+      {subTab === 'identity' && (
+        <div className="registry-card profile-panel-card">
           <form
             id="profileEditForm"
             className="registry-inner"
             onSubmit={(e) => {
               e.preventDefault();
               onSaveProfile({
-                name: editName,
+                name: editName.trim() || user.name,
                 homeCity: editCity,
-                bio: editBio,
-                defaultSeal: editSeal,
-                defaultWaxColor: editWax,
+                bio: editBio.trim(),
               });
             }}
           >
-            <h3 className="section-heading">Edit Correspondent Details</h3>
-            <div className="form-grid-2" style={{ marginBottom: 12 }}>
+            <div className="section-heading">
+              <span>Correspondent Identity</span>
+              <span className="word-count" id="profileDisplayCoords">
+                {city.lat.toFixed(2)}°, {city.lng.toFixed(2)}°
+              </span>
+            </div>
+            <div className="form-grid-2" style={{ marginBottom: 10 }}>
               <div>
                 <label className="field-caption" htmlFor="editProfileName">
-                  Correspondent Name
+                  Display Name
                 </label>
                 <input
                   id="editProfileName"
@@ -356,85 +549,28 @@ export function ProfileView({
             </div>
             <div className="auth-field">
               <label className="field-caption" htmlFor="editProfileBio">
-                Calling / Bio
+                Short Bio
               </label>
-              <input
+              <textarea
                 id="editProfileBio"
                 className="panel-input"
+                rows={2}
                 value={editBio}
                 onChange={(e) => setEditBio(e.target.value)}
               />
             </div>
-            <div className="auth-field">
-              <span className="field-caption">Default Wax Seal Emblem</span>
-              <div id="profileSealPicker" className="seal-grid">
-                {SEALS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`seal-btn${editSeal === s.id ? ' active' : ''}`}
-                    onClick={() => setEditSeal(s.id)}
-                  >
-                    <WaxSealSvg
-                      sealId={s.id}
-                      initials={getInitials(editName || user.name)}
-                      size={32}
-                      color={editWax}
-                    />
-                    <span className="stamp-caption">{s.label}</span>
-                  </button>
-                ))}
-              </div>
+            <div className="profile-edit-footer">
+              <button type="submit" className="primary-dispatch-btn">
+                Save Identity
+              </button>
+              <button type="button" className="icon-btn" onClick={onOpenSettings}>
+                <SettingsIcon />
+                <span>Default Stationery &amp; Seal →</span>
+              </button>
             </div>
-            <div className="auth-field">
-              <span className="field-caption">Default Wax Color</span>
-              <div id="profileWaxPicker" className="swatch-row">
-                {WAX_COLORS.map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    className={`choice-chip${editWax === w.id ? ' active' : ''}`}
-                    onClick={() => setEditWax(w.id)}
-                  >
-                    <span className="color-dot" style={{ backgroundColor: w.id }} />
-                    {w.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button type="submit" className="primary-dispatch-btn">
-              Save Registry Changes
-            </button>
           </form>
         </div>
-      </div>
-
-      <div id="albumSection" className="album-card">
-        <div className="section-heading">
-          <span>Philatelist Stamp &amp; Postmark Album</span>
-          <span id="albumProgressBadge" className="word-count">
-            {collectedStamps.size} / {STAMPS.length} stamps
-          </span>
-        </div>
-        <div id="stampAlbumGrid" className="album-grid">
-          {STAMPS.map((s) => (
-            <div key={s.id} className={`album-stamp${collectedStamps.has(s.id) ? ' collected' : ''}`}>
-              <StampSvg stampId={s.id} size={42} />
-              <span>{s.label}</span>
-              <span className="field-caption">{s.sub}</span>
-            </div>
-          ))}
-        </div>
-        <div id="postmarkAlbumStrip" className="postmark-strip">
-          {Array.from(new Set(letters.map((l) => l.senderCity)))
-            .slice(0, 12)
-            .map((cityId) => (
-              <span key={cityId} className="postmark-chip">
-                {getCityById(cityId).name.split(' ')[0].toUpperCase()} · 1886
-              </span>
-            ))}
-        </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 }

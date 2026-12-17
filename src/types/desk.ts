@@ -1,4 +1,10 @@
-import type { LetterRecord, SealEmblemId } from '@/types/postal';
+import type {
+  InkColorId,
+  LetterFontId,
+  LetterRecord,
+  PaperStockId,
+  SealEmblemId,
+} from '@/types/postal';
 
 export interface DeskContact {
   name: string;
@@ -25,12 +31,17 @@ export interface DeskUser {
   poBox: string;
   defaultSeal: SealEmblemId;
   defaultWaxColor: string;
+  defaultPaper?: PaperStockId;
+  defaultInk?: InkColorId;
+  defaultFont?: LetterFontId;
   joinedMs: number;
 }
 
 export interface DeskPrefs {
   soundEnabled: boolean;
   gaslampEnabled: boolean;
+  compactMode: boolean;
+  defaultAnonymous: boolean;
 }
 
 export interface DeskDraft {

@@ -196,21 +196,21 @@ export function createSeedNotifications(letters: LetterRecord[]): DeskNotificati
   ];
 }
 
-export function defaultDraft(user?: DeskUser | null): DeskDraft {
+export function defaultDraft(user?: DeskUser | null, prefs?: DeskPrefs | null): DeskDraft {
   return {
     senderName: user?.name || 'E. Rahman',
     senderCity: user?.homeCity || 'dhaka',
     recipientName: 'Clara Ashworth',
     recipientCity: 'london',
     recipientIdentifier: '',
-    anonymous: false,
+    anonymous: prefs?.defaultAnonymous ?? false,
     salutation: 'My Dearest Clara,',
     body: '',
     closing: 'Yours faithfully,',
-    paper: 'stock-cream',
+    paper: user?.defaultPaper || 'stock-cream',
     frame: 'frame-classic',
-    ink: 'ink-sepia',
-    font: 'font-literary',
+    ink: user?.defaultInk || 'ink-sepia',
+    font: user?.defaultFont || 'font-literary',
     stamp: 'bengal',
     seal: user?.defaultSeal || 'rose',
     waxColor: user?.defaultWaxColor || '#7A1F1F',
@@ -219,7 +219,12 @@ export function defaultDraft(user?: DeskUser | null): DeskDraft {
 }
 
 export function defaultPrefs(): DeskPrefs {
-  return { soundEnabled: false, gaslampEnabled: false };
+  return {
+    soundEnabled: false,
+    gaslampEnabled: false,
+    compactMode: false,
+    defaultAnonymous: false,
+  };
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -282,7 +287,7 @@ export function saveContacts(contacts: DeskContact[]): void {
 }
 
 export function loadPrefs(): DeskPrefs {
-  return readJson(STORAGE_KEYS.prefs, defaultPrefs());
+  return { ...defaultPrefs(), ...readJson<Partial<DeskPrefs>>(STORAGE_KEYS.prefs, {}) };
 }
 
 export function savePrefs(prefs: DeskPrefs): void {

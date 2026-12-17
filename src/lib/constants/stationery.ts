@@ -31,10 +31,116 @@ export const INKS: readonly { id: InkColorId; label: string; hex: string }[] = [
   { id: 'ink-charcoal', label: 'Charcoal', hex: '#222222' },
 ];
 
-export const FONTS: readonly { id: LetterFontId; label: string }[] = [
-  { id: 'font-literary', label: 'Literary Serif' },
-  { id: 'font-hand', label: 'Quill Script' },
-  { id: 'font-typewriter', label: 'Typewriter' },
+export interface FontMeta {
+  id: LetterFontId;
+  label: string;
+  lang: 'en' | 'bn';
+  category: 'official' | 'handwritten';
+  sample: string;
+  cssFamily: string;
+}
+
+export const FONTS: readonly FontMeta[] = [
+  // English — Official
+  {
+    id: 'font-literary',
+    label: 'Literary Serif',
+    lang: 'en',
+    category: 'official',
+    sample: 'Dear Friend',
+    cssFamily: 'var(--font-body)',
+  },
+  {
+    id: 'font-chancery',
+    label: 'Chancery Formal',
+    lang: 'en',
+    category: 'official',
+    sample: 'Official Post',
+    cssFamily: 'var(--font-chancery)',
+  },
+  {
+    id: 'font-gazette',
+    label: 'Imperial Gazette',
+    lang: 'en',
+    category: 'official',
+    sample: 'Royal Dispatch',
+    cssFamily: 'var(--font-gazette)',
+  },
+  {
+    id: 'font-typewriter',
+    label: 'Telegraph Type',
+    lang: 'en',
+    category: 'official',
+    sample: 'GPO · 1886',
+    cssFamily: 'var(--font-stamp)',
+  },
+  // English — Handwritten
+  {
+    id: 'font-hand',
+    label: 'Quill Script',
+    lang: 'en',
+    category: 'handwritten',
+    sample: 'Yours truly',
+    cssFamily: 'var(--font-hand)',
+  },
+  {
+    id: 'font-cursive',
+    label: 'Epistolary Cursive',
+    lang: 'en',
+    category: 'handwritten',
+    sample: 'My Dearest',
+    cssFamily: 'var(--font-cursive)',
+  },
+  {
+    id: 'font-inkpen',
+    label: 'Fountain Pen',
+    lang: 'en',
+    category: 'handwritten',
+    sample: 'By candlelight',
+    cssFamily: 'var(--font-inkpen)',
+  },
+  // Bengali — Official
+  {
+    id: 'font-bn-serif',
+    label: 'বাংলা সাহিত্য',
+    lang: 'bn',
+    category: 'official',
+    sample: 'প্রিয় সুহৃদ',
+    cssFamily: 'var(--font-bn-serif)',
+  },
+  {
+    id: 'font-bn-official',
+    label: 'দাপ্তরিক বাংলা',
+    lang: 'bn',
+    category: 'official',
+    sample: 'সরকারি ডাক',
+    cssFamily: 'var(--font-bn-official)',
+  },
+  {
+    id: 'font-bn-classic',
+    label: 'ক্লাসিক পুঁথি',
+    lang: 'bn',
+    category: 'official',
+    sample: 'ঢাকা · ১৮৮৬',
+    cssFamily: 'var(--font-bn-classic)',
+  },
+  // Bengali — Handwritten
+  {
+    id: 'font-bn-hand',
+    label: 'বাংলা হাতের লেখা',
+    lang: 'bn',
+    category: 'handwritten',
+    sample: 'ইতি তোমারই',
+    cssFamily: 'var(--font-bn-hand)',
+  },
+  {
+    id: 'font-bn-calligraphy',
+    label: 'চারুলিপি',
+    lang: 'bn',
+    category: 'handwritten',
+    sample: 'স্নেহের চিঠি',
+    cssFamily: 'var(--font-bn-calligraphy)',
+  },
 ];
 
 export const STAMPS: readonly {
@@ -69,6 +175,6 @@ export const WAX_COLORS: readonly { id: string; label: string }[] = [
 export const PAPER_MAP = Object.fromEntries(PAPERS.map((p) => [p.id, p]));
 export const FRAME_MAP = Object.fromEntries(FRAMES.map((f) => [f.id, f]));
 export const INK_MAP = Object.fromEntries(INKS.map((i) => [i.id, i]));
-export const FONT_MAP = Object.fromEntries(FONTS.map((f) => [f.id, f]));
+export const FONT_MAP = Object.fromEntries(FONTS.map((f) => [f.id, f])) as Record<LetterFontId, FontMeta>;
 export const STAMP_MAP = Object.fromEntries(STAMPS.map((s) => [s.id, s]));
 export const SEAL_MAP = Object.fromEntries(SEALS.map((s) => [s.id, s]));

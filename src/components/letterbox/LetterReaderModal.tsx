@@ -170,6 +170,8 @@ export function LetterReaderModal({
               className="letter-watermark-art"
               src="/assets/images/brass-posthorn-crest.webp"
               alt=""
+              loading="lazy"
+              decoding="async"
               aria-hidden="true"
             />
             <div className="letter-crease-top" aria-hidden="true" />
@@ -219,6 +221,8 @@ export function LetterReaderModal({
                       className="reader-pen-flourish"
                       src="/assets/images/fountain-pen-inkwell.webp"
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       aria-hidden="true"
                     />
                   </div>

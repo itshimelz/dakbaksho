@@ -49,10 +49,19 @@ export const letters = pgTable(
     arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
 
     // Immutable content & exact sender stationery snapshot
-    salutation: text('salutation').notNull(),
-    bodyText: text('body_text').notNull(),
-    wordCount: smallint('word_count').notNull(),
-    closing: text('closing').notNull(),
+    // Plaintext columns remain nullable for E2EE letters (encryptionVersion = 1)
+    salutation: text('salutation'),
+    bodyText: text('body_text'),
+    wordCount: smallint('word_count').notNull().default(0),
+    closing: text('closing'),
+
+    // End-to-End Encryption (E2EE) envelope: 0 = legacy plaintext, 1 = AES-256-GCM + RSA-OAEP
+    encryptionVersion: smallint('encryption_version').notNull().default(0),
+    encryptedPayload: text('encrypted_payload'),
+    payloadIv: text('payload_iv'),
+    recipientWrappedKey: text('recipient_wrapped_key'),
+    senderWrappedKey: text('sender_wrapped_key'),
+
     stationerySpec: jsonb('stationery_spec').$type<StationerySpec>().notNull(),
     replyToLetterId: uuid('reply_to_letter_id'),
 

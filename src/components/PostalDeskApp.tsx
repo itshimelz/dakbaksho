@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
+import { Popover } from '@/components/ui/Popover';
 import { TransitView } from '@/components/mail/TransitView';
 import { LetterGridView } from '@/components/mail/LetterGridView';
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
@@ -79,6 +80,10 @@ const ProfileView = dynamic(
   () => import('@/components/profile/ProfileView').then((m) => m.ProfileView),
   { ssr: false }
 );
+const SettingsView = dynamic(
+  () => import('@/components/settings/SettingsView').then((m) => m.SettingsView),
+  { ssr: false }
+);
 const MailStackOverlay = dynamic(
   () => import('@/components/letterbox/MailStackOverlay').then((m) => m.MailStackOverlay),
   { ssr: false }
@@ -101,12 +106,12 @@ import {
   KeepsakeIcon,
   LetterboxIcon,
   QuillIcon,
+  SettingsIcon,
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
   createDefaultUser,
   defaultDraft,
-  formatAlmanacOffsetLabel,
   formatEraClockLabel,
   letterBuckets,
   loadContacts,
@@ -122,7 +127,7 @@ import {
   savePrefs,
   saveUsers,
 } from '@/lib/postal/desk-state';
-import { calculate1886Transit, format1886Date } from '@/lib/postal/transit';
+import { format1886Date } from '@/lib/postal/transit';
 import type { DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
@@ -135,7 +140,7 @@ export function PostalDeskApp() {
   const [currentUserId, setCurrentUserId] = useState<string | null>('usr_demo_rahman');
   const [contacts, setContacts] = useState<DeskContact[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
-  const [prefs, setPrefs] = useState<DeskPrefs>({ soundEnabled: false, gaslampEnabled: false });
+  const [prefs, setPrefs] = useState<DeskPrefs>({ soundEnabled: false, gaslampEnabled: false, compactMode: false, defaultAnonymous: false });
   const [draft, setDraft] = useState<DeskDraft>(defaultDraft());
   const [eraTick, setEraTick] = useState(Date.now());
 
@@ -144,7 +149,6 @@ export function PostalDeskApp() {
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const notifPanelRef = useRef<HTMLDivElement | null>(null);
 
   const [readerLetter, setReaderLetter] = useState<LetterRecord | null>(null);
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
@@ -184,10 +188,12 @@ export function PostalDeskApp() {
   // Sync gaslamp-mode class onto document.body so body.gaslamp-mode styles take effect
   useEffect(() => {
     document.body.classList.toggle('gaslamp-mode', prefs.gaslampEnabled);
+    document.body.classList.toggle('compact-mode', prefs.compactMode);
     return () => {
       document.body.classList.remove('gaslamp-mode');
+      document.body.classList.remove('compact-mode');
     };
-  }, [prefs.gaslampEnabled]);
+  }, [prefs.gaslampEnabled, prefs.compactMode]);
 
   // Debounce draft persistence so typing never blocks the main thread with sync localStorage writes
   const draftLatestRef = useRef(draft);
@@ -235,55 +241,6 @@ export function PostalDeskApp() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  useLayoutEffect(() => {
-    if (!notifOpen) return;
-    const trigger = notifTriggerRef.current;
-    const panel = notifPanelRef.current;
-    if (!trigger || !panel) return;
-
-    const positionArrow = () => {
-      if (window.innerWidth <= 720) {
-        panel.classList.add('mobile-fixed');
-        return;
-      }
-      panel.classList.remove('mobile-fixed');
-      const tRect = trigger.getBoundingClientRect();
-      const pRect = panel.getBoundingClientRect();
-      if (!pRect.width) return;
-      const triggerCenterX = tRect.left + tRect.width / 2;
-      const rawArrowX = triggerCenterX - pRect.left;
-      const clampedArrowX = Math.max(18, Math.min(pRect.width - 18, rawArrowX));
-      panel.style.setProperty('--popover-arrow-x', `${Math.round(clampedArrowX)}px`);
-    };
-
-    positionArrow();
-    const raf = requestAnimationFrame(positionArrow);
-    window.addEventListener('resize', positionArrow);
-    window.addEventListener('scroll', positionArrow, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', positionArrow);
-      window.removeEventListener('scroll', positionArrow, true);
-    };
-  }, [notifOpen, notifications.length]);
-
-  useEffect(() => {
-    if (!notifOpen) return;
-    const onPointer = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (notifTriggerRef.current?.contains(t) || notifPanelRef.current?.contains(t)) return;
-      setNotifOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setNotifOpen(false);
-    };
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [notifOpen]);
 
   // Stable era clock (only changes on 30s tick or almanac offset change, never per keystroke)
   const nowEra = eraTick + almanacOffsetMs;
@@ -362,7 +319,7 @@ export function PostalDeskApp() {
       ...prev,
     ]);
     setDraft((d) => ({
-      ...defaultDraft(user),
+      ...defaultDraft(user, prefs),
       senderName: d.senderName,
       senderCity: d.senderCity,
       seal: user?.defaultSeal || d.seal,
@@ -395,57 +352,6 @@ export function PostalDeskApp() {
     },
     [prefs.soundEnabled]
   );
-
-  function simulateIncoming() {
-    const transit = calculate1886Transit('kolkata', user?.homeCity || 'dhaka');
-    const now = Date.now();
-    const letter: LetterRecord = {
-      id: `sim_${now}`,
-      direction: 'incoming',
-      senderType: 'USER',
-      senderName: 'Arundhati Sen',
-      senderCity: 'kolkata',
-      recipientName: user?.name || 'E. Rahman',
-      recipientCity: user?.homeCity || 'dhaka',
-      salutation: 'My Dear Friend,',
-      body: 'A swift horse-coach note from College Street — the presses are humming and the monsoon maps are nearly set. Write when you can.',
-      closing: 'Ever yours,',
-      paper: 'stock-cream',
-      frame: 'frame-classic',
-      ink: 'ink-sepia',
-      font: 'font-literary',
-      stamp: 'bengal',
-      seal: 'rose',
-      waxColor: '#7A1F1F',
-      sentAtMs: now - transit.durationMs,
-      arrivesAtMs: now - 1000,
-      distanceKm: transit.distanceKm,
-      leagues: transit.leagues,
-      carrier: transit.carrier,
-      totalHours: transit.totalHours,
-      postage: transit.postage,
-      opened: false,
-      archived: false,
-      collected: false,
-      version: 1,
-    };
-    setLetters((prev) => [letter, ...prev]);
-    setNotifications((prev) => [
-      {
-        id: `ntf_${letter.id}`,
-        letterId: letter.id,
-        title: `Incoming Mail from ${letter.senderName}`,
-        message: `Arrived at post box · ${letter.carrier}`,
-        createdAtMs: now,
-        read: false,
-      },
-      ...prev,
-    ]);
-    setAlertDismissed(false);
-    setNotifOpen(false);
-    showToast('Simulated incoming letter arrived');
-    playVintageSound('chime', prefs.soundEnabled);
-  }
 
   if (!hydrated) {
     return <div className="app-shell" style={{ minHeight: '100vh' }} />;
@@ -532,47 +438,40 @@ export function PostalDeskApp() {
                     <path d="M8 15.2C8.4 16.4 9.1 17 10 17C10.9 17 11.6 16.4 12 15.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
                   <span>Notices</span>
-                  <span id="badgeNotif" className="tab-badge alert">
-                    {unreadNotifs}
-                  </span>
+                  {unreadNotifs > 0 && (
+                    <span id="badgeNotif" className="tab-badge alert">
+                      {unreadNotifs}
+                    </span>
+                  )}
                 </button>
-                {notifOpen && (
-                  <div
-                    ref={notifPanelRef}
-                    id="popNotifications"
-                    className="popover-panel notif-popover open"
-                    role="dialog"
-                    aria-label="Postal Dispatch Notifications"
-                  >
-                    <div className="popover-header">
-                      <span className="popover-title">Postal Dispatch Notices</span>
-                      <button type="button" className="popover-close" onClick={() => setNotifOpen(false)}>
-                        Close
+                <Popover
+                  open={notifOpen}
+                  onClose={() => setNotifOpen(false)}
+                  title="Postal Dispatch Notices"
+                  align="right"
+                  triggerRef={notifTriggerRef}
+                >
+                  <div id="notifList" className="notif-list">
+                    {notifications.length === 0 && <div className="empty-ledger">No notices yet.</div>}
+                    {notifications.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        className={`notif-item${n.read ? '' : ' unread'}`}
+                        onClick={() => {
+                          setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+                          setAtlasLetterId(n.letterId);
+                          setActiveTab('atlas');
+                          setNotifOpen(false);
+                        }}
+                      >
+                        <strong className="notif-item-title">{n.title}</strong>
+                        <span className="notif-item-msg">{n.message}</span>
                       </button>
-                    </div>
-                    <div id="notifList" className="notif-list">
-                      {notifications.length === 0 && <div className="empty-ledger">No notices yet.</div>}
-                      {notifications.map((n) => (
-                        <button
-                          key={n.id}
-                          type="button"
-                          className={`notif-item${n.read ? '' : ' unread'}`}
-                          onClick={() => {
-                            setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-                            setAtlasLetterId(n.letterId);
-                            setActiveTab('atlas');
-                            setNotifOpen(false);
-                          }}
-                        >
-                          <strong>{n.title}</strong>
-                          <span>{n.message}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button type="button" id="simulateIncomingBtn" className="icon-btn" style={{ flex: 1, justifyContent: 'center', fontSize: '0.66rem' }} onClick={simulateIncoming}>
-                        + Simulate Incoming Mail
-                      </button>
+                    ))}
+                  </div>
+                  {notifications.length > 0 && (
+                    <div className="notif-footer">
                       <button
                         type="button"
                         id="markAllReadBtn"
@@ -580,18 +479,34 @@ export function PostalDeskApp() {
                         style={{ fontSize: '0.66rem' }}
                         onClick={() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))}
                       >
-                        Mark Read
+                        Mark All Read
                       </button>
                     </div>
-                  </div>
-                )}
+                  )}
+                </Popover>
               </div>
-              <button type="button" id="profileNavBtn" className="icon-btn" onClick={() => setActiveTab('profile')}>
+              <button
+                type="button"
+                id="profileNavBtn"
+                className={`icon-btn${activeTab === 'profile' ? ' active' : ''}`}
+                aria-label="Correspondent Profile"
+                onClick={() => setActiveTab('profile')}
+              >
                 <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <circle cx="6.8" cy="10" r="3.4" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M10.2 10H17.2M14.2 10V12.8M16.6 10V12.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
+                  <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                 </svg>
-                <span id="profileNavLabel">PO Box: {user?.name || 'Sign In'}</span>
+                <span id="profileNavLabel">{user?.name || 'Sign In'}</span>
+              </button>
+              <button
+                type="button"
+                id="settingsNavBtn"
+                className={`icon-btn${activeTab === 'settings' ? ' active' : ''}`}
+                aria-label="Desk Settings"
+                onClick={() => setActiveTab('settings')}
+              >
+                <SettingsIcon />
+                <span id="settingsNavLabel">Settings</span>
               </button>
             </div>
           </div>
@@ -625,17 +540,17 @@ export function PostalDeskApp() {
           <button type="button" className={`nav-tab${activeTab === 'transit' ? ' active' : ''}`} onClick={() => setActiveTab('transit')}>
             <ClockIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Transit">In Transit</span>
-            <span id="badgeTransit" className="tab-badge">{buckets.inTransit.length}</span>
+            {buckets.inTransit.length > 0 && <span id="badgeTransit" className="tab-badge">{buckets.inTransit.length}</span>}
           </button>
           <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
             <LetterboxIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Inbox">Letterbox</span>
-            <span id="badgeLetterbox" className="tab-badge alert">{buckets.inbox.length}</span>
+            {buckets.inbox.length > 0 && <span id="badgeLetterbox" className="tab-badge alert">{buckets.inbox.length}</span>}
           </button>
           <button type="button" className={`nav-tab${activeTab === 'keepsakes' ? ' active' : ''}`} onClick={() => setActiveTab('keepsakes')}>
             <KeepsakeIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Saved">Keepsakes</span>
-            <span id="badgeKeepsakes" className="tab-badge">{buckets.keepsakes.length}</span>
+            {buckets.keepsakes.length > 0 && <span id="badgeKeepsakes" className="tab-badge">{buckets.keepsakes.length}</span>}
           </button>
           <button
             type="button"
@@ -669,18 +584,12 @@ export function PostalDeskApp() {
             <TransitView
               letters={letters}
               eraMs={nowEra}
-              almanacOffsetMs={almanacOffsetMs}
-              onAdvanceHours={(h) => setAlmanacOffsetMs((v) => v + h * 3600000)}
-              onResetAlmanac={() => setAlmanacOffsetMs(0)}
               onTrack={(id) => {
                 setAtlasLetterId(id);
                 setActiveTab('atlas');
               }}
               onJumpDesk={() => setActiveTab('desk')}
             />
-            <p className="field-caption" style={{ marginTop: 8 }}>
-              {formatAlmanacOffsetLabel(almanacOffsetMs)}
-            </p>
           </section>
         )}
 
@@ -721,12 +630,7 @@ export function PostalDeskApp() {
             <ProfileView
               user={user}
               letters={letters}
-              onDemoLogin={() => {
-                const demo = users.find((u) => u.id === 'usr_demo_rahman') || createDefaultUser();
-                if (!users.some((u) => u.id === demo.id)) setUsers((prev) => [...prev, demo]);
-                setCurrentUserId(demo.id);
-                showToast('Signed in as E. Rahman');
-              }}
+              contacts={contacts}
               onSignIn={(email, password) => {
                 const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password);
                 if (!found) return 'No matching PO Box credentials in the local registry.';
@@ -757,13 +661,71 @@ export function PostalDeskApp() {
                 setCurrentUserId(nu.id);
                 return null;
               }}
-              onSignOut={() => setCurrentUserId(null)}
               onSaveProfile={(patch) => {
                 if (!user) return;
                 setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
-                showToast('Registry card updated');
+                showToast('Profile updated');
+              }}
+              onAddContact={handleSaveContact}
+              onDeleteContact={(c) => {
+                setContacts((prev) => prev.filter((x) => !(x.name === c.name && x.city === c.city && x.poBox === c.poBox)));
+                showToast('Correspondent removed');
+              }}
+              onComposeToContact={(c) => {
+                patchDraft({
+                  recipientName: c.name,
+                  recipientCity: c.city,
+                  recipientIdentifier: c.poBox,
+                  salutation: `My Dear ${c.name.split(' ')[0]},`,
+                });
+                setActiveTab('desk');
               }}
               onJumpDesk={() => setActiveTab('desk')}
+              onOpenSettings={() => setActiveTab('settings')}
+              onToast={showToast}
+            />
+          </section>
+        )}
+
+        {activeTab === 'settings' && (
+          <section id="view-settings" className="view-panel active" aria-label="Postal Desk Settings">
+            <SettingsView
+              user={user}
+              prefs={prefs}
+              letters={letters}
+              unreadCount={unreadNotifs}
+              onUpdatePrefs={(patch) => {
+                setPrefs((prev) => {
+                  const next = { ...prev, ...patch };
+                  if (patch.soundEnabled && !prev.soundEnabled) {
+                    playVintageSound('chime', true);
+                  }
+                  return next;
+                });
+              }}
+              onSaveDefaults={(patch) => {
+                if (user) {
+                  setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
+                }
+                patchDraft({
+                  paper: patch.defaultPaper,
+                  ink: patch.defaultInk,
+                  font: patch.defaultFont,
+                  seal: patch.defaultSeal,
+                  waxColor: patch.defaultWaxColor,
+                });
+                showToast('Stationery defaults saved');
+              }}
+              onClearNotifications={() => {
+                setNotifications([]);
+                showToast('Notices cleared');
+              }}
+              onSignOut={() => {
+                setCurrentUserId(null);
+                setActiveTab('profile');
+              }}
+              onOpenProfile={() => setActiveTab('profile')}
+              onToast={showToast}
             />
           </section>
         )}

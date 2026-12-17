@@ -7,6 +7,11 @@ export type AtlasDim = '2d' | '3d';
 export type AtlasScale = 'world' | 'country' | 'city';
 export type AtlasFocus = 'route' | 'sender' | 'receiver';
 
+export const ATLAS_ZOOM_LIMITS: Record<AtlasDim, { min: number; max: number }> = {
+  '2d': { min: 0.85, max: 40 },
+  '3d': { min: 0.65, max: 12 },
+};
+
 export interface RouteEndpoints {
   from: PostalCity;
   to: PostalCity;
@@ -50,7 +55,15 @@ export const HUB_CITIES: readonly PostalCity[] = CITIES.filter((c) => c.hub);
 export const DISTRICT_CITIES: readonly PostalCity[] = CITIES.filter((c) => !c.hub);
 
 const EARTH_RADIUS_KM = 6371;
-const NICE_SCALE_KM = [10, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+const NICE_SCALE_KM = [2, 5, 10, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+
+export function isBangladeshCity(city: PostalCity): boolean {
+  return city.region.endsWith('Div.');
+}
+
+export function isDomesticBangladeshRoute(endpoints: RouteEndpoints): boolean {
+  return isBangladeshCity(endpoints.from) && isBangladeshCity(endpoints.to);
+}
 
 export function shortCityName(city: PostalCity): string {
   const idx = city.name.indexOf(' (');
@@ -115,6 +128,7 @@ export function sampleGreatCircleRoute(
 /**
  * Computes great-circle midpoint and ideal camera target (lon, lat, zoom)
  * for any combination of dimension, scale preset, and focus mode.
+ * Tightly frames domestic Bangladesh district routes instead of stranding them at subcontinent zoom.
  */
 export function computeCameraTarget(
   endpoints: RouteEndpoints,
@@ -133,14 +147,25 @@ export function computeCameraTarget(
 
   const angularDistRad = geoDistance([from.lng, from.lat], [to.lng, to.lat]);
   const angularDistDeg = (angularDistRad * 180) / Math.PI;
+  const isDomesticBD = isDomesticBangladeshRoute(endpoints);
+  const focusedBD =
+    (focus === 'sender' && isBangladeshCity(from)) ||
+    (focus === 'receiver' && isBangladeshCity(to)) ||
+    isDomesticBD;
 
   if (dim === '3d') {
-    if (scale === 'city') return { lon, lat, zoom: 3.1 };
-    if (scale === 'country') return { lon, lat, zoom: 1.9 };
+    if (scale === 'city') return { lon, lat, zoom: focusedBD ? 6.8 : 4.2 };
+    if (scale === 'country') {
+      if (isDomesticBD) {
+        return { lon, lat, zoom: clamp(16 / Math.max(angularDistDeg, 1.8), 4.0, 7.5) };
+      }
+      return { lon, lat, zoom: focusedBD ? 4.4 : 2.1 };
+    }
     // World scale in 3D: frame comfortably based on route span
     if (focus === 'route') {
-      if (angularDistDeg < 15) return { lon, lat, zoom: 2.0 };
-      if (angularDistDeg < 45) return { lon, lat, zoom: 1.4 };
+      if (angularDistDeg < 4.5) return { lon, lat, zoom: clamp(15 / Math.max(angularDistDeg, 2.0), 3.6, 6.2) };
+      if (angularDistDeg < 15) return { lon, lat, zoom: 2.3 };
+      if (angularDistDeg < 45) return { lon, lat, zoom: 1.45 };
       return { lon, lat, zoom: 1.02 };
     }
     return { lon, lat, zoom: 1.25 };
@@ -148,23 +173,34 @@ export function computeCameraTarget(
 
   // 2D Atlas zoom levels (base scale is w / (2 * Math.PI), where zoom=1 shows the whole world)
   if (scale === 'city') {
-    return { lon, lat, zoom: 8.5 };
+    return { lon, lat, zoom: focusedBD ? 22 : 12 };
   }
   if (scale === 'country') {
+    if (isDomesticBD && focus === 'route') {
+      // Fit both Bangladesh districts comfortably inside the frame
+      return { lon, lat, zoom: clamp(64 / Math.max(angularDistDeg, 1.6), 11.5, 28) };
+    }
+    if (focusedBD) {
+      return { lon: 90.35, lat: 23.75, zoom: 13.5 };
+    }
     if (focus === 'route' && angularDistDeg > 18) {
       return { lon, lat, zoom: clamp(110 / angularDistDeg, 1.8, 5.2) };
     }
-    return { lon, lat, zoom: 4.2 };
+    return { lon, lat, zoom: 5.5 };
   }
 
-  // World scale in 2D
+  // World / Auto-fit scale in 2D
   if (focus === 'route') {
-    if (angularDistDeg < 6) return { lon, lat, zoom: 5.0 };
-    if (angularDistDeg < 22) return { lon, lat, zoom: 2.8 };
+    if (angularDistDeg < 0.6) return { lon, lat, zoom: 26 };
+    if (angularDistDeg < 4.5) {
+      return { lon, lat, zoom: clamp(60 / Math.max(angularDistDeg, 1.6), 11, 24) };
+    }
+    if (angularDistDeg < 12) return { lon, lat, zoom: clamp(78 / angularDistDeg, 5.2, 10.5) };
+    if (angularDistDeg < 26) return { lon, lat, zoom: 3.1 };
     if (angularDistDeg < 65) return { lon, lat, zoom: 1.65 };
     return { lon, lat, zoom: 1.05 };
   }
-  return { lon, lat, zoom: 1.4 };
+  return { lon, lat, zoom: focusedBD ? 9.5 : 1.6 };
 }
 
 export function clamp2DLatitude(

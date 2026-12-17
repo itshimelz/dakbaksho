@@ -123,7 +123,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
               <span>{formatRemainingMs(remMs)}</span>
             </div>
             <div className="transit-bar-track">
-              <div className="transit-bar-fill" style={{ width: `${pct}%` }} />
+              <div className="transit-bar-fill" style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }} />
             </div>
             <div className="transit-stats">
               <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { letters, outboxEvents, userBlockedSenders, userMailboxCounters, users } from '@/db/schema';
+import { letters, outboxEvents, userBlockedSenders, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { calculate1886Transit } from '@/lib/postal/transit';
 import { constantTimePadding, hashAnonFingerprint, hashEmailLookup } from '@/lib/security/crypto';
@@ -102,7 +102,11 @@ export async function POST(request: NextRequest) {
     const transit = calculate1886Transit(input.senderCity, input.recipientCity);
     const sentAt = new Date();
     const arrivesAt = new Date(sentAt.getTime() + transit.durationMs);
-    const wordCount = input.body.split(/\s+/).filter(Boolean).length;
+
+    const isEncrypted = input.encryptionVersion === 1;
+    const wordCount = isEncrypted
+      ? input.wordCount
+      : input.body.split(/\s+/).filter(Boolean).length;
 
     // 4. Transactional Idempotent Insert + Outbox Event
     const created = await db.transaction(async (tx) => {
@@ -127,10 +131,15 @@ export async function POST(request: NextRequest) {
           totalHours: transit.totalHours,
           postageTariff: transit.postage,
           arrivesAt,
-          salutation: input.salutation,
-          bodyText: input.body,
+          salutation: isEncrypted ? null : input.salutation,
+          bodyText: isEncrypted ? null : input.body,
           wordCount,
-          closing: input.closing,
+          closing: isEncrypted ? null : input.closing,
+          encryptionVersion: isEncrypted ? 1 : 0,
+          encryptedPayload: isEncrypted ? input.encryptedPayload : null,
+          payloadIv: isEncrypted ? input.payloadIv : null,
+          recipientWrappedKey: isEncrypted ? input.recipientWrappedKey : null,
+          senderWrappedKey: isEncrypted ? (input.senderWrappedKey ?? null) : null,
           stationerySpec: input.stationery,
           replyToLetterId: input.replyToLetterId ?? null,
           deliveryState,
@@ -148,6 +157,7 @@ export async function POST(request: NextRequest) {
             recipientUserId: recipientUser.id,
             carrier: transit.carrier,
             arrivesAt: arrivesAt.toISOString(),
+            encrypted: isEncrypted,
           },
         });
       }
@@ -163,6 +173,7 @@ export async function POST(request: NextRequest) {
       {
         status: 'accepted',
         letterId: created?.letterId ?? null,
+        encrypted: isEncrypted,
         carrier: transit.carrier,
         postage: transit.postage,
         arrivesAt: arrivesAt.toISOString(),

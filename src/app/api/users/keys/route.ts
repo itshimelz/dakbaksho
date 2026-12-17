@@ -1,0 +1,80 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { users } from '@/db/schema';
+import { auth } from '@/lib/auth';
+import { registerUserKeysSchema } from '@/lib/security/validation';
+
+/**
+ * GET /api/users/keys
+ * Returns the authenticated user's public key and encrypted private-key backup
+ * so they can unlock their identity key on any device using their passphrase.
+ */
+export async function GET(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const [row] = await db
+    .select({
+      publicKeyJwk: users.publicKeyJwk,
+      encryptedPrivateKey: users.encryptedPrivateKey,
+      privateKeySalt: users.privateKeySalt,
+      privateKeyIv: users.privateKeyIv,
+      keyVersion: users.keyVersion,
+    })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
+
+  if (!row || !row.publicKeyJwk) {
+    return NextResponse.json({ configured: false }, { status: 200 });
+  }
+
+  return NextResponse.json({
+    configured: true,
+    publicKeyJwk: row.publicKeyJwk,
+    encryptedPrivateKey: row.encryptedPrivateKey,
+    privateKeySalt: row.privateKeySalt,
+    privateKeyIv: row.privateKeyIv,
+    keyVersion: row.keyVersion,
+  });
+}
+
+/**
+ * POST /api/users/keys
+ * Registers or rotates the authenticated user's public key and encrypted private-key backup.
+ */
+export async function POST(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const body = await request.json();
+  const parsed = registerUserKeysSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid key bundle payload', details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const { publicKeyJwk, encryptedPrivateKey, privateKeySalt, privateKeyIv, keyVersion } =
+    parsed.data;
+
+  await db
+    .update(users)
+    .set({
+      publicKeyJwk,
+      encryptedPrivateKey,
+      privateKeySalt,
+      privateKeyIv,
+      keyVersion,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, session.user.id));
+
+  return NextResponse.json({ status: 'saved', keyVersion }, { status: 200 });
+}

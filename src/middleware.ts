@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 
 // Demo mode: the database / auth / AI backends are not configured yet, so the
 // API answers with a clean 503 instead of crashing.
-const DEMO_API_PREFIXES = ['/api/auth', '/api/letters', '/api/ai', '/api/cron'];
+const DEMO_API_PREFIXES = ['/api/auth', '/api/letters', '/api/users', '/api/ai', '/api/cron'];
 
 export function middleware(request: NextRequest) {
   const isDemoApi =
@@ -48,7 +48,8 @@ export function middleware(request: NextRequest) {
   // Enforce JSON Content-Type on mutating API routes (except Better Auth & multipart)
   if (
     !isDemoApi &&
-    request.nextUrl.pathname.startsWith('/api/letters') &&
+    (request.nextUrl.pathname.startsWith('/api/letters') ||
+      request.nextUrl.pathname.startsWith('/api/users')) &&
     ['POST', 'PATCH', 'PUT'].includes(request.method)
   ) {
     const ct = request.headers.get('content-type') || '';
