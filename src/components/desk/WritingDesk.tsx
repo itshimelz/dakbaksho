@@ -124,7 +124,6 @@ export const WritingDesk = React.memo(function WritingDesk({
       replyToId: draft.replyToId,
     };
 
-    // Fire-and-forget server sync (with automatic client-side E2EE when recipient has a registered public key)
     void (async () => {
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 3500);
@@ -196,7 +195,6 @@ export const WritingDesk = React.memo(function WritingDesk({
           body: JSON.stringify(requestBody),
         });
       } catch {
-        // Offline / local preview continues seamlessly
       } finally {
         window.clearTimeout(timeoutId);
       }
@@ -391,15 +389,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </Popover>
               </div>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span id="draftStatusPill" className="draft-pill">
-                {draftPill}
-              </span>
-              <div id="activeStyleSummary" className="word-count">
-                {styleSummary}
-              </div>
-            </div>
           </div>
 
           <div className="letter-sheet-frame">
@@ -514,6 +503,15 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div className="desk-sheet-statusbar">
+            <span id="draftStatusPill" className="draft-pill">
+              {draftPill}
+            </span>
+            <div id="activeStyleSummary" className="desk-style-summary">
+              {styleSummary}
             </div>
           </div>
 
@@ -664,18 +662,10 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
             </h2>
 
-            <label
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 10,
-                fontFamily: 'var(--font-stamp)',
-                fontSize: '0.72rem',
-              }}
-            >
+            <label className="desk-anonymous-toggle">
               <input
                 type="checkbox"
+                className="vintage-checkbox"
                 checked={draft.anonymous}
                 onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
               />

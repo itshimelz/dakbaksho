@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'drizzle-kit';
 
-// drizzle-kit runs outside Next.js, so load .env.local and .env automatically
+// EXTERNAL: drizzle-kit CLI runs outside Next.js and does not auto-load .env.local
 for (const filename of ['.env.local', '.env']) {
   const filePath = path.resolve(process.cwd(), filename);
   if (!fs.existsSync(filePath)) continue;

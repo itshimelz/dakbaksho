@@ -28,7 +28,6 @@ export async function POST(request: NextRequest) {
     const ua = request.headers.get('user-agent') || 'unknown';
     const anonFpHash = isAnon ? hashAnonFingerprint(ip, ua) : null;
 
-    // 1. Multi-tier Redis Lua Rate Limiting
     if (isAnon) {
       const rl = await checkRateLimit(`rl:dispatch:anon_ip:${anonFpHash}`, 2, 2 / 900);
       if (!rl.allowed) {
@@ -44,7 +43,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Resolve Recipient by PO Box Code or Blind Email Hash
     let recipientUser: typeof users.$inferSelect | undefined;
     let recipientEmailHash: string | null = null;
     let recipientPoBoxCode: string | null = null;
@@ -70,7 +68,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Anonymous anti-enumeration & recipient shield checks
     let deliveryState: string = 'IN_TRANSIT';
     if (isAnon && recipientUser) {
       if (!recipientUser.allowAnonymousMail) {
@@ -108,7 +105,6 @@ export async function POST(request: NextRequest) {
       ? input.wordCount
       : input.body.split(/\s+/).filter(Boolean).length;
 
-    // 4. Transactional Idempotent Insert + Outbox Event
     const created = await db.transaction(async (tx) => {
       const [inserted] = await tx
         .insert(letters)
@@ -164,7 +160,6 @@ export async function POST(request: NextRequest) {
       return inserted;
     });
 
-    // Constant-time padding prevents account enumeration on anonymous dispatches
     if (isAnon) {
       await constantTimePadding(startedAt, 150);
     }

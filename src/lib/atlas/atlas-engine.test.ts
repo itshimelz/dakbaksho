@@ -102,7 +102,6 @@ test('computeCarrierBearingRad returns valid angle along projected route', () =>
   const interp = geoInterpolate([90.4, 23.8], [-0.1, 51.5]);
   const angle = computeCarrierBearingRad((c) => proj(c), interp, 0.5);
   assert.ok(Number.isFinite(angle));
-  // Heading westward/northwestward from Dhaka to London -> angle in upper-left quadrant
   assert.ok(angle < -Math.PI / 2 && angle > -Math.PI);
 });
 
@@ -134,10 +133,8 @@ test('longitude wrap and word counter helpers handle edge cases', () => {
 
 test('clamp2DLatitude eliminates empty polar gaps at world zoom and unlocks panning when zoomed in', async () => {
   const { clamp2DLatitude } = await import('./atlas-engine');
-  // At world zoom (scale ~ 170, height 460), halfSpan ~ 77.5 deg -> maxCenterLat ~ 6.5 deg
   const worldClamped = clamp2DLatitude(50, 460, 170);
   assert.ok(worldClamped <= 10, `expected <= 10 deg at world zoom, got ${worldClamped}`);
-  // At zoomed-in scale (scale ~ 700, height 460), halfSpan ~ 18.8 deg -> London (51.5N) stays centered
   const zoomedClamped = clamp2DLatitude(51.5, 460, 700);
   assert.equal(zoomedClamped, 51.5);
 });

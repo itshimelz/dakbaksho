@@ -7,8 +7,9 @@ import type {
   StampId,
 } from '@/types/postal';
 
-export const ERA_YEAR_SHIFT = 140; // 2026 -> 1886
-export const MAX_LETTER_WORDS = 250;
+export const ERA_BASE_YEAR = 1886;
+export const ERA_YEAR_SHIFT = 2026 - ERA_BASE_YEAR;
+export const MAX_LETTER_WORDS = 500;
 
 export const PAPERS: readonly { id: PaperStockId; label: string; bgHex: string; gaslampHex: string }[] = [
   { id: 'stock-cream', label: 'Cream Laid', bgHex: '#F5EFE0', gaslampHex: '#E6D6B7' },
@@ -41,7 +42,6 @@ export interface FontMeta {
 }
 
 export const FONTS: readonly FontMeta[] = [
-  // English — Official
   {
     id: 'font-literary',
     label: 'Literary Serif',
@@ -74,7 +74,6 @@ export const FONTS: readonly FontMeta[] = [
     sample: 'GPO · 1886',
     cssFamily: 'var(--font-stamp)',
   },
-  // English — Handwritten
   {
     id: 'font-hand',
     label: 'Quill Script',
@@ -99,7 +98,6 @@ export const FONTS: readonly FontMeta[] = [
     sample: 'By candlelight',
     cssFamily: 'var(--font-inkpen)',
   },
-  // Bengali — Official
   {
     id: 'font-bn-serif',
     label: 'বাংলা সাহিত্য',
@@ -124,7 +122,6 @@ export const FONTS: readonly FontMeta[] = [
     sample: 'ঢাকা · ১৮৮৬',
     cssFamily: 'var(--font-bn-classic)',
   },
-  // Bengali — Handwritten
   {
     id: 'font-bn-hand',
     label: 'বাংলা হাতের লেখা',

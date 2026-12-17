@@ -10,15 +10,9 @@ export interface WorldAtlasGeometry {
   detail: '110m' | '50m';
 }
 
-/**
- * Lightweight 1886 Bengal River Delta courses (Padma, Jamuna, Meghna, Surma, Karnaphuli)
- * rendered only when zoomed into Bangladesh (zoom >= 7.5) for authentic regional detail
- * with near-zero CPU overhead.
- */
 export const BENGAL_RIVERS_GEO: GeoJSON.MultiLineString = {
   type: 'MultiLineString',
   coordinates: [
-    // Padma / Lower Ganges (Chapai Nawabganj -> Rajshahi -> Goalundo -> Chandpur -> Bay)
     [
       [88.15, 24.65],
       [88.62, 24.34],
@@ -29,7 +23,6 @@ export const BENGAL_RIVERS_GEO: GeoJSON.MultiLineString = {
       [90.75, 22.75],
       [90.85, 22.25],
     ],
-    // Jamuna / Brahmaputra (Kurigram -> Bogura/Sirajganj -> Aricha confluence)
     [
       [89.82, 25.95],
       [89.72, 25.35],
@@ -37,7 +30,6 @@ export const BENGAL_RIVERS_GEO: GeoJSON.MultiLineString = {
       [89.74, 24.25],
       [89.78, 23.79],
     ],
-    // Surma & Meghna (Sylhet -> Bhairab -> Chandpur -> Bay of Bengal)
     [
       [92.25, 24.92],
       [91.85, 24.89],
@@ -46,7 +38,6 @@ export const BENGAL_RIVERS_GEO: GeoJSON.MultiLineString = {
       [90.72, 23.62],
       [90.65, 23.22],
     ],
-    // Karnaphuli (Rangamati -> Chattogram -> Bay)
     [
       [92.35, 22.78],
       [92.12, 22.52],
@@ -84,7 +75,6 @@ function decodeTopology(
     (a, b) => a !== b
   ) as unknown as GeoJSON.MultiLineString;
 
-  // ISO 3166-1 numeric code for Bangladesh is '050' (or 50)
   const bangladesh =
     countries.features.find(
       (f) => String(f.id ?? '').padStart(3, '0') === '050'
@@ -93,10 +83,6 @@ function decodeTopology(
   return { land, borders, countries, bangladesh, detail };
 }
 
-/**
- * Loads the compact 110m TopoJSON (~105 KB) immediately for instant first paint
- * on mobile and low-CPU devices.
- */
 export function loadWorldAtlasGeometry(): Promise<WorldAtlasGeometry> {
   if (cachedGeometry110) return Promise.resolve(cachedGeometry110);
   if (inflight110) return inflight110;
@@ -109,10 +95,6 @@ export function loadWorldAtlasGeometry(): Promise<WorldAtlasGeometry> {
   return inflight110;
 }
 
-/**
- * Lazily upgrades to 50m coastline & border detail only when zoomed into a country
- * (e.g. domestic Bangladesh routes), keeping initial map load instant.
- */
 export function loadDetailedWorldAtlasGeometry(): Promise<WorldAtlasGeometry | null> {
   if (cachedGeometry50) return Promise.resolve(cachedGeometry50);
   if (inflight50) return inflight50;

@@ -23,22 +23,19 @@ export const letters = pgTable(
     sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
     clientDispatchId: uuid('client_dispatch_id').notNull(),
 
-    // Authenticated or Anonymous sender
-    senderType: text('sender_type').notNull().default('USER'), // 'USER' | 'ANONYMOUS'
+    senderType: text('sender_type').$type<'USER' | 'ANONYMOUS'>().notNull().default('USER'),
     senderUserId: text('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
     senderDisplayName: text('sender_display_name').notNull(),
     senderCitySlug: text('sender_city_slug').notNull(),
     senderAnonFpHash: text('sender_anon_fp_hash'),
     anonReplyTokenHash: text('anon_reply_token_hash'),
 
-    // Recipient addressing by userId, poBoxCode, or blind email hash
     recipientUserId: text('recipient_user_id').references(() => users.id, { onDelete: 'set null' }),
     recipientPoBoxCode: text('recipient_po_box_code'),
     recipientEmailHash: text('recipient_email_hash'),
     recipientDisplayName: text('recipient_display_name').notNull(),
     recipientCitySlug: text('recipient_city_slug').notNull(),
 
-    // Multi-GPO routing & transit
     originGpoId: uuid('origin_gpo_id').references(() => gpoOffices.gpoId),
     destinationGpoId: uuid('destination_gpo_id').references(() => gpoOffices.gpoId),
     distanceKm: integer('distance_km').notNull(),
@@ -48,15 +45,12 @@ export const letters = pgTable(
     postageTariff: text('postage_tariff').notNull(),
     arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
 
-    // Immutable content & exact sender stationery snapshot
-    // Plaintext columns remain nullable for E2EE letters (encryptionVersion = 1)
     salutation: text('salutation'),
     bodyText: text('body_text'),
     wordCount: smallint('word_count').notNull().default(0),
     closing: text('closing'),
 
-    // End-to-End Encryption (E2EE) envelope: 0 = legacy plaintext, 1 = AES-256-GCM + RSA-OAEP
-    encryptionVersion: smallint('encryption_version').notNull().default(0),
+    encryptionVersion: smallint('encryption_version').$type<0 | 1>().notNull().default(0),
     encryptedPayload: text('encrypted_payload'),
     payloadIv: text('payload_iv'),
     recipientWrappedKey: text('recipient_wrapped_key'),
@@ -65,7 +59,6 @@ export const letters = pgTable(
     stationerySpec: jsonb('stationery_spec').$type<StationerySpec>().notNull(),
     replyToLetterId: uuid('reply_to_letter_id'),
 
-    // State machine + optimistic concurrency lock
     deliveryState: text('delivery_state').notNull().default('IN_TRANSIT'),
     collectedAt: timestamp('collected_at', { withTimezone: true }),
     openedAt: timestamp('opened_at', { withTimezone: true }),
@@ -134,7 +127,7 @@ export const userPhilatelistLedger = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    itemType: text('item_type').notNull(), // 'STAMP' | 'POSTMARK'
+    itemType: text('item_type').$type<'STAMP' | 'POSTMARK'>().notNull(),
     itemCode: text('item_code').notNull(),
     firstCollectedAt: timestamp('first_collected_at', { withTimezone: true }).notNull().defaultNow(),
     collectCount: integer('collect_count').notNull().default(1),

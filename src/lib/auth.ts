@@ -1,3 +1,6 @@
+const SECONDS_PER_DAY = 60 * 60 * 24;
+const SESSION_TTL_DAYS = 14;
+
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from '@/db';
@@ -66,8 +69,8 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 14, // 14 days
-    updateAge: 60 * 60 * 24,
+    expiresIn: SECONDS_PER_DAY * SESSION_TTL_DAYS,
+    updateAge: SECONDS_PER_DAY,
     cookieCache: {
       enabled: true,
       maxAge: 300,

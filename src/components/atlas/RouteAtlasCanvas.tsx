@@ -145,7 +145,6 @@ function drawCarrierMedallion(
   carrier: CarrierMode,
   pulsePhase: number
 ) {
-  // Subtle expanding crimson dispatch ring
   const pulseR = 11 + pulsePhase * 11;
   ctx.save();
   ctx.beginPath();
@@ -154,7 +153,6 @@ function drawCarrierMedallion(
   ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // Parchment & crimson circular medallion
   ctx.translate(x, y);
   ctx.beginPath();
   ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
@@ -170,7 +168,6 @@ function drawCarrierMedallion(
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Direction arrow chevron on rim
   ctx.save();
   ctx.rotate(bearingRad);
   ctx.beginPath();
@@ -182,7 +179,6 @@ function drawCarrierMedallion(
   ctx.fill();
   ctx.restore();
 
-  // Crisp vintage white/parchment carrier glyph inside medallion
   ctx.strokeStyle = '#F6EFE0';
   ctx.fillStyle = '#F6EFE0';
   ctx.lineWidth = 1.3;
@@ -190,7 +186,6 @@ function drawCarrierMedallion(
   ctx.lineJoin = 'round';
 
   if (carrier === 'Ocean Mail Steamer') {
-    // Steamer hull + funnel
     ctx.beginPath();
     ctx.moveTo(-5.5, 1.5);
     ctx.lineTo(5.5, 1.5);
@@ -205,7 +200,6 @@ function drawCarrierMedallion(
     ctx.lineTo(1.5, 1.5);
     ctx.stroke();
   } else if (carrier === 'Steam Railway Post') {
-    // Locomotive silhouette
     ctx.fillRect(-4.8, -1.8, 9.6, 4.2);
     ctx.fillRect(1.2, -4.6, 2.2, 3);
     ctx.beginPath();
@@ -213,7 +207,6 @@ function drawCarrierMedallion(
     ctx.arc(2.5, 3.6, 1.6, 0, Math.PI * 2);
     ctx.fill();
   } else if (carrier === 'Horse Mail Coach') {
-    // Mail coach / posthorn ring
     ctx.beginPath();
     ctx.arc(0, 0.5, 4.2, 0, Math.PI * 2);
     ctx.stroke();
@@ -222,7 +215,6 @@ function drawCarrierMedallion(
     ctx.lineTo(5.5, -2.8);
     ctx.stroke();
   } else {
-    // Sealed letter envelope glyph
     ctx.strokeRect(-4.8, -3.2, 9.6, 6.4);
     ctx.beginPath();
     ctx.moveTo(-4.8, -3.2);
@@ -254,7 +246,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const offscreenRef = useRef<HTMLCanvasElement | null>(null);
   const baseCacheKeyRef = useRef<string>('');
 
-  // Direct DOM refs for zero-React-rerender live telemetry updates
   const coordsDomRef = useRef<HTMLDivElement | null>(null);
   const progressDomRef = useRef<HTMLDivElement | null>(null);
   const scrubberDomRef = useRef<HTMLInputElement | null>(null);
@@ -268,6 +259,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const [focus, setFocus] = useState<AtlasFocus>('route');
   const [playing, setPlaying] = useState(true);
   const [live, setLive] = useState(false);
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [routeId, setRouteId] = useState<string>(selectedLetterId || letters[0]?.id || 'desk_draft');
   const [geoReady, setGeoReady] = useState<boolean>(() => Boolean(getCachedWorldAtlasGeometry()));
   const [status, setStatus] = useState<string>(() =>
@@ -276,7 +268,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const [milestoneStage, setMilestoneStage] = useState<number>(0);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
-  // Mutable animation & interaction state kept out of React render cycle
   const geoRef = useRef<WorldAtlasGeometry | null>(getCachedWorldAtlasGeometry());
   const geo50Ref = useRef<WorldAtlasGeometry | null>(getCachedDetailedWorldAtlasGeometry());
   const projectedRouteRef = useRef<([number, number] | null)[]>([]);
@@ -373,7 +364,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     [endpoints.from, endpoints.to]
   );
 
-  // Latest props/state refs so RAF loop never needs to tear down or restart listeners
   const stateRef = useRef({
     dim,
     scale,
@@ -401,7 +391,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     gaslampEnabled,
   };
 
-  // Detect low-CPU / mobile devices & reduced motion once on mount
   useEffect(() => {
     const nav = navigator as Navigator & { deviceMemory?: number };
     const cores = nav.hardwareConcurrency ?? 4;
@@ -423,7 +412,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     });
   }, []);
 
-  // Load compact 110m world-atlas immediately; upgrade to 50m lazily when zoomed in
   useEffect(() => {
     if (geoRef.current) return;
     let alive = true;
@@ -446,7 +434,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     };
   }, []);
 
-  // Helper to smoothly animate camera to a target
   const tweenCameraTo = useCallback((target: { lon: number; lat: number; zoom: number }, durationMs = 420) => {
     const cam = cameraRef.current;
     cam.velLon = 0;
@@ -465,7 +452,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     scheduleRenderRef.current();
   }, []);
 
-  // Reframe camera smoothly whenever route, dim, scale, or focus changes
   useEffect(() => {
     const target = computeCameraTarget(endpoints, dim, scale, focus);
     if (isDomesticBangladeshRoute(endpoints) || target.zoom >= 4.8) {
@@ -474,14 +460,12 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     tweenCameraTo(target, reducedMotionRef.current ? 1 : 420);
   }, [endpoints, dim, scale, focus, tweenCameraTo, ensureDetailedGeometry]);
 
-  // Trigger redraw when gaslamp or playback flags toggle
   useEffect(() => {
     baseCacheKeyRef.current = '';
     dirtyRef.current = true;
     scheduleRenderRef.current();
   }, [gaslampEnabled, playing, live, geoReady]);
 
-  // Track stage resize efficiently via ResizeObserver
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -502,7 +486,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     return () => ro.disconnect();
   }, []);
 
-  // Build active D3 projection for the current camera
   const buildProjection = useCallback(
     (w: number, h: number, currentDim: AtlasDim, fastPrecision = false): { proj: GeoProjection; projScale: number; centerLat: number } => {
       const cam = cameraRef.current;
@@ -531,7 +514,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     []
   );
 
-  // Main render + on-demand RAF loop (mounted ONCE, zero effect teardown)
   useEffect(() => {
     let lastFrameTime = performance.now();
     let lastPlaybackDraw = 0;
@@ -603,7 +585,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         octx.fillStyle = deepBackdrop;
         octx.fillRect(0, 0, w, h);
 
-        // Subtle vintage drafting grid behind the globe
         octx.strokeStyle = 'rgba(58, 45, 36, 0.08)';
         octx.lineWidth = 1;
         octx.beginPath();
@@ -617,20 +598,17 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
         octx.stroke();
 
-        // Ocean sphere fill
         octx.beginPath();
         path({ type: 'Sphere' });
         octx.fillStyle = oceanColor;
         octx.fill();
 
-        // Graticule clipped to sphere
         octx.beginPath();
         path(GRATICULE);
         octx.strokeStyle = graticuleColor;
         octx.lineWidth = 0.7;
         octx.stroke();
 
-        // Equator emphasis
         octx.save();
         octx.setLineDash([4, 4]);
         octx.beginPath();
@@ -659,25 +637,21 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           octx.stroke();
         }
 
-        // Double engraved ink meridian rim around globe
         octx.beginPath();
         path({ type: 'Sphere' });
         octx.strokeStyle = '#211914';
         octx.lineWidth = 1.6;
         octx.stroke();
       } else {
-        // 2D Atlas parchment sea chart
         octx.fillStyle = oceanColor;
         octx.fillRect(0, 0, w, h);
 
-        // Graticule
         octx.beginPath();
         path(GRATICULE);
         octx.strokeStyle = graticuleColor;
         octx.lineWidth = 0.7;
         octx.stroke();
 
-        // Equator dotted line
         octx.save();
         octx.setLineDash([4, 4]);
         octx.beginPath();
@@ -693,7 +667,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           octx.fillStyle = landColor;
           octx.fill();
 
-          // Warm archival highlight for Bangladesh when zoomed into South Asia / BD
           if (geo.bangladesh && cam.zoom >= 4.2) {
             octx.beginPath();
             path(geo.bangladesh);
@@ -701,7 +674,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
             octx.fill();
           }
 
-          // Engraved 1886 Bengal River Delta (Padma, Jamuna, Meghna, Surma, Karnaphuli)
           if (cam.zoom >= 7.5) {
             octx.save();
             octx.beginPath();
@@ -736,7 +708,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
       }
 
-      // Bake planned dashed great-circle route & cache screen coords for O(n) wake drawing
       const routePts = s.sampledRoute;
       const cachedPts: ([number, number] | null)[] = new Array(routePts.length);
       octx.save();
@@ -770,7 +741,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       octx.stroke();
       octx.restore();
 
-      // Bake static LOD-filtered cities & cache screen coordinates for pointer hit-testing
       const visibleCities = getVisibleCitiesForZoom(currentDim, cam.zoom, s.endpoints.from.id, s.endpoints.to.id);
       const projectedList: ProjectedCity[] = [];
       const placedLabels: { x: number; y: number; w: number; h: number }[] = [];
@@ -822,7 +792,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       }
       projectedCitiesRef.current = projectedList;
 
-      // Bake prominent Origin & Destination postal pins with anti-overlap label placement
       const fromPt = projectVisibleWith(proj, currentDim, s.endpoints.from.lng, s.endpoints.from.lat);
       const toPt = projectVisibleWith(proj, currentDim, s.endpoints.to.lng, s.endpoints.to.lat);
       const pinsClose =
@@ -858,7 +827,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         let bx = clamp(p[0] - boxW / 2, 10, w - boxW - 10);
         let by = p[1] < 44 ? p[1] + 12 : p[1] - 28;
         if (pinsClose) {
-          // Separate origin above and destination below on tight domestic routes
           by = role === 'origin' ? Math.max(10, p[1] - 30) : Math.min(h - boxH - 10, p[1] + 12);
           bx = clamp(
             role === 'origin' ? p[0] - boxW * 0.65 : p[0] - boxW * 0.35,
@@ -880,7 +848,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       drawEndpointPin(s.endpoints.from, 'origin', fromPt);
       drawEndpointPin(s.endpoints.to, 'destination', toPt);
 
-      // Vintage engraved double-ruled cartographic neatline border
       octx.strokeStyle = 'rgba(33, 25, 20, 0.35)';
       octx.lineWidth = 1;
       octx.strokeRect(5.5, 5.5, w - 11, h - 11);
@@ -946,8 +913,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         Math.abs(cam.velLon) > 0.02 ||
         Math.abs(cam.velLat) > 0.02;
 
-      // Pace steady voyage playback adaptively for low-CPU / mobile devices;
-      // render at full 60fps whenever dragging, tweening, zooming, or dirty
       const frameBudgetMs = s.live
         ? lowPowerRef.current
           ? 90
@@ -973,7 +938,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
       let needsNextFrame = false;
 
-      // 1. Advance camera tween if active
       if (cam.tween) {
         const elapsed = now - cam.tween.startMs;
         const u = clamp(elapsed / cam.tween.durationMs, 0, 1);
@@ -992,7 +956,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
         dirtyRef.current = true;
       } else if (!dragRef.current.active && (Math.abs(cam.velLon) > 0.02 || Math.abs(cam.velLat) > 0.02)) {
-        // 2. Apply smooth drag inertia
         cam.lon = normalizeLon(cam.lon + cam.velLon * dt);
         cam.lat = clamp(cam.lat + cam.velLat * dt, -78, 78);
         const decay = Math.pow(0.04, dt);
@@ -1004,7 +967,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         dirtyRef.current = true;
       }
 
-      // 3. Advance voyage progress
       let t = progressRef.current;
       if (s.live && s.activeLetter) {
         const clockMs = s.eraMs ?? Date.now();
@@ -1024,7 +986,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         needsNextFrame = true;
       }
 
-      // 4. Adaptive DPR & cached offscreen base layer (<0.2ms when camera is steady)
       const { w, h } = stageSizeRef.current;
       const maxDpr = lowPowerRef.current ? (isInteracting ? 1 : 1.25) : w <= 768 ? 1.5 : 2;
       const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
@@ -1041,7 +1002,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.drawImage(baseCanvas, 0, 0, w, h);
 
-      // 5. Draw ONLY the dynamic traveled crimson wake from cached screen coordinates
       const cachedPts = projectedRouteRef.current;
       const activeIdx = Math.min(cachedPts.length - 1, Math.floor(t * (cachedPts.length - 1)));
       if (activeIdx > 0) {
@@ -1073,7 +1033,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         drawWake('#86201D', 2.4);
       }
 
-      // 6. Draw hovered city highlight (only when user hovers a hub)
       if (hoveredCityIdRef.current) {
         const hovered = projectedCitiesRef.current.find((c) => c.city.id === hoveredCityIdRef.current);
         if (hovered) {
@@ -1088,7 +1047,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
       }
 
-      // 7. Draw animated 1886 carrier medallion along great-circle path
       const [curLon, curLat] = s.routeInterpolator(t);
       const carrierPt = projectVisibleWith(proj, s.dim, curLon, curLat);
       if (carrierPt) {
@@ -1100,7 +1058,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         drawCarrierMedallion(ctx, carrierPt[0], carrierPt[1], bearing, s.endpoints.carrier, pulseRef.current);
       }
 
-      // 8. Sync lightweight DOM telemetry (zero React re-renders)
       syncDomTelemetry(t, projScale, centerLat);
 
       dirtyRef.current = false;
@@ -1137,7 +1094,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     };
   }, [buildProjection, ensureDetailedGeometry]);
 
-  // Smooth non-passive wheel zoom toward cursor
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1154,7 +1110,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       const nextZoom = clamp(cam.zoom * factor, minZ, maxZ);
 
       if (s.dim === '2d' && Math.abs(nextZoom - cam.zoom) > 0.0001) {
-        // Zoom toward mouse pointer position for natural cartographic feel
         const rect = canvas.getBoundingClientRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
@@ -1181,7 +1136,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [buildProjection]);
 
-  // Pointer drag, pinch zoom, hover hit-testing & city click-to-focus
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1223,7 +1177,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         drag.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
 
-      // Two-finger pinch zoom
       if (drag.pointers.size === 2) {
         const pts = Array.from(drag.pointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -1241,7 +1194,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         return;
       }
 
-      // Single-pointer drag pan / globe rotate
       if (drag.active && drag.pointerId === e.pointerId) {
         const dx = e.clientX - drag.lastX;
         const dy = e.clientY - drag.lastY;
@@ -1265,10 +1217,8 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         return;
       }
 
-      // Skip hover hit-testing on touch pointers to keep mobile panning zero-overhead
       if (e.pointerType === 'touch') return;
 
-      // Hover hit-test against projected cities
       const hit = findNearestProjectedCity(px, py, projectedCitiesRef.current, 14);
       const nextId = hit ? hit.city.id : null;
       if (hoveredCityIdRef.current !== nextId) {
@@ -1401,7 +1351,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     return opts;
   }, [letters, draftRoute, eraMs]);
 
-  // Historical transit log only recomputes when route or milestone stage changes (max 4x per voyage)
   const transitLog = useMemo(() => {
     const pct = milestoneStage === 3 ? 100 : milestoneStage === 2 ? 70 : milestoneStage === 1 ? 35 : 5;
     return buildHistoricalTransitLog(endpoints, pct);
@@ -1449,57 +1398,82 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
   return (
     <div className="atlas-shell">
-      <div className="atlas-controls">
-        <div className="atlas-control-group">
-          <AtlasRouteDropdown
-            routeId={routeId}
-            options={routeOptions}
-            onChange={(id) => {
-              setRouteId(id);
-              progressRef.current = 0;
-              lastReportedPctRef.current = -1;
-              if (id !== 'desk_draft') onSelectLetter?.(id);
-            }}
-          />
-        </div>
-        <div className="atlas-control-group">
-          <div className="seg-group" role="group" aria-label="Map Dimension">
+      <div className={`atlas-controls${mobileControlsOpen ? ' mobile-expanded' : ''}`}>
+        <div className="atlas-primary-bar">
+          <div className="atlas-route-slot">
+            <AtlasRouteDropdown
+              routeId={routeId}
+              options={routeOptions}
+              onChange={(id) => {
+                setRouteId(id);
+                progressRef.current = 0;
+                lastReportedPctRef.current = -1;
+                if (id !== 'desk_draft') onSelectLetter?.(id);
+              }}
+            />
+          </div>
+          <div className="atlas-quick-actions">
+            <div className="seg-group atlas-dim-seg" role="group" aria-label="Map Dimension">
+              <button
+                type="button"
+                className={`seg-btn${dim === '2d' ? ' active' : ''}`}
+                aria-pressed={dim === '2d'}
+                onClick={() => setDim('2d')}
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                className={`seg-btn${dim === '3d' ? ' active' : ''}`}
+                aria-pressed={dim === '3d'}
+                onClick={() => setDim('3d')}
+              >
+                3D
+              </button>
+            </div>
             <button
               type="button"
-              className={`seg-btn${dim === '2d' ? ' active' : ''}`}
-              aria-pressed={dim === '2d'}
-              onClick={() => setDim('2d')}
+              id="atlasPlayBtn"
+              className={`icon-btn atlas-play-compact${playing && !live ? ' active' : ''}`}
+              aria-pressed={playing && !live}
+              onClick={() => {
+                setLive(false);
+                setPlaying((p) => !p);
+              }}
             >
-              2D Atlas
+              {playing && !live ? 'Pause' : 'Play'}
             </button>
             <button
               type="button"
-              className={`seg-btn${dim === '3d' ? ' active' : ''}`}
-              aria-pressed={dim === '3d'}
-              onClick={() => setDim('3d')}
+              className={`icon-btn atlas-more-btn${mobileControlsOpen ? ' active' : ''}`}
+              aria-expanded={mobileControlsOpen}
+              onClick={() => setMobileControlsOpen((v) => !v)}
             >
-              3D Globe
+              {mobileControlsOpen ? 'Less ▴' : 'Controls ▾'}
             </button>
           </div>
+        </div>
+
+        <div className="atlas-secondary-controls">
           <div className="seg-group" role="group" aria-label="Map Zoom Scale">
-            {(['world', 'country', 'city'] as AtlasScale[]).map((s) => (
+            {(['world', 'country', 'city'] as AtlasScale[]).map((sc) => (
               <button
-                key={s}
+                key={sc}
                 type="button"
-                className={`seg-btn${scale === s ? ' active' : ''}`}
-                aria-pressed={scale === s}
-                onClick={() => setScale(s)}
+                className={`seg-btn${scale === sc ? ' active' : ''}`}
+                aria-pressed={scale === sc}
+                onClick={() => setScale(sc)}
               >
-                {s[0].toUpperCase() + s.slice(1)}
+                {sc[0].toUpperCase() + sc.slice(1)}
               </button>
             ))}
           </div>
           <div className="seg-group" role="group" aria-label="Auto-Zoom Postal Focus">
             {(
               [
-                ['route', 'Full Route'],
-                ['sender', 'Sender Code'],
-                ['receiver', 'Receiver Code'],
+                ['route', 'Route'],
+                ['sender', 'Origin'],
+                ['receiver', 'Dest'],
               ] as [AtlasFocus, string][]
             ).map(([id, label]) => (
               <button
@@ -1513,20 +1487,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
               </button>
             ))}
           </div>
-        </div>
-        <div className="atlas-control-group">
-          <button
-            type="button"
-            id="atlasPlayBtn"
-            className={`icon-btn${playing && !live ? ' active' : ''}`}
-            aria-pressed={playing && !live}
-            onClick={() => {
-              setLive(false);
-              setPlaying((p) => !p);
-            }}
-          >
-            {playing && !live ? 'Pause Voyage' : 'Play Voyage'}
-          </button>
           <button
             type="button"
             id="atlasLiveBtn"

@@ -19,7 +19,6 @@ export function triggerHaptic(pattern: number | number[] = 10): void {
     try {
       navigator.vibrate(pattern);
     } catch {
-      // Ignore unsupported vibration environments
     }
   }
 }

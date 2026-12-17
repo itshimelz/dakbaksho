@@ -20,7 +20,6 @@ export async function POST(
     return NextResponse.json({ error: 'Valid version required' }, { status: 400 });
   }
 
-  // Optimistic Concurrency Control: only one concurrent device wins
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(letters)

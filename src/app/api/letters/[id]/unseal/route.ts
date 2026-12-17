@@ -47,7 +47,6 @@ export async function POST(
         })
         .where(eq(userMailboxCounters.userId, session.user.id));
 
-      // Credit Philatelist Stamp Album
       await tx
         .insert(userPhilatelistLedger)
         .values({

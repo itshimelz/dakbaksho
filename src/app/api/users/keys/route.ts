@@ -5,11 +5,6 @@ import { users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { registerUserKeysSchema } from '@/lib/security/validation';
 
-/**
- * GET /api/users/keys
- * Returns the authenticated user's public key and encrypted private-key backup
- * so they can unlock their identity key on any device using their passphrase.
- */
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
@@ -42,10 +37,6 @@ export async function GET(request: NextRequest) {
   });
 }
 
-/**
- * POST /api/users/keys
- * Registers or rotates the authenticated user's public key and encrypted private-key backup.
- */
 export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {

@@ -5,12 +5,6 @@ import { users } from '@/db/schema';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
-/**
- * GET /api/users/public-key?poBox=BD-1000-XXXXX
- * Public-key lookup by PO Box code for client-side E2EE encryption.
- * Rate-limited and constant-time padded to resist PO Box enumeration.
- * Raw email lookup is intentionally disallowed here to protect user privacy.
- */
 export async function GET(request: NextRequest) {
   const startedAt = Date.now();
   const poBox = request.nextUrl.searchParams.get('poBox')?.trim().toUpperCase();

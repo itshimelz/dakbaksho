@@ -31,7 +31,7 @@ const baseDispatchFields = {
   anonymous: z.boolean().default(false),
   senderName: z.string().trim().min(1).max(80),
   senderCity: z.string().trim().min(2).max(48),
-  recipientIdentifier: z.string().trim().min(3).max(160).optional(), // PO Box code or email for anonymous/direct delivery
+  recipientIdentifier: z.string().trim().min(3).max(160).optional(),
   recipientName: z.string().trim().min(1).max(80),
   recipientCity: z.string().trim().min(2).max(48),
   stationery: stationerySpecSchema,

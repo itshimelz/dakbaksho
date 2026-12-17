@@ -16,14 +16,12 @@ export const WaxSealSvg = React.memo(function WaxSealSvg({
 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label={`${sealId} wax seal`}>
-      {/* Organic melted-wax silhouette */}
       <path
         d="M24 2.5C29.4 2.4 33.4 4.8 36.8 6.8C40.4 8.9 44.2 12.1 44.9 17.5C45.5 22.1 45.8 25.9 44.1 30.8C42.5 35.6 39.2 40.6 34.1 43.2C29.4 45.6 25.1 45.3 20.1 44.8C14.8 44.3 9.7 42.3 6.8 37.9C3.9 33.5 2.4 28.4 2.8 23.1C3.2 17.7 4.7 12.8 8.7 8.9C12.7 5 18.1 2.6 24 2.5Z"
         fill={color}
         stroke="#241C18"
         strokeWidth="1.45"
       />
-      {/* Pressed wax rim highlight & inner well */}
       <path
         d="M9.5 14.5C12.5 8.8 18.8 6 25.5 6.4C30.2 6.7 34.4 8.9 37.2 12.3"
         stroke="#F6EFE0"
@@ -72,7 +70,6 @@ export const WaxSealSvg = React.memo(function WaxSealSvg({
           <path d="M20.5 29.5C22.2 28.2 25.8 28.2 27.5 29.5" strokeWidth="1" opacity="0.8" />
         </g>
       ) : (
-        /* Tudor / Bengal Rose */
         <g stroke="#F6EFE0" strokeLinecap="round" strokeLinejoin="round">
           <path d="M24 14.5C26.4 14.5 28 16.2 27.6 18.3C29.8 18.2 31.8 19.9 31.4 22.1C33 23.6 32.5 26.5 30.4 27.5C30.4 29.8 28.3 31.6 26.1 31.1C24.8 32.9 22 32.9 20.8 31.1C18.5 31.5 16.6 29.7 16.7 27.5C14.7 26.4 14.3 23.6 15.9 22.1C15.5 19.9 17.5 18.2 19.7 18.3C19.4 16.2 21.5 14.5 24 14.5Z" strokeWidth="1.15" />
           <circle cx="24" cy="23.5" r="4.2" strokeWidth="1.1" />

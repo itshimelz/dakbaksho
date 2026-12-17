@@ -22,7 +22,6 @@ export interface PostalCity {
 }
 
 export const CITIES: readonly PostalCity[] = [
-  // --- ALL 64 DISTRICTS OF BANGLADESH (Tool-Verified Coordinates & GPO Post Codes) ---
         { id: 'dhaka', name: 'Dhaka (Dacca)', region: 'Dhaka Div.', postCode: '1000', lat: 23.8103, lng: 90.4125, landmass: 'eurasia_south', hub: true },
         { id: 'faridpur', name: 'Faridpur', region: 'Dhaka Div.', postCode: '7800', lat: 23.5424, lng: 89.6309, landmass: 'eurasia_south' },
         { id: 'gazipur', name: 'Gazipur', region: 'Dhaka Div.', postCode: '1700', lat: 24.0958, lng: 90.4125, landmass: 'eurasia_south' },
@@ -95,7 +94,6 @@ export const CITIES: readonly PostalCity[] = [
         { id: 'netrokona', name: 'Netrokona', region: 'Mymensingh Div.', postCode: '2400', lat: 24.8103, lng: 90.8656, landmass: 'eurasia_south' },
         { id: 'sherpur', name: 'Sherpur', region: 'Mymensingh Div.', postCode: '2100', lat: 25.0746, lng: 90.1495, landmass: 'eurasia_south' },
 
-        // --- INTERNATIONAL 1886 POSTAL HUBS ---
         { id: 'kolkata', name: 'Calcutta (Kolkata)', region: 'Bengal, India', postCode: '700001', lat: 22.5726, lng: 88.3639, landmass: 'eurasia_south', hub: true },
         { id: 'delhi', name: 'Delhi', region: 'India', postCode: '110001', lat: 28.7041, lng: 77.1025, landmass: 'eurasia_south', hub: true },
         { id: 'mumbai', name: 'Bombay (Mumbai)', region: 'India', postCode: '400001', lat: 19.0760, lng: 72.8777, landmass: 'eurasia_south', hub: true },

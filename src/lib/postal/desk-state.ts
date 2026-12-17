@@ -243,7 +243,6 @@ function writeJson(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // quota / private mode
   }
 }
 
@@ -316,7 +315,6 @@ export function getEraMs(almanacOffsetMs: number): number {
 
 export function formatClockTime(realMs: number): string {
   const d = new Date(realMs);
-  // Display as "1886 postal standard" clock (wall clock, year shifted only in date labels)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 

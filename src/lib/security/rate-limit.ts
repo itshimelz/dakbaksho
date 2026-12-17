@@ -27,8 +27,7 @@ async function getRedis(): Promise<Redis | null> {
     return null;
   }
   try {
-    // Loaded lazily so ioredis is never evaluated unless REDIS_URL is set
-    // (it needs raw TCP sockets, which are not available in demo mode).
+    // EXTERNAL: ioredis requires raw TCP sockets unavailable in Cloudflare Workers
     const { default: IORedis } = await import('ioredis');
     const client = new IORedis(process.env.REDIS_URL, {
       maxRetriesPerRequest: 2,
@@ -70,7 +69,6 @@ export async function checkRateLimit(
       )) as [number, number];
       return { allowed: res[0] === 1, remaining: res[1] };
     } catch {
-      // Fail-open to in-memory bucket if Redis is transiently unreachable
     }
   }
 

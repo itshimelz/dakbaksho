@@ -16,7 +16,6 @@ export function OpeningCurtain() {
     try {
       seen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1';
     } catch {
-      // ignore storage restrictions
     }
 
     if (autostart || reduced || seen) {
@@ -27,7 +26,6 @@ export function OpeningCurtain() {
     try {
       sessionStorage.setItem(INTRO_SEEN_KEY, '1');
     } catch {
-      // ignore
     }
 
     setPhase('shown');

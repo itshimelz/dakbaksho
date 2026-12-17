@@ -10,7 +10,6 @@ interface PopoverProps {
   title: string;
   children: React.ReactNode;
   align?: 'left' | 'right';
-  /** Trigger button element — used to aim the pointing cone */
   triggerRef?: React.RefObject<HTMLElement | null>;
 }
 

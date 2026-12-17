@@ -30,24 +30,20 @@ export const StampSvg = React.memo(function StampSvg({ stampId, size = 40 }: { s
         </mask>
       </defs>
 
-      {/* Perforated cotton stamp body */}
       <rect x="2" y="2" width="40" height="50" fill="#F5EFE0" mask={`url(#${maskId})`} />
       <rect x="4.5" y="4.5" width="35" height="45" stroke={s.color} strokeWidth="1.25" />
       <rect x="6.5" y="6.5" width="31" height="41" stroke={s.color} strokeWidth="0.65" strokeDasharray="1.5 1.2" opacity="0.72" />
 
-      {/* Corner rosettes */}
       <circle cx="8" cy="8" r="1.1" fill={s.color} />
       <circle cx="36" cy="8" r="1.1" fill={s.color} />
       <circle cx="8" cy="46" r="1.1" fill={s.color} />
       <circle cx="36" cy="46" r="1.1" fill={s.color} />
 
-      {/* Top denomination banner */}
       <text x="22" y="12.2" textAnchor="middle" fontFamily="serif" fontWeight="700" fontSize="4.6" letterSpacing="0.5" fill={s.color}>
         {s.label.toUpperCase()}
       </text>
       <line x1="9" y1="14" x2="35" y2="14" stroke={s.color} strokeWidth="0.6" opacity="0.6" />
 
-      {/* Engraved central motif */}
       {s.glyph === 'arch' && (
         <g stroke={s.color} strokeLinecap="round" strokeLinejoin="round">
           <path d="M13 35V24C13 18.5 17 15.5 22 15.5C27 15.5 31 18.5 31 24V35" strokeWidth="1.35" />
@@ -86,7 +82,6 @@ export const StampSvg = React.memo(function StampSvg({ stampId, size = 40 }: { s
         </g>
       )}
 
-      {/* Bottom post script */}
       <line x1="9" y1="38.5" x2="35" y2="38.5" stroke={s.color} strokeWidth="0.6" opacity="0.6" />
       <text x="22" y="45" textAnchor="middle" fontFamily="monospace" fontWeight="700" fontSize="5.4" letterSpacing="0.4" fill={s.color}>
         {s.sub}

@@ -1,20 +1,5 @@
 'use client';
 
-/**
- * Client-side End-to-End Encryption (E2EE) using the browser Web Crypto API.
- *
- * Scheme (encryptionVersion = 1):
- * - Identity keys: RSA-OAEP (2048-bit, SHA-256) per user.
- * - Private key backup: PKCS#8 private key encrypted with AES-256-GCM using a
- *   key derived from the user's recovery passphrase via PBKDF2-HMAC-SHA256
- *   (600,000 iterations).
- * - Letter encryption: Random 256-bit AES-GCM Letter Key (DEK) + 96-bit IV
- *   encrypts `{ salutation, body, closing }` as UTF-8 JSON. The DEK is wrapped
- *   for the recipient's public key and (if non-anonymous) the sender's public key.
- * - Unregistered (`PENDING_CLAIM`) letters: Random 256-bit AES-GCM key encoded
- *   as base64url for placement in a URL fragment (`#k=...`), never sent to server.
- */
-
 export interface PlaintextLetterContent {
   salutation: string;
   body: string;
@@ -37,6 +22,7 @@ export interface EncryptedPrivateKeyBackup {
 }
 
 const PBKDF2_ITERATIONS = 600_000;
+const NON_EXTRACTABLE_KEY = false;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -77,7 +63,6 @@ function base64UrlToBytes(b64u: string): Uint8Array<ArrayBuffer> {
   return base64ToBytes(b64);
 }
 
-/** Generate a new RSA-OAEP identity keypair for a user. */
 export async function generateIdentityKeyPair(): Promise<CryptoKeyPair> {
   const subtle = requireSubtle();
   return subtle.generateKey(
@@ -92,7 +77,6 @@ export async function generateIdentityKeyPair(): Promise<CryptoKeyPair> {
   );
 }
 
-/** Export a public CryptoKey as a JWK suitable for storing in `users.publicKeyJwk`. */
 export async function exportPublicKeyJwk(publicKey: CryptoKey): Promise<JsonWebKey> {
   const subtle = requireSubtle();
   return subtle.exportKey('jwk', publicKey);
@@ -125,10 +109,6 @@ async function derivePassphraseKey(
   );
 }
 
-/**
- * Encrypt the user's private key with their recovery passphrase so it can be
- * safely backed up in PostgreSQL without the server ever learning the key.
- */
 export async function wrapPrivateKeyWithPassphrase(
   privateKey: CryptoKey,
   passphrase: string
@@ -154,10 +134,6 @@ export async function wrapPrivateKeyWithPassphrase(
   };
 }
 
-/**
- * Decrypt a backed-up private key using the user's recovery passphrase.
- * Returns a non-extractable CryptoKey ready to unwrap letter keys in memory.
- */
 export async function unwrapPrivateKeyWithPassphrase(
   backup: EncryptedPrivateKeyBackup,
   passphrase: string
@@ -174,15 +150,11 @@ export async function unwrapPrivateKeyWithPassphrase(
     'pkcs8',
     pkcs8,
     { name: 'RSA-OAEP', hash: 'SHA-256' },
-    false, // non-extractable once unlocked in browser memory
+    NON_EXTRACTABLE_KEY,
     ['unwrapKey']
   );
 }
 
-/**
- * Encrypt a letter's text content so ONLY the recipient (and optionally the
- * authenticated sender) can decrypt it.
- */
 export async function encryptLetterForPair(
   content: PlaintextLetterContent,
   recipientPublicKeyJwk: JsonWebKey,
@@ -226,10 +198,6 @@ export async function encryptLetterForPair(
   };
 }
 
-/**
- * Decrypt a letter envelope using the current user's unlocked private key.
- * Pass `recipientWrappedKey` for incoming mail, or `senderWrappedKey` for sent mail.
- */
 export async function decryptLetterPayload(
   envelope: { encryptedPayload: string; payloadIv: string; wrappedKey: string },
   myPrivateKey: CryptoKey
@@ -259,11 +227,6 @@ export async function decryptLetterPayload(
   };
 }
 
-/**
- * Encrypt a letter for an unregistered (`PENDING_CLAIM`) recipient using a
- * random one-time key meant for a URL fragment (`#k=<secretKeyFragment>`).
- * URL fragments are never sent to the server.
- */
 export async function encryptLetterWithSecretLink(content: PlaintextLetterContent): Promise<{
   encryptedPayload: string;
   payloadIv: string;
@@ -291,7 +254,6 @@ export async function encryptLetterWithSecretLink(content: PlaintextLetterConten
   };
 }
 
-/** Decrypt a `PENDING_CLAIM` letter using the `#k=...` key from the URL fragment. */
 export async function decryptLetterWithSecretLink(
   encryptedPayload: string,
   payloadIv: string,

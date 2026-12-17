@@ -6,7 +6,6 @@ type Db = NodePgDatabase<typeof schema>;
 
 const globalForDb = globalThis as unknown as { pgPool?: Pool; drizzleDb?: Db };
 
-/** True when a database connection string is configured (false in demo mode). */
 export function isDbConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL);
 }
@@ -30,8 +29,6 @@ function getDb(): Db {
   return (globalForDb.drizzleDb ??= drizzle(getPool(), { schema }));
 }
 
-// Lazy proxies: importing this module never opens a connection or reads env,
-// so the app can build and boot without DATABASE_URL.
 function lazy<T extends object>(resolve: () => T): T {
   return new Proxy({} as T, {
     get(_t, prop) {

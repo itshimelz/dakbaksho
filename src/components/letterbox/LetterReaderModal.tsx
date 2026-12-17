@@ -66,17 +66,23 @@ export function LetterReaderModal({
     <div id="readerModal" className="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
       <div className="modal-card">
         <div className="reader-toolbar">
-          <div className="reader-actions">
+          <div className="reader-toolbar-primary">
             <button type="button" className="icon-btn btn-crimson" onClick={() => onReply(letter)}>
               <ReplyIcon />
-              <span>Write Reply</span>
+              <span>Reply</span>
             </button>
             <button type="button" className="icon-btn" onClick={() => onToggleArchive(letter)}>
               <KeepsakeIcon />
-              <span>{letter.archived ? 'Return to Letterbox' : 'File in Keepsakes'}</span>
+              <span>{letter.archived ? 'Unfile' : 'Keepsake'}</span>
             </button>
+            <button type="button" id="readerCloseBtn" className="icon-btn reader-close-btn" aria-label="Close letter" onClick={onClose}>
+              <CloseIcon />
+              <span className="reader-close-label">Close</span>
+            </button>
+          </div>
+          <div className="reader-actions reader-toolbar-secondary">
             <button type="button" className="icon-btn" onClick={() => window.print()}>
-              <span>Print Keepsake</span>
+              <span>Print</span>
             </button>
             <button
               type="button"
@@ -90,7 +96,7 @@ export function LetterReaderModal({
                 }
               }}
             >
-              <span>Share / Copy</span>
+              <span>Copy</span>
             </button>
             <button
               type="button"
@@ -129,13 +135,9 @@ export function LetterReaderModal({
                 a.click();
               }}
             >
-              <span>Export PNG</span>
+              <span>Save PNG</span>
             </button>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            <CloseIcon />
-            <span>Close</span>
-          </button>
         </div>
 
         <div className="reader-colophon">

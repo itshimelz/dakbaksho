@@ -48,10 +48,8 @@ export interface SampledRoutePoint {
   t: number;
 }
 
-/** Precomputed hub list for O(1) access without filtering every frame */
 export const HUB_CITIES: readonly PostalCity[] = CITIES.filter((c) => c.hub);
 
-/** Precomputed Bangladesh district list (non-hub) for LOD rendering when zoomed in */
 export const DISTRICT_CITIES: readonly PostalCity[] = CITIES.filter((c) => !c.hub);
 
 const EARTH_RADIUS_KM = 6371;
@@ -70,10 +68,6 @@ export function shortCityName(city: PostalCity): string {
   return idx === -1 ? city.name : city.name.slice(0, idx);
 }
 
-/**
- * Resolves full route metadata for either an active letter or the live desk draft.
- * Always computes real 1886 transit data when draft fields are missing so the atlas never displays 0 km.
- */
 export function resolveRouteEndpoints(
   activeLetter: LetterRecord | null,
   draftRoute?: { senderCity: string; recipientCity: string; carrier?: CarrierMode; distanceKm?: number } | null
@@ -106,9 +100,6 @@ export function resolveRouteEndpoints(
   };
 }
 
-/**
- * Pre-samples points along the spherical great-circle path once per route change.
- */
 export function sampleGreatCircleRoute(
   from: PostalCity,
   to: PostalCity,
@@ -125,11 +116,6 @@ export function sampleGreatCircleRoute(
   return pts;
 }
 
-/**
- * Computes great-circle midpoint and ideal camera target (lon, lat, zoom)
- * for any combination of dimension, scale preset, and focus mode.
- * Tightly frames domestic Bangladesh district routes instead of stranding them at subcontinent zoom.
- */
 export function computeCameraTarget(
   endpoints: RouteEndpoints,
   dim: AtlasDim,
@@ -161,7 +147,6 @@ export function computeCameraTarget(
       }
       return { lon, lat, zoom: focusedBD ? 4.4 : 2.1 };
     }
-    // World scale in 3D: frame comfortably based on route span
     if (focus === 'route') {
       if (angularDistDeg < 4.5) return { lon, lat, zoom: clamp(15 / Math.max(angularDistDeg, 2.0), 3.6, 6.2) };
       if (angularDistDeg < 15) return { lon, lat, zoom: 2.3 };
@@ -171,13 +156,11 @@ export function computeCameraTarget(
     return { lon, lat, zoom: 1.25 };
   }
 
-  // 2D Atlas zoom levels (base scale is w / (2 * Math.PI), where zoom=1 shows the whole world)
   if (scale === 'city') {
     return { lon, lat, zoom: focusedBD ? 22 : 12 };
   }
   if (scale === 'country') {
     if (isDomesticBD && focus === 'route') {
-      // Fit both Bangladesh districts comfortably inside the frame
       return { lon, lat, zoom: clamp(64 / Math.max(angularDistDeg, 1.6), 11.5, 28) };
     }
     if (focusedBD) {
@@ -189,7 +172,6 @@ export function computeCameraTarget(
     return { lon, lat, zoom: 5.5 };
   }
 
-  // World / Auto-fit scale in 2D
   if (focus === 'route') {
     if (angularDistDeg < 0.6) return { lon, lat, zoom: 26 };
     if (angularDistDeg < 4.5) {
@@ -214,9 +196,6 @@ export function clamp2DLatitude(
   return clamp(lat, -maxCenterLat, maxCenterLat);
 }
 
-/**
- * Calculates ground-accurate scalebar length and label at the active projection scale & latitude.
- */
 export function computeScalebar(
   projectionScalePxPerRad: number,
   centerLatDeg: number,
@@ -224,7 +203,6 @@ export function computeScalebar(
   targetPx = 88
 ): ScalebarInfo {
   const safeScale = Math.max(10, projectionScalePxPerRad);
-  // For Equirectangular, horizontal scale stretches by 1/cos(lat); for Orthographic at center, scale is isotropic.
   const cosLat = dim === '2d' ? Math.max(0.25, Math.cos((centerLatDeg * Math.PI) / 180)) : 1;
   const kmPerPx = (EARTH_RADIUS_KM * cosLat) / safeScale;
   const rawKm = kmPerPx * targetPx;
@@ -242,10 +220,6 @@ export function computeScalebar(
   return { widthPx, label, km: chosen };
 }
 
-/**
- * Computes screen-space heading angle (radians) at progress t along a sampled route,
- * used to orient the 1886 carrier emblem smoothly along its direction of travel.
- */
 export function computeCarrierBearingRad(
   project: (coords: [number, number]) => [number, number] | null,
   interp: (t: number) => [number, number],
@@ -262,10 +236,6 @@ export function computeCarrierBearingRad(
   return Math.atan2(dy, dx);
 }
 
-/**
- * Determines if a lon/lat point lies on the visible front hemisphere of an orthographic globe
- * centered at rotation [-centerLon, -centerLat].
- */
 export function isOrthographicVisible(
   lon: number,
   lat: number,
@@ -275,9 +245,6 @@ export function isOrthographicVisible(
   return geoDistance([lon, lat], [centerLon, centerLat]) < Math.PI / 2 - 0.02;
 }
 
-/**
- * Returns which cities should be displayed at the current zoom level (LOD culling).
- */
 export function getVisibleCitiesForZoom(
   dim: AtlasDim,
   zoom: number,
@@ -286,7 +253,6 @@ export function getVisibleCitiesForZoom(
 ): readonly PostalCity[] {
   const showDistricts = (dim === '2d' && zoom >= 3.2) || (dim === '3d' && zoom >= 2.2);
   if (showDistricts) return CITIES;
-  // Always include route endpoints even if they are non-hub Bangladesh districts
   const from = getCityById(fromId);
   const to = getCityById(toId);
   if (from.hub && to.hub) return HUB_CITIES;
@@ -296,9 +262,6 @@ export function getVisibleCitiesForZoom(
   return [...HUB_CITIES, ...extra];
 }
 
-/**
- * Finds the nearest projected city within hitRadiusPx of pointer coordinates (x, y).
- */
 export function findNearestProjectedCity(
   pointerX: number,
   pointerY: number,
@@ -319,10 +282,6 @@ export function findNearestProjectedCity(
   return best;
 }
 
-/**
- * Generates authentic 1886 historical transit milestones for the route log,
- * highlighting completed, active, and upcoming postal relays.
- */
 export function buildHistoricalTransitLog(
   endpoints: RouteEndpoints,
   progressPct: number
@@ -331,7 +290,6 @@ export function buildHistoricalTransitLog(
   const fromName = shortCityName(endpoints.from);
   const toName = shortCityName(endpoints.to);
 
-  // Pick a plausible historical relay hub near the route midpoint
   const interp = geoInterpolate(
     [endpoints.from.lng, endpoints.from.lat],
     [endpoints.to.lng, endpoints.to.lat]
@@ -423,7 +381,6 @@ export function shortestLonDelta(fromLon: number, toLon: number): number {
   return d;
 }
 
-/** Zero-allocation fast word counter for letter composition */
 export function countWords(text: string): number {
   let count = 0;
   let inWord = false;

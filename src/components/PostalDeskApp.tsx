@@ -185,7 +185,6 @@ export function PostalDeskApp() {
     savePrefs(prefs);
   }, [hydrated, prefs]);
 
-  // Sync gaslamp-mode class onto document.body so body.gaslamp-mode styles take effect
   useEffect(() => {
     document.body.classList.toggle('gaslamp-mode', prefs.gaslampEnabled);
     document.body.classList.toggle('compact-mode', prefs.compactMode);
@@ -195,7 +194,6 @@ export function PostalDeskApp() {
     };
   }, [prefs.gaslampEnabled, prefs.compactMode]);
 
-  // Debounce draft persistence so typing never blocks the main thread with sync localStorage writes
   const draftLatestRef = useRef(draft);
   draftLatestRef.current = draft;
 
@@ -241,8 +239,6 @@ export function PostalDeskApp() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-
-  // Stable era clock (only changes on 30s tick or almanac offset change, never per keystroke)
   const nowEra = eraTick + almanacOffsetMs;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
   const unreadNotifs = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
