@@ -171,6 +171,7 @@ export async function POST(request: NextRequest) {
     let recipientEmailHash: string | null = null;
     let recipientPoBoxCode: string | null = null;
     let recipientPostalAddress: string | null = null;
+    let recipientAddressedByHandle = false;
     let isProvisionalRecipient = false;
     let couponTargetDisplayName: string | null = null;
     let couponTargetCitySlug: string | null = null;
@@ -245,11 +246,13 @@ export async function POST(request: NextRequest) {
       } else {
         const resolved = await resolveRecipientByAddress(input.recipientIdentifier);
         recipientUser = resolved?.user;
+        recipientAddressedByHandle = parsedAddr.kind === 'postal_email';
         recipientPoBoxCode =
           resolved?.poBoxCode ?? (parsedAddr.kind === 'po_box' ? parsedAddr.code : null);
         recipientPostalAddress =
-          resolved?.postalAddress ??
-          (parsedAddr.kind === 'postal_email' ? parsedAddr.address : null);
+          parsedAddr.kind === 'postal_email'
+            ? (resolved?.postalAddress ?? parsedAddr.address)
+            : null;
         isProvisionalRecipient = Boolean(resolved?.provisionalHandle);
 
         if (
@@ -500,8 +503,8 @@ export async function POST(request: NextRequest) {
         await tx.insert(notifications).values({
           userId: recipientUser.id,
           letterId: inserted.letterId,
-          title: 'Mail Is On The Way',
-          message: `A letter has been dispatched via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km) and is on its way to your Postbox.`,
+          title: 'Incoming Mail On The Way',
+          message: `An incoming letter is traveling to you via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km).`,
         });
       }
       return inserted;
@@ -551,7 +554,10 @@ export async function POST(request: NextRequest) {
         destinationCitySlug: effectiveRecipientCity,
         senderPostalAddress: input.anonymous ? null : senderPostalAddress,
         replyCoupon,
-        recipientPostalAddress: recipientUser?.hideHandle ? null : recipientPostalAddress,
+        recipientPostalAddress:
+          recipientAddressedByHandle && !recipientUser?.hideHandle
+            ? recipientPostalAddress
+            : null,
         provisionalExpiresAt,
         encrypted: isEncrypted,
         carrier: transit.carrier,

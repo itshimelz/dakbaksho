@@ -134,7 +134,15 @@ import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
-import type { BlockedSenderEntry, DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
+import type {
+  BlockedSenderEntry,
+  DeskContact,
+  DeskContactRequest,
+  DeskDraft,
+  DeskNotification,
+  DeskPrefs,
+  DeskUser,
+} from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
 const VALID_TABS = new Set<ActiveTab>([
@@ -171,6 +179,8 @@ function PostalDeskAppInner() {
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
   const [user, setUser] = useState<DeskUser | null>(null);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
+  const [incomingContactRequests, setIncomingContactRequests] = useState<DeskContactRequest[]>([]);
+  const [pendingContactLetterIds, setPendingContactLetterIds] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
   const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
   const [blockedSenders, setBlockedSenders] = useState<BlockedSenderEntry[]>([]);
@@ -494,6 +504,10 @@ function PostalDeskAppInner() {
             notifications?: DeskNotification[];
             contacts?: DeskContact[];
             blockedSenders?: BlockedSenderEntry[];
+            contactRequests?: {
+              incoming?: DeskContactRequest[];
+              outgoingLetterIds?: string[];
+            };
           };
           lastSyncMsRef.current = Date.now();
 
@@ -555,6 +569,14 @@ function PostalDeskAppInner() {
           }
           if (Array.isArray(data.blockedSenders)) {
             setBlockedSenders(data.blockedSenders);
+          }
+          if (data.contactRequests) {
+            if (Array.isArray(data.contactRequests.incoming)) {
+              setIncomingContactRequests(data.contactRequests.incoming);
+            }
+            if (Array.isArray(data.contactRequests.outgoingLetterIds)) {
+              setPendingContactLetterIds(data.contactRequests.outgoingLetterIds);
+            }
           }
           if (Array.isArray(data.contacts)) {
             if (data.contacts.length === 0) {
@@ -648,7 +670,10 @@ function PostalDeskAppInner() {
 
   const nowEra = eraTick + almanacOffsetMs;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
-  const unreadNotifs = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
+  const unreadNotifs = useMemo(
+    () => notifications.filter((n) => !n.read).length + incomingContactRequests.length,
+    [notifications, incomingContactRequests.length]
+  );
   const showIncomingAlert = useMemo(
     () => !alertDismissed && buckets.inTransit.some((l) => l.direction === 'incoming'),
     [alertDismissed, buckets.inTransit]
@@ -711,6 +736,73 @@ function PostalDeskAppInner() {
       showToast('Contact saved to address book');
     },
     [authSession?.user, confirm, showToast]
+  );
+
+  const handleRequestContact = useCallback(
+    async (letter: LetterRecord) => {
+      if (!authSession?.user) {
+        showToast('Sign in to send a contact request');
+        return;
+      }
+      try {
+        const res = await fetch('/api/contacts/requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ letterId: letter.id }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
+        if (!res.ok) {
+          showToast(data.error || 'Could not send contact request');
+          return;
+        }
+        if (data.status === 'already_connected') {
+          showToast('Already connected in your Address Book');
+          void syncFromServer({ force: true });
+          return;
+        }
+        setPendingContactLetterIds((prev) => (prev.includes(letter.id) ? prev : [...prev, letter.id]));
+        showToast('Contact request sent to sender');
+      } catch {
+        showToast('Unable to send contact request right now');
+      }
+    },
+    [authSession?.user, showToast, syncFromServer]
+  );
+
+  const handleRespondContactRequest = useCallback(
+    async (requestId: string, action: 'accept' | 'decline') => {
+      try {
+        const res = await fetch('/api/contacts/requests', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestId, action }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          status?: string;
+          contact?: DeskContact;
+          error?: string;
+        };
+        if (!res.ok) {
+          showToast(data.error || 'Unable to process contact request');
+          return;
+        }
+        setIncomingContactRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+        if (action === 'accept' && data.contact) {
+          const added = data.contact;
+          setContacts((prev) => [
+            added,
+            ...prev.filter((x) => !(x.name === added.name && x.poBox === added.poBox)),
+          ]);
+          showToast(`Connected with ${added.name}`);
+        } else {
+          showToast('Contact request declined');
+        }
+        void syncFromServer({ force: true });
+      } catch {
+        showToast('Unable to reach server right now');
+      }
+    },
+    [showToast, syncFromServer]
   );
 
   const handleClearReply = useCallback(() => {
@@ -1074,30 +1166,87 @@ function PostalDeskAppInner() {
                   triggerRef={notifTriggerRef}
                 >
                   <div id="notifList" className="notif-list">
-                    {notifications.length === 0 && <div className="empty-ledger">No notices yet.</div>}
-                    {notifications.map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        className={`notif-item${n.read ? '' : ' unread'}`}
-                        onClick={() => {
-                          setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-                          if (authSession?.user) {
-                            void fetch('/api/notifications', {
-                              method: 'PATCH',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ id: n.id }),
-                            }).catch(() => {});
-                          }
-                          if (n.letterId) setAtlasLetterId(n.letterId);
-                          setActiveTab('atlas');
-                          setNotifOpen(false);
-                        }}
-                      >
-                        <strong className="notif-item-title">{n.title}</strong>
-                        <span className="notif-item-msg">{n.message}</span>
-                      </button>
-                    ))}
+                    {incomingContactRequests.length > 0 && (
+                      <div className="notif-requests-group">
+                        {incomingContactRequests.map((req) => (
+                          <div key={req.requestId} className="notif-item unread notif-request-card">
+                            <span className="notif-kind-pill contact">&#10022; Contact Request</span>
+                            <strong className="notif-item-title">{req.requesterName}</strong>
+                            <span className="notif-item-msg">
+                              Wants to connect and exchange postal addresses.
+                            </span>
+                            <div className="notif-request-actions">
+                              <button
+                                type="button"
+                                className="icon-btn btn-crimson compact-chip-btn"
+                                onClick={() => void handleRespondContactRequest(req.requestId, 'accept')}
+                              >
+                                Accept
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn compact-chip-btn"
+                                onClick={() => void handleRespondContactRequest(req.requestId, 'decline')}
+                              >
+                                Decline
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {notifications.length === 0 && incomingContactRequests.length === 0 && (
+                      <div className="empty-ledger">No notices yet.</div>
+                    )}
+                    {notifications.map((n) => {
+                      const titleLower = n.title.toLowerCase();
+                      const kind: 'incoming' | 'outgoing' | 'contact' =
+                        titleLower.includes('contact')
+                          ? 'contact'
+                          : titleLower.includes('dispatched to') || titleLower.includes('sent')
+                            ? 'outgoing'
+                            : 'incoming';
+                      return (
+                        <button
+                          key={n.id}
+                          type="button"
+                          className={`notif-item${n.read ? '' : ' unread'}`}
+                          onClick={() => {
+                            setNotifications((prev) =>
+                              prev.map((x) => (x.id === n.id ? { ...x, read: true } : x))
+                            );
+                            if (authSession?.user) {
+                              void fetch('/api/notifications', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: n.id }),
+                              }).catch(() => {});
+                            }
+                            if (kind === 'contact') {
+                              setActiveTab('profile');
+                            } else if (titleLower.includes('arrived')) {
+                              setActiveTab('letterbox');
+                            } else if (titleLower.includes('on the way') || titleLower.includes('dispatched')) {
+                              setActiveTab('transit');
+                            } else {
+                              if (n.letterId) setAtlasLetterId(n.letterId);
+                              setActiveTab('atlas');
+                            }
+                            setNotifOpen(false);
+                          }}
+                        >
+                          <span className={`notif-kind-pill ${kind}`}>
+                            {kind === 'incoming'
+                              ? '↙ Receiving'
+                              : kind === 'outgoing'
+                                ? '↗ Sending'
+                                : '✦ Contact'}
+                          </span>
+                          <strong className="notif-item-title">{n.title}</strong>
+                          <span className="notif-item-msg">{n.message}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                   {notifications.length > 0 && (
                     <div className="notif-footer">
@@ -1344,6 +1493,8 @@ function PostalDeskAppInner() {
               user={user}
               letters={letters}
               contacts={contacts}
+              contactRequests={incomingContactRequests}
+              onRespondContactRequest={handleRespondContactRequest}
               hideHandle={prefs.hideHandle}
               onToggleHideHandle={(nextHidden) => {
                 setPrefs((prev) => ({ ...prev, hideHandle: nextHidden }));
@@ -1660,6 +1811,20 @@ function PostalDeskAppInner() {
       <LetterReaderModal
         letter={readerLetter}
         onClose={() => setReaderLetter(null)}
+        contactState={(() => {
+          if (!readerLetter || !authSession?.user || !readerLetter.canRequestContact) return 'none';
+          if (readerLetter.senderType === 'ANONYMOUS') return 'none';
+          const alreadyContact = contacts.some(
+            (c) =>
+              (readerLetter.senderPostalAddress &&
+                c.poBox.toLowerCase() === readerLetter.senderPostalAddress.toLowerCase()) ||
+              c.name.toLowerCase() === readerLetter.senderName.toLowerCase()
+          );
+          if (alreadyContact) return 'connected';
+          if (pendingContactLetterIds.includes(readerLetter.id)) return 'pending';
+          return 'can_request';
+        })()}
+        onRequestContact={handleRequestContact}
         onReply={(ltr) => {
           setReaderLetter(null);
           const hasHandleOrBox = Boolean(ltr.senderPostalAddress);

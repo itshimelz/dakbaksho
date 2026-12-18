@@ -35,16 +35,17 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const waxCol = letter.waxColor || '#7A1F1F';
   const clickable = mode !== 'transit';
   const isOpened = mode === 'keepsakes' || (mode === 'letterbox' && !!letter.opened);
-  const initials = getInitials(letter.senderName);
+  const isIncoming = letter.direction === 'incoming';
+  const initials =
+    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+      ? 'AN'
+      : getInitials(letter.senderName);
   const postmarkDate =
     mode === 'transit' ? format1886ShortDate(letter.sentAtMs) : format1886ShortDate(letter.arrivesAtMs);
 
-  const primaryName =
-    mode === 'transit'
-      ? `To: ${letter.recipientName}`
-      : letter.direction === 'outgoing'
-        ? `To: ${letter.recipientName}`
-        : `From: ${letter.senderName}`;
+  const primaryName = isIncoming
+    ? `From: ${letter.senderName}`
+    : `To: ${letter.recipientName}`;
 
   const totalSpan = Math.max(1, letter.arrivesAtMs - letter.sentAtMs);
   const elapsed = Math.max(0, eraMs - letter.sentAtMs);
@@ -62,7 +63,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}`}
+      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : ''}`}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -117,7 +118,24 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
       <div className="env-body">
         <div className="env-address-block">
-          <span className="envelope-mode-badge">{letter.carrier}</span>
+          <div className="env-badge-row">
+            {mode === 'transit' && (
+              <span className={`env-dir-pill ${isIncoming ? 'incoming' : 'outgoing'}`}>
+                {isIncoming ? (
+                  <>
+                    <span className="env-dir-dot" aria-hidden="true" />
+                    <span>Receiving</span>
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">&#8599;</span>
+                    <span>Sending</span>
+                  </>
+                )}
+              </span>
+            )}
+            <span className="envelope-mode-badge">{letter.carrier}</span>
+          </div>
           <h3 className="envelope-address">{primaryName}</h3>
           <div className="envelope-route">
             {origin.name} → {dest.name} ({letter.distanceKm.toLocaleString()} km)
@@ -131,7 +149,10 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
               <span>{formatRemainingMs(remMs)}</span>
             </div>
             <div className="transit-bar-track">
-              <div className="transit-bar-fill" style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }} />
+              <div
+                className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }}
+              />
             </div>
             <div className="transit-stats">
               <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>

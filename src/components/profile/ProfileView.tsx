@@ -10,7 +10,7 @@ import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import type { DeskContact, DeskUser } from '@/types/desk';
+import type { DeskContact, DeskContactRequest, DeskUser } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
 type ProfileSubTab = 'collection' | 'contacts' | 'identity';
@@ -19,6 +19,8 @@ export function ProfileView({
   user,
   letters,
   contacts,
+  contactRequests = [],
+  onRespondContactRequest,
   hideHandle = false,
   onToggleHideHandle,
   onSignIn,
@@ -34,6 +36,8 @@ export function ProfileView({
   user: DeskUser | null;
   letters: LetterRecord[];
   contacts: DeskContact[];
+  contactRequests?: DeskContactRequest[];
+  onRespondContactRequest?: (requestId: string, action: 'accept' | 'decline') => Promise<void> | void;
   hideHandle?: boolean;
   onToggleHideHandle?: (nextHidden: boolean) => void;
   onSignIn: (email: string, password: string) => Promise<string | null>;
@@ -567,7 +571,9 @@ export function ProfileView({
           onClick={() => setSubTab('contacts')}
         >
           <span>Address Book</span>
-          <span className="subtab-count">{contacts.length}</span>
+          <span className={`subtab-count${contactRequests.length > 0 ? ' alert' : ''}`}>
+            {contactRequests.length > 0 ? `${contacts.length} · +${contactRequests.length}` : contacts.length}
+          </span>
         </button>
         <button
           type="button"
@@ -617,6 +623,45 @@ export function ProfileView({
       {subTab === 'contacts' && (
         <div className="registry-card profile-panel-card">
           <div className="registry-inner">
+            {contactRequests.length > 0 && onRespondContactRequest && (
+              <div className="contact-requests-box">
+                <div className="section-heading" style={{ marginBottom: 8 }}>
+                  <span>Pending Contact Requests</span>
+                  <span className="word-count">{contactRequests.length} waiting</span>
+                </div>
+                <div className="address-book-list" style={{ marginBottom: 14 }}>
+                  {contactRequests.map((req) => (
+                    <div key={req.requestId} className="contact-row contact-request-row">
+                      <div className="contact-row-main">
+                        <div className="contact-row-name">{req.requesterName}</div>
+                        <div className="contact-row-meta">
+                          <span>{getCityById(req.requesterCity).name}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="contact-row-pobox">{req.requesterAddress}</span>
+                        </div>
+                      </div>
+                      <div className="contact-row-actions">
+                        <button
+                          type="button"
+                          className="icon-btn btn-crimson compact-chip-btn"
+                          onClick={() => void onRespondContactRequest(req.requestId, 'accept')}
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn compact-chip-btn"
+                          onClick={() => void onRespondContactRequest(req.requestId, 'decline')}
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="section-heading">
               <span>Saved Correspondents</span>
               <span className="word-count">{contacts.length} saved</span>

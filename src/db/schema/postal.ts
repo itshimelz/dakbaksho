@@ -240,6 +240,30 @@ export const contacts = pgTable(
   ]
 );
 
+export const contactRequests = pgTable(
+  'contact_requests',
+  {
+    requestId: uuid('request_id').primaryKey().defaultRandom(),
+    requesterUserId: text('requester_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    targetUserId: text('target_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    letterId: uuid('letter_id').references(() => letters.letterId, { onDelete: 'set null' }),
+    status: text('status').notNull().default('PENDING'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('uq_contact_req_pending_pair')
+      .on(t.requesterUserId, t.targetUserId)
+      .where(sql`${t.status} = 'PENDING'`),
+    index('idx_contact_req_target_status').on(t.targetUserId, t.status, t.createdAt),
+    index('idx_contact_req_requester_status').on(t.requesterUserId, t.status, t.createdAt),
+  ]
+);
+
 export const notifications = pgTable(
   'notifications',
   {

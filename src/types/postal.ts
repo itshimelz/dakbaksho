@@ -118,4 +118,5 @@ export interface LetterRecord {
   replyToId?: string | null;
   hasReplyCoupon?: boolean;
   replyCoupon?: string | null;
+  canRequestContact?: boolean;
 }

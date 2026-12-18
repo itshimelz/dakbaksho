@@ -22,12 +22,16 @@ export function LetterReaderModal({
   onReply,
   onToggleArchive,
   onBlockSender,
+  contactState = 'none',
+  onRequestContact,
 }: {
   letter: LetterRecord | null;
   onClose: () => void;
   onReply: (letter: LetterRecord) => void;
   onToggleArchive: (letter: LetterRecord) => void;
   onBlockSender?: (letter: LetterRecord) => void;
+  contactState?: 'none' | 'can_request' | 'pending' | 'connected';
+  onRequestContact?: (letter: LetterRecord) => Promise<void> | void;
 }) {
   const confirm = useConfirm();
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -36,6 +40,7 @@ export function LetterReaderModal({
   const [moreOpen, setMoreOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const [requestingContact, setRequestingContact] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
 
@@ -127,15 +132,40 @@ export function LetterReaderModal({
               {originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
             </span>
           </div>
-          <button
-            type="button"
-            id="readerCloseBtn"
-            className="icon-btn reader-close-icon"
-            aria-label="Close letter"
-            onClick={onClose}
-          >
-            <CloseIcon />
-          </button>
+          <div className="reader-topbar-actions">
+            {contactState === 'can_request' && onRequestContact && (
+              <button
+                type="button"
+                className="icon-btn compact-chip-btn reader-connect-btn"
+                disabled={requestingContact}
+                onClick={async () => {
+                  setRequestingContact(true);
+                  try {
+                    await onRequestContact(letter);
+                  } finally {
+                    setRequestingContact(false);
+                  }
+                }}
+              >
+                {requestingContact ? 'Sending...' : '+ Request Contact'}
+              </button>
+            )}
+            {contactState === 'pending' && (
+              <span className="reader-contact-pill pending">Request Sent</span>
+            )}
+            {contactState === 'connected' && (
+              <span className="reader-contact-pill connected">Connected</span>
+            )}
+            <button
+              type="button"
+              id="readerCloseBtn"
+              className="icon-btn reader-close-icon"
+              aria-label="Close letter"
+              onClick={onClose}
+            >
+              <CloseIcon />
+            </button>
+          </div>
         </div>
 
         <div className="reader-scroll-body">

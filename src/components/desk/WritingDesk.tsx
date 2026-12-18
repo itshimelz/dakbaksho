@@ -184,14 +184,22 @@ export const WritingDesk = React.memo(function WritingDesk({
           );
           if (res.ok) {
             const data = (await res.json()) as {
+              displayName?: string | null;
               destinationCitySlug?: string;
               acceptsAnonymous?: boolean;
               receivingPolicy?: string;
               hasPublicKey?: boolean;
               provisional?: boolean;
             };
+            const draftPatch: Partial<DeskDraft> = {};
             if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
-              onDraftChange({ recipientCity: data.destinationCitySlug });
+              draftPatch.recipientCity = data.destinationCitySlug;
+            }
+            if (isPostalEmail && data.displayName && data.displayName !== draft.recipientName) {
+              draftPatch.recipientName = data.displayName;
+            }
+            if (Object.keys(draftPatch).length > 0) {
+              onDraftChange(draftPatch);
             }
             if (data.receivingPolicy === 'PAUSED') {
               setAddressStatus({ tone: 'warn', label: 'Recipient Mailbox Paused' });
@@ -206,7 +214,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                 label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
               });
             } else {
-              const prefix = isPostalEmail ? `Verified @${POSTAL_EMAIL_DOMAIN}` : 'Verified PO Box';
+              const prefix = isPostalEmail
+                ? data.displayName
+                  ? `Verified Handle · ${data.displayName}`
+                  : `Verified @${POSTAL_EMAIL_DOMAIN}`
+                : 'Verified PO Box · Identity Private';
               setAddressStatus({
                 tone: 'ok',
                 label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
@@ -1352,6 +1364,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                           value={draft.recipientIdentifier}
                           onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
                         />
+                        {!draft.recipientIdentifier.trim() && !replyLabel && (
+                          <div className="first-send-hint">
+                            Paste a PO Box (identity private) or @{POSTAL_EMAIL_DOMAIN} handle (auto-fills name). No account needed.
+                          </div>
+                        )}
                         {replyLabel && !draft.recipientIdentifier.trim() && (
                           <div className="addr-resolve-pill tone-warn" role="status">
                             This letter has no return address or coupon. Enter a verified PO Box or handle to reply.

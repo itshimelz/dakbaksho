@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import {
   clientLetterColumns,
+  contactRequests,
   contacts,
   letters,
   notifications,
@@ -50,6 +51,7 @@ export async function GET(request: NextRequest) {
       .select({
         ...clientLetterColumns,
         hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL`,
+        canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
       })
       .from(letters)
       .where(or(eq(letters.recipientUserId, userId), eq(letters.senderUserId, userId)))
@@ -98,6 +100,31 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(userBlockedSenders.createdAt))
       .limit(100);
 
+    const incomingContactReqs = await db
+      .select({
+        requestId: contactRequests.requestId,
+        letterId: contactRequests.letterId,
+        createdAt: contactRequests.createdAt,
+        requesterName: users.name,
+        requesterCity: users.homeCitySlug,
+        requesterPoBox: users.poBoxCode,
+        requesterHandle: users.handle,
+        requesterHideHandle: users.hideHandle,
+      })
+      .from(contactRequests)
+      .innerJoin(users, eq(contactRequests.requesterUserId, users.id))
+      .where(and(eq(contactRequests.targetUserId, userId), eq(contactRequests.status, 'PENDING')))
+      .orderBy(desc(contactRequests.createdAt))
+      .limit(50);
+
+    const outgoingContactReqs = await db
+      .select({
+        letterId: contactRequests.letterId,
+      })
+      .from(contactRequests)
+      .where(and(eq(contactRequests.requesterUserId, userId), eq(contactRequests.status, 'PENDING')))
+      .limit(100);
+
     return NextResponse.json(
       {
         serverNowMs: Date.now(),
@@ -129,6 +156,22 @@ export async function GET(request: NextRequest) {
           reason: r.reason ?? null,
           createdAtMs: r.createdAt.getTime(),
         })),
+        contactRequests: {
+          incoming: incomingContactReqs.map((r) => ({
+            requestId: r.requestId,
+            letterId: r.letterId ?? null,
+            requesterName: r.requesterName,
+            requesterCity: r.requesterCity,
+            requesterAddress:
+              r.requesterHandle && !r.requesterHideHandle
+                ? formatPostalEmail(r.requesterHandle)
+                : r.requesterPoBox,
+            createdAtMs: r.createdAt.getTime(),
+          })),
+          outgoingLetterIds: outgoingContactReqs
+            .map((r) => r.letterId)
+            .filter((id): id is string => Boolean(id)),
+        },
       },
       {
         headers: {

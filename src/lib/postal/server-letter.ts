@@ -53,6 +53,7 @@ export interface ServerLetterRow {
   version: number;
   replyToLetterId?: string | null;
   hasReplyCoupon?: boolean;
+  canRequestContact?: boolean;
 }
 
 function toMs(value: string | Date | null | undefined, fallback: number): number {
@@ -121,5 +122,10 @@ export function mapServerLetterToRecord(
     version: Number(row.version) || 1,
     replyToId: row.replyToLetterId ?? null,
     hasReplyCoupon: Boolean(row.hasReplyCoupon),
+    canRequestContact: Boolean(
+      !isAnon &&
+        isIncoming &&
+        (row.canRequestContact ?? (row.senderUserId !== null && row.senderUserId !== currentUserId))
+    ),
   };
 }

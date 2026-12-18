@@ -13,6 +13,15 @@ export interface DeskContact {
   poBox: string;
 }
 
+export interface DeskContactRequest {
+  requestId: string;
+  letterId: string | null;
+  requesterName: string;
+  requesterCity: string;
+  requesterAddress: string;
+  createdAtMs: number;
+}
+
 export interface BlockedSenderEntry {
   id: string;
   label: string;

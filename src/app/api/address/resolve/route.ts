@@ -40,12 +40,15 @@ export async function GET(request: NextRequest) {
     if (parsed.kind === 'postal_email' && resolved.user.hideHandle) {
       return NextResponse.json({ valid: false }, { status: 404 });
     }
+    const isHandleLookup = parsed.kind === 'postal_email';
     return NextResponse.json(
       {
         valid: true,
         addressType: parsed.kind,
         canonicalCode: resolved.user.poBoxCode,
-        postalEmail: resolved.user.hideHandle ? null : (resolved.postalAddress ?? null),
+        postalEmail:
+          isHandleLookup && !resolved.user.hideHandle ? (resolved.postalAddress ?? null) : null,
+        displayName: isHandleLookup && !resolved.user.hideHandle ? resolved.user.name : null,
         destinationCitySlug: resolved.user.homeCitySlug,
         receivingPolicy: resolved.user.receivingPolicy,
         acceptsAnonymous:
