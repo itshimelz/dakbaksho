@@ -1119,6 +1119,14 @@ export const WritingDesk = React.memo(function WritingDesk({
           >
             {submitting ? 'Sealing & Posting...' : 'Fold, Seal & Dispatch'}
           </button>
+          <button
+            type="button"
+            className="icon-btn"
+            style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
+            onClick={() => setMobilePane('write')}
+          >
+            ← Back to Letter
+          </button>
         </aside>
       </div>
     </main>

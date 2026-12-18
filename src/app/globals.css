@@ -367,18 +367,14 @@
       transition: transform 0.06s ease-out !important;
     }
 
-    /* Writing Desk Layout */
+    /* Writing Desk Layout (Focused Single-Pane Flow on Desktop & Mobile) */
     .desk-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
+      grid-template-columns: 1fr;
       gap: 18px;
       align-items: start;
-    }
-
-    @media (max-width: 880px) {
-      .desk-grid {
-        grid-template-columns: 1fr;
-      }
+      max-width: 820px;
+      margin-inline: auto;
     }
 
     /* Popover Toolbar above the Letter Sheet */
@@ -4109,13 +4105,73 @@
     }
 
   
-    /* Mobile Two-Tab Desk Sub-Switcher (Hidden on Desktop) */
+    /* Two-Tab Desk Sub-Switcher (Write Letter <-> Address & Dispatch) */
     .desk-mobile-subtabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 2px solid var(--ink-primary);
+      background-color: var(--desk-surface);
+      margin-bottom: 12px;
+      max-width: 820px;
+      margin-inline: auto;
+    }
+
+    .desk-subtab {
+      font-family: var(--font-stamp);
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 11px 12px;
+      background-color: var(--desk-surface);
+      color: #DDD0BA;
+      border: none;
+      border-right: 1px solid var(--desk-border);
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .desk-subtab:last-child {
+      border-right: none;
+    }
+
+    .desk-subtab.active {
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      border-top: 3px solid var(--wax-red);
+      font-weight: 700;
+    }
+
+    .desk-grid[data-mobile-pane="write"] #deskDispatchPane {
       display: none;
     }
 
-    .mobile-next-dispatch-btn {
+    .desk-grid[data-mobile-pane="dispatch"] #deskWritePane {
       display: none;
+    }
+
+    .desk-grid[data-mobile-pane="write"] #deskWritePane,
+    .desk-grid[data-mobile-pane="dispatch"] #deskDispatchPane {
+      animation: deskPaneSwap 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mobile-next-dispatch-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px 16px;
+      min-height: 48px;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background-color: var(--ink-primary);
+      color: var(--parchment);
+      border: 2px solid var(--ink-primary);
+      cursor: pointer;
     }
 
     .mobile-sheet-backdrop {
@@ -4937,11 +4993,6 @@
 
       .brand-title {
         font-size: 1.32rem;
-      }
-
-      .desk-grid {
-        grid-template-columns: minmax(0, 1.3fr) minmax(272px, 0.92fr);
-        gap: 14px;
       }
 
       .letter-sheet {
@@ -5887,11 +5938,6 @@
 
       .era-clock {
         text-align: left;
-      }
-
-      .desk-grid {
-        grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.9fr);
-        gap: 14px;
       }
 
       .atlas-controls {
