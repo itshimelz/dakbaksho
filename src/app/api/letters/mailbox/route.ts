@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 const VALID_BUCKETS = new Set(['transit', 'inbox', 'keepsakes', 'sent', 'quarantined']);
@@ -92,6 +93,6 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     bucket,
-    letters: rows,
+    letters: rows.map((row) => sanitizeLetterForClient(row)),
   });
 }

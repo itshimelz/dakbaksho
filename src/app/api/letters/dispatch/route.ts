@@ -370,13 +370,14 @@ export async function POST(request: NextRequest) {
           sentAt,
           clientDispatchId: input.clientDispatchId,
           senderType: isAnon ? 'ANONYMOUS' : 'USER',
-          senderUserId: isAnon ? null : session!.user.id,
-          senderPostalAddress,
-          senderGuestSessionHash,
-          senderDisplayName:
-            input.senderName ||
-            senderPostalAddress ||
-            (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
+          senderUserId: input.anonymous || isAnon ? null : session!.user.id,
+          senderPostalAddress: input.anonymous ? null : senderPostalAddress,
+          senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
+          senderDisplayName: input.anonymous
+            ? 'An Anonymous Correspondent'
+            : input.senderName ||
+              senderPostalAddress ||
+              (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
           senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,
           recipientUserId: recipientUser?.id ?? null,
@@ -485,7 +486,7 @@ export async function POST(request: NextRequest) {
         letterId: created?.letterId ?? null,
         deliveryState: isAnon ? 'QUEUED' : deliveryState,
         destinationCitySlug: effectiveRecipientCity,
-        senderPostalAddress,
+        senderPostalAddress: input.anonymous ? null : senderPostalAddress,
         recipientPostalAddress: recipientUser?.hideHandle ? null : recipientPostalAddress,
         provisionalExpiresAt,
         encrypted: isEncrypted,

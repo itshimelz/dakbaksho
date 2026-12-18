@@ -325,7 +325,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       const basePayload = {
         clientDispatchId,
         anonymous: draft.anonymous,
-        senderName: letter.senderName,
+        senderName: draft.anonymous ? '' : letter.senderName,
         senderCity: draft.senderCity,
         ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
         ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
@@ -576,7 +576,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         >
                           <WaxSealSvg
                             sealId={se.id}
-                            initials={getInitials(draft.senderName)}
+                            initials={draft.anonymous ? 'AN' : getInitials(draft.senderName || 'G')}
                             size={28}
                             color={draft.waxColor}
                           />
@@ -822,7 +822,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               <div id="previewSealSlot">
                 <WaxSealSvg
                   sealId={draft.seal}
-                  initials={getInitials(draft.senderName)}
+                  initials={draft.anonymous ? 'AN' : getInitials(draft.senderName || 'G')}
                   size={34}
                   color={draft.waxColor}
                 />

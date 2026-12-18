@@ -177,3 +177,21 @@ test('sanitizeLetterForClient strips sensitive fingerprint and lookup hashes', (
   assert.equal('anonReplyTokenHash' in clean, false);
   assert.equal('recipientEmailHash' in clean, false);
 });
+
+test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () => {
+  const clean = sanitizeLetterForClient({
+    letterId: 'anon-1',
+    senderType: 'ANONYMOUS',
+    senderUserId: 'usr_secret',
+    senderPostalAddress: 'secret@1886post.org',
+    senderDisplayName: 'Real Sender Name',
+    senderGuestSessionHash: 'guest-hash',
+    senderAnonFpHash: 'fp-hash',
+  });
+
+  assert.equal(clean.senderUserId, null);
+  assert.equal(clean.senderPostalAddress, null);
+  assert.equal(clean.senderDisplayName, 'An Anonymous Correspondent');
+  assert.equal('senderGuestSessionHash' in clean, false);
+  assert.equal('senderAnonFpHash' in clean, false);
+});

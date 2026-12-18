@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
@@ -29,6 +30,6 @@ export async function GET(request: NextRequest) {
     .limit(50);
 
   return NextResponse.json({
-    letters: waiting,
+    letters: waiting.map((row) => sanitizeLetterForClient(row)),
   });
 }
