@@ -268,6 +268,9 @@ export const WritingDesk = React.memo(function WritingDesk({
   async function handleDispatch() {
     if (!canDispatch) return;
     setSubmitting(true);
+    const effectiveSenderName = draft.anonymous
+      ? 'An Anonymous Correspondent'
+      : draft.senderName.trim() || 'A Guest Correspondent';
     const effectiveRecipientName = draft.recipientName.trim() || 'Correspondent';
     const effectiveSalutation = draft.salutation.trim() || 'Dear Correspondent,';
     const effectiveClosing = draft.closing.trim() || 'Yours faithfully,';
@@ -277,7 +280,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       id: clientDispatchId,
       direction: 'outgoing',
       senderType: draft.anonymous ? 'ANONYMOUS' : 'USER',
-      senderName: draft.anonymous ? 'An Anonymous Correspondent' : draft.senderName,
+      senderName: effectiveSenderName,
       senderCity: draft.senderCity,
       recipientName: effectiveRecipientName,
       recipientCity: draft.recipientCity,

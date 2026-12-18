@@ -40,8 +40,11 @@ export async function POST(request: NextRequest) {
 
     const parsed = dispatchLetterSchema.safeParse(rawBody.data);
     if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
+      const fieldName = firstIssue?.path?.join('.') || 'payload';
+      const issueMsg = firstIssue?.message || 'Invalid letter payload';
       return NextResponse.json(
-        { error: 'Invalid letter payload', details: parsed.error.flatten() },
+        { error: `Invalid ${fieldName}: ${issueMsg}`, details: parsed.error.flatten() },
         { status: 400 }
       );
     }
