@@ -93,6 +93,8 @@ export function SettingsView({
   const [keyStatus, setKeyStatus] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [blockInput, setBlockInput] = useState('');
   const [pushSupported, setPushSupported] = useState(false);
+  const [pushLoading, setPushLoading] = useState(true);
+  const [pushCheckFailed, setPushCheckFailed] = useState(false);
   const [pushConfigured, setPushConfigured] = useState(false);
   const [pushPublicKey, setPushPublicKey] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -108,25 +110,46 @@ export function SettingsView({
       !('serviceWorker' in navigator) ||
       !('PushManager' in window)
     ) {
+      setPushLoading(false);
       return;
     }
     setPushSupported(true);
+    setPushLoading(true);
+    setPushCheckFailed(false);
     let cancelled = false;
     void (async () => {
       try {
-        const [res, reg] = await Promise.all([
-          fetch('/api/push/subscribe'),
-          navigator.serviceWorker.ready,
-        ]);
-        const data = res.ok
-          ? ((await res.json()) as { configured?: boolean; publicKey?: string | null; subscribed?: boolean })
-          : null;
-        const sub = await reg.pushManager.getSubscription();
+        const res = await fetch('/api/push/subscribe', { cache: 'no-store' });
+        if (!res.ok) {
+          if (!cancelled) {
+            setPushCheckFailed(true);
+            setPushLoading(false);
+          }
+          return;
+        }
+        const data = (await res.json()) as {
+          configured?: boolean;
+          publicKey?: string | null;
+          subscribed?: boolean;
+        };
         if (cancelled) return;
-        setPushConfigured(Boolean(data?.configured && data?.publicKey));
-        setPushPublicKey(data?.publicKey ?? null);
-        setPushEnabled(Boolean(sub) && Boolean(data?.subscribed));
-      } catch {}
+        setPushConfigured(Boolean(data.configured && data.publicKey));
+        setPushPublicKey(data.publicKey ?? null);
+        setPushLoading(false);
+
+        const existingReg =
+          (await navigator.serviceWorker.getRegistration('/sw.js')) ??
+          (await navigator.serviceWorker.getRegistration());
+        const sub = existingReg ? await existingReg.pushManager.getSubscription() : null;
+        if (!cancelled) {
+          setPushEnabled(Boolean(sub) && Boolean(data.subscribed));
+        }
+      } catch {
+        if (!cancelled) {
+          setPushCheckFailed(true);
+          setPushLoading(false);
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -138,6 +161,7 @@ export function SettingsView({
     setPushBusy(true);
     setPushMsg(null);
     try {
+      await navigator.serviceWorker.register('/sw.js');
       const reg = await navigator.serviceWorker.ready;
       if (nextEnabled) {
         const permission = await Notification.requestPermission();
@@ -373,9 +397,13 @@ export function SettingsView({
                       ? 'Web Push is not supported in this browser.'
                       : !user
                         ? 'Sign in to enable background push notifications when mail arrives.'
-                        : !pushConfigured
-                          ? 'Push server keys (VAPID) are not configured yet.'
-                          : 'Receive background notifications on Android and desktop when letters arrive at your Postbox.'}
+                        : pushLoading
+                          ? 'Checking push notification availability...'
+                          : pushCheckFailed
+                            ? 'Unable to check push status right now. Refresh to try again.'
+                            : !pushConfigured
+                              ? 'Push notifications are temporarily unavailable on the server.'
+                              : 'Receive background notifications on Android and desktop when letters arrive at your Postbox.'}
                     {pushMsg ? ` ${pushMsg}` : ''}
                   </div>
                 </div>
@@ -383,7 +411,7 @@ export function SettingsView({
                   type="checkbox"
                   className="vintage-switch"
                   checked={pushEnabled}
-                  disabled={!pushSupported || !user || !pushConfigured || pushBusy}
+                  disabled={!pushSupported || !user || pushLoading || !pushConfigured || pushBusy}
                   onChange={(e) => {
                     void handleTogglePush(e.target.checked);
                   }}
