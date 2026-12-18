@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { INKS, PAPERS, SEALS, WAX_COLORS } from '@/lib/constants/stationery';
 import { getCityById } from '@/lib/constants/cities';
 import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
@@ -89,6 +92,8 @@ export function SettingsView({
   const [keyBusy, setKeyBusy] = useState(false);
   const [keyStatus, setKeyStatus] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [blockInput, setBlockInput] = useState('');
+  const { canPrompt, isInstalled, isIos, triggerInstall } = usePwaInstall();
+  const confirm = useConfirm();
 
   React.useEffect(() => {
     if (!user) return;
@@ -113,6 +118,13 @@ export function SettingsView({
       setKeyStatus({ text: 'Web Crypto API is unavailable in this browser context.', tone: 'error' });
       return;
     }
+    const ok = await confirm({
+      title: 'Generate & Save Vault Key?',
+      message: 'Create a new end-to-end encryption key pair and back it up with your passphrase?',
+      confirmLabel: 'Generate & Save',
+      tone: 'primary',
+    });
+    if (!ok) return;
     setKeyBusy(true);
     setKeyStatus(null);
     try {
@@ -146,7 +158,14 @@ export function SettingsView({
     }
   }
 
-  function handleExportLedger() {
+  async function handleExportLedger() {
+    const ok = await confirm({
+      title: 'Export Postal Ledger?',
+      message: `Download a JSON archive of all ${letters.length} local letters?`,
+      confirmLabel: 'Export JSON',
+      tone: 'primary',
+    });
+    if (!ok) return;
     const payload = {
       exportedAt: new Date().toISOString(),
       correspondent: user ? { name: user.name, poBox: user.poBox, homeCity: user.homeCity } : null,
@@ -631,6 +650,50 @@ export function SettingsView({
                 <button type="button" className="icon-btn" onClick={onClearNotifications}>
                   Clear Notices
                 </button>
+              </div>
+
+              <div className="setting-action-row">
+                <div className="setting-copy">
+                  <div className="setting-title">Mobile Web App</div>
+                  <div className="setting-desc">
+                    {isInstalled
+                      ? 'Installed on your home screen in standalone mode.'
+                      : isIos
+                        ? 'In Safari, tap Share → Add to Home Screen for the native app experience.'
+                        : 'Install The 1886 Postal Desk for full-screen mobile access.'}
+                  </div>
+                </div>
+                {!isInstalled && canPrompt && (
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson"
+                    onClick={async () => {
+                      const outcome = await triggerInstall();
+                      if (outcome === 'accepted') {
+                        onToast('Installing The 1886 Postal Desk');
+                      }
+                    }}
+                  >
+                    Install App
+                  </button>
+                )}
+              </div>
+
+              <div className="setting-action-row">
+                <div className="setting-copy">
+                  <div className="setting-title">About &amp; Privacy Charter</div>
+                  <div className="setting-desc">
+                    Read how 1886 transit, encryption, and correspondence privacy work.
+                  </div>
+                </div>
+                <div className="legal-inline-actions">
+                  <Link href="/about" className="icon-btn">
+                    About
+                  </Link>
+                  <Link href="/privacy" className="icon-btn">
+                    Privacy
+                  </Link>
+                </div>
               </div>
 
               {user && (

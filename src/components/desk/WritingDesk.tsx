@@ -28,11 +28,13 @@ import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { countWords } from '@/lib/atlas/atlas-engine';
+import { normalizePoBoxCode } from '@/lib/postal/addressing';
 import {
-  isAcceptedPoBoxCode,
-  isValidEmailAddress,
-  normalizePoBoxCode,
-} from '@/lib/postal/addressing';
+  formatPostalEmail,
+  parsePostalAddress,
+  POSTAL_EMAIL_DOMAIN,
+  validateHandle,
+} from '@/lib/postal/handles';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -45,6 +47,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   soundEnabled,
   replyLabel,
   onClearReply,
+  isSignedIn = false,
+  userPostalEmail = null,
   onPreviewAtlas,
   onRequestDispatch,
 }: {
@@ -55,6 +59,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   soundEnabled: boolean;
   replyLabel: string | null;
   onClearReply: () => void;
+  isSignedIn?: boolean;
+  userPostalEmail?: string | null;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
 }) {
@@ -66,6 +72,12 @@ export const WritingDesk = React.memo(function WritingDesk({
     tone: 'idle' | 'checking' | 'ok' | 'warn' | 'err';
     label: string;
   }>({ tone: 'idle', label: '' });
+  const [guestHandleStatus, setGuestHandleStatus] = useState<{
+    tone: 'idle' | 'checking' | 'ok' | 'err';
+    label: string;
+  }>({ tone: 'idle', label: '' });
+  const [honeypot, setHoneypot] = useState('');
+  const formLoadedAtRef = useRef<number>(Date.now());
   const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
   const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -102,32 +114,35 @@ export const WritingDesk = React.memo(function WritingDesk({
       setAddressStatus({ tone: 'idle', label: '' });
       return;
     }
-    if (raw.includes('@')) {
-      if (isValidEmailAddress(raw)) {
-        setAddressStatus({
-          tone: 'ok',
-          label: 'Email Delivery · Held 30d if Unregistered',
-        });
-      } else {
-        setAddressStatus({ tone: 'err', label: 'Invalid Email Format' });
-      }
+
+    const parsed = parsePostalAddress(raw);
+    if (parsed.kind === 'external_email') {
+      setAddressStatus({
+        tone: 'ok',
+        label: 'External Email · Held 30d if Unregistered',
+      });
       return;
     }
-    const normalized = normalizePoBoxCode(raw);
-    if (!isAcceptedPoBoxCode(normalized)) {
+    if (parsed.kind === 'invalid') {
       setAddressStatus({
         tone: 'warn',
-        label: 'Expected PO Box Format (e.g. BD-1000-8842A)',
+        label: parsed.error,
       });
       return;
     }
 
+    const lookupValue = parsed.kind === 'postal_email' ? parsed.address : parsed.code;
+    const isPostalEmail = parsed.kind === 'postal_email';
+
     const controller = new AbortController();
-    setAddressStatus({ tone: 'checking', label: 'Verifying PO Box...' });
+    setAddressStatus({
+      tone: 'checking',
+      label: isPostalEmail ? `Verifying @${POSTAL_EMAIL_DOMAIN}...` : 'Verifying PO Box...',
+    });
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/address/resolve?code=${encodeURIComponent(normalized)}`,
+          `/api/address/resolve?address=${encodeURIComponent(lookupValue)}`,
           { signal: controller.signal }
         );
         if (res.ok) {
@@ -136,6 +151,7 @@ export const WritingDesk = React.memo(function WritingDesk({
             acceptsAnonymous?: boolean;
             receivingPolicy?: string;
             hasPublicKey?: boolean;
+            provisional?: boolean;
           };
           if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
             onDraftChange({ recipientCity: data.destinationCitySlug });
@@ -147,35 +163,47 @@ export const WritingDesk = React.memo(function WritingDesk({
               tone: 'warn',
               label: 'Verified · Recipient Holds Anonymous Mail',
             });
-          } else {
+          } else if (data.provisional) {
             setAddressStatus({
               tone: 'ok',
-              label: data.hasPublicKey
-                ? 'Verified PO Box · E2EE Ready'
-                : 'Verified PO Box',
+              label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
+            });
+          } else {
+            const prefix = isPostalEmail ? `Verified @${POSTAL_EMAIL_DOMAIN}` : 'Verified PO Box';
+            setAddressStatus({
+              tone: 'ok',
+              label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
             });
           }
           return;
         }
         if (res.status === 404) {
-          setAddressStatus({ tone: 'err', label: 'PO Box Not Found' });
+          setAddressStatus({
+            tone: 'err',
+            label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
+          });
           return;
         }
       } catch {
         if (controller.signal.aborted) return;
       }
 
-      const localMatch = contacts.find(
-        (c) => normalizePoBoxCode(c.poBox) === normalized
-      );
-      if (localMatch) {
-        if (localMatch.city !== draft.recipientCity) {
-          onDraftChange({ recipientCity: localMatch.city });
+      if (!isPostalEmail) {
+        const localMatch = contacts.find(
+          (c) => normalizePoBoxCode(c.poBox) === parsed.code
+        );
+        if (localMatch) {
+          if (localMatch.city !== draft.recipientCity) {
+            onDraftChange({ recipientCity: localMatch.city });
+          }
+          setAddressStatus({ tone: 'ok', label: 'Verified in Address Book' });
+          return;
         }
-        setAddressStatus({ tone: 'ok', label: 'Verified in Address Book' });
-      } else {
-        setAddressStatus({ tone: 'ok', label: 'Valid PO Box Format' });
       }
+      setAddressStatus({
+        tone: 'ok',
+        label: isPostalEmail ? `Valid @${POSTAL_EMAIL_DOMAIN} Format` : 'Valid PO Box Format',
+      });
     }, 320);
 
     return () => {
@@ -183,6 +211,60 @@ export const WritingDesk = React.memo(function WritingDesk({
       controller.abort();
     };
   }, [draft.recipientIdentifier, draft.anonymous, draft.recipientCity, contacts, onDraftChange]);
+
+  useEffect(() => {
+    if (isSignedIn || draft.anonymous) {
+      setGuestHandleStatus({ tone: 'idle', label: '' });
+      return;
+    }
+    const raw = (draft.guestHandle ?? '').trim();
+    if (!raw) {
+      setGuestHandleStatus({ tone: 'idle', label: '' });
+      return;
+    }
+    const localCheck = validateHandle(raw, { isGuest: true });
+    if (!localCheck.valid) {
+      setGuestHandleStatus({ tone: 'err', label: localCheck.error ?? 'Invalid handle.' });
+      return;
+    }
+
+    const controller = new AbortController();
+    setGuestHandleStatus({ tone: 'checking', label: 'Checking availability...' });
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/handles/check?handle=${encodeURIComponent(localCheck.handle!)}&guest=1`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { available?: boolean; reason?: string; postalEmail?: string };
+          if (data.available) {
+            setGuestHandleStatus({
+              tone: 'ok',
+              label: `${data.postalEmail ?? formatPostalEmail(localCheck.handle!)} available (7-day guest hold)`,
+            });
+          } else {
+            setGuestHandleStatus({
+              tone: 'err',
+              label: data.reason ?? 'Address unavailable.',
+            });
+          }
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      setGuestHandleStatus({
+        tone: 'ok',
+        label: `${localCheck.postalEmail} ready to claim on dispatch`,
+      });
+    }, 320);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [draft.guestHandle, draft.anonymous, isSignedIn]);
 
   function pickStyle(patch: Partial<DeskDraft>, sound: 'paper' | 'stamp' = 'paper') {
     onDraftChange(patch);
@@ -233,11 +315,15 @@ export const WritingDesk = React.memo(function WritingDesk({
       const timeoutId = window.setTimeout(() => controller.abort(), 3500);
       try {
         const ident = draft.recipientIdentifier.trim();
+        const parsedRecipient = ident ? parsePostalAddress(ident) : null;
+        const guestHandleClean = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
         const basePayload = {
           clientDispatchId,
           anonymous: draft.anonymous,
           senderName: letter.senderName,
           senderCity: draft.senderCity,
+          ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
+          ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
           recipientIdentifier: ident || undefined,
           recipientName: draft.recipientName,
           recipientCity: draft.recipientCity,
@@ -260,9 +346,18 @@ export const WritingDesk = React.memo(function WritingDesk({
           closing: draft.closing,
         };
 
-        if (ident && !ident.includes('@') && typeof window !== 'undefined' && window.crypto?.subtle) {
+        if (
+          parsedRecipient &&
+          (parsedRecipient.kind === 'po_box' || parsedRecipient.kind === 'postal_email') &&
+          typeof window !== 'undefined' &&
+          window.crypto?.subtle
+        ) {
+          const keyLookup =
+            parsedRecipient.kind === 'postal_email'
+              ? parsedRecipient.address
+              : parsedRecipient.code;
           const pubRes = await fetch(
-            `/api/users/public-key?poBox=${encodeURIComponent(ident.toUpperCase())}`,
+            `/api/users/public-key?address=${encodeURIComponent(keyLookup)}`,
             { signal: controller.signal }
           );
           if (pubRes.ok) {
@@ -802,6 +897,45 @@ export const WritingDesk = React.memo(function WritingDesk({
                   />
                 </div>
               </div>
+              {isSignedIn && userPostalEmail && !draft.anonymous && (
+                <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8 }}>
+                  From: {userPostalEmail}
+                </div>
+              )}
+              {!isSignedIn && !draft.anonymous && (
+                <div style={{ marginTop: 8 }}>
+                  <label htmlFor="guestHandleInput" className="field-caption">
+                    Claim Your First @{POSTAL_EMAIL_DOMAIN} Address (No Sign-In Required)
+                  </label>
+                  <div className="handle-input-row">
+                    <input
+                      id="guestHandleInput"
+                      type="text"
+                      className="panel-input"
+                      value={draft.guestHandle ?? ''}
+                      onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
+                      placeholder="yourname"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                    <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
+                  </div>
+                  <input
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                    style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                  />
+                  {guestHandleStatus.tone !== 'idle' && (
+                    <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
+                      {guestHandleStatus.label}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="route-arrow-divider" aria-hidden="true">

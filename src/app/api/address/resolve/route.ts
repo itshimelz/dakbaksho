@@ -1,18 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { userPoBoxAliases, users } from '@/db/schema';
-import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
+import { parsePostalAddress } from '@/lib/postal/handles';
+import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
   const startedAt = Date.now();
-  const rawCode = request.nextUrl.searchParams.get('code') ?? '';
+  const rawInput =
+    request.nextUrl.searchParams.get('address') ??
+    request.nextUrl.searchParams.get('code') ??
+    '';
 
-  if (!rawCode || !isAcceptedPoBoxCode(rawCode)) {
-    return NextResponse.json({ valid: false, error: 'Invalid PO Box format.' }, { status: 400 });
+  const parsed = parsePostalAddress(rawInput);
+  if (parsed.kind === 'invalid' || parsed.kind === 'external_email') {
+    return NextResponse.json(
+      { valid: false, error: 'Invalid PO Box or @1886post.org address format.' },
+      { status: 400 }
+    );
   }
 
   const ip = getClientIp(request);
@@ -26,65 +31,50 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const normalized = normalizePoBoxCode(rawCode);
-
-  let [row] = await db
-    .select({
-      poBoxCode: users.poBoxCode,
-      homeCitySlug: users.homeCitySlug,
-      receivingPolicy: users.receivingPolicy,
-      allowAnonymousMail: users.allowAnonymousMail,
-      publicKeyJwk: users.publicKeyJwk,
-      keyVersion: users.keyVersion,
-      status: users.status,
-    })
-    .from(users)
-    .where(eq(users.poBoxCode, normalized))
-    .limit(1);
-
-  if (!row) {
-    const [alias] = await db
-      .select({ userId: userPoBoxAliases.userId })
-      .from(userPoBoxAliases)
-      .where(eq(userPoBoxAliases.poBoxCode, normalized))
-      .limit(1);
-    if (alias) {
-      [row] = await db
-        .select({
-          poBoxCode: users.poBoxCode,
-          homeCitySlug: users.homeCitySlug,
-          receivingPolicy: users.receivingPolicy,
-          allowAnonymousMail: users.allowAnonymousMail,
-          publicKeyJwk: users.publicKeyJwk,
-          keyVersion: users.keyVersion,
-          status: users.status,
-        })
-        .from(users)
-        .where(eq(users.id, alias.userId))
-        .limit(1);
-    }
-  }
+  const resolved = await resolveRecipientByAddress(rawInput);
 
   await constantTimePadding(startedAt, 120);
 
-  if (!row || row.status !== 'ACTIVE') {
-    return NextResponse.json({ valid: false }, { status: 404 });
+  if (resolved?.user && resolved.user.status === 'ACTIVE') {
+    return NextResponse.json(
+      {
+        valid: true,
+        addressType: parsed.kind,
+        canonicalCode: resolved.user.poBoxCode,
+        postalEmail: resolved.postalAddress ?? null,
+        destinationCitySlug: resolved.user.homeCitySlug,
+        receivingPolicy: resolved.user.receivingPolicy,
+        acceptsAnonymous:
+          resolved.user.allowAnonymousMail && resolved.user.receivingPolicy === 'EVERYONE',
+        hasPublicKey: Boolean(resolved.user.publicKeyJwk),
+        keyVersion: resolved.user.keyVersion,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=120',
+        },
+      }
+    );
   }
 
-  return NextResponse.json(
-    {
-      valid: true,
-      canonicalCode: row.poBoxCode,
-      destinationCitySlug: row.homeCitySlug,
-      receivingPolicy: row.receivingPolicy,
-      acceptsAnonymous: row.allowAnonymousMail && row.receivingPolicy === 'EVERYONE',
-      hasPublicKey: Boolean(row.publicKeyJwk),
-      keyVersion: row.keyVersion,
-    },
-    {
-      headers: {
-        'Cache-Control': 'private, max-age=120',
+  if (resolved?.provisionalHandle) {
+    return NextResponse.json(
+      {
+        valid: true,
+        addressType: 'postal_email',
+        provisional: true,
+        postalEmail: resolved.provisionalHandle.postalEmail,
+        receivingPolicy: 'EVERYONE',
+        acceptsAnonymous: true,
+        hasPublicKey: false,
       },
-    }
-  );
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=60',
+        },
+      }
+    );
+  }
+
+  return NextResponse.json({ valid: false }, { status: 404 });
 }

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { Popover } from '@/components/ui/Popover';
+import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { TransitView } from '@/components/mail/TransitView';
 import { LetterGridView } from '@/components/mail/LetterGridView';
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
@@ -131,10 +132,20 @@ import {
 } from '@/lib/postal/desk-state';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date } from '@/lib/postal/transit';
+import { formatPostalEmail } from '@/lib/postal/handles';
 import type { BlockedSenderEntry, DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
 export function PostalDeskApp() {
+  return (
+    <ConfirmProvider>
+      <PostalDeskAppInner />
+    </ConfirmProvider>
+  );
+}
+
+function PostalDeskAppInner() {
+  const confirm = useConfirm();
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('desk');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
@@ -264,11 +275,18 @@ export function PostalDeskApp() {
   }, []);
 
   const handleSaveContact = useCallback(
-    (c: DeskContact) => {
+    async (c: DeskContact) => {
+      const ok = await confirm({
+        title: 'Save Correspondent?',
+        message: `Add "${c.name}" (${c.poBox}) to your address book?`,
+        confirmLabel: 'Save Contact',
+        tone: 'primary',
+      });
+      if (!ok) return;
       setContacts((prev) => [c, ...prev.filter((x) => !(x.name === c.name && x.city === c.city))]);
       showToast('Contact saved to address book');
     },
-    [showToast]
+    [confirm, showToast]
   );
 
   const handleClearReply = useCallback(() => {
@@ -301,7 +319,14 @@ export function PostalDeskApp() {
   }, []);
 
   const handleRecallLetter = useCallback(
-    (letter: LetterRecord) => {
+    async (letter: LetterRecord) => {
+      const ok = await confirm({
+        title: 'Recall Letter?',
+        message: `Recall your letter to "${letter.recipientName}" before it leaves the post office?`,
+        confirmLabel: 'Recall Letter',
+        tone: 'danger',
+      });
+      if (!ok) return;
       setLetters((prev) =>
         prev.map((x) =>
           x.id === letter.id ? { ...x, deliveryState: 'RECALLED' } : x
@@ -314,11 +339,18 @@ export function PostalDeskApp() {
       }).catch(() => {});
       showToast('Letter recalled before leaving the post office');
     },
-    [showToast]
+    [confirm, showToast]
   );
 
   const handleBlockSender = useCallback(
-    (letter: LetterRecord) => {
+    async (letter: LetterRecord) => {
+      const ok = await confirm({
+        title: 'Block Sender?',
+        message: `Block "${letter.senderName}"? Future letters from this sender will be quarantined or rejected, and this letter will be removed.`,
+        confirmLabel: 'Block Sender',
+        tone: 'danger',
+      });
+      if (!ok) return;
       const entry: BlockedSenderEntry = {
         id: crypto.randomUUID(),
         label: letter.senderName,
@@ -337,11 +369,18 @@ export function PostalDeskApp() {
       }).catch(() => {});
       showToast(`Blocked ${letter.senderName}`);
     },
-    [showToast]
+    [confirm, showToast]
   );
 
   const handleBlockPoBox = useCallback(
-    (poBoxCode: string) => {
+    async (poBoxCode: string) => {
+      const ok = await confirm({
+        title: 'Block PO Box?',
+        message: `Block all incoming mail from PO Box "${poBoxCode}"?`,
+        confirmLabel: 'Block PO Box',
+        tone: 'danger',
+      });
+      if (!ok) return;
       const entry: BlockedSenderEntry = {
         id: crypto.randomUUID(),
         label: poBoxCode,
@@ -361,11 +400,19 @@ export function PostalDeskApp() {
       }).catch(() => {});
       showToast(`Blocked PO Box ${poBoxCode}`);
     },
-    [showToast]
+    [confirm, showToast]
   );
 
   const handleUnblockSender = useCallback(
-    (blockId: string) => {
+    async (blockId: string) => {
+      const target = blockedSenders.find((x) => x.id === blockId);
+      const ok = await confirm({
+        title: 'Unblock Correspondent?',
+        message: `Allow mail from "${target?.label ?? 'this correspondent'}" again?`,
+        confirmLabel: 'Unblock',
+        tone: 'primary',
+      });
+      if (!ok) return;
       setBlockedSenders((prev) => prev.filter((x) => x.id !== blockId));
       void fetch('/api/users/block', {
         method: 'DELETE',
@@ -374,11 +421,34 @@ export function PostalDeskApp() {
       }).catch(() => {});
       showToast('Correspondent unblocked');
     },
-    [showToast]
+    [blockedSenders, confirm, showToast]
   );
 
   const handleQuarantineDecision = useCallback(
-    (letter: LetterRecord, action: 'accept' | 'reject', blockSender = false) => {
+    async (letter: LetterRecord, action: 'accept' | 'reject', blockSender = false) => {
+      const ok = await confirm(
+        action === 'accept'
+          ? {
+              title: 'Accept Quarantined Letter?',
+              message: `Release the letter from "${letter.senderName}" into your postbox?`,
+              confirmLabel: 'Accept Letter',
+              tone: 'primary',
+            }
+          : blockSender
+            ? {
+                title: 'Burn Letter & Block Sender?',
+                message: `Permanently burn this quarantined letter and block "${letter.senderName}" from sending future mail?`,
+                confirmLabel: 'Burn & Block',
+                tone: 'danger',
+              }
+            : {
+                title: 'Burn Quarantined Letter?',
+                message: `Permanently burn this quarantined letter from "${letter.senderName}"? This cannot be undone.`,
+                confirmLabel: 'Burn Letter',
+                tone: 'danger',
+              }
+      );
+      if (!ok) return;
       if (action === 'accept') {
         setLetters((prev) =>
           prev.map((x) =>
@@ -411,7 +481,7 @@ export function PostalDeskApp() {
         body: JSON.stringify({ action, blockSender, version: letter.version }),
       }).catch(() => {});
     },
-    [showToast]
+    [confirm, showToast]
   );
 
   const finishRitual = useCallback(() => {
@@ -694,6 +764,8 @@ export function PostalDeskApp() {
             soundEnabled={prefs.soundEnabled}
             replyLabel={draft.replyToId ? `Replying to ${draft.recipientName}` : null}
             onClearReply={handleClearReply}
+            isSignedIn={Boolean(user)}
+            userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
           />
@@ -782,13 +854,27 @@ export function PostalDeskApp() {
                 setCurrentUserId(nu.id);
                 return null;
               }}
-              onSaveProfile={(patch) => {
+              onSaveProfile={async (patch) => {
                 if (!user) return;
+                const ok = await confirm({
+                  title: 'Save Profile Changes?',
+                  message: `Update your postal profile details for "${patch.name}"?`,
+                  confirmLabel: 'Save Profile',
+                  tone: 'primary',
+                });
+                if (!ok) return;
                 setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
                 showToast('Profile updated');
               }}
               onAddContact={handleSaveContact}
-              onDeleteContact={(c) => {
+              onDeleteContact={async (c) => {
+                const ok = await confirm({
+                  title: 'Remove Correspondent?',
+                  message: `Delete "${c.name}" (${c.poBox}) from your address book?`,
+                  confirmLabel: 'Delete Contact',
+                  tone: 'danger',
+                });
+                if (!ok) return;
                 setContacts((prev) => prev.filter((x) => !(x.name === c.name && x.city === c.city && x.poBox === c.poBox)));
                 showToast('Correspondent removed');
               }}
@@ -840,7 +926,14 @@ export function PostalDeskApp() {
               onBlockPoBox={handleBlockPoBox}
               onUnblockSender={handleUnblockSender}
               onQuarantineDecision={handleQuarantineDecision}
-              onSaveDefaults={(patch) => {
+              onSaveDefaults={async (patch) => {
+                const ok = await confirm({
+                  title: 'Save Stationery Defaults?',
+                  message: 'Save these paper, ink, font, and wax seal settings as your new defaults?',
+                  confirmLabel: 'Save Defaults',
+                  tone: 'primary',
+                });
+                if (!ok) return;
                 if (user) {
                   setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
                 }
@@ -853,11 +946,25 @@ export function PostalDeskApp() {
                 });
                 showToast('Stationery defaults saved');
               }}
-              onClearNotifications={() => {
+              onClearNotifications={async () => {
+                const ok = await confirm({
+                  title: 'Clear All Notices?',
+                  message: 'Delete all postal notifications from your ledger?',
+                  confirmLabel: 'Clear Notices',
+                  tone: 'danger',
+                });
+                if (!ok) return;
                 setNotifications([]);
                 showToast('Notices cleared');
               }}
-              onSignOut={() => {
+              onSignOut={async () => {
+                const ok = await confirm({
+                  title: 'Sign Out?',
+                  message: 'Sign out of your 1886 Postal Desk session?',
+                  confirmLabel: 'Sign Out',
+                  tone: 'danger',
+                });
+                if (!ok) return;
                 setCurrentUserId(null);
                 setActiveTab('profile');
               }}
@@ -947,7 +1054,16 @@ export function PostalDeskApp() {
           }));
           setActiveTab('desk');
         }}
-        onToggleArchive={(ltr) => {
+        onToggleArchive={async (ltr) => {
+          const ok = await confirm({
+            title: ltr.archived ? 'Return to Letterbox?' : 'File in Keepsakes?',
+            message: ltr.archived
+              ? 'Move this letter back from Keepsakes to your active Letterbox?'
+              : 'Save this letter into your permanent Keepsake Archive?',
+            confirmLabel: ltr.archived ? 'Return to Letterbox' : 'Save to Keepsakes',
+            tone: 'primary',
+          });
+          if (!ok) return;
           setLetters((prev) => prev.map((x) => (x.id === ltr.id ? { ...x, archived: !x.archived } : x)));
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Filed in Keepsakes');

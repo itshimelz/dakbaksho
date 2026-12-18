@@ -14,6 +14,7 @@ import {
   Special_Elite,
   Tiro_Bangla,
 } from 'next/font/google';
+import { PwaBootstrap } from '@/components/pwa/PwaBootstrap';
 import './globals.css';
 
 const cormorant = Cormorant_Garamond({
@@ -139,21 +140,44 @@ const FONT_VARIABLES = [
 ].join(' ');
 
 export const metadata: Metadata = {
+  applicationName: 'The 1886 Postal Desk',
   title: 'The 1886 Postal Desk — Vintage Letter Post',
   description:
     'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts and 15 global postal hubs.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: '1886 Post',
+  },
+  formatDetection: {
+    telephone: false,
+    email: false,
+    address: false,
+  },
+  other: {
+    'mobile-web-app-capable': 'yes',
+  },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#1E1713',
+  maximumScale: 5,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F5EEDD' },
+    { media: '(prefers-color-scheme: dark)', color: '#17110E' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={FONT_VARIABLES}>
-      <body>{children}</body>
+      <body>
+        <PwaBootstrap />
+        {children}
+      </body>
     </html>
   );
 }

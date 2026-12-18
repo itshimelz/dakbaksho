@@ -1,0 +1,114 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+
+export interface ConfirmOptions {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: 'danger' | 'primary';
+}
+
+type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
+
+const ConfirmContext = createContext<ConfirmFn | null>(null);
+
+export function useConfirm(): ConfirmFn {
+  const ctx = useContext(ConfirmContext);
+  if (!ctx) {
+    throw new Error('useConfirm must be used within ConfirmProvider');
+  }
+  return ctx;
+}
+
+export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const [pending, setPending] = useState<ConfirmOptions | null>(null);
+  const resolverRef = useRef<((value: boolean) => void) | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const settle = useCallback((result: boolean) => {
+    const resolve = resolverRef.current;
+    resolverRef.current = null;
+    setPending(null);
+    resolve?.(result);
+  }, []);
+
+  const confirm = useCallback<ConfirmFn>((options) => {
+    if (resolverRef.current) {
+      resolverRef.current(false);
+    }
+    setPending(options);
+    return new Promise<boolean>((resolve) => {
+      resolverRef.current = resolve;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!pending) return;
+    cancelBtnRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        settle(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [pending, settle]);
+
+  useEffect(() => {
+    return () => {
+      resolverRef.current?.(false);
+      resolverRef.current = null;
+    };
+  }, []);
+
+  return (
+    <ConfirmContext.Provider value={confirm}>
+      {children}
+      {pending && (
+        <div
+          className="confirm-backdrop"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="confirmDialogTitle"
+          aria-describedby="confirmDialogMessage"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) settle(false);
+          }}
+        >
+          <div className="confirm-card">
+            <div className="confirm-inner">
+              <div className="confirm-kicker">1886 Postal Desk · Confirmation</div>
+              <h3 id="confirmDialogTitle" className="confirm-title">
+                {pending.title}
+              </h3>
+              <p id="confirmDialogMessage" className="confirm-message">
+                {pending.message}
+              </p>
+              <div className="confirm-actions">
+                <button
+                  ref={cancelBtnRef}
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => settle(false)}
+                >
+                  {pending.cancelLabel ?? 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  className={`icon-btn ${pending.tone === 'danger' ? 'btn-crimson' : 'active'}`}
+                  onClick={() => settle(true)}
+                >
+                  {pending.confirmLabel ?? 'Confirm'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </ConfirmContext.Provider>
+  );
+}

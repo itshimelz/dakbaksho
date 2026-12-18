@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { userPoBoxAliases, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
+import { formatPostalEmail } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { updatePreferencesSchema } from '@/lib/security/validation';
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
   const [row] = await db
     .select({
       poBoxCode: users.poBoxCode,
+      handle: users.handle,
       homeCitySlug: users.homeCitySlug,
       receivingPolicy: users.receivingPolicy,
       allowAnonymousMail: users.allowAnonymousMail,
@@ -42,7 +44,13 @@ export async function GET(request: NextRequest) {
     .from(userPoBoxAliases)
     .where(eq(userPoBoxAliases.userId, session.user.id));
 
-  return NextResponse.json({ preferences: row, aliases });
+  return NextResponse.json({
+    preferences: {
+      ...row,
+      postalEmail: row.handle ? formatPostalEmail(row.handle) : null,
+    },
+    aliases,
+  });
 }
 
 export async function PATCH(request: NextRequest) {

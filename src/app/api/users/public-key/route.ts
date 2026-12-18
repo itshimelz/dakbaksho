@@ -1,21 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { userPoBoxAliases, users } from '@/db/schema';
-import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
+import { parsePostalAddress } from '@/lib/postal/handles';
+import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
   const startedAt = Date.now();
-  const rawPoBox = request.nextUrl.searchParams.get('poBox') ?? '';
+  const rawInput =
+    request.nextUrl.searchParams.get('address') ??
+    request.nextUrl.searchParams.get('poBox') ??
+    '';
 
-  if (!rawPoBox || !isAcceptedPoBoxCode(rawPoBox)) {
-    return NextResponse.json({ error: 'Valid PO Box code required' }, { status: 400 });
+  const parsed = parsePostalAddress(rawInput);
+  if (parsed.kind === 'invalid' || parsed.kind === 'external_email') {
+    return NextResponse.json(
+      { error: 'Valid PO Box code or @1886post.org address required' },
+      { status: 400 }
+    );
   }
-
-  const poBox = normalizePoBoxCode(rawPoBox);
 
   const ip = getClientIp(request);
   const ua = request.headers.get('user-agent') || 'unknown';
@@ -25,43 +28,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Too many key lookups. Please wait.' }, { status: 429 });
   }
 
-  let [row] = await db
-    .select({
-      publicKeyJwk: users.publicKeyJwk,
-      keyVersion: users.keyVersion,
-    })
-    .from(users)
-    .where(eq(users.poBoxCode, poBox))
-    .limit(1);
-
-  if (!row) {
-    const [alias] = await db
-      .select({ userId: userPoBoxAliases.userId })
-      .from(userPoBoxAliases)
-      .where(eq(userPoBoxAliases.poBoxCode, poBox))
-      .limit(1);
-    if (alias) {
-      [row] = await db
-        .select({
-          publicKeyJwk: users.publicKeyJwk,
-          keyVersion: users.keyVersion,
-        })
-        .from(users)
-        .where(eq(users.id, alias.userId))
-        .limit(1);
-    }
-  }
+  const resolved = await resolveRecipientByAddress(rawInput);
 
   await constantTimePadding(startedAt, 120);
 
-  if (!row?.publicKeyJwk) {
+  if (!resolved?.user?.publicKeyJwk) {
     return NextResponse.json({ error: 'Public key not found' }, { status: 404 });
   }
 
   return NextResponse.json(
     {
-      publicKeyJwk: row.publicKeyJwk,
-      keyVersion: row.keyVersion,
+      publicKeyJwk: resolved.user.publicKeyJwk,
+      keyVersion: resolved.user.keyVersion,
     },
     {
       headers: {

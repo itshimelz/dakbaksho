@@ -46,6 +46,10 @@ const baseDispatchFields = {
   anonymous: z.boolean().default(false),
   senderName: z.string().trim().min(1).max(80),
   senderCity: cityIdSchema,
+  guestHandle: z.string().trim().min(3).max(64).optional(),
+  turnstileToken: z.string().trim().max(2048).optional(),
+  honeypot: z.string().max(120).optional(),
+  formLoadedAtMs: z.number().int().positive().optional(),
   recipientIdentifier: z.string().trim().min(3).max(160).optional(),
   recipientName: z.string().trim().min(1).max(80),
   recipientCity: cityIdSchema,
@@ -86,6 +90,11 @@ const encryptedDispatchSchema = z.object({
 });
 
 export const dispatchLetterSchema = z.union([encryptedDispatchSchema, plaintextDispatchSchema]);
+
+export const claimHandleSchema = z.object({
+  handle: z.string().trim().min(3).max(64),
+  turnstileToken: z.string().trim().max(2048).optional(),
+});
 
 export const registerUserKeysSchema = z.object({
   publicKeyJwk: z

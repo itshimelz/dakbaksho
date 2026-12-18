@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   contacts,
@@ -7,48 +7,28 @@ import {
   outboxEvents,
   userBlockedSenders,
   userMailboxCounters,
-  userPoBoxAliases,
   users,
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { evaluateReceivingDecision, RECALL_WINDOW_MS } from '@/lib/postal/addressing';
+import { formatPostalEmail, parsePostalAddress, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
 import {
-  evaluateReceivingDecision,
-  isAcceptedPoBoxCode,
-  isValidEmailAddress,
-  normalizePoBoxCode,
-  RECALL_WINDOW_MS,
-} from '@/lib/postal/addressing';
+  claimProvisionalGuestHandle,
+  resolveRecipientByAddress,
+} from '@/lib/postal/handle-registry';
 import { calculate1886Transit } from '@/lib/postal/transit';
 import { constantTimePadding, hashAnonFingerprint, hashEmailLookup } from '@/lib/security/crypto';
 import { getClientIp, readJsonBody } from '@/lib/security/http';
+import {
+  createSignedGuestSession,
+  GUEST_SESSION_COOKIE_NAME,
+  verifyBotHeuristics,
+  verifySignedGuestSession,
+  verifyTurnstileToken,
+} from '@/lib/security/human-verify';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
-
-async function resolveUserByPoBoxOrAlias(
-  normalizedCode: string
-): Promise<typeof users.$inferSelect | undefined> {
-  const [direct] = await db
-    .select()
-    .from(users)
-    .where(eq(users.poBoxCode, normalizedCode))
-    .limit(1);
-  if (direct) return direct;
-
-  const [aliasRow] = await db
-    .select({ userId: userPoBoxAliases.userId })
-    .from(userPoBoxAliases)
-    .where(eq(userPoBoxAliases.poBoxCode, normalizedCode))
-    .limit(1);
-  if (!aliasRow) return undefined;
-
-  const [aliasedUser] = await db
-    .select()
-    .from(users)
-    .where(eq(users.id, aliasRow.userId))
-    .limit(1);
-  return aliasedUser;
-}
 
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
@@ -75,6 +55,92 @@ export async function POST(request: NextRequest) {
     const anonFpHash = isAnon ? hashAnonFingerprint(ip, ua) : null;
 
     if (isAnon) {
+      const botCheck = verifyBotHeuristics({
+        honeypot: input.honeypot,
+        formLoadedAtMs: input.formLoadedAtMs,
+      });
+      if (!botCheck.ok) {
+        return NextResponse.json(
+          { error: 'Unable to verify human dispatch. Please compose and try again.' },
+          { status: 400 }
+        );
+      }
+
+      const turnstile = await verifyTurnstileToken(input.turnstileToken, ip);
+      if (!turnstile.ok) {
+        return NextResponse.json({ error: turnstile.error }, { status: 400 });
+      }
+    }
+
+    let senderPostalAddress: string | null = null;
+    let senderGuestSessionHash: string | null = null;
+    let newGuestCookieValue: string | null = null;
+    let provisionalExpiresAt: string | null = null;
+
+    if (!isAnon && session?.user) {
+      const rl = await checkRateLimit(`rl:dispatch:usr:${session.user.id}`, 10, 10 / 600);
+      if (!rl.allowed) {
+        return NextResponse.json({ error: 'Dispatch rate limit reached.' }, { status: 429 });
+      }
+      const [senderRow] = await db
+        .select({ handle: users.handle })
+        .from(users)
+        .where(eq(users.id, session.user.id))
+        .limit(1);
+      if (senderRow?.handle) {
+        senderPostalAddress = formatPostalEmail(senderRow.handle);
+      }
+    } else if (!input.anonymous && input.guestHandle) {
+      const existingCookie = request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value;
+      const verifiedGuest = verifySignedGuestSession(existingCookie);
+
+      if (verifiedGuest.valid && verifiedGuest.sessionHash) {
+        const [priorGuestLetter] = await db
+          .select({ letterId: letters.letterId })
+          .from(letters)
+          .where(eq(letters.senderGuestSessionHash, verifiedGuest.sessionHash))
+          .limit(1);
+        if (priorGuestLetter) {
+          return NextResponse.json(
+            {
+              error:
+                'Your first guest letter has already been dispatched. Create an account to lock your @1886post.org address permanently and send more letters.',
+              code: 'GUEST_LIMIT_REACHED',
+            },
+            { status: 403 }
+          );
+        }
+        senderGuestSessionHash = verifiedGuest.sessionHash;
+      } else {
+        const guestRl = await checkRateLimit(`rl:guest:claim:${anonFpHash}`, 1, 1 / 86400);
+        if (!guestRl.allowed) {
+          return NextResponse.json(
+            {
+              error:
+                'Guest handle allowance reached for today. Sign in to claim a permanent @1886post.org address.',
+              code: 'GUEST_RATE_LIMITED',
+            },
+            { status: 429 }
+          );
+        }
+        const createdSession = createSignedGuestSession();
+        senderGuestSessionHash = createdSession.sessionHash;
+        newGuestCookieValue = createdSession.cookieValue;
+      }
+
+      const claimResult = await claimProvisionalGuestHandle(
+        senderGuestSessionHash,
+        input.guestHandle
+      );
+      if (!claimResult.ok || !claimResult.postalEmail) {
+        return NextResponse.json(
+          { error: claimResult.error, code: claimResult.code },
+          { status: claimResult.status }
+        );
+      }
+      senderPostalAddress = claimResult.postalEmail;
+      provisionalExpiresAt = claimResult.expiresAt ?? null;
+    } else {
       const rl = await checkRateLimit(`rl:dispatch:anon_ip:${anonFpHash}`, 2, 2 / 900);
       if (!rl.allowed) {
         return NextResponse.json(
@@ -82,45 +148,62 @@ export async function POST(request: NextRequest) {
           { status: 429 }
         );
       }
-    } else {
-      const rl = await checkRateLimit(`rl:dispatch:usr:${session!.user.id}`, 10, 10 / 600);
-      if (!rl.allowed) {
-        return NextResponse.json({ error: 'Dispatch rate limit reached.' }, { status: 429 });
-      }
     }
 
     if (!input.recipientIdentifier) {
       return NextResponse.json(
-        { error: 'Recipient PO Box code or email address is required.' },
+        { error: 'Recipient PO Box code or @1886post.org address is required.' },
         { status: 400 }
       );
+    }
+
+    const parsedAddr = parsePostalAddress(input.recipientIdentifier);
+    if (parsedAddr.kind === 'invalid') {
+      return NextResponse.json({ error: parsedAddr.error }, { status: 400 });
     }
 
     let recipientUser: typeof users.$inferSelect | undefined;
     let recipientEmailHash: string | null = null;
     let recipientPoBoxCode: string | null = null;
+    let recipientPostalAddress: string | null = null;
+    let isProvisionalRecipient = false;
 
-    const ident = input.recipientIdentifier.trim();
-    if (ident.includes('@')) {
-      if (!isValidEmailAddress(ident)) {
-        return NextResponse.json({ error: 'Invalid recipient email address.' }, { status: 400 });
-      }
-      recipientEmailHash = hashEmailLookup(ident);
+    if (parsedAddr.kind === 'external_email') {
+      recipientEmailHash = hashEmailLookup(parsedAddr.email);
       const rows = await db
         .select()
         .from(users)
         .where(eq(users.emailLookupHash, recipientEmailHash))
         .limit(1);
       recipientUser = rows[0];
-    } else {
-      if (!isAcceptedPoBoxCode(ident)) {
-        return NextResponse.json({ error: 'Invalid PO Box code format.' }, { status: 400 });
+      if (recipientUser?.handle) {
+        recipientPostalAddress = formatPostalEmail(recipientUser.handle);
       }
-      recipientPoBoxCode = normalizePoBoxCode(ident);
-      recipientUser = await resolveUserByPoBoxOrAlias(recipientPoBoxCode);
+    } else {
+      const resolved = await resolveRecipientByAddress(input.recipientIdentifier);
+      recipientUser = resolved?.user;
+      recipientPoBoxCode = resolved?.poBoxCode ?? (parsedAddr.kind === 'po_box' ? parsedAddr.code : null);
+      recipientPostalAddress =
+        resolved?.postalAddress ??
+        (parsedAddr.kind === 'postal_email' ? parsedAddr.address : null);
+      isProvisionalRecipient = Boolean(resolved?.provisionalHandle);
+
+      if (
+        isProvisionalRecipient &&
+        senderGuestSessionHash &&
+        resolved?.provisionalHandle?.guestSessionHash === senderGuestSessionHash
+      ) {
+        return NextResponse.json(
+          {
+            error: 'You cannot dispatch a letter to your own @1886post.org address.',
+            code: 'SELF_SEND_FORBIDDEN',
+          },
+          { status: 400 }
+        );
+      }
     }
 
-    if (!recipientUser && !recipientEmailHash) {
+    if (!recipientUser && !isProvisionalRecipient && !recipientEmailHash) {
       const fallbackTransit = calculate1886Transit(input.senderCity, input.recipientCity);
       const fallbackArrival = new Date(Date.now() + fallbackTransit.durationMs);
       if (isAnon) {
@@ -137,10 +220,18 @@ export async function POST(request: NextRequest) {
           { status: 202 }
         );
       }
-      return NextResponse.json({ error: 'Recipient PO Box not found.' }, { status: 404 });
+      return NextResponse.json(
+        {
+          error:
+            parsedAddr.kind === 'postal_email'
+              ? 'Recipient @1886post.org address not found.'
+              : 'Recipient PO Box not found.',
+        },
+        { status: 404 }
+      );
     }
 
-    let deliveryState: string = 'PENDING_CLAIM';
+    let deliveryState: string = isProvisionalRecipient ? 'QUEUED' : 'PENDING_CLAIM';
 
     if (recipientUser) {
       const isSelf = !isAnon && session!.user.id === recipientUser.id;
@@ -177,20 +268,22 @@ export async function POST(request: NextRequest) {
       let isContact = false;
       if (!isAnon && session?.user && policy === 'CONTACTS_ONLY') {
         const [senderRow] = await db
-          .select({ poBoxCode: users.poBoxCode })
+          .select({ poBoxCode: users.poBoxCode, handle: users.handle })
           .from(users)
           .where(eq(users.id, session.user.id))
           .limit(1);
-        if (senderRow?.poBoxCode) {
+        if (senderRow) {
+          const senderEmailAddr = senderRow.handle ? formatPostalEmail(senderRow.handle) : null;
+          const matchCondition = senderEmailAddr
+            ? or(
+                eq(contacts.poBoxCode, senderRow.poBoxCode),
+                eq(contacts.postalAddress, senderEmailAddr)
+              )
+            : eq(contacts.poBoxCode, senderRow.poBoxCode);
           const [contactRow] = await db
             .select({ contactId: contacts.contactId })
             .from(contacts)
-            .where(
-              and(
-                eq(contacts.userId, recipientUser.id),
-                eq(contacts.poBoxCode, senderRow.poBoxCode)
-              )
-            )
+            .where(and(eq(contacts.userId, recipientUser.id), matchCondition))
             .limit(1);
           isContact = Boolean(contactRow);
         }
@@ -223,9 +316,12 @@ export async function POST(request: NextRequest) {
       if (decision.outcome === 'REJECT') {
         const message =
           decision.reason === 'SELF_SEND_FORBIDDEN'
-            ? 'You cannot dispatch a letter to your own PO Box.'
+            ? 'You cannot dispatch a letter to your own postal address.'
             : 'This correspondent has paused incoming mail.';
-        return NextResponse.json({ error: message, code: decision.reason }, { status: decision.httpStatus ?? 403 });
+        return NextResponse.json(
+          { error: message, code: decision.reason },
+          { status: decision.httpStatus ?? 403 }
+        );
       }
 
       deliveryState = decision.deliveryState ?? 'QUEUED';
@@ -250,11 +346,14 @@ export async function POST(request: NextRequest) {
           clientDispatchId: input.clientDispatchId,
           senderType: isAnon ? 'ANONYMOUS' : 'USER',
           senderUserId: isAnon ? null : session!.user.id,
+          senderPostalAddress,
+          senderGuestSessionHash,
           senderDisplayName: input.senderName,
           senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,
           recipientUserId: recipientUser?.id ?? null,
           recipientPoBoxCode: recipientUser?.poBoxCode ?? recipientPoBoxCode,
+          recipientPostalAddress,
           recipientEmailHash,
           recipientDisplayName: input.recipientName,
           recipientCitySlug: effectiveRecipientCity,
@@ -309,12 +408,15 @@ export async function POST(request: NextRequest) {
       await constantTimePadding(startedAt, 150);
     }
 
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         status: 'accepted',
         letterId: created?.letterId ?? null,
         deliveryState: isAnon ? 'QUEUED' : deliveryState,
         destinationCitySlug: effectiveRecipientCity,
+        senderPostalAddress,
+        recipientPostalAddress,
+        provisionalExpiresAt,
         encrypted: isEncrypted,
         carrier: transit.carrier,
         postage: transit.postage,
@@ -323,6 +425,18 @@ export async function POST(request: NextRequest) {
       },
       { status: 202 }
     );
+
+    if (newGuestCookieValue) {
+      res.cookies.set(GUEST_SESSION_COOKIE_NAME, newGuestCookieValue, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+        maxAge: PROVISIONAL_HOLD_DAYS * 24 * 60 * 60,
+      });
+    }
+
+    return res;
   } catch (err) {
     console.error('Dispatch error:', err);
     return NextResponse.json({ error: 'Unable to dispatch letter' }, { status: 500 });

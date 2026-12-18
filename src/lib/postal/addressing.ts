@@ -170,18 +170,22 @@ export function evaluateReceivingDecision(input: ReceivingEvaluationInput): Rece
 
 const SENSITIVE_LETTER_FIELDS = new Set([
   'senderAnonFpHash',
+  'senderGuestSessionHash',
   'anonReplyTokenHash',
   'recipientEmailHash',
 ]);
 
 export function sanitizeLetterForClient<T extends Record<string, unknown>>(
   row: T
-): Omit<T, 'senderAnonFpHash' | 'anonReplyTokenHash' | 'recipientEmailHash'> {
+): Omit<
+  T,
+  'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'
+> {
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
     if (!SENSITIVE_LETTER_FIELDS.has(key)) {
       clean[key] = value;
     }
   }
-  return clean as Omit<T, 'senderAnonFpHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
+  return clean as Omit<T, 'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
 }

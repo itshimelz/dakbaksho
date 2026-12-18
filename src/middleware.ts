@@ -7,11 +7,12 @@ const DEMO_API_PREFIXES = [
   '/api/letters',
   '/api/users',
   '/api/address',
+  '/api/handles',
   '/api/ai',
   '/api/cron',
 ];
 
-const JSON_API_PREFIXES = ['/api/letters', '/api/users', '/api/address', '/api/ai'];
+const JSON_API_PREFIXES = ['/api/letters', '/api/users', '/api/address', '/api/handles', '/api/ai'];
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 function applySecurityHeaders(response: NextResponse): NextResponse {
@@ -43,6 +44,8 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob:",
       "connect-src 'self' https://cdn.jsdelivr.net",
+      "worker-src 'self'",
+      "manifest-src 'self'",
       "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
@@ -105,5 +108,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|assets/).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|assets/|icons/).*)'],
 };

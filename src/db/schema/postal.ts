@@ -25,6 +25,8 @@ export const letters = pgTable(
 
     senderType: text('sender_type').$type<'USER' | 'ANONYMOUS'>().notNull().default('USER'),
     senderUserId: text('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
+    senderPostalAddress: text('sender_postal_address'),
+    senderGuestSessionHash: text('sender_guest_session_hash'),
     senderDisplayName: text('sender_display_name').notNull(),
     senderCitySlug: text('sender_city_slug').notNull(),
     senderAnonFpHash: text('sender_anon_fp_hash'),
@@ -32,6 +34,7 @@ export const letters = pgTable(
 
     recipientUserId: text('recipient_user_id').references(() => users.id, { onDelete: 'set null' }),
     recipientPoBoxCode: text('recipient_po_box_code'),
+    recipientPostalAddress: text('recipient_postal_address'),
     recipientEmailHash: text('recipient_email_hash'),
     recipientDisplayName: text('recipient_display_name').notNull(),
     recipientCitySlug: text('recipient_city_slug').notNull(),
@@ -70,6 +73,8 @@ export const letters = pgTable(
     index('idx_letters_recipient_state_arrives').on(t.recipientUserId, t.deliveryState, t.arrivesAt),
     index('idx_letters_sweeper').on(t.deliveryState, t.arrivesAt),
     index('idx_letters_unclaimed_email').on(t.recipientEmailHash, t.deliveryState),
+    index('idx_letters_recipient_postal_addr').on(t.recipientPostalAddress, t.deliveryState),
+    index('idx_letters_sender_guest').on(t.senderGuestSessionHash),
   ]
 );
 
@@ -145,6 +150,7 @@ export const contacts = pgTable(
     name: text('name').notNull(),
     citySlug: text('city_slug').notNull(),
     poBoxCode: text('po_box_code'),
+    postalAddress: text('postal_address'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('idx_contacts_user').on(t.userId)]

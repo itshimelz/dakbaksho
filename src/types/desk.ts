@@ -39,6 +39,7 @@ export interface DeskUser {
   homeCity: string;
   bio: string;
   poBox: string;
+  handle?: string;
   defaultSeal: SealEmblemId;
   defaultWaxColor: string;
   defaultPaper?: PaperStockId;
@@ -63,6 +64,7 @@ export interface DeskDraft {
   recipientName: string;
   recipientCity: string;
   recipientIdentifier: string;
+  guestHandle?: string;
   anonymous: boolean;
   salutation: string;
   body: string;

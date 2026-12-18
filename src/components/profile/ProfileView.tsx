@@ -4,8 +4,10 @@ import React, { useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { STAMPS } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
+import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
 import { CheckIcon, CopyIcon, QuillIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import type { DeskContact, DeskUser } from '@/types/desk';
@@ -46,6 +48,7 @@ export function ProfileView({
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
 }) {
+  const confirm = useConfirm();
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [error, setError] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
@@ -58,6 +61,10 @@ export function ProfileView({
 
   const [subTab, setSubTab] = useState<ProfileSubTab>('collection');
   const [copiedPoBox, setCopiedPoBox] = useState(false);
+  const [copiedPostalEmail, setCopiedPostalEmail] = useState(false);
+  const [claimInput, setClaimInput] = useState('');
+  const [claimBusy, setClaimBusy] = useState(false);
+  const [claimMsg, setClaimMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const [editName, setEditName] = useState(user?.name || '');
   const [editCity, setEditCity] = useState(user?.homeCity || 'dhaka');
@@ -276,7 +283,95 @@ export function ProfileView({
                     <span>{user.poBox}</span>
                     {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
                   </button>
+                  {user.handle && (
+                    <button
+                      type="button"
+                      className="pobox-copy-btn"
+                      title={`Copy @${POSTAL_EMAIL_DOMAIN} address`}
+                      onClick={() => {
+                        const addr = formatPostalEmail(user.handle!);
+                        void navigator.clipboard?.writeText(addr);
+                        setCopiedPostalEmail(true);
+                        onToast(`Copied ${addr}`);
+                        window.setTimeout(() => setCopiedPostalEmail(false), 1800);
+                      }}
+                    >
+                      <span>{formatPostalEmail(user.handle)}</span>
+                      {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
+                    </button>
+                  )}
                 </div>
+                {!user.handle && (
+                  <form
+                    className="claim-handle-inline"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const check = validateHandle(claimInput, { isGuest: false });
+                      if (!check.valid || !check.handle) {
+                        setClaimMsg({ tone: 'err', text: check.error ?? 'Invalid handle.' });
+                        return;
+                      }
+                      const ok = await confirm({
+                        title: 'Claim Permanent Handle?',
+                        message: `Lock "${check.postalEmail}" as your permanent 1886 Postal Desk address? Once claimed, it cannot be renamed.`,
+                        confirmLabel: 'Lock Forever',
+                        tone: 'danger',
+                      });
+                      if (!ok) return;
+                      setClaimBusy(true);
+                      setClaimMsg(null);
+                      try {
+                        const res = await fetch('/api/users/handle', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ handle: check.handle }),
+                        });
+                        if (res.ok) {
+                          onSaveProfile({ handle: check.handle });
+                          setClaimInput('');
+                          onToast(`Permanent address ${check.postalEmail} locked`);
+                        } else if (res.status === 401) {
+                          onSaveProfile({ handle: check.handle });
+                          setClaimInput('');
+                          onToast(`Saved local address ${check.postalEmail}`);
+                        } else {
+                          const data = (await res.json()) as { error?: string };
+                          setClaimMsg({ tone: 'err', text: data.error ?? 'Could not claim handle.' });
+                        }
+                      } catch {
+                        onSaveProfile({ handle: check.handle });
+                        setClaimInput('');
+                        onToast(`Saved ${check.postalEmail}`);
+                      } finally {
+                        setClaimBusy(false);
+                      }
+                    }}
+                  >
+                    <div className="handle-input-row">
+                      <input
+                        type="text"
+                        className="panel-input"
+                        value={claimInput}
+                        onChange={(e) => setClaimInput(e.target.value)}
+                        placeholder="claim-your-handle"
+                        aria-label={`Claim permanent @${POSTAL_EMAIL_DOMAIN} address`}
+                        spellCheck={false}
+                      />
+                      <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
+                      <button type="submit" className="icon-btn btn-crimson" disabled={claimBusy}>
+                        <span>{claimBusy ? 'Locking...' : 'Lock Forever'}</span>
+                      </button>
+                    </div>
+                    <div className="field-caption" style={{ marginTop: 4 }}>
+                      Permanent once locked — cannot be renamed.
+                    </div>
+                    {claimMsg && (
+                      <div className={`addr-resolve-pill tone-${claimMsg.tone}`} role="status">
+                        {claimMsg.text}
+                      </div>
+                    )}
+                  </form>
+                )}
                 <div className="profile-meta-line">
                   <span id="profileDisplayCity">{city.name}</span>
                   <span aria-hidden="true">·</span>

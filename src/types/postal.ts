@@ -84,7 +84,9 @@ export interface LetterRecord {
   senderCity: string;
   recipientName: string;
   recipientCity: string;
+  senderPostalAddress?: string;
   recipientPoBoxCode?: string;
+  recipientPostalAddress?: string;
   salutation: string;
   body: string;
   closing: string;

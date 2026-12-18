@@ -15,6 +15,13 @@
       "when": 1797536135903,
       "tag": "0001_rainy_the_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797588039276,
+      "tag": "0002_postal_handles",
+      "breakpoints": true
     }
   ]
 }

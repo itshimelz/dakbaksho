@@ -12,6 +12,8 @@ import {
 import { gpoOffices } from './geo';
 import type { ReceivingPolicy } from '@/types/postal';
 
+export type PostalHandleKind = 'PROVISIONAL' | 'ACTIVE' | 'RESERVED' | 'BANNED';
+
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -21,6 +23,7 @@ export const users = pgTable('users', {
 
   poBoxCode: text('po_box_code').notNull().unique(),
   handle: text('handle').unique(),
+  handleCanonical: text('handle_canonical').unique(),
   emailLookupHash: text('email_lookup_hash').notNull().unique(),
   monogram: text('monogram').notNull().default('E. R.'),
   homeGpoId: uuid('home_gpo_id').references(() => gpoOffices.gpoId),
@@ -47,6 +50,25 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const postalHandles = pgTable(
+  'postal_handles',
+  {
+    handleCanonical: text('handle_canonical').primaryKey(),
+    handle: text('handle').notNull().unique(),
+    kind: text('kind').$type<PostalHandleKind>().notNull(),
+    ownerUserId: text('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+    guestSessionHash: text('guest_session_hash'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_postal_handles_owner').on(t.ownerUserId),
+    index('idx_postal_handles_guest').on(t.guestSessionHash),
+    index('idx_postal_handles_kind_expires').on(t.kind, t.expiresAt),
+  ]
+);
 
 export const userPoBoxAliases = pgTable(
   'user_po_box_aliases',

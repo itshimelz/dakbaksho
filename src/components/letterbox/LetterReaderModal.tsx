@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import { format1886Date, format1886ShortDate, formatDurationMs, getInitials, paginateLetterText } from '@/lib/postal/transit';
+import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
 import { CloseIcon, CornerFiligreeSvg, KeepsakeIcon, ReplyIcon } from '@/components/icons/PostalIcons';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import type { LetterRecord } from '@/types/postal';
@@ -22,6 +24,9 @@ export function LetterReaderModal({
   onToggleArchive: (letter: LetterRecord) => void;
   onBlockSender?: (letter: LetterRecord) => void;
 }) {
+  const confirm = useConfirm();
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const [exportingPng, setExportingPng] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
 
@@ -83,7 +88,20 @@ export function LetterReaderModal({
             </button>
           </div>
           <div className="reader-actions reader-toolbar-secondary">
-            <button type="button" className="icon-btn" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Print Letter?',
+                  message: `Open your print dialog for this letter from "${letter.senderName}"?`,
+                  confirmLabel: 'Print',
+                  tone: 'primary',
+                });
+                if (!ok) return;
+                window.print();
+              }}
+            >
               <span>Print</span>
             </button>
             <button
@@ -103,41 +121,24 @@ export function LetterReaderModal({
             <button
               type="button"
               className="icon-btn"
-              onClick={() => {
-                const canvas = document.createElement('canvas');
-                canvas.width = 900;
-                canvas.height = 1200;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) return;
-                ctx.fillStyle = '#F6EFE0';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                ctx.fillStyle = '#211914';
-                ctx.font = '28px Georgia';
-                ctx.fillText(letter.salutation, 60, 100);
-                ctx.font = '20px Georgia';
-                const words = letter.body.split(/\s+/);
-                let line = '';
-                let y = 160;
-                for (const w of words) {
-                  const test = `${line}${w} `;
-                  if (ctx.measureText(test).width > 780) {
-                    ctx.fillText(line, 60, y);
-                    line = `${w} `;
-                    y += 30;
-                    if (y > 1050) break;
-                  } else line = test;
+              disabled={exportingPng}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Save Letter as PNG?',
+                  message: `Download a high-resolution PNG ("1886-letter-${letter.id}.png") of this letter?`,
+                  confirmLabel: 'Save PNG',
+                  tone: 'primary',
+                });
+                if (!ok) return;
+                setExportingPng(true);
+                try {
+                  await exportLetterAsPng(letter, sheetRef.current);
+                } finally {
+                  setExportingPng(false);
                 }
-                ctx.fillText(line, 60, y);
-                ctx.font = '22px Georgia';
-                ctx.fillText(letter.closing, 60, Math.min(y + 60, 1100));
-                ctx.fillText(letter.senderName, 60, Math.min(y + 95, 1140));
-                const a = document.createElement('a');
-                a.download = `1886-letter-${letter.id}.png`;
-                a.href = canvas.toDataURL('image/png');
-                a.click();
               }}
             >
-              <span>Save PNG</span>
+              <span>{exportingPng ? 'Saving...' : 'Save PNG'}</span>
             </button>
             {letter.direction === 'incoming' && onBlockSender && (
               <button
@@ -174,7 +175,7 @@ export function LetterReaderModal({
           key={`${letter.id}-${pageIdx}`}
           className={`letter-sheet-frame reader-sheet-frame${turnDir === 'next' ? ' page-turn-next' : turnDir === 'prev' ? ' page-turn-prev' : ''}`}
         >
-          <div className={`letter-sheet ${letter.paper} ${letter.frame} ${letter.ink} ${letter.font}`}>
+          <div ref={sheetRef} className={`letter-sheet ${letter.paper} ${letter.frame} ${letter.ink} ${letter.font}`}>
             <div className="sheet-corner-ornament tl"><CornerFiligreeSvg /></div>
             <div className="sheet-corner-ornament tr"><CornerFiligreeSvg /></div>
             <div className="sheet-corner-ornament bl"><CornerFiligreeSvg /></div>
@@ -250,7 +251,13 @@ export function LetterReaderModal({
                 </div>
               </>
             ) : (
-              <div className="reader-continue-hint">Continued on Sheet {pageIdx + 2} &rarr;</div>
+              <>
+                <div className="reader-continue-hint">Continued on Sheet {pageIdx + 2} &rarr;</div>
+                <div className="reader-postal-marks" style={{ display: 'none' }} aria-hidden="true">
+                  <StampSvg stampId={letter.stamp} size={38} />
+                  <WaxSealSvg sealId={letter.seal} initials={getInitials(letter.senderName)} size={36} color={letter.waxColor} />
+                </div>
+              </>
             )}
           </div>
         </div>

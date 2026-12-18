@@ -4,6 +4,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
+import { isDisposableEmail } from '@/lib/postal/handles';
 import { hashEmailLookup } from '@/lib/security/crypto';
 import { getInitials } from '@/lib/postal/transit';
 
@@ -52,6 +53,7 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       poBoxCode: { type: 'string', required: false },
+      handle: { type: 'string', required: false },
       emailLookupHash: { type: 'string', required: false },
       monogram: { type: 'string', required: false },
       homeCitySlug: { type: 'string', required: false, defaultValue: 'dhaka' },
@@ -64,6 +66,11 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
+          if (isDisposableEmail(user.email)) {
+            throw new Error(
+              'Disposable email addresses are not permitted for registering a permanent 1886 Postal Desk account.'
+            );
+          }
           const emailHash = hashEmailLookup(user.email);
           const homeCitySlug =
             (user as { homeCitySlug?: string }).homeCitySlug || 'dhaka';

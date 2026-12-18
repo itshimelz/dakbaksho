@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1E1713" />
+  <rect x="24" y="24" width="464" height="464" rx="76" fill="none" stroke="#C89B54" stroke-width="10" />
+  <circle cx="256" cy="256" r="168" fill="#8B2323" stroke="#F5EEDD" stroke-width="10" />
+  <circle cx="256" cy="256" r="144" fill="none" stroke="#F5EEDD" stroke-width="3" stroke-dasharray="8 8" opacity="0.7" />
+  <text x="256" y="252" text-anchor="middle" fill="#F5EEDD" font-family="Georgia, serif" font-size="96" font-weight="700" letter-spacing="4">1886</text>
+  <text x="256" y="308" text-anchor="middle" fill="#F5EEDD" font-family="Georgia, serif" font-size="34" letter-spacing="10">POST</text>
+</svg>
