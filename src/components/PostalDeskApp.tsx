@@ -538,6 +538,36 @@ function PostalDeskAppInner() {
   }, [hydrated, authSession?.user, notifOpen]);
 
   useEffect(() => {
+    if (!hydrated || !authSession?.user) return;
+    let cancelled = false;
+    void fetch('/api/contacts', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(async (data: { contacts?: DeskContact[] } | null) => {
+        if (cancelled || !Array.isArray(data?.contacts)) return;
+        if (data.contacts.length === 0) {
+          const local = loadContacts();
+          if (local.length > 0) {
+            await Promise.allSettled(
+              local.map((c) =>
+                fetch('/api/contacts', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(c),
+                })
+              )
+            );
+            return;
+          }
+        }
+        setContacts(data.contacts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authSession?.user]);
+
+  useEffect(() => {
     const id = window.setInterval(() => setEraTick(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, []);
@@ -569,6 +599,15 @@ function PostalDeskAppInner() {
             .then((data: { notifications?: DeskNotification[] } | null) => {
               if (Array.isArray(data?.notifications)) {
                 setNotifications(data.notifications);
+              }
+            })
+        );
+        tasks.push(
+          fetch('/api/contacts', { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: { contacts?: DeskContact[] } | null) => {
+              if (Array.isArray(data?.contacts)) {
+                setContacts(data.contacts);
               }
             })
         );
@@ -644,9 +683,25 @@ function PostalDeskAppInner() {
       });
       if (!ok) return;
       setContacts((prev) => [c, ...prev.filter((x) => !(x.name === c.name && x.city === c.city))]);
+      if (authSession?.user) {
+        try {
+          const res = await fetch('/api/contacts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(c),
+          });
+          if (!res.ok) {
+            showToast('Saved on this device (sync failed)');
+            return;
+          }
+        } catch {
+          showToast('Saved on this device (sync failed)');
+          return;
+        }
+      }
       showToast('Contact saved to address book');
     },
-    [confirm, showToast]
+    [authSession?.user, confirm, showToast]
   );
 
   const handleClearReply = useCallback(() => {
