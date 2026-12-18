@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -92,8 +92,106 @@ export function SettingsView({
   const [keyBusy, setKeyBusy] = useState(false);
   const [keyStatus, setKeyStatus] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [blockInput, setBlockInput] = useState('');
+  const [pushSupported, setPushSupported] = useState(false);
+  const [pushConfigured, setPushConfigured] = useState(false);
+  const [pushPublicKey, setPushPublicKey] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMsg, setPushMsg] = useState<string | null>(null);
   const { canPrompt, isInstalled, isIos, triggerInstall } = usePwaInstall();
   const confirm = useConfirm();
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      !('Notification' in window) ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window)
+    ) {
+      return;
+    }
+    setPushSupported(true);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [res, reg] = await Promise.all([
+          fetch('/api/push/subscribe'),
+          navigator.serviceWorker.ready,
+        ]);
+        const data = res.ok
+          ? ((await res.json()) as { configured?: boolean; publicKey?: string | null; subscribed?: boolean })
+          : null;
+        const sub = await reg.pushManager.getSubscription();
+        if (cancelled) return;
+        setPushConfigured(Boolean(data?.configured && data?.publicKey));
+        setPushPublicKey(data?.publicKey ?? null);
+        setPushEnabled(Boolean(sub) && Boolean(data?.subscribed));
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  async function handleTogglePush(nextEnabled: boolean) {
+    if (!pushSupported || !pushPublicKey || !user) return;
+    setPushBusy(true);
+    setPushMsg(null);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (nextEnabled) {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          setPushMsg('Notification permission was denied in your browser.');
+          setPushEnabled(false);
+          return;
+        }
+        const padded =
+          pushPublicKey.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((pushPublicKey.length + 3) % 4);
+        const raw = atob(padded);
+        const appServerKey = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) appServerKey[i] = raw.charCodeAt(i);
+
+        const sub =
+          (await reg.pushManager.getSubscription()) ??
+          (await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: appServerKey,
+          }));
+        const json = sub.toJSON();
+        const res = await fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            endpoint: sub.endpoint,
+            keys: json.keys,
+          }),
+        });
+        if (!res.ok) {
+          setPushMsg('Could not register push subscription.');
+          return;
+        }
+        setPushEnabled(true);
+        setPushMsg('Android / browser push alerts enabled.');
+      } else {
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          await fetch('/api/push/subscribe', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: sub.endpoint }),
+          });
+          await sub.unsubscribe();
+        }
+        setPushEnabled(false);
+        setPushMsg('Push alerts disabled on this device.');
+      }
+    } catch {
+      setPushMsg('Unable to update push notification settings on this device.');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   React.useEffect(() => {
     if (!user) return;
@@ -264,6 +362,31 @@ export function SettingsView({
                   className="vintage-switch"
                   checked={prefs.soundEnabled}
                   onChange={(e) => onUpdatePrefs({ soundEnabled: e.target.checked })}
+                />
+              </label>
+
+              <label className="setting-toggle-row">
+                <div className="setting-copy">
+                  <div className="setting-title">Postbox Push Alerts (Mobile &amp; Android)</div>
+                  <div className="setting-desc">
+                    {!pushSupported
+                      ? 'Web Push is not supported in this browser.'
+                      : !user
+                        ? 'Sign in to enable background push notifications when mail arrives.'
+                        : !pushConfigured
+                          ? 'Push server keys (VAPID) are not configured yet.'
+                          : 'Receive background notifications on Android and desktop when letters arrive at your Postbox.'}
+                    {pushMsg ? ` ${pushMsg}` : ''}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="vintage-switch"
+                  checked={pushEnabled}
+                  disabled={!pushSupported || !user || !pushConfigured || pushBusy}
+                  onChange={(e) => {
+                    void handleTogglePush(e.target.checked);
+                  }}
                 />
               </label>
 

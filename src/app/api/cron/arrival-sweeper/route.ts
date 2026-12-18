@@ -1,7 +1,9 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { pushSubscriptions } from '@/db/schema';
+import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 
 function verifyCronSecret(header: string | null, expected: string | undefined): boolean {
   if (!header || !expected) return false;
@@ -71,8 +73,59 @@ export async function POST(request: NextRequest) {
       FROM per_user p
       WHERE c.user_id = p.recipient_user_id
     )
-    SELECT COUNT(*)::int AS arrived_count FROM updated;
+    SELECT
+      (SELECT COUNT(*)::int FROM updated) AS arrived_count,
+      COALESCE(
+        (SELECT json_agg(json_build_object('userId', recipient_user_id, 'cnt', cnt)) FROM per_user),
+        '[]'::json
+      ) AS arrived_users;
   `);
+
+  const arrivedRow = arrivedResult.rows[0] as
+    | { arrived_count?: number; arrived_users?: Array<{ userId: string; cnt: number }> }
+    | undefined;
+  const arrivedUsers = Array.isArray(arrivedRow?.arrived_users) ? arrivedRow.arrived_users : [];
+
+  let pushSentCount = 0;
+  if (arrivedUsers.length > 0 && isWebPushConfigured()) {
+    const userIds = arrivedUsers.map((u) => u.userId);
+    const subs = await db
+      .select({
+        id: pushSubscriptions.id,
+        userId: pushSubscriptions.userId,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      .where(inArray(pushSubscriptions.userId, userIds));
+
+    const countByUser = new Map(arrivedUsers.map((u) => [u.userId, u.cnt]));
+    const expiredIds: string[] = [];
+
+    await Promise.all(
+      subs.map(async (sub) => {
+        const cnt = countByUser.get(sub.userId) ?? 1;
+        try {
+          const result = await sendWebPushNotification(sub, {
+            title: 'Mail Arrived at Your Postbox',
+            body:
+              cnt === 1
+                ? 'A new letter has arrived at your 1886 Postbox.'
+                : `${cnt} new letters have arrived at your 1886 Postbox.`,
+            url: '/',
+            tag: 'postal-desk-arrival',
+          });
+          if (result.ok) pushSentCount += 1;
+          else if (result.expired) expiredIds.push(sub.id);
+        } catch {}
+      })
+    );
+
+    if (expiredIds.length > 0) {
+      await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, expiredIds));
+    }
+  }
 
   const expiredResult = await db.execute(sql`
     WITH expired_claims AS (
@@ -108,8 +161,8 @@ export async function POST(request: NextRequest) {
     ok: true,
     departedCount:
       (dispatchedResult.rows[0] as { departed_count?: number } | undefined)?.departed_count ?? 0,
-    arrivedCount:
-      (arrivedResult.rows[0] as { arrived_count?: number } | undefined)?.arrived_count ?? 0,
+    arrivedCount: arrivedRow?.arrived_count ?? 0,
+    pushSentCount,
     expiredCount:
       (expiredResult.rows[0] as { expired_count?: number } | undefined)?.expired_count ?? 0,
   });
