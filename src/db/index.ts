@@ -1,5 +1,5 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
+import { Client, Pool } from 'pg';
 import * as schema from './schema';
 
 type Db = NodePgDatabase<typeof schema>;
@@ -18,23 +18,60 @@ function isCloudflareWorkersRuntime(): boolean {
   );
 }
 
+function createWorkerClient(): Client {
+  if (!process.env.DATABASE_URL) {
+    throw new Error('DATABASE_URL is not set.');
+  }
+  return new Client({
+    connectionString: process.env.DATABASE_URL,
+    connectionTimeoutMillis: 6_000,
+    statement_timeout: 10_000,
+  });
+}
+
+function createCloudflarePoolAdapter(): Pool {
+  const adapter = {
+    async query(...args: unknown[]) {
+      const client = createWorkerClient();
+      await client.connect();
+      try {
+        return await (client.query as (...a: unknown[]) => Promise<unknown>)(...args);
+      } finally {
+        await client.end().catch(() => {});
+      }
+    },
+    async connect() {
+      const client = createWorkerClient();
+      await client.connect();
+      const release = () => {
+        void client.end().catch(() => {});
+      };
+      return Object.assign(client, { release });
+    },
+    async end() {},
+    on() {
+      return adapter;
+    },
+  };
+  return adapter as unknown as Pool;
+}
+
 function getPool(): Pool {
+  if (isCloudflareWorkersRuntime()) {
+    return createCloudflarePoolAdapter();
+  }
   if (!globalForDb.pgPool) {
     if (!process.env.DATABASE_URL) {
       throw new Error('DATABASE_URL is not set.');
     }
-    const isCfWorker = isCloudflareWorkersRuntime();
     const parsedMax = Number(process.env.PG_POOL_MAX);
-    const maxConnections = isCfWorker
-      ? 1
-      : Number.isFinite(parsedMax) && parsedMax > 0
-        ? Math.floor(parsedMax)
-        : 10;
+    const maxConnections =
+      Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 10;
 
     globalForDb.pgPool = new Pool({
       connectionString: process.env.DATABASE_URL,
       max: maxConnections,
-      idleTimeoutMillis: isCfWorker ? 500 : 20_000,
+      idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 5_000,
       statement_timeout: 10_000,
       idle_in_transaction_session_timeout: 15_000,

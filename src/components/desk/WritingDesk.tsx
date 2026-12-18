@@ -146,52 +146,85 @@ export const WritingDesk = React.memo(function WritingDesk({
       label: isPostalEmail ? `Verifying @${POSTAL_EMAIL_DOMAIN}...` : 'Verifying PO Box...',
     });
     const timer = window.setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `/api/address/resolve?address=${encodeURIComponent(lookupValue)}`,
-          { signal: controller.signal }
-        );
-        if (res.ok) {
-          const data = (await res.json()) as {
-            destinationCitySlug?: string;
-            acceptsAnonymous?: boolean;
-            receivingPolicy?: string;
-            hasPublicKey?: boolean;
-            provisional?: boolean;
-          };
-          if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
-            onDraftChange({ recipientCity: data.destinationCitySlug });
+      const retryDelaysMs = [450, 1000, 2000];
+      for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+        try {
+          const res = await fetch(
+            `/api/address/resolve?address=${encodeURIComponent(lookupValue)}`,
+            { signal: controller.signal }
+          );
+          if (res.ok) {
+            const data = (await res.json()) as {
+              destinationCitySlug?: string;
+              acceptsAnonymous?: boolean;
+              receivingPolicy?: string;
+              hasPublicKey?: boolean;
+              provisional?: boolean;
+            };
+            if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
+              onDraftChange({ recipientCity: data.destinationCitySlug });
+            }
+            if (data.receivingPolicy === 'PAUSED') {
+              setAddressStatus({ tone: 'warn', label: 'Recipient Mailbox Paused' });
+            } else if (draft.anonymous && data.acceptsAnonymous === false) {
+              setAddressStatus({
+                tone: 'warn',
+                label: 'Verified · Recipient Holds Anonymous Mail',
+              });
+            } else if (data.provisional) {
+              setAddressStatus({
+                tone: 'ok',
+                label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
+              });
+            } else {
+              const prefix = isPostalEmail ? `Verified @${POSTAL_EMAIL_DOMAIN}` : 'Verified PO Box';
+              setAddressStatus({
+                tone: 'ok',
+                label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
+              });
+            }
+            return;
           }
-          if (data.receivingPolicy === 'PAUSED') {
-            setAddressStatus({ tone: 'warn', label: 'Recipient Mailbox Paused' });
-          } else if (draft.anonymous && data.acceptsAnonymous === false) {
+          if (res.status === 404) {
             setAddressStatus({
-              tone: 'warn',
-              label: 'Verified · Recipient Holds Anonymous Mail',
+              tone: 'err',
+              label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
             });
-          } else if (data.provisional) {
-            setAddressStatus({
-              tone: 'ok',
-              label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
-            });
-          } else {
-            const prefix = isPostalEmail ? `Verified @${POSTAL_EMAIL_DOMAIN}` : 'Verified PO Box';
-            setAddressStatus({
-              tone: 'ok',
-              label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
-            });
+            return;
           }
-          return;
+          if (res.status === 429) {
+            if (attempt < retryDelaysMs.length) {
+              const retryAfterSec = Number(res.headers.get('retry-after'));
+              const waitMs =
+                Number.isFinite(retryAfterSec) && retryAfterSec > 0
+                  ? Math.min(retryAfterSec * 1000, 4000)
+                  : retryDelaysMs[attempt];
+              setAddressStatus({ tone: 'checking', label: 'Rate limited — retrying shortly...' });
+              await new Promise((r) => window.setTimeout(r, waitMs));
+              if (controller.signal.aborted) return;
+              continue;
+            }
+            setAddressStatus({
+              tone: 'err',
+              label: 'Too many checks right now. Please wait a few seconds and retry.',
+            });
+            return;
+          }
+          if (res.status >= 500 && attempt < retryDelaysMs.length) {
+            setAddressStatus({ tone: 'checking', label: 'Retrying verification...' });
+            await new Promise((r) => window.setTimeout(r, retryDelaysMs[attempt]));
+            if (controller.signal.aborted) return;
+            continue;
+          }
+        } catch {
+          if (controller.signal.aborted) return;
+          if (attempt < retryDelaysMs.length) {
+            setAddressStatus({ tone: 'checking', label: 'Retrying verification...' });
+            await new Promise((r) => window.setTimeout(r, retryDelaysMs[attempt]));
+            if (controller.signal.aborted) return;
+            continue;
+          }
         }
-        if (res.status === 404) {
-          setAddressStatus({
-            tone: 'err',
-            label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
-          });
-          return;
-        }
-      } catch {
-        if (controller.signal.aborted) return;
       }
 
       setAddressStatus({
