@@ -67,6 +67,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
   const [draftPill, setDraftPill] = useState('Draft Saved');
   const [submitting, setSubmitting] = useState(false);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
   const [addressStatus, setAddressStatus] = useState<{
     tone: 'idle' | 'checking' | 'ok' | 'warn' | 'err';
     label: string;
@@ -265,17 +266,57 @@ export const WritingDesk = React.memo(function WritingDesk({
   }
 
   const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
-  const canDispatch =
-    !submitting &&
-    Boolean(draft.body.trim()) &&
-    (isCouponReply ||
-      (Boolean(draft.recipientIdentifier.trim()) &&
-        (addressStatus.tone === 'ok' || addressStatus.tone === 'warn')));
+
+  useEffect(() => {
+    setDispatchError(null);
+  }, [draft.body, draft.recipientIdentifier, draft.guestHandle, draft.anonymous, draft.replyViaCoupon]);
 
   async function handleDispatch() {
-    if (!canDispatch) return;
-    setSubmitting(true);
+    if (submitting) return;
+    setDispatchError(null);
+
+    if (!draft.body.trim()) {
+      setDispatchError('Please write your letter before dispatching.');
+      setMobilePane('write');
+      return;
+    }
+    if (wordCount > MAX_LETTER_WORDS) {
+      setDispatchError(`Letters may not exceed ${MAX_LETTER_WORDS} words.`);
+      setMobilePane('write');
+      return;
+    }
+
     const guestHandleTrimmed = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
+    if (guestHandleTrimmed) {
+      const handleCheck = validateHandle(guestHandleTrimmed, { isGuest: true });
+      if (!handleCheck.valid) {
+        setDispatchError(handleCheck.error || 'Please fix your optional reply handle.');
+        return;
+      }
+    }
+
+    if (!isCouponReply) {
+      const ident = draft.recipientIdentifier.trim();
+      if (!ident) {
+        setDispatchError(`Please enter a recipient PO Box code or @${POSTAL_EMAIL_DOMAIN} handle.`);
+        return;
+      }
+      const parsedIdent = parsePostalAddress(ident);
+      if (parsedIdent.kind === 'invalid') {
+        setDispatchError(parsedIdent.error);
+        return;
+      }
+      if (addressStatus.tone === 'checking') {
+        setDispatchError('Still verifying recipient address. Please try again in a moment.');
+        return;
+      }
+      if (addressStatus.tone === 'err') {
+        setDispatchError(addressStatus.label || 'Recipient PO Box or handle does not exist yet.');
+        return;
+      }
+    }
+
+    setSubmitting(true);
     const effectiveSenderName = draft.anonymous
       ? (draft.anonymousAlias?.trim() || 'An Anonymous Correspondent')
       : draft.senderName.trim() ||
@@ -420,10 +461,11 @@ export const WritingDesk = React.memo(function WritingDesk({
               : res.status >= 500
                 ? 'Postal server is temporarily unavailable. Please try again.'
                 : `Unable to dispatch letter (HTTP ${res.status}).`;
-        setAddressStatus({
-          tone: 'err',
-          label: errData.error || fallback,
-        });
+        const msg = errData.error || fallback;
+        if (res.status === 404) {
+          setAddressStatus({ tone: 'err', label: msg });
+        }
+        setDispatchError(msg);
         return;
       }
 
@@ -431,16 +473,14 @@ export const WritingDesk = React.memo(function WritingDesk({
         letterId?: string | null;
         replyCoupon?: string | null;
       };
+      setDispatchError(null);
       onRequestDispatch({
         ...letter,
         id: dispatchData.letterId || letter.id,
         replyCoupon: dispatchData.replyCoupon ?? null,
       });
     } catch {
-      setAddressStatus({
-        tone: 'err',
-        label: 'Unable to dispatch letter. Please verify recipient and try again.',
-      });
+      setDispatchError('Unable to reach the postal server. Please try again.');
     } finally {
       window.clearTimeout(timeoutId);
       setSubmitting(false);
@@ -1228,11 +1268,21 @@ export const WritingDesk = React.memo(function WritingDesk({
             </div>
           </div>
 
+          {dispatchError && (
+            <div
+              className="addr-resolve-pill tone-err"
+              role="alert"
+              style={{ marginBottom: 8, textAlign: 'center' }}
+            >
+              {dispatchError}
+            </div>
+          )}
+
           <button
             type="button"
             id="dispatchBtn"
             className="primary-dispatch-btn"
-            disabled={!canDispatch}
+            disabled={submitting}
             onClick={() => {
               void handleDispatch();
             }}
