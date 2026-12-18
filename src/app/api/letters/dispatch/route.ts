@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   contacts,
   letters,
+  notifications,
   outboxEvents,
+  pushSubscriptions,
   userBlockedSenders,
   userMailboxCounters,
   users,
 } from '@/db/schema';
+import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 import { auth } from '@/lib/auth';
 import { evaluateReceivingDecision, RECALL_WINDOW_MS } from '@/lib/postal/addressing';
 import { formatPostalEmail, parsePostalAddress, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
@@ -429,9 +432,48 @@ export async function POST(request: NextRequest) {
             encrypted: isEncrypted,
           },
         });
+
+        await tx.insert(notifications).values({
+          userId: recipientUser.id,
+          letterId: inserted.letterId,
+          title: 'Mail Is On The Way',
+          message: `A letter has been dispatched via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km) and is on its way to your Postbox.`,
+        });
       }
       return inserted;
     });
+
+    if (created && recipientUser && deliveryState === 'QUEUED' && isWebPushConfigured()) {
+      try {
+        const subs = await db
+          .select({
+            id: pushSubscriptions.id,
+            endpoint: pushSubscriptions.endpoint,
+            p256dh: pushSubscriptions.p256dh,
+            auth: pushSubscriptions.auth,
+          })
+          .from(pushSubscriptions)
+          .where(eq(pushSubscriptions.userId, recipientUser.id));
+
+        const expiredIds: string[] = [];
+        await Promise.all(
+          subs.map(async (sub) => {
+            try {
+              const result = await sendWebPushNotification(sub, {
+                title: 'Mail Is On The Way',
+                body: `A new letter is on its way via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km).`,
+                url: '/',
+                tag: `postal-desk-dispatch-${created.letterId}`,
+              });
+              if (result.expired) expiredIds.push(sub.id);
+            } catch {}
+          })
+        );
+        if (expiredIds.length > 0) {
+          await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, expiredIds));
+        }
+      } catch {}
+    }
 
     if (isAnon) {
       await constantTimePadding(startedAt, 150);

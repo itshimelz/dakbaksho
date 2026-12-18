@@ -1,0 +1,90 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { and, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { db } from '@/db';
+import { notifications } from '@/db/schema';
+import { auth } from '@/lib/auth';
+import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+
+const markReadSchema = z.object({
+  id: z.string().optional(),
+  markAllRead: z.boolean().optional(),
+});
+
+export async function GET(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`rl:notifs:${session.user.id}`, 60, 1);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many notification requests.' }, { status: 429 });
+  }
+
+  const rows = await db
+    .select({
+      notificationId: notifications.notificationId,
+      letterId: notifications.letterId,
+      title: notifications.title,
+      message: notifications.message,
+      isRead: notifications.isRead,
+      createdAt: notifications.createdAt,
+    })
+    .from(notifications)
+    .where(eq(notifications.userId, session.user.id))
+    .orderBy(desc(notifications.createdAt))
+    .limit(50);
+
+  return NextResponse.json({
+    notifications: rows.map((r) => ({
+      id: r.notificationId,
+      letterId: r.letterId ?? '',
+      title: r.title,
+      message: r.message,
+      createdAtMs: r.createdAt.getTime(),
+      read: r.isRead,
+    })),
+  });
+}
+
+export async function PATCH(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const rawBody = await readJsonBody(request);
+  if (!rawBody.ok) {
+    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+  }
+
+  const parsed = markReadSchema.safeParse(rawBody.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: 'Invalid notification update payload.' }, { status: 400 });
+  }
+
+  if (parsed.data.markAllRead) {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(and(eq(notifications.userId, session.user.id), eq(notifications.isRead, false)));
+    return NextResponse.json({ ok: true });
+  }
+
+  if (parsed.data.id && isValidUuid(parsed.data.id)) {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(
+        and(
+          eq(notifications.notificationId, parsed.data.id),
+          eq(notifications.userId, session.user.id)
+        )
+      );
+    return NextResponse.json({ ok: true });
+  }
+
+  return NextResponse.json({ error: 'Provide id or markAllRead.' }, { status: 400 });
+}

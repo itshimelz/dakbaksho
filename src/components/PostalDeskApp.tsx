@@ -400,6 +400,21 @@ function PostalDeskAppInner() {
   }, [hydrated, notifications]);
 
   useEffect(() => {
+    if (!hydrated || !authSession?.user) return;
+    let cancelled = false;
+    void fetch('/api/notifications')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { notifications?: DeskNotification[] } | null) => {
+        if (cancelled || !Array.isArray(data?.notifications)) return;
+        setNotifications(data.notifications);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authSession?.user, notifOpen]);
+
+  useEffect(() => {
     const id = window.setInterval(() => setEraTick(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, []);
@@ -774,7 +789,14 @@ function PostalDeskAppInner() {
                         className={`notif-item${n.read ? '' : ' unread'}`}
                         onClick={() => {
                           setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
-                          setAtlasLetterId(n.letterId);
+                          if (authSession?.user) {
+                            void fetch('/api/notifications', {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ id: n.id }),
+                            }).catch(() => {});
+                          }
+                          if (n.letterId) setAtlasLetterId(n.letterId);
                           setActiveTab('atlas');
                           setNotifOpen(false);
                         }}
@@ -791,7 +813,16 @@ function PostalDeskAppInner() {
                         id="markAllReadBtn"
                         className="icon-btn"
                         style={{ fontSize: '0.66rem' }}
-                        onClick={() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))}
+                        onClick={() => {
+                          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                          if (authSession?.user) {
+                            void fetch('/api/notifications', {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ markAllRead: true }),
+                            }).catch(() => {});
+                          }
+                        }}
                       >
                         Mark All Read
                       </button>
