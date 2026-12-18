@@ -5162,7 +5162,7 @@
 
     .postcard-heading {
       font-family: var(--font-display);
-      font-size: 1.55rem;
+      font-size: clamp(1.18rem, 4.2vw, 1.55rem);
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
@@ -5242,16 +5242,7 @@
       border-top: 1px dashed var(--rule-dark);
     }
 
-    @media (max-width: 720px) {
-      .postcard-sheet {
-        padding: 12px;
-        gap: 10px;
-      }
-
-      .postcard-cancel-art {
-        display: none;
-      }
-
+    @media (max-width: 860px) {
       .postcard-body {
         grid-template-columns: 1fr;
         gap: 14px;
@@ -5262,6 +5253,36 @@
         padding-bottom: 14px;
         border-right: none;
         border-bottom: 1.5px solid var(--rule-dark);
+      }
+    }
+
+    @media (max-width: 720px) {
+      #deskDispatchPane.side-panel {
+        padding: 10px;
+        gap: 10px;
+      }
+
+      .postcard-sheet {
+        padding: 12px;
+        gap: 10px;
+      }
+
+      .postcard-cancel-art {
+        display: none;
+      }
+
+      .postcard-kicker {
+        font-size: 0.56rem;
+        letter-spacing: 0.1em;
+      }
+
+      .postcard-line-input {
+        font-size: 1rem;
+      }
+
+      .postcard-party .form-grid-2 {
+        grid-template-columns: 1fr;
+        gap: 10px;
       }
     }
 
