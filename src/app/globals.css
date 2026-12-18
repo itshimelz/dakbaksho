@@ -9268,9 +9268,10 @@
     }
 
     .transit-filter-pill.active {
-      background-color: var(--ink-primary);
-      color: var(--parchment);
-      border-color: var(--ink-primary);
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      border-color: var(--brass);
+      border-bottom: 3px solid var(--wax-red);
     }
 
     .transit-filter-pill.incoming.active {
@@ -9531,7 +9532,86 @@
       color: var(--ink-muted);
     }
 
+    .policy-grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .coupon-modal-card {
+      max-width: 480px !important;
+    }
+
+    .coupon-replies-card {
+      max-width: 540px !important;
+      max-height: 84dvh;
+      overflow-y: auto;
+    }
+
+    .coupon-modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .coupon-voucher-box {
+      padding: 12px 14px;
+      background-color: var(--parchment-alt);
+      border: 1.5px dashed var(--rule-dark);
+    }
+
+    .coupon-url-text {
+      font-family: var(--font-stamp);
+      font-size: 0.72rem;
+      line-height: 1.5;
+      color: var(--wax-pine);
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .coupon-replies-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+
+    .coupon-reply-sheet {
+      border: 1px solid var(--rule-dark);
+      background-color: var(--parchment-alt);
+      padding: 12px 14px;
+    }
+
+    .coupon-reply-meta {
+      font-family: var(--font-stamp);
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .coupon-reply-salutation {
+      font-style: italic;
+      margin-bottom: 6px;
+    }
+
+    .coupon-reply-body {
+      white-space: pre-wrap;
+      line-height: 1.6;
+      margin-bottom: 6px;
+    }
+
+    .coupon-reply-closing {
+      text-align: right;
+      font-style: italic;
+    }
+
     @media (max-width: 720px) {
+      .policy-grid-3 {
+        grid-template-columns: 1fr;
+      }
+
       .transit-filter-bar {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));

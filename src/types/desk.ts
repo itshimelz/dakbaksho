@@ -2,6 +2,7 @@ import type {
   InkColorId,
   LetterFontId,
   LetterRecord,
+  NameVisibility,
   PaperStockId,
   ReceivingPolicy,
   SealEmblemId,
@@ -64,6 +65,7 @@ export interface DeskPrefs {
   receivingPolicy: ReceivingPolicy;
   allowAnonymousMail: boolean;
   hideHandle: boolean;
+  nameVisibility: NameVisibility;
   anonDailyCap: number;
 }
 

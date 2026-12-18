@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
         receivingPolicy: users.receivingPolicy,
         allowAnonymousMail: users.allowAnonymousMail,
         hideHandle: users.hideHandle,
+        nameVisibility: users.nameVisibility,
         anonDailyCap: users.anonDailyCap,
         defaultPaper: users.defaultPaper,
         defaultFrame: users.defaultFrame,
@@ -119,6 +120,7 @@ export async function PATCH(request: NextRequest) {
             ? { allowAnonymousMail: data.allowAnonymousMail }
             : {}),
           ...(data.hideHandle !== undefined ? { hideHandle: data.hideHandle } : {}),
+          ...(data.nameVisibility !== undefined ? { nameVisibility: data.nameVisibility } : {}),
           ...(data.anonDailyCap !== undefined ? { anonDailyCap: data.anonDailyCap } : {}),
           ...(data.homeCitySlug !== undefined ? { homeCitySlug: data.homeCitySlug } : {}),
           ...(data.defaultPaper !== undefined ? { defaultPaper: data.defaultPaper } : {}),
@@ -136,6 +138,7 @@ export async function PATCH(request: NextRequest) {
           receivingPolicy: users.receivingPolicy,
           allowAnonymousMail: users.allowAnonymousMail,
           hideHandle: users.hideHandle,
+          nameVisibility: users.nameVisibility,
           anonDailyCap: users.anonDailyCap,
           defaultPaper: users.defaultPaper,
           defaultFrame: users.defaultFrame,

@@ -18,12 +18,35 @@ import type {
   InkColorId,
   LetterFontId,
   LetterRecord,
+  NameVisibility,
   PaperStockId,
   ReceivingPolicy,
   SealEmblemId,
 } from '@/types/postal';
 
 type SettingsSection = 'desk' | 'stationery' | 'security' | 'account';
+
+const NAME_VISIBILITY_OPTIONS: ReadonlyArray<{
+  id: NameVisibility;
+  label: string;
+  hint: string;
+}> = [
+  {
+    id: 'ONLY_ME',
+    label: 'Only Me (Default)',
+    hint: 'Never reveal your account name during address or handle lookups.',
+  },
+  {
+    id: 'CONTACTS',
+    label: 'Contacts Only',
+    hint: 'Reveal your account name only to accepted contacts in your Address Book.',
+  },
+  {
+    id: 'EVERYONE',
+    label: 'Everyone',
+    hint: 'Reveal your account name when someone looks up your @1886post.org handle (never via PO Box).',
+  },
+];
 
 const RECEIVING_POLICIES: ReadonlyArray<{
   id: ReceivingPolicy;
@@ -560,64 +583,93 @@ export function SettingsView({
       )}
 
       {section === 'security' && (
-        <div className="registry-card settings-card">
-          <div className="registry-inner">
-            <div className="section-heading">
-              <span>Receiving Rules &amp; Mailbox Privacy</span>
-              <span className="e2ee-badge">
-                <ShieldLockIcon className="pobox-copy-ico" />
-                <span>RSA-2048 · AES-GCM</span>
-              </span>
-            </div>
+        <>
+          <div className="registry-card settings-card" style={{ marginBottom: 14 }}>
+            <div className="registry-inner">
+              <div className="section-heading">
+                <span>Identity Disclosure &amp; Contacts</span>
+              </div>
 
-            <div className="auth-field" style={{ marginBottom: 14 }}>
-              <span className="field-caption">Who May Dispatch Mail to Your PO Box</span>
-              <div className="policy-grid">
-                {RECEIVING_POLICIES.map((pol) => (
-                  <button
-                    key={pol.id}
-                    type="button"
-                    aria-pressed={prefs.receivingPolicy === pol.id}
-                    className={`policy-card${prefs.receivingPolicy === pol.id ? ' active' : ''}`}
-                    onClick={() => onUpdatePrefs({ receivingPolicy: pol.id })}
-                  >
-                    <strong>{pol.label}</strong>
-                    <span>{pol.hint}</span>
-                  </button>
-                ))}
+              <div className="auth-field" style={{ marginBottom: 14 }}>
+                <span className="field-caption">Who Can See Your Account Name</span>
+                <div className="policy-grid policy-grid-3">
+                  {NAME_VISIBILITY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={(prefs.nameVisibility ?? 'ONLY_ME') === opt.id}
+                      className={`policy-card${(prefs.nameVisibility ?? 'ONLY_ME') === opt.id ? ' active' : ''}`}
+                      onClick={() => onUpdatePrefs({ nameVisibility: opt.id })}
+                    >
+                      <strong>{opt.label}</strong>
+                      <span>{opt.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="settings-list">
+                <label className="setting-toggle-row">
+                  <div className="setting-copy">
+                    <div className="setting-title">Hide Handle (PO Box Only)</div>
+                    <div className="setting-desc">
+                      Keep your PO Box visible while hiding your @1886post.org handle from lookup and handle-addressed mail.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    className="vintage-switch"
+                    checked={prefs.hideHandle}
+                    onChange={(e) => onUpdatePrefs({ hideHandle: e.target.checked })}
+                  />
+                </label>
               </div>
             </div>
+          </div>
 
-            <div className="settings-list" style={{ marginBottom: 14 }}>
-              <label className="setting-toggle-row">
-                <div className="setting-copy">
-                  <div className="setting-title">Hide Handle (PO Box Only)</div>
-                  <div className="setting-desc">
-                    Keep your PO Box visible while hiding your @1886post.org handle from address lookup and handle-addressed mail.
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  className="vintage-switch"
-                  checked={prefs.hideHandle}
-                  onChange={(e) => onUpdatePrefs({ hideHandle: e.target.checked })}
-                />
-              </label>
+          <div className="registry-card settings-card">
+            <div className="registry-inner">
+              <div className="section-heading">
+                <span>Receiving Rules &amp; Mailbox Privacy</span>
+                <span className="e2ee-badge">
+                  <ShieldLockIcon className="pobox-copy-ico" />
+                  <span>RSA-2048 · AES-GCM</span>
+                </span>
+              </div>
 
-              <label className="setting-toggle-row">
-                <div className="setting-copy">
-                  <div className="setting-title">Accept Anonymous Mail</div>
-                  <div className="setting-desc">
-                    When disabled, anonymous dispatches are silently routed to Held Mail.
-                  </div>
+              <div className="auth-field" style={{ marginBottom: 14 }}>
+                <span className="field-caption">Who May Dispatch Mail to Your PO Box</span>
+                <div className="policy-grid">
+                  {RECEIVING_POLICIES.map((pol) => (
+                    <button
+                      key={pol.id}
+                      type="button"
+                      aria-pressed={prefs.receivingPolicy === pol.id}
+                      className={`policy-card${prefs.receivingPolicy === pol.id ? ' active' : ''}`}
+                      onClick={() => onUpdatePrefs({ receivingPolicy: pol.id })}
+                    >
+                      <strong>{pol.label}</strong>
+                      <span>{pol.hint}</span>
+                    </button>
+                  ))}
                 </div>
-                <input
-                  type="checkbox"
-                  className="vintage-switch"
-                  checked={prefs.allowAnonymousMail}
-                  onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
-                />
-              </label>
+              </div>
+
+              <div className="settings-list" style={{ marginBottom: 14 }}>
+                <label className="setting-toggle-row">
+                  <div className="setting-copy">
+                    <div className="setting-title">Accept Anonymous Mail</div>
+                    <div className="setting-desc">
+                      When disabled, anonymous dispatches are silently routed to Held Mail.
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    className="vintage-switch"
+                    checked={prefs.allowAnonymousMail}
+                    onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
+                  />
+                </label>
 
               <div className="setting-action-row">
                 <div className="setting-copy">
@@ -792,6 +844,7 @@ export function SettingsView({
             </form>
           </div>
         </div>
+        </>
       )}
 
       {section === 'account' && (

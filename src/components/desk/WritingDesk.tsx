@@ -1366,7 +1366,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         />
                         {!draft.recipientIdentifier.trim() && !replyLabel && (
                           <div className="first-send-hint">
-                            Paste a PO Box (identity private) or @{POSTAL_EMAIL_DOMAIN} handle (auto-fills name). No account needed.
+                            Paste a verified PO Box or @{POSTAL_EMAIL_DOMAIN} handle. Identity stays private unless disclosed in Settings.
                           </div>
                         )}
                         {replyLabel && !draft.recipientIdentifier.trim() && (

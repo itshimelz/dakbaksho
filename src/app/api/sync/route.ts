@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
         receivingPolicy: users.receivingPolicy,
         allowAnonymousMail: users.allowAnonymousMail,
         hideHandle: users.hideHandle,
+        nameVisibility: users.nameVisibility,
         anonDailyCap: users.anonDailyCap,
         defaultPaper: users.defaultPaper,
         defaultFrame: users.defaultFrame,

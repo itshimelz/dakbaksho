@@ -50,6 +50,7 @@ export function defaultPrefs(): DeskPrefs {
     receivingPolicy: 'EVERYONE',
     allowAnonymousMail: true,
     hideHandle: false,
+    nameVisibility: 'ONLY_ME',
     anonDailyCap: 15,
   };
 }

@@ -495,6 +495,7 @@ function PostalDeskAppInner() {
               receivingPolicy?: DeskPrefs['receivingPolicy'];
               allowAnonymousMail?: boolean;
               hideHandle?: boolean;
+              nameVisibility?: DeskPrefs['nameVisibility'];
               anonDailyCap?: number;
               defaultPaper?: DeskUser['defaultPaper'];
               defaultInk?: DeskUser['defaultInk'];
@@ -532,6 +533,7 @@ function PostalDeskAppInner() {
               receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
               allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
               hideHandle: p.hideHandle ?? prev.hideHandle,
+              nameVisibility: p.nameVisibility ?? prev.nameVisibility,
               anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
             }));
             setDraft((prev) => ({
@@ -1645,6 +1647,7 @@ function PostalDeskAppInner() {
                 if (patch.receivingPolicy !== undefined) serverPatch.receivingPolicy = patch.receivingPolicy;
                 if (patch.allowAnonymousMail !== undefined) serverPatch.allowAnonymousMail = patch.allowAnonymousMail;
                 if (patch.hideHandle !== undefined) serverPatch.hideHandle = patch.hideHandle;
+                if (patch.nameVisibility !== undefined) serverPatch.nameVisibility = patch.nameVisibility;
                 if (patch.anonDailyCap !== undefined) serverPatch.anonDailyCap = patch.anonDailyCap;
                 if (Object.keys(serverPatch).length > 0) {
                   void fetch('/api/users/preferences', {
@@ -1890,42 +1893,62 @@ function PostalDeskAppInner() {
 
       {issuedCoupon && (
         <div
-          className="modal-overlay open"
+          className="confirm-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Private Return Coupon"
+          aria-labelledby="couponModalTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIssuedCoupon(null);
+          }}
         >
-          <div className="confirm-card" style={{ maxWidth: 460 }}>
-            <div className="confirm-kicker">Private Return Coupon · Save This Link</div>
-            <h2 className="confirm-title">Receive Replies Anonymously</h2>
-            <p className="confirm-message">
-              No account or handle was shared with the receiver. Save this private coupon link to
-              check back for replies anytime without ever revealing who you are.
-            </p>
-            <div
-              className="addr-resolve-pill tone-ok"
-              style={{ marginBottom: 12, wordBreak: 'break-all', fontSize: '0.72rem' }}
-            >
-              {issuedCoupon.url}
-            </div>
-            <div className="confirm-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(issuedCoupon.url);
-                  showToast('Private reply link copied');
-                }}
-              >
-                Copy Private Link
-              </button>
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => setIssuedCoupon(null)}
-              >
-                I Saved It
-              </button>
+          <div className="confirm-card coupon-modal-card">
+            <div className="confirm-inner">
+              <div className="coupon-modal-head">
+                <h2 id="couponModalTitle" className="confirm-title" style={{ marginBottom: 4 }}>
+                  Receive Replies Anonymously
+                </h2>
+                <button
+                  type="button"
+                  className="popover-close"
+                  aria-label="Close return coupon"
+                  onClick={() => setIssuedCoupon(null)}
+                >
+                  &times;
+                </button>
+              </div>
+              <p className="confirm-message" style={{ marginBottom: 14 }}>
+                No account or handle was shared with the receiver. Save this private return link to
+                check for replies anytime without ever revealing who you are.
+              </p>
+              <div className="coupon-voucher-box">
+                <span className="field-caption" style={{ marginBottom: 4 }}>
+                  Private Return Coupon Link
+                </span>
+                <div className="coupon-url-text">{issuedCoupon.url}</div>
+              </div>
+              <div className="confirm-actions" style={{ marginTop: 16 }}>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(issuedCoupon.url);
+                      showToast('Private return link copied');
+                    } catch {
+                      window.prompt('Copy your private return link:', issuedCoupon.url);
+                    }
+                  }}
+                >
+                  Copy Private Link
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson"
+                  onClick={() => setIssuedCoupon(null)}
+                >
+                  I Saved It
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1933,75 +1956,81 @@ function PostalDeskAppInner() {
 
       {couponView && (
         <div
-          className="modal-overlay open"
+          className="confirm-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Anonymous Return Coupon Replies"
+          aria-labelledby="couponRepliesTitle"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setCouponView(null);
+              const url = new URL(window.location.href);
+              url.searchParams.delete('coupon');
+              window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+            }
+          }}
         >
-          <div className="confirm-card" style={{ maxWidth: 520, maxHeight: '82vh', overflowY: 'auto' }}>
-            <div className="confirm-kicker">Anonymous Return Coupon</div>
-            <h2 className="confirm-title">
-              Replies for {couponView.originalName || 'Correspondent'}
-            </h2>
-            {couponView.loading ? (
-              <p className="confirm-message">Checking the General Post Office for replies...</p>
-            ) : couponView.error ? (
-              <p className="confirm-message" style={{ color: 'var(--wax-red)' }}>
-                {couponView.error}
-              </p>
-            ) : couponView.replies.length === 0 ? (
-              <p className="confirm-message">
-                No replies have arrived yet. Keep this private link and check back later.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
-                {couponView.replies.map((r) => (
-                  <div
-                    key={r.letterId}
-                    style={{
-                      border: '1px solid var(--rule-light)',
-                      background: 'var(--parchment-alt)',
-                      padding: '12px 14px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-stamp)',
-                        fontSize: '0.62rem',
-                        letterSpacing: '0.08em',
-                        textTransform: 'uppercase',
-                        color: 'var(--ink-muted)',
-                        marginBottom: 6,
-                      }}
-                    >
-                      From: {r.senderDisplayName} · {r.carrierMode}
-                    </div>
-                    {r.salutation && (
-                      <div style={{ fontStyle: 'italic', marginBottom: 6 }}>{r.salutation}</div>
-                    )}
-                    <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, marginBottom: 6 }}>
-                      {r.bodyText || '(Encrypted correspondence)'}
-                    </div>
-                    {r.closing && (
-                      <div style={{ textAlign: 'right', fontStyle: 'italic' }}>{r.closing}</div>
-                    )}
-                  </div>
-                ))}
+          <div className="confirm-card coupon-modal-card coupon-replies-card">
+            <div className="confirm-inner">
+              <div className="coupon-modal-head">
+                <h2 id="couponRepliesTitle" className="confirm-title" style={{ marginBottom: 4 }}>
+                  Replies for {couponView.originalName || 'Correspondent'}
+                </h2>
+                <button
+                  type="button"
+                  className="popover-close"
+                  aria-label="Close replies"
+                  onClick={() => {
+                    setCouponView(null);
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('coupon');
+                    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+                  }}
+                >
+                  &times;
+                </button>
               </div>
-            )}
-            <div className="confirm-actions">
-              <button
-                type="button"
-                className="primary-btn"
-                onClick={() => {
-                  setCouponView(null);
-                  const url = new URL(window.location.href);
-                  url.searchParams.delete('coupon');
-                  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-                }}
-              >
-                Close
-              </button>
+              {couponView.loading ? (
+                <p className="confirm-message">Checking the General Post Office for replies...</p>
+              ) : couponView.error ? (
+                <p className="confirm-message" style={{ color: 'var(--wax-red)' }}>
+                  {couponView.error}
+                </p>
+              ) : couponView.replies.length === 0 ? (
+                <p className="confirm-message">
+                  No replies have arrived yet. Keep this private link and check back later.
+                </p>
+              ) : (
+                <div className="coupon-replies-list">
+                  {couponView.replies.map((r) => (
+                    <div key={r.letterId} className="coupon-reply-sheet">
+                      <div className="coupon-reply-meta">
+                        From: {r.senderDisplayName} · {r.carrierMode}
+                      </div>
+                      {r.salutation && (
+                        <div className="coupon-reply-salutation">{r.salutation}</div>
+                      )}
+                      <div className="coupon-reply-body">
+                        {r.bodyText || '(Encrypted correspondence)'}
+                      </div>
+                      {r.closing && <div className="coupon-reply-closing">{r.closing}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="confirm-actions">
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson"
+                  onClick={() => {
+                    setCouponView(null);
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('coupon');
+                    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

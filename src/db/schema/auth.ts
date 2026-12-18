@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { gpoOffices } from './geo';
-import type { ReceivingPolicy } from '@/types/postal';
+import type { NameVisibility, ReceivingPolicy } from '@/types/postal';
 
 export type PostalHandleKind = 'PROVISIONAL' | 'ACTIVE' | 'RESERVED' | 'BANNED';
 
@@ -39,6 +39,10 @@ export const users = pgTable('users', {
     .default('EVERYONE'),
   allowAnonymousMail: boolean('allow_anonymous_mail').notNull().default(true),
   hideHandle: boolean('hide_handle').notNull().default(false),
+  nameVisibility: text('name_visibility')
+    .$type<NameVisibility>()
+    .notNull()
+    .default('ONLY_ME'),
   anonDailyCap: smallint('anon_daily_cap').notNull().default(15),
   status: text('status').notNull().default('ACTIVE'),
   version: bigint('version', { mode: 'number' }).notNull().default(1),

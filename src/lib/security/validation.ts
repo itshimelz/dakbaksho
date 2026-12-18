@@ -9,6 +9,8 @@ export const receivingPolicySchema = z.enum([
   'PAUSED',
 ]);
 
+export const nameVisibilitySchema = z.enum(['ONLY_ME', 'CONTACTS', 'EVERYONE']);
+
 export const stationerySpecSchema = z.object({
   paper: z.enum(['stock-cream', 'stock-parchment', 'stock-foreign', 'stock-botanical']),
   frame: z.enum(['frame-classic', 'frame-ornate', 'frame-airmail', 'frame-plain']),
@@ -129,6 +131,7 @@ export const updatePreferencesSchema = z
     receivingPolicy: receivingPolicySchema.optional(),
     allowAnonymousMail: z.boolean().optional(),
     hideHandle: z.boolean().optional(),
+    nameVisibility: nameVisibilitySchema.optional(),
     anonDailyCap: z.number().int().min(0).max(100).optional(),
     homeCitySlug: cityIdSchema.optional(),
     defaultPaper: stationerySpecSchema.shape.paper.optional(),

@@ -44,6 +44,8 @@ export type ReceivingPolicy =
   | 'CONTACTS_ONLY'
   | 'PAUSED';
 
+export type NameVisibility = 'ONLY_ME' | 'CONTACTS' | 'EVERYONE';
+
 export type DeliveryState =
   | 'QUEUED'
   | 'IN_TRANSIT'
