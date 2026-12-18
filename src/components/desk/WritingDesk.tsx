@@ -819,295 +819,333 @@ export const WritingDesk = React.memo(function WritingDesk({
             </div>
           </div>
 
-          <div className="ledger-section">
-            <h2 className="section-heading">
-              <span>Correspondents &amp; Route</span>
-              <div className="popover-anchor">
-                <button
-                  ref={addressTriggerRef}
-                  type="button"
-                  className={`popover-trigger${openPopover === 'address' ? ' open' : ''}`}
-                  style={{ padding: '3px 8px', fontSize: '0.64rem' }}
-                  aria-expanded={openPopover === 'address'}
-                  onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
-                >
-                  <span>Address Book</span>
-                  <span aria-hidden="true">▾</span>
-                </button>
-                <Popover
-                  open={openPopover === 'address'}
-                  onClose={() => setOpenPopover(null)}
-                  title="1886 Address Book"
-                  align="right"
-                  triggerRef={addressTriggerRef}
-                >
-                  <div id="addressBookList" className="address-book-list">
-                    {contacts.map((c) => (
-                      <button
-                        key={`${c.name}-${c.poBox}`}
-                        type="button"
-                        className="address-book-item"
-                        onClick={() => {
-                          onDraftChange({
-                            recipientName: c.name,
-                            recipientCity: c.city,
-                            recipientIdentifier: c.poBox,
-                          });
-                          setOpenPopover(null);
-                        }}
-                      >
-                        <strong>{c.name}</strong>
-                        <span>
-                          {getCityById(c.city).name} · {c.poBox}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    id="saveCurrentContactBtn"
-                    className="icon-btn"
-                    style={{ width: '100%', justifyContent: 'center' }}
-                    onClick={() =>
-                      onSaveContact({
-                        name: draft.recipientName.trim() || 'Correspondent',
-                        city: draft.recipientCity,
-                        poBox: draft.recipientIdentifier.trim() || `PO-${dest.postCode}`,
-                      })
-                    }
-                  >
-                    + Save Current Recipient
-                  </button>
-                </Popover>
+          <div className="postcard-sheet">
+            <div className="postcard-header">
+              <div className="postcard-title-group">
+                <span className="postcard-kicker">Universal Postal Union · 1886</span>
+                <h2 className="postcard-heading">Post Card</h2>
               </div>
-            </h2>
+              <svg className="desk-env-postmark postcard-cancel-art" viewBox="0 0 74 46" fill="none" aria-hidden="true">
+                <circle cx="22" cy="23" r="19" stroke="currentColor" strokeWidth="1.2" />
+                <circle cx="22" cy="23" r="14.5" stroke="currentColor" strokeWidth="0.7" strokeDasharray="2 1.5" />
+                <text
+                  x="22"
+                  y="19"
+                  textAnchor="middle"
+                  fontFamily="monospace"
+                  fontSize="5.6"
+                  fontWeight="700"
+                  fill="currentColor"
+                >
+                  {origin.name.split(' ')[0].slice(0, 8).toUpperCase()}
+                </text>
+                <text
+                  x="22"
+                  y="28.5"
+                  textAnchor="middle"
+                  fontFamily="monospace"
+                  fontSize="6.4"
+                  fontWeight="700"
+                  fill="currentColor"
+                >
+                  1886
+                </text>
+                <path
+                  d="M41 13Q49 10 56 13T72 13M42 19Q50 16 57 19T73 19M42 25Q50 22 57 25T73 25M41 31Q49 28 56 31T72 31"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                />
+              </svg>
+              <div className="postcard-stamp-box" aria-hidden="true">
+                <StampSvg stampId={draft.stamp} size={38} />
+              </div>
+            </div>
 
-            <label className="desk-anonymous-toggle">
-              <input
-                type="checkbox"
-                className="vintage-checkbox"
-                checked={draft.anonymous}
-                onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
-              />
-              <span>SEND ANONYMOUSLY (BY PO BOX CODE OR EMAIL ONLY)</span>
-            </label>
-
-            <div className="route-party-box">
-              <span className="route-party-badge">From · Sender</span>
-              <div className="form-grid-2">
-                <div>
-                  <label htmlFor="senderName" className="field-caption">
-                    Your Name
-                  </label>
+            <div className="postcard-body">
+              <div className="postcard-left">
+                <label className="desk-anonymous-toggle">
                   <input
-                    id="senderName"
-                    type="text"
-                    className="panel-input"
-                    value={draft.senderName}
-                    disabled={draft.anonymous}
-                    onChange={(e) => onDraftChange({ senderName: e.target.value })}
-                    placeholder="Your name"
+                    type="checkbox"
+                    className="vintage-checkbox"
+                    checked={draft.anonymous}
+                    onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
                   />
-                </div>
-                <div>
-                  <span className="field-caption">Origin Post Office</span>
-                  <SearchableCitySelect
-                    value={draft.senderCity}
-                    onChange={(id) => onDraftChange({ senderCity: id })}
-                    label="Origin Post Office"
-                  />
-                </div>
-              </div>
-              {isSignedIn && userPostalEmail && !draft.anonymous && (
-                <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8 }}>
-                  From: {userPostalEmail}
-                </div>
-              )}
-              {!isSignedIn && !draft.anonymous && (
-                <div style={{ marginTop: 8 }}>
-                  {!showGuestHandle ? (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      style={{ width: '100%', justifyContent: 'space-between', fontSize: '0.64rem', padding: '6px 10px' }}
-                      onClick={() => setShowGuestHandle(true)}
-                    >
-                      <span>Optional: reserve a @{POSTAL_EMAIL_DOMAIN} reply address</span>
-                      <span>+</span>
-                    </button>
-                  ) : (
-                    <>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <label htmlFor="guestHandleInput" className="field-caption" style={{ marginBottom: 0 }}>
-                          Optional @{POSTAL_EMAIL_DOMAIN} Reply Address (7-Day Guest Hold)
-                        </label>
+                  <span>SEND ANONYMOUSLY (BY PO BOX CODE OR EMAIL ONLY)</span>
+                </label>
+
+                <div className="route-party-box postcard-party">
+                  <span className="route-party-badge">From · Sender</span>
+                  <div className="form-grid-2">
+                    <div>
+                      <label htmlFor="senderName" className="field-caption">
+                        Your Name
+                      </label>
+                      <input
+                        id="senderName"
+                        type="text"
+                        className="postcard-line-input"
+                        value={draft.senderName}
+                        disabled={draft.anonymous}
+                        onChange={(e) => onDraftChange({ senderName: e.target.value })}
+                        placeholder="Your name"
+                      />
+                    </div>
+                    <div>
+                      <span className="field-caption">Origin Post Office</span>
+                      <SearchableCitySelect
+                        value={draft.senderCity}
+                        onChange={(id) => onDraftChange({ senderCity: id })}
+                        label="Origin Post Office"
+                      />
+                    </div>
+                  </div>
+                  {isSignedIn && userPostalEmail && !draft.anonymous && (
+                    <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8 }}>
+                      From: {userPostalEmail}
+                    </div>
+                  )}
+                  {!isSignedIn && !draft.anonymous && (
+                    <div style={{ marginTop: 8 }}>
+                      {!showGuestHandle ? (
                         <button
                           type="button"
                           className="icon-btn"
-                          style={{ padding: '2px 7px', fontSize: '0.58rem' }}
-                          onClick={() => {
-                            setShowGuestHandle(false);
-                            onDraftChange({ guestHandle: '' });
-                          }}
+                          style={{ width: '100%', justifyContent: 'space-between', fontSize: '0.64rem', padding: '6px 10px' }}
+                          onClick={() => setShowGuestHandle(true)}
                         >
-                          Hide
+                          <span>Optional: reserve a @{POSTAL_EMAIL_DOMAIN} reply address</span>
+                          <span>+</span>
                         </button>
-                      </div>
-                      <div className="handle-input-row" style={{ marginTop: 4 }}>
-                        <input
-                          id="guestHandleInput"
-                          type="text"
-                          className="panel-input"
-                          value={draft.guestHandle ?? ''}
-                          onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
-                          placeholder="yourname"
-                          autoComplete="off"
-                          spellCheck={false}
-                        />
-                        <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
-                      </div>
-                      {guestHandleStatus.tone !== 'idle' && (
-                        <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
-                          {guestHandleStatus.label}
-                        </div>
+                      ) : (
+                        <>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                            <label htmlFor="guestHandleInput" className="field-caption" style={{ marginBottom: 0 }}>
+                              Optional @{POSTAL_EMAIL_DOMAIN} Reply Address (7-Day Guest Hold)
+                            </label>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              style={{ padding: '2px 7px', fontSize: '0.58rem' }}
+                              onClick={() => {
+                                setShowGuestHandle(false);
+                                onDraftChange({ guestHandle: '' });
+                              }}
+                            >
+                              Hide
+                            </button>
+                          </div>
+                          <div className="handle-input-row" style={{ marginTop: 4 }}>
+                            <input
+                              id="guestHandleInput"
+                              type="text"
+                              className="postcard-line-input"
+                              value={draft.guestHandle ?? ''}
+                              onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
+                              placeholder="yourname"
+                              autoComplete="off"
+                              spellCheck={false}
+                            />
+                            <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
+                          </div>
+                          {guestHandleStatus.tone !== 'idle' && (
+                            <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
+                              {guestHandleStatus.label}
+                            </div>
+                          )}
+                        </>
                       )}
-                    </>
+                      <input
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        value={honeypot}
+                        onChange={(e) => setHoneypot(e.target.value)}
+                        style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                      />
+                    </div>
                   )}
-                  <input
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    aria-hidden="true"
-                    value={honeypot}
-                    onChange={(e) => setHoneypot(e.target.value)}
-                    style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
-                  />
                 </div>
-              )}
-            </div>
 
-            <div className="route-arrow-divider" aria-hidden="true">
-              <span>▾ Dispatched To ▾</span>
-            </div>
+                <div className="dispatch-slip postcard-calc" aria-live="polite">
+                  <div className="dispatch-slip-header">
+                    <span className="field-caption" style={{ margin: 0, color: 'var(--ink-primary)' }}>
+                      1886 Postal Calculation
+                    </span>
+                    <span className="dispatch-tag">Auto-Calculated</span>
+                  </div>
+                  <div className="dispatch-route-strip" aria-label="Route Summary">
+                    <div className="dispatch-route-node">
+                      <span id="routeStripFromCity" className="dispatch-route-city">
+                        {origin.name.split(' (')[0]}
+                      </span>
+                      <span id="routeStripFromCode" className="dispatch-route-code">
+                        {origin.postCode}
+                      </span>
+                    </div>
+                    <div className="dispatch-route-mid" aria-hidden="true">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                        <path
+                          d="M2 8H13M10 4.5L13.5 8L10 11.5"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </div>
+                    <div className="dispatch-route-node dest">
+                      <span id="routeStripToCity" className="dispatch-route-city">
+                        {dest.name.split(' (')[0]}
+                      </span>
+                      <span id="routeStripToCode" className="dispatch-route-code">
+                        {dest.postCode}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="dispatch-row">
+                    <span className="dispatch-label">Great-Circle Distance</span>
+                    <span id="calcDistance" className="dispatch-value">
+                      {transit.distanceKm.toLocaleString()} km ({transit.leagues} leagues)
+                    </span>
+                  </div>
+                  <div className="dispatch-row">
+                    <span className="dispatch-label">Assigned Carrier</span>
+                    <span id="calcCarrier" className="dispatch-value">
+                      {transit.carrier}
+                    </span>
+                  </div>
+                  <div className="dispatch-row">
+                    <span className="dispatch-label">1886 Transit &amp; Arrival</span>
+                    <span id="calcArrival" className="dispatch-value">
+                      {formatDurationMinutes(transit.totalMinutes)} · {arrivalLabel}
+                    </span>
+                  </div>
+                  <div className="dispatch-row">
+                    <span className="dispatch-label">1886 Postage Rate</span>
+                    <span className="dispatch-value">
+                      <span id="calcPostage">{transit.postage}</span>
+                      <span className="postage-paid-chip">Paid</span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    id="previewOnAtlasBtn"
+                    className="icon-btn"
+                    style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
+                    onClick={onPreviewAtlas}
+                  >
+                    View Animated Route on 2D / 3D Atlas
+                  </button>
+                </div>
+              </div>
 
-            <div className="route-party-box">
-              <span className="route-party-badge to-badge">To · Recipient</span>
-              <div className="form-grid-2">
-                <div>
-                  <label htmlFor="recipientName" className="field-caption">
-                    Recipient Name
-                  </label>
-                  <input
-                    id="recipientName"
-                    type="text"
-                    className="panel-input"
-                    value={draft.recipientName}
-                    onChange={(e) => onDraftChange({ recipientName: e.target.value })}
-                    placeholder="Recipient name"
-                  />
+              <div className="postcard-right">
+                <div className="postcard-to-header">
+                  <span className="route-party-badge to-badge">To · Recipient</span>
+                  <div className="popover-anchor">
+                    <button
+                      ref={addressTriggerRef}
+                      type="button"
+                      className={`popover-trigger${openPopover === 'address' ? ' open' : ''}`}
+                      style={{ padding: '3px 8px', fontSize: '0.64rem' }}
+                      aria-expanded={openPopover === 'address'}
+                      onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
+                    >
+                      <span>Address Book</span>
+                      <span aria-hidden="true">▾</span>
+                    </button>
+                    <Popover
+                      open={openPopover === 'address'}
+                      onClose={() => setOpenPopover(null)}
+                      title="1886 Address Book"
+                      align="right"
+                      triggerRef={addressTriggerRef}
+                    >
+                      <div id="addressBookList" className="address-book-list">
+                        {contacts.map((c) => (
+                          <button
+                            key={`${c.name}-${c.poBox}`}
+                            type="button"
+                            className="address-book-item"
+                            onClick={() => {
+                              onDraftChange({
+                                recipientName: c.name,
+                                recipientCity: c.city,
+                                recipientIdentifier: c.poBox,
+                              });
+                              setOpenPopover(null);
+                            }}
+                          >
+                            <strong>{c.name}</strong>
+                            <span>
+                              {getCityById(c.city).name} · {c.poBox}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        id="saveCurrentContactBtn"
+                        className="icon-btn"
+                        style={{ width: '100%', justifyContent: 'center' }}
+                        onClick={() =>
+                          onSaveContact({
+                            name: draft.recipientName.trim() || 'Correspondent',
+                            city: draft.recipientCity,
+                            poBox: draft.recipientIdentifier.trim() || `PO-${dest.postCode}`,
+                          })
+                        }
+                      >
+                        + Save Current Recipient
+                      </button>
+                    </Popover>
+                  </div>
                 </div>
-                <div>
-                  <span className="field-caption">Destination City</span>
-                  <SearchableCitySelect
-                    value={draft.recipientCity}
-                    onChange={(id) => onDraftChange({ recipientCity: id })}
-                    label="Destination City"
-                  />
-                </div>
-              </div>
-              <label className="field-caption" style={{ marginTop: 8 }}>
-                Recipient PO Box ID or Email (Optional / Anonymous)
-              </label>
-              <input
-                className="panel-input"
-                placeholder="e.g. BD-1000-8842A or clara@1886post.org"
-                value={draft.recipientIdentifier}
-                onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
-              />
-              {addressStatus.tone !== 'idle' && (
-                <div className={`addr-resolve-pill tone-${addressStatus.tone}`} role="status">
-                  {addressStatus.label}
-                </div>
-              )}
-            </div>
-          </div>
 
-          <div className="dispatch-slip" aria-live="polite">
-            <div className="dispatch-slip-header">
-              <span className="field-caption" style={{ margin: 0, color: 'var(--ink-primary)' }}>
-                1886 Postal Calculation
-              </span>
-              <span className="dispatch-tag">Auto-Calculated</span>
-            </div>
-            <div className="dispatch-route-strip" aria-label="Route Summary">
-              <div className="dispatch-route-node">
-                <span id="routeStripFromCity" className="dispatch-route-city">
-                  {origin.name.split(' (')[0]}
-                </span>
-                <span id="routeStripFromCode" className="dispatch-route-code">
-                  {origin.postCode}
-                </span>
+                <div className="postcard-address-lines">
+                  <div>
+                    <label htmlFor="recipientName" className="field-caption">
+                      Recipient Name
+                    </label>
+                    <input
+                      id="recipientName"
+                      type="text"
+                      className="postcard-line-input"
+                      value={draft.recipientName}
+                      onChange={(e) => onDraftChange({ recipientName: e.target.value })}
+                      placeholder="Recipient name (optional)"
+                    />
+                  </div>
+                  <div>
+                    <span className="field-caption">Destination City</span>
+                    <SearchableCitySelect
+                      value={draft.recipientCity}
+                      onChange={(id) => onDraftChange({ recipientCity: id })}
+                      label="Destination City"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="recipientIdentifier" className="field-caption">
+                      PO Box Code or @{POSTAL_EMAIL_DOMAIN} Handle
+                    </label>
+                    <input
+                      id="recipientIdentifier"
+                      type="text"
+                      className="postcard-line-input"
+                      placeholder="e.g. BD-1000-8842A or clara@1886post.org"
+                      value={draft.recipientIdentifier}
+                      onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
+                    />
+                    {addressStatus.tone !== 'idle' && (
+                      <div className={`addr-resolve-pill tone-${addressStatus.tone}`} role="status">
+                        {addressStatus.label}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="dispatch-route-mid" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path
-                    d="M2 8H13M10 4.5L13.5 8L10 11.5"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <div className="dispatch-route-node dest">
-                <span id="routeStripToCity" className="dispatch-route-city">
-                  {dest.name.split(' (')[0]}
-                </span>
-                <span id="routeStripToCode" className="dispatch-route-code">
-                  {dest.postCode}
-                </span>
-              </div>
             </div>
-            <div className="dispatch-row">
-              <span className="dispatch-label">Great-Circle Distance</span>
-              <span id="calcDistance" className="dispatch-value">
-                {transit.distanceKm.toLocaleString()} km ({transit.leagues} leagues)
-              </span>
-            </div>
-            <div className="dispatch-row">
-              <span className="dispatch-label">Assigned Carrier</span>
-              <span id="calcCarrier" className="dispatch-value">
-                {transit.carrier}
-              </span>
-            </div>
-            <div className="dispatch-row">
-              <span className="dispatch-label">1886 Transit Duration</span>
-              <span id="calcDuration" className="dispatch-value">
-                {formatDurationMinutes(transit.totalMinutes)}
-              </span>
-            </div>
-            <div className="dispatch-row">
-              <span className="dispatch-label">Expected Arrival</span>
-              <span id="calcArrival" className="dispatch-value">
-                {arrivalLabel}
-              </span>
-            </div>
-            <div className="dispatch-row">
-              <span className="dispatch-label">1886 Postage Rate</span>
-              <span className="dispatch-value">
-                <span id="calcPostage">{transit.postage}</span>
-                <span className="postage-paid-chip">Paid</span>
-              </span>
-            </div>
-            <button
-              type="button"
-              id="previewOnAtlasBtn"
-              className="icon-btn"
-              style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
-              onClick={onPreviewAtlas}
-            >
-              View Animated Route on 2D / 3D Atlas
-            </button>
           </div>
 
           <button
