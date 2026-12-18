@@ -5263,8 +5263,26 @@
       }
 
       .postcard-sheet {
-        padding: 12px;
+        padding: 10px 12px;
+        gap: 8px;
+      }
+
+      .postcard-header {
+        padding-bottom: 8px;
+      }
+
+      .postcard-body {
         gap: 10px;
+      }
+
+      .postcard-left {
+        gap: 8px;
+        padding-bottom: 10px;
+      }
+
+      .postcard-right,
+      .postcard-address-lines {
+        gap: 8px;
       }
 
       .postcard-cancel-art {
@@ -5278,11 +5296,12 @@
 
       .postcard-line-input {
         font-size: 1rem;
+        padding: 4px 2px;
       }
 
       .postcard-party .form-grid-2 {
-        grid-template-columns: 1fr;
-        gap: 10px;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
       }
     }
 
@@ -8218,13 +8237,15 @@
 
     .handle-input-row {
       display: flex;
-      align-items: stretch;
+      align-items: center;
       gap: 6px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
     }
 
-    .handle-input-row .panel-input {
-      flex: 1 1 130px;
+    .handle-input-row .panel-input,
+    .handle-input-row .postcard-line-input {
+      flex: 1 1 0;
+      width: auto;
       min-width: 0;
     }
 

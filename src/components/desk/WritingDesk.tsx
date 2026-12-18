@@ -920,7 +920,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         <>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                             <label htmlFor="guestHandleInput" className="field-caption" style={{ marginBottom: 0 }}>
-                              Optional @{POSTAL_EMAIL_DOMAIN} Reply Address (7-Day Guest Hold)
+                              Reply Handle (7-Day Hold)
                             </label>
                             <button
                               type="button"
