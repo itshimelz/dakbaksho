@@ -5075,6 +5075,12 @@
       line-height: 1;
     }
 
+    .desk-menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
     .desk-dropdown-menu {
       position: absolute;
       top: calc(100% + 6px);

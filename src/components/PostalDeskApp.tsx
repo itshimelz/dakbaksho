@@ -165,7 +165,6 @@ function PostalDeskAppInner() {
   const [toast, setToast] = useState<string | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [readerLetter, setReaderLetter] = useState<LetterRecord | null>(null);
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
@@ -388,30 +387,6 @@ function PostalDeskAppInner() {
     const id = window.setInterval(() => setEraTick(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, []);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node | null;
-      if (target && menuContainerRef.current && !menuContainerRef.current.contains(target)) {
-        setMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMenuOpen(false);
-        menuTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('touchstart', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [menuOpen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -804,7 +779,7 @@ function PostalDeskAppInner() {
                   )}
                 </Popover>
               </div>
-              <div className="popover-anchor" ref={menuContainerRef}>
+              <div className="popover-anchor">
                 <button
                   ref={menuTriggerRef}
                   type="button"
@@ -812,7 +787,7 @@ function PostalDeskAppInner() {
                   className={`icon-btn${menuOpen ? ' open' : ''}`}
                   aria-label="Desk Menu"
                   aria-expanded={menuOpen}
-                  aria-haspopup="menu"
+                  aria-haspopup="dialog"
                   onClick={() => {
                     setNotifOpen(false);
                     setMenuOpen((o) => !o);
@@ -822,8 +797,14 @@ function PostalDeskAppInner() {
                     <path d="M3.5 5.5H16.5M3.5 10H16.5M3.5 14.5H16.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
                 </button>
-                {menuOpen && (
-                  <div className="desk-dropdown-menu" role="menu" aria-label="Postal Desk Menu">
+                <Popover
+                  open={menuOpen}
+                  onClose={() => setMenuOpen(false)}
+                  title="Postal Desk Menu"
+                  align="right"
+                  triggerRef={menuTriggerRef}
+                >
+                  <div className="desk-menu-list" role="menu" aria-label="Postal Desk Menu">
                     <button
                       type="button"
                       id="profileNavBtn"
@@ -889,7 +870,7 @@ function PostalDeskAppInner() {
                       <span id="gaslampToggleLabel">Gaslamp: {prefs.gaslampEnabled ? 'On' : 'Off'}</span>
                     </button>
                   </div>
-                )}
+                </Popover>
               </div>
             </div>
           </div>
