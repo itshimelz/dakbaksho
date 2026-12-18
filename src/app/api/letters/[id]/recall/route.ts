@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { db } from '@/db';
+import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { RECALL_WINDOW_MS, sanitizeLetterForClient } from '@/lib/postal/addressing';
@@ -12,7 +12,8 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -52,7 +53,7 @@ export async function POST(
           eq(letters.senderUserId, session.user.id),
           eq(letters.deliveryState, 'QUEUED'),
           gte(letters.sentAt, recallCutoff),
-          eq(letters.version, parsed.data.version)
+          ...(parsed.data.version !== undefined ? [eq(letters.version, parsed.data.version)] : [])
         )
       )
       .returning();
@@ -77,5 +78,6 @@ export async function POST(
     );
   }
 
-  return NextResponse.json({ letter: sanitizeLetterForClient(recalled) });
+    return NextResponse.json({ letter: sanitizeLetterForClient(recalled) });
+  });
 }

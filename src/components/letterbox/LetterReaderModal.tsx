@@ -3,9 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
-import { format1886Date, format1886ShortDate, formatDurationMs, getInitials, paginateLetterText } from '@/lib/postal/transit';
+import {
+  format1886Date,
+  formatDurationMs,
+  getInitials,
+  paginateLetterText,
+} from '@/lib/postal/transit';
 import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
-import { CloseIcon, CornerFiligreeSvg, KeepsakeIcon, ReplyIcon } from '@/components/icons/PostalIcons';
+import { CloseIcon, KeepsakeIcon, ReplyIcon } from '@/components/icons/PostalIcons';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -26,25 +31,49 @@ export function LetterReaderModal({
 }) {
   const confirm = useConfirm();
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
 
   useEffect(() => {
     setPageIdx(0);
     setTurnDir('');
+    setMoreOpen(false);
+    setShowDetails(false);
+    setCopiedText(false);
   }, [letter?.id]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [moreOpen]);
 
   const pages = useMemo(() => {
     if (!letter) return [''];
-    const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 68 : 88;
+    const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 110 : 120;
     return paginateLetterText(letter.body, maxW);
   }, [letter]);
 
   useEffect(() => {
     if (!letter) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (moreOpen) {
+          setMoreOpen(false);
+        } else {
+          onClose();
+        }
+      }
       if (e.key === 'ArrowRight' && pageIdx < pages.length - 1) {
         setTurnDir('next');
         setPageIdx((p) => p + 1);
@@ -56,7 +85,7 @@ export function LetterReaderModal({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [letter, pageIdx, pages.length, onClose]);
+  }, [letter, moreOpen, pageIdx, pages.length, onClose]);
 
   if (!letter) return null;
 
@@ -68,243 +97,291 @@ export function LetterReaderModal({
   const fnMeta = FONT_MAP[letter.font];
   const isFirst = pageIdx === 0;
   const isLast = pageIdx === pages.length - 1;
+  const originShort = origin.name.split(' (')[0];
+  const destShort = dest.name.split(' (')[0];
+  const sealInitials =
+    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+      ? 'AN'
+      : getInitials(letter.senderName);
 
   return (
-    <div id="readerModal" className="modal-backdrop open" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
-      <div className="modal-card">
-        <div className="reader-toolbar">
-          <div className="reader-toolbar-primary">
-            <button type="button" className="icon-btn btn-crimson" onClick={() => onReply(letter)}>
-              <ReplyIcon />
-              <span>Reply</span>
-            </button>
-            <button type="button" className="icon-btn" onClick={() => onToggleArchive(letter)}>
-              <KeepsakeIcon />
-              <span>{letter.archived ? 'Unfile' : 'Keepsake'}</span>
-            </button>
-            <button type="button" id="readerCloseBtn" className="icon-btn reader-close-btn" aria-label="Close letter" onClick={onClose}>
-              <CloseIcon />
-              <span className="reader-close-label">Close</span>
-            </button>
-          </div>
-          <div className="reader-actions reader-toolbar-secondary">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: 'Print Letter?',
-                  message: `Open your print dialog for this letter from "${letter.senderName}"?`,
-                  confirmLabel: 'Print',
-                  tone: 'primary',
-                });
-                if (!ok) return;
-                window.print();
-              }}
-            >
-              <span>Print</span>
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={async () => {
-                const text = `${letter.salutation}\n\n${letter.body}\n\n${letter.closing}\n${letter.senderName}`;
-                try {
-                  await navigator.clipboard.writeText(text);
-                } catch {
-                  window.prompt('Copy letter text:', text);
-                }
-              }}
-            >
-              <span>Copy</span>
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={exportingPng}
-              onClick={async () => {
-                const ok = await confirm({
-                  title: 'Save Letter as PNG?',
-                  message: `Download a high-resolution PNG ("1886-letter-${letter.id}.png") of this letter?`,
-                  confirmLabel: 'Save PNG',
-                  tone: 'primary',
-                });
-                if (!ok) return;
-                setExportingPng(true);
-                try {
-                  await exportLetterAsPng(letter, sheetRef.current);
-                } finally {
-                  setExportingPng(false);
-                }
-              }}
-            >
-              <span>{exportingPng ? 'Saving...' : 'Save PNG'}</span>
-            </button>
-            {letter.direction === 'incoming' && onBlockSender && (
-              <button
-                type="button"
-                className="icon-btn reader-block-btn"
-                onClick={() => onBlockSender(letter)}
-              >
-                <span>Block</span>
-              </button>
-            )}
-          </div>
-        </div>
+    <div
+      id="readerModal"
+      className="modal-backdrop open reader-sheet-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="readerTitle"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-card reader-sheet-card">
+        <div className="reader-sheet-handle" aria-hidden="true" />
 
-        <div className="reader-colophon">
-          <div className="reader-colophon-specs">
-            <span>Stationery:</span>
-            <strong>{pMeta.label}</strong>
-            <span>&middot;</span>
-            <span>{fMeta.label}</span>
-            <span>&middot;</span>
-            <span>
-              <span className="colophon-swatch" style={{ background: iMeta.hex }} /> {iMeta.label} Ink
+        <div className="reader-sheet-topbar">
+          <div className="reader-topbar-meta">
+            <h2 id="readerTitle" className="reader-topbar-sender">
+              {letter.senderName}
+            </h2>
+            <span className="reader-topbar-sub">
+              {originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
             </span>
-            <span>&middot;</span>
-            <span>{fnMeta.label}</span>
           </div>
-          <span>
-            <span className="colophon-swatch" style={{ background: letter.waxColor }} />{' '}
-            {letter.senderType === 'ANONYMOUS' ? 'Anonymous · Wax Sealed' : 'Wax Sealed'}
-          </span>
+          <button
+            type="button"
+            id="readerCloseBtn"
+            className="icon-btn reader-close-icon"
+            aria-label="Close letter"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
         </div>
 
-        <div
-          key={`${letter.id}-${pageIdx}`}
-          className={`letter-sheet-frame reader-sheet-frame${turnDir === 'next' ? ' page-turn-next' : turnDir === 'prev' ? ' page-turn-prev' : ''}`}
-        >
-          <div ref={sheetRef} className={`letter-sheet ${letter.paper} ${letter.frame} ${letter.ink} ${letter.font}`}>
-            <div className="sheet-corner-ornament tl"><CornerFiligreeSvg /></div>
-            <div className="sheet-corner-ornament tr"><CornerFiligreeSvg /></div>
-            <div className="sheet-corner-ornament bl"><CornerFiligreeSvg /></div>
-            <div className="sheet-corner-ornament br"><CornerFiligreeSvg /></div>
-            <img
-              className="letter-watermark-art"
-              src="/assets/images/brass-posthorn-crest.webp"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              aria-hidden="true"
-            />
-            <div className="letter-crease-top" aria-hidden="true" />
-            <div className="letter-crease-bottom" aria-hidden="true" />
+        <div className="reader-scroll-body">
+          {showDetails && (
+            <div className="reader-details-drawer">
+              <div className="reader-details-grid">
+                <div>
+                  <span className="field-caption">Stationery</span>
+                  <div>
+                    {pMeta.label} · {fMeta.label}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-caption">Ink &amp; Script</span>
+                  <div>
+                    <span className="colophon-swatch" style={{ background: iMeta.hex }} />{' '}
+                    {iMeta.label} · {fnMeta.label}
+                  </div>
+                </div>
+                <div>
+                  <span className="field-caption">Carrier &amp; Distance</span>
+                  <div>
+                    {letter.carrier} ({letter.distanceKm.toLocaleString()} km)
+                  </div>
+                </div>
+                <div>
+                  <span className="field-caption">Transit &amp; Arrival</span>
+                  <div>
+                    {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)} ·{' '}
+                    {format1886Date(letter.arrivesAtMs)}
+                  </div>
+                </div>
+              </div>
+              <div className="reader-details-stamp">
+                <StampSvg stampId={letter.stamp} size={34} />
+              </div>
+            </div>
+          )}
 
-            {isFirst ? (
-              <>
-                <div className="letterhead-crest">
-                  <span className="letterhead-monogram">
-                    {getInitials(letter.senderName).split('').join('. ')}. · 1886
+          <div
+            key={`${letter.id}-${pageIdx}`}
+            className={`letter-sheet-frame reader-sheet-frame${
+              turnDir === 'next' ? ' page-turn-next' : turnDir === 'prev' ? ' page-turn-prev' : ''
+            }`}
+          >
+            <div
+              ref={sheetRef}
+              className={`letter-sheet reader-clean-sheet ${letter.paper} ${letter.frame} ${letter.ink} ${letter.font}`}
+            >
+              <div className="reader-clean-dateline">
+                <span>
+                  {originShort}, {origin.region}
+                </span>
+                <span>{format1886Date(letter.sentAtMs)}</span>
+              </div>
+
+              {isFirst ? (
+                letter.salutation ? (
+                  <div className="reader-salutation reader-clean-salutation">{letter.salutation}</div>
+                ) : null
+              ) : (
+                <div className="reader-running-head">
+                  <span>{letter.senderName}</span>
+                  <span>
+                    Sheet {pageIdx + 1} of {pages.length}
                   </span>
                 </div>
-                <div className="reader-sheet-header">
-                  <div>
-                    <div className="field-caption">Addressed To</div>
-                    <div id="readerTitle" style={{ fontFamily: 'var(--font-display)', fontSize: '1.18rem', fontWeight: 700 }}>
-                      {letter.recipientName} · {dest.name}
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="sheet-origin-label">{origin.name}, {origin.region}</div>
-                    <div className="sheet-date-label">Posted {format1886Date(letter.sentAtMs)}</div>
-                  </div>
-                </div>
-                <div className="reader-salutation">{letter.salutation}</div>
-              </>
-            ) : (
-              <div className="reader-running-head" id="readerTitle">
-                <span>From {letter.senderName} &rarr; {letter.recipientName}</span>
-                <span>Sheet {pageIdx + 1} of {pages.length}</span>
-              </div>
-            )}
+              )}
 
-            <div className="reader-body-text">{pages[pageIdx]}</div>
+              <div className="reader-body-text reader-clean-body">{pages[pageIdx]}</div>
 
-            {isLast ? (
-              <>
-                <div className="reader-sheet-signoff">
-                  <div className="reader-postal-marks">
-                    <StampSvg stampId={letter.stamp} size={38} />
-                    <WaxSealSvg sealId={letter.seal} initials={getInitials(letter.senderName)} size={36} color={letter.waxColor} />
-                    <div className="reader-postmark-circle" aria-hidden="true">
-                      <strong>{origin.name.split(' (')[0].slice(0, 9)}</strong>
-                      <span>{format1886ShortDate(letter.sentAtMs)}</span>
-                    </div>
-                    <img
-                      className="reader-pen-flourish"
-                      src="/assets/images/fountain-pen-inkwell.webp"
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      aria-hidden="true"
+              {isLast ? (
+                <div className="reader-clean-signoff">
+                  <div className="reader-clean-seal" aria-hidden="true">
+                    <WaxSealSvg
+                      sealId={letter.seal}
+                      initials={sealInitials}
+                      size={30}
+                      color={letter.waxColor}
                     />
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div className="reader-closing">{letter.closing}</div>
+                  <div className="reader-clean-signature">
+                    {letter.closing && <div className="reader-closing">{letter.closing}</div>}
                     <div className="signature-preview">{letter.senderName}</div>
                   </div>
                 </div>
-                <div className="reader-postscript">
-                  <span>Carrier: {letter.carrier} ({letter.distanceKm.toLocaleString()} km)</span>
-                  <span>Transit: {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)} · Arrived {format1886Date(letter.arrivesAtMs)}</span>
-                </div>
-              </>
-            ) : (
-              <>
+              ) : (
                 <div className="reader-continue-hint">Continued on Sheet {pageIdx + 2} &rarr;</div>
-                <div className="reader-postal-marks" style={{ display: 'none' }} aria-hidden="true">
-                  <StampSvg stampId={letter.stamp} size={38} />
-                  <WaxSealSvg sealId={letter.seal} initials={getInitials(letter.senderName)} size={36} color={letter.waxColor} />
-                </div>
-              </>
+              )}
+            </div>
+          </div>
+
+          {pages.length > 1 && (
+            <div className="reader-pager-bar">
+              <button
+                type="button"
+                className="reader-pager-btn"
+                disabled={isFirst}
+                onClick={() => {
+                  setTurnDir('prev');
+                  setPageIdx((p) => Math.max(0, p - 1));
+                }}
+              >
+                &larr; Prev
+              </button>
+              <div className="reader-pager-status">
+                <span>
+                  {pageIdx + 1} / {pages.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="reader-pager-btn"
+                disabled={isLast}
+                onClick={() => {
+                  setTurnDir('next');
+                  setPageIdx((p) => Math.min(pages.length - 1, p + 1));
+                }}
+              >
+                Next &rarr;
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="reader-bottom-bar">
+          <button
+            type="button"
+            className="icon-btn btn-crimson reader-bar-reply"
+            onClick={() => onReply(letter)}
+          >
+            <ReplyIcon />
+            <span>Reply</span>
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn reader-bar-save"
+            onClick={() => onToggleArchive(letter)}
+          >
+            <KeepsakeIcon />
+            <span>{letter.archived ? 'Saved' : 'Save'}</span>
+          </button>
+
+          <div className="reader-more-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className={`icon-btn reader-bar-more${moreOpen ? ' active' : ''}`}
+              aria-label="More letter actions"
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <span>&bull;&bull;&bull;</span>
+            </button>
+
+            {moreOpen && (
+              <div className="reader-more-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="reader-more-item"
+                  onClick={() => {
+                    setShowDetails((v) => !v);
+                    setMoreOpen(false);
+                  }}
+                >
+                  {showDetails ? 'Hide Postal Details' : 'Postal Details'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="reader-more-item"
+                  onClick={async () => {
+                    const text = `${letter.salutation}\n\n${letter.body}\n\n${letter.closing}\n${letter.senderName}`;
+                    try {
+                      await navigator.clipboard.writeText(text);
+                      setCopiedText(true);
+                      window.setTimeout(() => setCopiedText(false), 1800);
+                    } catch {
+                      window.prompt('Copy letter text:', text);
+                    }
+                    setMoreOpen(false);
+                  }}
+                >
+                  {copiedText ? 'Copied!' : 'Copy Letter Text'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="reader-more-item"
+                  disabled={exportingPng}
+                  onClick={async () => {
+                    setMoreOpen(false);
+                    const ok = await confirm({
+                      title: 'Save Letter as PNG?',
+                      message: `Download an image ("1886-letter-${letter.id}.png") of this letter?`,
+                      confirmLabel: 'Save PNG',
+                      tone: 'primary',
+                    });
+                    if (!ok) return;
+                    setExportingPng(true);
+                    try {
+                      await exportLetterAsPng(letter, sheetRef.current);
+                    } finally {
+                      setExportingPng(false);
+                    }
+                  }}
+                >
+                  {exportingPng ? 'Saving PNG...' : 'Save as PNG'}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="reader-more-item"
+                  onClick={async () => {
+                    setMoreOpen(false);
+                    const ok = await confirm({
+                      title: 'Print Letter?',
+                      message: `Open print dialog for this letter from "${letter.senderName}"?`,
+                      confirmLabel: 'Print',
+                      tone: 'primary',
+                    });
+                    if (!ok) return;
+                    window.print();
+                  }}
+                >
+                  Print Letter
+                </button>
+                {letter.direction === 'incoming' && onBlockSender && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="reader-more-item danger"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onBlockSender(letter);
+                    }}
+                  >
+                    Block Sender
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
-
-        {pages.length > 1 && (
-          <div className="reader-pager-bar">
-            <button
-              type="button"
-              className="reader-pager-btn"
-              disabled={isFirst}
-              onClick={() => {
-                setTurnDir('prev');
-                setPageIdx((p) => Math.max(0, p - 1));
-              }}
-            >
-              &larr; Prev Sheet
-            </button>
-            <div className="reader-pager-status">
-              <span>Sheet {pageIdx + 1} / {pages.length}</span>
-              <span className="reader-page-dots">
-                {pages.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className={`reader-page-dot${idx === pageIdx ? ' active' : ''}`}
-                    onClick={() => {
-                      setTurnDir(idx > pageIdx ? 'next' : 'prev');
-                      setPageIdx(idx);
-                    }}
-                    aria-label={`Go to sheet ${idx + 1}`}
-                  />
-                ))}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="reader-pager-btn"
-              disabled={isLast}
-              onClick={() => {
-                setTurnDir('next');
-                setPageIdx((p) => Math.min(pages.length - 1, p + 1));
-              }}
-            >
-              Next Sheet &rarr;
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

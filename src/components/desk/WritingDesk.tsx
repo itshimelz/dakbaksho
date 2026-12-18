@@ -48,6 +48,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   onClearReply,
   isSignedIn = false,
   userPostalEmail = null,
+  userEmail = null,
+  userPoBox = null,
   onPreviewAtlas,
   onRequestDispatch,
 }: {
@@ -60,6 +62,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   onClearReply: () => void;
   isSignedIn?: boolean;
   userPostalEmail?: string | null;
+  userEmail?: string | null;
+  userPoBox?: string | null;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
 }) {
@@ -68,6 +72,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [draftPill, setDraftPill] = useState('Draft Saved');
   const [submitting, setSubmitting] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [verifyNonce, setVerifyNonce] = useState(0);
   const [addressStatus, setAddressStatus] = useState<{
     tone: 'idle' | 'checking' | 'ok' | 'warn' | 'err';
     label: string;
@@ -114,6 +119,22 @@ export const WritingDesk = React.memo(function WritingDesk({
     return () => clearTimeout(t);
   }, [draft]);
 
+  const isSelfRecipient = useMemo(() => {
+    const raw = draft.recipientIdentifier.trim();
+    if (!raw) return false;
+    const parsed = parsePostalAddress(raw);
+    if (parsed.kind === 'external_email' && userEmail) {
+      return parsed.email.toLowerCase() === userEmail.trim().toLowerCase();
+    }
+    if (parsed.kind === 'postal_email' && userPostalEmail) {
+      return parsed.address.toLowerCase() === userPostalEmail.trim().toLowerCase();
+    }
+    if (parsed.kind === 'po_box' && userPoBox) {
+      return parsed.code.toUpperCase() === userPoBox.trim().toUpperCase();
+    }
+    return false;
+  }, [draft.recipientIdentifier, userEmail, userPostalEmail, userPoBox]);
+
   useEffect(() => {
     const raw = draft.recipientIdentifier.trim();
     if (!raw) {
@@ -121,11 +142,19 @@ export const WritingDesk = React.memo(function WritingDesk({
       return;
     }
 
+    if (isSelfRecipient) {
+      setAddressStatus({
+        tone: 'err',
+        label: 'You cannot send mail to your own email, handle, or PO Box.',
+      });
+      return;
+    }
+
     const parsed = parsePostalAddress(raw);
     if (parsed.kind === 'external_email') {
       setAddressStatus({
-        tone: 'ok',
-        label: 'External Email · Held 30d if Unregistered',
+        tone: 'warn',
+        label: `Enter a verified PO Box or @${POSTAL_EMAIL_DOMAIN} handle.`,
       });
       return;
     }
@@ -237,7 +266,15 @@ export const WritingDesk = React.memo(function WritingDesk({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [draft.recipientIdentifier, draft.anonymous, draft.recipientCity, contacts, onDraftChange]);
+  }, [
+    draft.recipientIdentifier,
+    draft.anonymous,
+    draft.recipientCity,
+    isSelfRecipient,
+    verifyNonce,
+    contacts,
+    onDraftChange,
+  ]);
 
   useEffect(() => {
     if (isSignedIn || draft.anonymous) {
@@ -332,6 +369,10 @@ export const WritingDesk = React.memo(function WritingDesk({
       const ident = draft.recipientIdentifier.trim();
       if (!ident) {
         setDispatchError(`Please enter a recipient PO Box code or @${POSTAL_EMAIL_DOMAIN} handle.`);
+        return;
+      }
+      if (isSelfRecipient) {
+        setDispatchError('You cannot send mail to your own email address, handle, or PO Box.');
         return;
       }
       const parsedIdent = parsePostalAddress(ident);
@@ -773,26 +814,39 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <label htmlFor="letterBody" className="field-caption" style={{ marginBottom: 0 }}>
                     Correspondence
                   </label>
-                  {!draft.body.trim() && (
+                  {!draft.body.trim() ? (
                     <button
                       type="button"
-                      className="icon-btn"
-                      style={{ padding: '2px 8px', fontSize: '0.6rem' }}
+                      className="icon-btn compact-chip-btn"
                       onClick={() =>
                         onDraftChange({
                           body: 'I write this note by candlelight to send warm regards across the miles. I hope this letter finds you in good health and spirits.',
                         })
                       }
                     >
-                      Use Starter Note
+                      Starter Note
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="icon-btn compact-chip-btn"
+                      onClick={() => onDraftChange({ body: '' })}
+                    >
+                      Clear
                     </button>
                   )}
                 </div>
                 <textarea
                   id="letterBody"
                   className="vintage-textarea"
-                  placeholder="Write by candlelight. Your letter will be folded, stamped, and carried by foot post, horse coach, steam railway, or ocean mail steamer according to 1886 geography..."
+                  placeholder="Write by candlelight. Press Ctrl+Enter to proceed to Dispatch..."
                   value={draft.body}
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && draft.body.trim()) {
+                      e.preventDefault();
+                      setMobilePane('dispatch');
+                    }
+                  }}
                   onChange={(e) => {
                     if (countWords(e.target.value) <= MAX_LETTER_WORDS) {
                       onDraftChange({ body: e.target.value });
@@ -832,6 +886,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div className="word-limit-wrap">
                     <div id="wordCountDisplay" className="word-count">
                       {wordCount} / {MAX_LETTER_WORDS} words
+                      {wordCount > 0 ? ` · ~${Math.max(1, Math.ceil(wordCount / 180))} min read` : ''}
                     </div>
                     <div className="word-limit-bar" aria-hidden="true">
                       <div
@@ -1272,9 +1327,23 @@ export const WritingDesk = React.memo(function WritingDesk({
                       </div>
                     ) : (
                       <>
-                        <label htmlFor="recipientIdentifier" className="field-caption">
-                          PO Box Code or @{POSTAL_EMAIL_DOMAIN} Handle
-                        </label>
+                        <div className="field-caption-row">
+                          <label htmlFor="recipientIdentifier" className="field-caption" style={{ marginBottom: 0 }}>
+                            PO Box Code or @{POSTAL_EMAIL_DOMAIN} Handle
+                          </label>
+                          <button
+                            type="button"
+                            className="icon-btn compact-chip-btn"
+                            onClick={async () => {
+                              try {
+                                const clip = (await navigator.clipboard.readText()).trim();
+                                if (clip) onDraftChange({ recipientIdentifier: clip });
+                              } catch {}
+                            }}
+                          >
+                            Paste
+                          </button>
+                        </div>
                         <input
                           id="recipientIdentifier"
                           type="text"
@@ -1289,8 +1358,17 @@ export const WritingDesk = React.memo(function WritingDesk({
                           </div>
                         )}
                         {addressStatus.tone !== 'idle' && (
-                          <div className={`addr-resolve-pill tone-${addressStatus.tone}`} role="status">
-                            {addressStatus.label}
+                          <div className={`addr-resolve-pill tone-${addressStatus.tone} addr-status-row`} role="status">
+                            <span>{addressStatus.label}</span>
+                            {addressStatus.tone === 'err' && !isSelfRecipient && (
+                              <button
+                                type="button"
+                                className="addr-retry-btn"
+                                onClick={() => setVerifyNonce((n) => n + 1)}
+                              >
+                                Retry
+                              </button>
+                            )}
                           </div>
                         )}
                       </>

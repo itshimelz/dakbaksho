@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { Client } from 'pg';
-import { db } from '@/db';
-import * as schema from '@/db/schema';
+import { db, withDbSession } from '@/db';
 import {
   contacts,
   letters,
@@ -43,8 +40,9 @@ import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
 
 export async function POST(request: NextRequest) {
-  const startedAt = Date.now();
-  try {
+  return withDbSession(async () => {
+    const startedAt = Date.now();
+    try {
     const rawBody = await readJsonBody(request);
     if (!rawBody.ok) {
       return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
@@ -222,6 +220,18 @@ export async function POST(request: NextRequest) {
       }
 
       if (parsedAddr.kind === 'external_email') {
+        if (
+          session?.user?.email &&
+          parsedAddr.email.trim().toLowerCase() === session.user.email.trim().toLowerCase()
+        ) {
+          return NextResponse.json(
+            {
+              error: 'You cannot send mail to your own email address.',
+              code: 'SELF_SEND_FORBIDDEN',
+            },
+            { status: 400 }
+          );
+        }
         recipientEmailHash = hashEmailLookup(parsedAddr.email);
         const rows = await db
           .select()
@@ -311,7 +321,7 @@ export async function POST(request: NextRequest) {
       deliveryState = isProvisionalRecipient ? 'QUEUED' : 'PENDING_CLAIM';
 
       if (recipientUser) {
-        const isSelf = !isAnon && session!.user.id === recipientUser.id;
+        const isSelf = Boolean(session?.user && session.user.id === recipientUser.id);
 
         let isBlocked = false;
         if (isAnon && anonFpHash) {
@@ -385,7 +395,7 @@ export async function POST(request: NextRequest) {
         if (decision.outcome === 'REJECT') {
           const message =
             decision.reason === 'SELF_SEND_FORBIDDEN'
-              ? 'You cannot dispatch a letter to your own postal address.'
+              ? 'You cannot send mail to your own email address, handle, or PO Box.'
               : 'This correspondent has paused incoming mail.';
           return NextResponse.json(
             { error: message, code: decision.reason },
@@ -414,100 +424,88 @@ export async function POST(request: NextRequest) {
       ? input.wordCount
       : input.body.split(/\s+/).filter(Boolean).length;
 
-    const txClient = new Client({
-      connectionString: process.env.DATABASE_URL,
-      connectionTimeoutMillis: 5_000,
-      statement_timeout: 10_000,
-    });
-    let created: typeof letters.$inferSelect | undefined;
-    try {
-      await txClient.connect();
-      const txDb = drizzle(txClient, { schema });
-      created = await txDb.transaction(async (tx) => {
-        const [inserted] = await tx
-          .insert(letters)
-          .values({
-            sentAt,
-            clientDispatchId: input.clientDispatchId,
-            senderType: isAnon ? 'ANONYMOUS' : 'USER',
-            senderUserId: input.anonymous || isAnon ? null : session!.user.id,
-            senderPostalAddress: input.anonymous ? null : senderPostalAddress,
-            senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
-            senderDisplayName: input.anonymous
-              ? input.senderName?.trim() || 'An Anonymous Correspondent'
-              : input.senderName ||
-                senderPostalAddress ||
-                (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
-            senderCitySlug: input.senderCity,
-            senderAnonFpHash: anonFpHash,
-            anonReplyTokenHash,
-            recipientUserId: recipientUser?.id ?? null,
-            recipientPoBoxCode: recipientUser?.poBoxCode ?? recipientPoBoxCode,
-            recipientPostalAddress,
-            recipientEmailHash,
-            recipientDisplayName:
-              couponTargetDisplayName ||
-              input.recipientName ||
-              (recipientUser?.hideHandle ? undefined : recipientPostalAddress) ||
-              recipientPoBoxCode ||
-              'Correspondent',
-            recipientCitySlug: effectiveRecipientCity,
-            distanceKm: transit.distanceKm,
-            leagues: transit.leagues,
-            carrierMode: transit.carrier,
-            totalHours: transit.totalHours,
-            postageTariff: transit.postage,
-            arrivesAt,
-            salutation: isEncrypted ? null : input.salutation,
-            bodyText: isEncrypted ? null : input.body,
-            wordCount,
-            closing: isEncrypted ? null : input.closing,
-            encryptionVersion: isEncrypted ? 1 : 0,
-            encryptedPayload: isEncrypted ? input.encryptedPayload : null,
-            payloadIv: isEncrypted ? input.payloadIv : null,
-            recipientWrappedKey: isEncrypted ? input.recipientWrappedKey : null,
-            senderWrappedKey: isEncrypted ? (input.senderWrappedKey ?? null) : null,
-            stationerySpec: input.stationery,
-            replyToLetterId: input.replyToLetterId ?? null,
-            deliveryState,
+    const created = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(letters)
+        .values({
+          sentAt,
+          clientDispatchId: input.clientDispatchId,
+          senderType: isAnon ? 'ANONYMOUS' : 'USER',
+          senderUserId: input.anonymous || isAnon ? null : session!.user.id,
+          senderPostalAddress: input.anonymous ? null : senderPostalAddress,
+          senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
+          senderDisplayName: input.anonymous
+            ? input.senderName?.trim() || 'An Anonymous Correspondent'
+            : input.senderName ||
+              senderPostalAddress ||
+              (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
+          senderCitySlug: input.senderCity,
+          senderAnonFpHash: anonFpHash,
+          anonReplyTokenHash,
+          recipientUserId: recipientUser?.id ?? null,
+          recipientPoBoxCode: recipientUser?.poBoxCode ?? recipientPoBoxCode,
+          recipientPostalAddress,
+          recipientEmailHash,
+          recipientDisplayName:
+            couponTargetDisplayName ||
+            input.recipientName ||
+            (recipientUser?.hideHandle ? undefined : recipientPostalAddress) ||
+            recipientPoBoxCode ||
+            'Correspondent',
+          recipientCitySlug: effectiveRecipientCity,
+          distanceKm: transit.distanceKm,
+          leagues: transit.leagues,
+          carrierMode: transit.carrier,
+          totalHours: transit.totalHours,
+          postageTariff: transit.postage,
+          arrivesAt,
+          salutation: isEncrypted ? null : input.salutation,
+          bodyText: isEncrypted ? null : input.body,
+          wordCount,
+          closing: isEncrypted ? null : input.closing,
+          encryptionVersion: isEncrypted ? 1 : 0,
+          encryptedPayload: isEncrypted ? input.encryptedPayload : null,
+          payloadIv: isEncrypted ? input.payloadIv : null,
+          recipientWrappedKey: isEncrypted ? input.recipientWrappedKey : null,
+          senderWrappedKey: isEncrypted ? (input.senderWrappedKey ?? null) : null,
+          stationerySpec: input.stationery,
+          replyToLetterId: input.replyToLetterId ?? null,
+          deliveryState,
+        })
+        .onConflictDoNothing({ target: letters.clientDispatchId })
+        .returning();
+
+      if (inserted && recipientUser && deliveryState === 'QUEUED') {
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            inTransitCount: sql`${userMailboxCounters.inTransitCount} + 1`,
+            updatedAt: new Date(),
           })
-          .onConflictDoNothing({ target: letters.clientDispatchId })
-          .returning();
+          .where(eq(userMailboxCounters.userId, recipientUser.id));
 
-        if (inserted && recipientUser && deliveryState === 'QUEUED') {
-          await tx
-            .update(userMailboxCounters)
-            .set({
-              inTransitCount: sql`${userMailboxCounters.inTransitCount} + 1`,
-              updatedAt: new Date(),
-            })
-            .where(eq(userMailboxCounters.userId, recipientUser.id));
-
-          await tx.insert(outboxEvents).values({
-            aggregateType: 'LETTER',
-            aggregateId: inserted.letterId,
-            eventType: 'LETTER_DISPATCHED',
-            payload: {
-              letterId: inserted.letterId,
-              recipientUserId: recipientUser.id,
-              carrier: transit.carrier,
-              arrivesAt: arrivesAt.toISOString(),
-              encrypted: isEncrypted,
-            },
-          });
-
-          await tx.insert(notifications).values({
-            userId: recipientUser.id,
+        await tx.insert(outboxEvents).values({
+          aggregateType: 'LETTER',
+          aggregateId: inserted.letterId,
+          eventType: 'LETTER_DISPATCHED',
+          payload: {
             letterId: inserted.letterId,
-            title: 'Mail Is On The Way',
-            message: `A letter has been dispatched via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km) and is on its way to your Postbox.`,
-          });
-        }
-        return inserted;
-      });
-    } finally {
-      await txClient.end().catch(() => {});
-    }
+            recipientUserId: recipientUser.id,
+            carrier: transit.carrier,
+            arrivesAt: arrivesAt.toISOString(),
+            encrypted: isEncrypted,
+          },
+        });
+
+        await tx.insert(notifications).values({
+          userId: recipientUser.id,
+          letterId: inserted.letterId,
+          title: 'Mail Is On The Way',
+          message: `A letter has been dispatched via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km) and is on its way to your Postbox.`,
+        });
+      }
+      return inserted;
+    });
 
     if (created && recipientUser && deliveryState === 'QUEUED' && isWebPushConfigured()) {
       try {
@@ -579,4 +577,5 @@ export async function POST(request: NextRequest) {
     console.error('Dispatch error:', err);
     return NextResponse.json({ error: 'Unable to dispatch letter' }, { status: 500 });
   }
+  });
 }

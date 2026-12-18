@@ -8711,3 +8711,520 @@
         display: none;
       }
     }
+
+    /* =====================================================================
+       OFFLINE INDICATOR, COMPOSE UTILITIES, SLICK MOTION & CLEAN READER
+       ===================================================================== */
+    body.modal-scroll-lock {
+      overflow: hidden !important;
+      overscroll-behavior: none;
+    }
+
+    .offline-status-banner {
+      background-color: var(--parchment-alt);
+      color: var(--wax-red);
+      border: 1.5px solid var(--wax-red);
+      padding: 6px 12px;
+      margin-bottom: 10px;
+      text-align: center;
+      font-family: var(--font-stamp);
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .field-caption-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .compact-chip-btn {
+      padding: 2px 8px !important;
+      min-height: 24px !important;
+      font-size: 0.58rem !important;
+      line-height: 1.1;
+    }
+
+    .addr-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .addr-retry-btn {
+      background: transparent;
+      border: 1px solid currentColor;
+      color: inherit;
+      font-family: var(--font-stamp);
+      font-size: 0.58rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .addr-retry-btn:hover {
+      background: rgba(134, 32, 29, 0.12);
+    }
+
+    /* Slick GPU-composited press feedback & transitions */
+    .icon-btn,
+    .primary-dispatch-btn,
+    .nav-tab,
+    .desk-subtab,
+    .seg-btn {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .icon-btn:active:not(:disabled),
+    .primary-dispatch-btn:active:not(:disabled),
+    .seg-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    @keyframes sheetSlideUp {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 28px, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @keyframes backdropFadeIn {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    /* Redesigned Uncluttered Letter Reader */
+    #readerModal.reader-sheet-backdrop {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      animation: backdropFadeIn 0.2s ease both;
+    }
+
+    #readerModal .reader-sheet-card {
+      width: 100%;
+      max-width: 720px;
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden !important;
+      padding: 0 !important;
+      background-color: var(--parchment);
+      border: 2px solid var(--ink-primary);
+      animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .reader-sheet-handle {
+      display: none;
+    }
+
+    .reader-sheet-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background-color: var(--parchment-alt);
+      border-bottom: 1.5px solid var(--rule-dark);
+      flex-shrink: 0;
+    }
+
+    .reader-topbar-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .reader-topbar-sender {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.12rem;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reader-topbar-sub {
+      font-family: var(--font-stamp);
+      font-size: 0.6rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reader-close-icon {
+      width: 34px !important;
+      height: 34px !important;
+      min-height: 34px !important;
+      padding: 0 !important;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .reader-scroll-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+      background-color: var(--parchment-alt);
+    }
+
+    .reader-details-drawer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background-color: var(--parchment);
+      border: 1px solid var(--rule-dark);
+      font-size: 0.82rem;
+      color: var(--ink-secondary);
+      animation: sheetSlideUp 0.18s ease both;
+    }
+
+    .reader-details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .reader-details-stamp {
+      flex-shrink: 0;
+    }
+
+    .reader-clean-sheet {
+      padding: 26px 30px 22px !important;
+      min-height: 320px !important;
+      border: 1px solid var(--rule-light);
+    }
+
+    .reader-clean-dateline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(140, 120, 92, 0.28);
+      font-family: var(--font-stamp);
+      font-size: 0.64rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .reader-clean-salutation {
+      font-size: 1.18rem;
+      margin-bottom: 14px;
+      line-height: 1.35;
+    }
+
+    .reader-clean-body {
+      font-size: 1.09rem !important;
+      line-height: 1.82 !important;
+      max-width: 62ch;
+      margin-bottom: 24px !important;
+      background-image: none !important;
+      letter-spacing: 0.005em;
+    }
+
+    .reader-clean-signoff {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px dashed rgba(140, 120, 92, 0.35);
+    }
+
+    .reader-clean-seal {
+      opacity: 0.92;
+      flex-shrink: 0;
+    }
+
+    .reader-clean-signature {
+      text-align: right;
+      min-width: 0;
+    }
+
+    .reader-bottom-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background-color: var(--parchment);
+      border-top: 1.5px solid var(--rule-dark);
+      flex-shrink: 0;
+    }
+
+    .reader-bar-reply {
+      flex: 1.2;
+      justify-content: center;
+      min-height: 36px;
+    }
+
+    .reader-bar-save {
+      flex: 1;
+      justify-content: center;
+      min-height: 36px;
+    }
+
+    .reader-more-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .reader-bar-more {
+      min-width: 40px;
+      min-height: 36px;
+      padding: 0 10px !important;
+      justify-content: center;
+      letter-spacing: 0.14em;
+    }
+
+    .reader-more-menu {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      min-width: 186px;
+      background-color: var(--parchment);
+      border: 1.5px solid var(--ink-primary);
+      outline: 1px solid var(--rule-light);
+      outline-offset: -4px;
+      padding: 6px;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      animation: sheetSlideUp 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .reader-more-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 8px 10px;
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-primary);
+      cursor: pointer;
+    }
+
+    .reader-more-item:hover {
+      background-color: var(--parchment-alt);
+      border-color: var(--rule-light);
+    }
+
+    .reader-more-item.danger {
+      color: var(--wax-red);
+    }
+
+    /* Mobile Bottom Sheet Unification + Compact Mobile Controls */
+    @media (max-width: 720px) {
+      .masthead {
+        padding: 8px 10px !important;
+      }
+
+      .brand-title {
+        font-size: 1.1rem !important;
+      }
+
+      .nav-bar {
+        gap: 4px !important;
+        padding: 4px !important;
+      }
+
+      .nav-tab {
+        padding: 7px 6px !important;
+        min-height: 36px !important;
+        font-size: 0.62rem !important;
+        gap: 4px !important;
+      }
+
+      .icon-btn {
+        min-height: 34px;
+        padding: 5px 9px;
+        font-size: 0.63rem;
+      }
+
+      .primary-dispatch-btn {
+        min-height: 40px !important;
+        padding: 9px 14px !important;
+        font-size: 0.72rem !important;
+      }
+
+      .desk-subtab {
+        padding: 8px 10px !important;
+        font-size: 0.66rem !important;
+      }
+
+      /* Mobile Reader as True Bottom Sheet */
+      #readerModal.reader-sheet-backdrop {
+        align-items: flex-end !important;
+        justify-content: stretch !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+      }
+
+      #readerModal .reader-sheet-card {
+        max-width: 100% !important;
+        width: 100% !important;
+        max-height: 92dvh !important;
+        height: auto !important;
+        margin: 0 !important;
+        border-inline: none !important;
+        border-bottom: none !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-radius: 14px 14px 0 0 !important;
+      }
+
+      .reader-sheet-handle {
+        display: block;
+        width: 38px;
+        height: 4px;
+        border-radius: 2px;
+        background-color: var(--rule-dark);
+        opacity: 0.55;
+        margin: 8px auto 2px;
+        flex-shrink: 0;
+      }
+
+      .reader-sheet-topbar {
+        padding: 6px 12px 9px;
+      }
+
+      .reader-topbar-sender {
+        font-size: 1.02rem;
+      }
+
+      .reader-scroll-body {
+        padding: 10px 10px 14px;
+      }
+
+      .reader-details-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+
+      .reader-clean-sheet {
+        padding: 18px 16px 16px !important;
+        min-height: 220px !important;
+      }
+
+      .reader-clean-dateline {
+        font-size: 0.58rem;
+        margin-bottom: 14px;
+        padding-bottom: 8px;
+      }
+
+      .reader-clean-salutation {
+        font-size: 1.06rem;
+        margin-bottom: 10px;
+      }
+
+      .reader-clean-body {
+        font-size: 1.03rem !important;
+        line-height: 1.76 !important;
+        margin-bottom: 18px !important;
+      }
+
+      .reader-bottom-bar {
+        padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+        gap: 6px;
+      }
+
+      .reader-bar-reply,
+      .reader-bar-save,
+      .reader-bar-more {
+        min-height: 36px !important;
+        font-size: 0.66rem !important;
+      }
+
+      /* Unified slick animations for Popover, Dropdowns, and ConfirmDialog Bottom Sheets */
+      .mobile-sheet-backdrop.visible {
+        animation: backdropFadeIn 0.18s ease both;
+      }
+
+      .popover-panel.open,
+      .popover-panel.mobile-fixed.open,
+      .dropdown-menu.open {
+        animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+
+      .confirm-backdrop {
+        align-items: flex-end !important;
+        padding: 0 !important;
+        animation: backdropFadeIn 0.18s ease both;
+      }
+
+      .confirm-card {
+        width: 100% !important;
+        max-width: 100% !important;
+        border-inline: none !important;
+        border-bottom: none !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-radius: 14px 14px 0 0 !important;
+        animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      .confirm-inner {
+        padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+
+      .confirm-actions {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px !important;
+      }
+
+      .confirm-actions .icon-btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 38px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #readerModal.reader-sheet-backdrop,
+      #readerModal .reader-sheet-card,
+      .reader-details-drawer,
+      .reader-more-menu,
+      .mobile-sheet-backdrop.visible,
+      .popover-panel.open,
+      .dropdown-menu.open,
+      .confirm-backdrop,
+      .confirm-card {
+        animation: none !important;
+        transition: none !important;
+      }
+    }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, sql } from 'drizzle-orm';
-import { db } from '@/db';
+import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
@@ -12,68 +12,84 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const rl = await checkRateLimit(`rl:collect:${session.user.id}`, 60, 1);
-  if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
-  }
-
-  const { id } = await context.params;
-  if (!isValidUuid(id)) {
-    return NextResponse.json({ error: 'Invalid letter identifier.' }, { status: 400 });
-  }
-
-  const rawBody = await readJsonBody(request);
-  if (!rawBody.ok) {
-    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
-  }
-
-  const parsed = versionedMutationSchema.safeParse(rawBody.data);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Valid version required' }, { status: 400 });
-  }
-
-  const updated = await db.transaction(async (tx) => {
-    const [row] = await tx
-      .update(letters)
-      .set({
-        deliveryState: 'COLLECTED',
-        collectedAt: new Date(),
-        version: sql`${letters.version} + 1`,
-      })
-      .where(
-        and(
-          eq(letters.letterId, id),
-          eq(letters.recipientUserId, session.user.id),
-          eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX'),
-          eq(letters.version, parsed.data.version)
-        )
-      )
-      .returning();
-
-    if (row) {
-      await tx
-        .update(userMailboxCounters)
-        .set({
-          uncollectedCount: sql`GREATEST(0, ${userMailboxCounters.uncollectedCount} - 1)`,
-          unreadInboxCount: sql`${userMailboxCounters.unreadInboxCount} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(eq(userMailboxCounters.userId, session.user.id));
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    return row;
+
+    const rl = await checkRateLimit(`rl:collect:${session.user.id}`, 60, 1);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+    }
+
+    const { id } = await context.params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: 'Invalid letter identifier.' }, { status: 400 });
+    }
+
+    const rawBody = await readJsonBody(request);
+    if (rawBody.ok) {
+      const parsed = versionedMutationSchema.safeParse(rawBody.data);
+      if (!parsed.success) {
+        return NextResponse.json({ error: 'Invalid collect payload' }, { status: 400 });
+      }
+    }
+
+    const now = new Date();
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(letters)
+        .set({
+          deliveryState: 'COLLECTED',
+          collectedAt: sql`COALESCE(${letters.collectedAt}, ${now})`,
+          version: sql`${letters.version} + 1`,
+        })
+        .where(
+          and(
+            eq(letters.letterId, id),
+            eq(letters.recipientUserId, session.user.id),
+            or(
+              eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX'),
+              and(
+                inArray(letters.deliveryState, ['QUEUED', 'IN_TRANSIT']),
+                lte(letters.arrivesAt, now)
+              )
+            )
+          )
+        )
+        .returning();
+
+      if (row) {
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            uncollectedCount: sql`GREATEST(0, ${userMailboxCounters.uncollectedCount} - 1)`,
+            unreadInboxCount: sql`${userMailboxCounters.unreadInboxCount} + 1`,
+            updatedAt: now,
+          })
+          .where(eq(userMailboxCounters.userId, session.user.id));
+        return row;
+      }
+
+      const [existing] = await tx
+        .select()
+        .from(letters)
+        .where(
+          and(
+            eq(letters.letterId, id),
+            eq(letters.recipientUserId, session.user.id),
+            inArray(letters.deliveryState, ['COLLECTED', 'OPENED', 'ARCHIVED'])
+          )
+        )
+        .limit(1);
+      return existing ?? null;
+    });
+
+    if (!updated) {
+      return NextResponse.json({ error: 'Letter not ready to collect yet.' }, { status: 409 });
+    }
+
+    return NextResponse.json({ letter: sanitizeLetterForClient(updated) });
   });
-
-  if (!updated) {
-    return NextResponse.json(
-      { error: 'Letter already collected or version conflict' },
-      { status: 409 }
-    );
-  }
-
-  return NextResponse.json({ letter: sanitizeLetterForClient(updated) });
 }

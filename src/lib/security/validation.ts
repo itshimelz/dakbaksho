@@ -115,16 +115,17 @@ export const registerUserKeysSchema = z.object({
 });
 
 export const versionedMutationSchema = z.object({
-  version: z.number().int().positive(),
+  version: z.number().int().positive().optional(),
 });
 
 export const archiveLetterSchema = z.object({
   archived: z.boolean(),
-  version: z.number().int().positive(),
+  version: z.number().int().positive().optional(),
 });
 
 export const updatePreferencesSchema = z
   .object({
+    name: z.string().trim().min(1).max(80).optional(),
     receivingPolicy: receivingPolicySchema.optional(),
     allowAnonymousMail: z.boolean().optional(),
     hideHandle: z.boolean().optional(),

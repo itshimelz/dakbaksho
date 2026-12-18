@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '@/db';
+import { db, withDbSession } from '@/db';
 import { notifications } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
@@ -13,7 +13,8 @@ const markReadSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -37,20 +38,22 @@ export async function GET(request: NextRequest) {
     .orderBy(desc(notifications.createdAt))
     .limit(50);
 
-  return NextResponse.json({
-    notifications: rows.map((r) => ({
-      id: r.notificationId,
-      letterId: r.letterId ?? '',
-      title: r.title,
-      message: r.message,
-      createdAtMs: r.createdAt.getTime(),
-      read: r.isRead,
-    })),
+    return NextResponse.json({
+      notifications: rows.map((r) => ({
+        id: r.notificationId,
+        letterId: r.letterId ?? '',
+        title: r.title,
+        message: r.message,
+        createdAtMs: r.createdAt.getTime(),
+        read: r.isRead,
+      })),
+    });
   });
 }
 
 export async function PATCH(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -86,5 +89,6 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  return NextResponse.json({ error: 'Provide id or markAllRead.' }, { status: 400 });
+    return NextResponse.json({ error: 'Provide id or markAllRead.' }, { status: 400 });
+  });
 }

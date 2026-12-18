@@ -1,4 +1,4 @@
-const CACHE_NAME = 'postal-desk-1886-v1';
+const CACHE_NAME = 'postal-desk-1886-v2';
 const STATIC_ASSETS = [
   '/',
   '/about',

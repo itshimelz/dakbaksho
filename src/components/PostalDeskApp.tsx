@@ -182,6 +182,9 @@ function PostalDeskAppInner() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const lastSyncMsRef = useRef(0);
+  const syncInFlightRef = useRef<Promise<boolean> | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -331,7 +334,6 @@ function PostalDeskAppInner() {
       return;
     }
 
-    let cancelled = false;
     const baseUser: DeskUser = {
       id: sessionUser.id,
       name: sessionUser.name || 'Correspondent',
@@ -345,68 +347,6 @@ function PostalDeskAppInner() {
       joinedMs: sessionUser.createdAt ? new Date(sessionUser.createdAt).getTime() : Date.now(),
     };
     setUser(baseUser);
-
-    void fetch('/api/users/preferences')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: {
-        preferences?: {
-          poBoxCode?: string;
-          handle?: string | null;
-          homeCitySlug?: string;
-          receivingPolicy?: DeskPrefs['receivingPolicy'];
-          allowAnonymousMail?: boolean;
-          hideHandle?: boolean;
-          anonDailyCap?: number;
-          defaultPaper?: DeskUser['defaultPaper'];
-          defaultInk?: DeskUser['defaultInk'];
-          defaultFont?: DeskUser['defaultFont'];
-        };
-      } | null) => {
-        if (cancelled || !data?.preferences) return;
-        const p = data.preferences;
-        setUser((prev) =>
-          prev
-            ? {
-                ...prev,
-                poBox: p.poBoxCode || prev.poBox,
-                handle: p.handle ?? prev.handle,
-                homeCity: p.homeCitySlug || prev.homeCity,
-                defaultPaper: p.defaultPaper || prev.defaultPaper,
-                defaultInk: p.defaultInk || prev.defaultInk,
-                defaultFont: p.defaultFont || prev.defaultFont,
-              }
-            : prev
-        );
-        setPrefs((prev) => ({
-          ...prev,
-          receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
-          allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
-          hideHandle: p.hideHandle ?? prev.hideHandle,
-          anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
-        }));
-        setDraft((prev) => ({
-          ...prev,
-          senderName: prev.senderName || baseUser.name,
-          senderCity: p.homeCitySlug || prev.senderCity,
-        }));
-        if (!p.handle) {
-          void fetch('/api/users/handle')
-            .then((r) => (r.ok ? r.json() : null))
-            .then((h: { mode?: string; handle?: string | null; postalEmail?: string | null; promotedFromGuest?: boolean } | null) => {
-              if (cancelled || !h?.handle) return;
-              setUser((prev) => (prev ? { ...prev, handle: h.handle ?? prev.handle } : prev));
-              if (h.promotedFromGuest && h.postalEmail) {
-                setToast(`Permanently reserved ${h.postalEmail} to your account`);
-              }
-            })
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
   }, [authSession?.user]);
 
   useEffect(() => {
@@ -523,66 +463,177 @@ function PostalDeskAppInner() {
     saveNotifications(notifications);
   }, [hydrated, notifications]);
 
-  useEffect(() => {
-    if (!hydrated || !authSession?.user) return;
-    let cancelled = false;
-    const currentUserId = authSession.user.id;
-    void fetch('/api/letters/mailbox?bucket=all&limit=100', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { letters?: ServerLetterRow[] } | null) => {
-        if (cancelled || !Array.isArray(data?.letters)) return;
-        setLetters(data.letters.map((row) => mapServerLetterToRecord(row, currentUserId)));
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [hydrated, authSession?.user, activeTab, notifOpen]);
+  const syncFromServer = useCallback(
+    async (opts?: { force?: boolean }): Promise<boolean> => {
+      const uid = authSession?.user?.id;
+      if (!uid) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      const now = Date.now();
+      if (!opts?.force && now - lastSyncMsRef.current < 15_000) return true;
+      if (syncInFlightRef.current) return syncInFlightRef.current;
 
-  useEffect(() => {
-    if (!hydrated || !authSession?.user) return;
-    let cancelled = false;
-    void fetch('/api/notifications')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { notifications?: DeskNotification[] } | null) => {
-        if (cancelled || !Array.isArray(data?.notifications)) return;
-        setNotifications(data.notifications);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [hydrated, authSession?.user, notifOpen]);
+      const task = (async () => {
+        try {
+          const res = await fetch('/api/sync', { cache: 'no-store' });
+          if (!res.ok) return false;
+          const data = (await res.json()) as {
+            preferences?: {
+              name?: string;
+              poBoxCode?: string;
+              handle?: string | null;
+              homeCitySlug?: string;
+              receivingPolicy?: DeskPrefs['receivingPolicy'];
+              allowAnonymousMail?: boolean;
+              hideHandle?: boolean;
+              anonDailyCap?: number;
+              defaultPaper?: DeskUser['defaultPaper'];
+              defaultInk?: DeskUser['defaultInk'];
+              defaultFont?: DeskUser['defaultFont'];
+            } | null;
+            letters?: ServerLetterRow[];
+            notifications?: DeskNotification[];
+            contacts?: DeskContact[];
+            blockedSenders?: BlockedSenderEntry[];
+          };
+          lastSyncMsRef.current = Date.now();
 
-  useEffect(() => {
-    if (!hydrated || !authSession?.user) return;
-    let cancelled = false;
-    void fetch('/api/contacts', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then(async (data: { contacts?: DeskContact[] } | null) => {
-        if (cancelled || !Array.isArray(data?.contacts)) return;
-        if (data.contacts.length === 0) {
-          const local = loadContacts();
-          if (local.length > 0) {
-            await Promise.allSettled(
-              local.map((c) =>
-                fetch('/api/contacts', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(c),
-                })
-              )
+          const p = data.preferences;
+          if (p) {
+            setUser((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    name: p.name || prev.name,
+                    poBox: p.poBoxCode || prev.poBox,
+                    handle: p.handle ?? prev.handle,
+                    homeCity: p.homeCitySlug || prev.homeCity,
+                    defaultPaper: p.defaultPaper || prev.defaultPaper,
+                    defaultInk: p.defaultInk || prev.defaultInk,
+                    defaultFont: p.defaultFont || prev.defaultFont,
+                  }
+                : prev
             );
-            return;
+            setPrefs((prev) => ({
+              ...prev,
+              receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
+              allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
+              hideHandle: p.hideHandle ?? prev.hideHandle,
+              anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
+            }));
+            setDraft((prev) => ({
+              ...prev,
+              senderName: prev.senderName || p.name || '',
+              senderCity: p.homeCitySlug || prev.senderCity,
+            }));
+            if (!p.handle) {
+              void fetch('/api/users/handle')
+                .then((r) => (r.ok ? r.json() : null))
+                .then(
+                  (
+                    h: {
+                      handle?: string | null;
+                      postalEmail?: string | null;
+                      promotedFromGuest?: boolean;
+                    } | null
+                  ) => {
+                    if (!h?.handle) return;
+                    setUser((prev) => (prev ? { ...prev, handle: h.handle ?? prev.handle } : prev));
+                    if (h.promotedFromGuest && h.postalEmail) {
+                      setToast(`Permanently reserved ${h.postalEmail} to your account`);
+                    }
+                  }
+                )
+                .catch(() => {});
+            }
           }
+
+          if (Array.isArray(data.letters)) {
+            setLetters(data.letters.map((row) => mapServerLetterToRecord(row, uid)));
+          }
+          if (Array.isArray(data.notifications)) {
+            setNotifications(data.notifications);
+          }
+          if (Array.isArray(data.blockedSenders)) {
+            setBlockedSenders(data.blockedSenders);
+          }
+          if (Array.isArray(data.contacts)) {
+            if (data.contacts.length === 0) {
+              const local = loadContacts();
+              if (local.length > 0) {
+                await Promise.allSettled(
+                  local.map((c) =>
+                    fetch('/api/contacts', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(c),
+                    })
+                  )
+                );
+              }
+            } else {
+              setContacts(data.contacts);
+            }
+          }
+          return true;
+        } catch {
+          return false;
+        } finally {
+          syncInFlightRef.current = null;
         }
-        setContacts(data.contacts);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
+      })();
+
+      syncInFlightRef.current = task;
+      return task;
+    },
+    [authSession?.user?.id]
+  );
+
+  useEffect(() => {
+    if (!hydrated || !authSession?.user?.id) return;
+    void syncFromServer({ force: true });
+  }, [hydrated, authSession?.user?.id, syncFromServer]);
+
+  useEffect(() => {
+    if (!hydrated || !authSession?.user?.id) return;
+    if (notifOpen || activeTab === 'transit' || activeTab === 'letterbox' || activeTab === 'keepsakes') {
+      void syncFromServer();
+    }
+  }, [hydrated, authSession?.user?.id, activeTab, notifOpen, syncFromServer]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    setIsOffline(navigator.onLine === false);
+    const onOffline = () => setIsOffline(true);
+    const onOnline = () => {
+      setIsOffline(false);
+      void syncFromServer({ force: true });
     };
-  }, [hydrated, authSession?.user]);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setEraTick(Date.now());
+        void syncFromServer();
+      }
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [syncFromServer]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const locked = Boolean(
+      readerLetter || stackOpen || issuedCoupon || couponView || unsealLetter || ritualLetter
+    );
+    document.body.classList.toggle('modal-scroll-lock', locked);
+    return () => {
+      document.body.classList.remove('modal-scroll-lock');
+    };
+  }, [readerLetter, stackOpen, issuedCoupon, couponView, unsealLetter, ritualLetter]);
 
   useEffect(() => {
     const id = window.setInterval(() => setEraTick(Date.now()), 30000);
@@ -607,90 +658,21 @@ function PostalDeskAppInner() {
 
   const handlePullRefresh = useCallback(async () => {
     setEraTick(Date.now());
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      showToast('Offline — showing cached mailbox');
+      return;
+    }
     try {
-      const tasks: Promise<unknown>[] = [Promise.resolve(refetchSession())];
-      if (authSession?.user) {
-        tasks.push(
-          fetch('/api/letters/mailbox?bucket=all&limit=100', { cache: 'no-store' })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: { letters?: ServerLetterRow[] } | null) => {
-              if (Array.isArray(data?.letters) && authSession.user?.id) {
-                const uid = authSession.user.id;
-                setLetters(data.letters.map((row) => mapServerLetterToRecord(row, uid)));
-              }
-            })
-        );
-        tasks.push(
-          fetch('/api/notifications', { cache: 'no-store' })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: { notifications?: DeskNotification[] } | null) => {
-              if (Array.isArray(data?.notifications)) {
-                setNotifications(data.notifications);
-              }
-            })
-        );
-        tasks.push(
-          fetch('/api/contacts', { cache: 'no-store' })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data: { contacts?: DeskContact[] } | null) => {
-              if (Array.isArray(data?.contacts)) {
-                setContacts(data.contacts);
-              }
-            })
-        );
-        tasks.push(
-          fetch('/api/users/preferences', { cache: 'no-store' })
-            .then((res) => (res.ok ? res.json() : null))
-            .then(
-              (
-                data: {
-                  preferences?: {
-                    poBoxCode?: string;
-                    handle?: string | null;
-                    homeCitySlug?: string;
-                    receivingPolicy?: DeskPrefs['receivingPolicy'];
-                    allowAnonymousMail?: boolean;
-                    hideHandle?: boolean;
-                    anonDailyCap?: number;
-                    defaultPaper?: DeskUser['defaultPaper'];
-                    defaultInk?: DeskUser['defaultInk'];
-                    defaultFont?: DeskUser['defaultFont'];
-                  };
-                } | null
-              ) => {
-                const p = data?.preferences;
-                if (!p) return;
-                setUser((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        poBox: p.poBoxCode || prev.poBox,
-                        handle: p.handle ?? prev.handle,
-                        homeCity: p.homeCitySlug || prev.homeCity,
-                        defaultPaper: p.defaultPaper || prev.defaultPaper,
-                        defaultInk: p.defaultInk || prev.defaultInk,
-                        defaultFont: p.defaultFont || prev.defaultFont,
-                      }
-                    : prev
-                );
-                setPrefs((prev) => ({
-                  ...prev,
-                  receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
-                  allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
-                  hideHandle: p.hideHandle ?? prev.hideHandle,
-                  anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
-                }));
-              }
-            )
-        );
-      }
-      await Promise.allSettled(tasks);
+      await Promise.allSettled([
+        Promise.resolve(refetchSession()),
+        syncFromServer({ force: true }),
+      ]);
       setEraTick(Date.now());
-      showToast('Post Office refreshed');
+      showToast('Post Office synced');
     } catch {
       showToast('Unable to refresh right now');
     }
-  }, [authSession?.user, refetchSession, showToast]);
+  }, [refetchSession, syncFromServer, showToast]);
 
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
     setDraft((d) => {
@@ -1027,6 +1009,11 @@ function PostalDeskAppInner() {
       />
 
       <div className="app-shell">
+        {isOffline && (
+          <div className="offline-status-banner" role="status" aria-live="polite">
+            Offline mode — viewing cached letters. Changes will sync once reconnected.
+          </div>
+        )}
         <header className="masthead">
           <div className="masthead-inner">
             <div className="brand-block">
@@ -1297,6 +1284,8 @@ function PostalDeskAppInner() {
             onClearReply={handleClearReply}
             isSignedIn={Boolean(user)}
             userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}
+            userEmail={user?.email ?? null}
+            userPoBox={user?.poBox ?? null}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
           />
@@ -1421,12 +1410,31 @@ function PostalDeskAppInner() {
                 });
                 if (!ok) return;
                 setUser((prev) => (prev ? { ...prev, ...patch } : prev));
-                if (patch.homeCity) {
+                if (patch.name || patch.homeCity) {
                   void fetch('/api/users/preferences', {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ homeCitySlug: patch.homeCity }),
-                  }).catch(() => {});
+                    body: JSON.stringify({
+                      ...(patch.name ? { name: patch.name } : {}),
+                      ...(patch.homeCity ? { homeCitySlug: patch.homeCity } : {}),
+                    }),
+                  })
+                    .then((res) => (res.ok ? res.json() : null))
+                    .then((data: { preferences?: { poBoxCode?: string; name?: string; homeCitySlug?: string } } | null) => {
+                      if (data?.preferences) {
+                        setUser((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                name: data.preferences?.name || prev.name,
+                                poBox: data.preferences?.poBoxCode || prev.poBox,
+                                homeCity: data.preferences?.homeCitySlug || prev.homeCity,
+                              }
+                            : prev
+                        );
+                      }
+                    })
+                    .catch(() => {});
                 }
                 showToast('Profile updated');
               }}
@@ -1440,6 +1448,13 @@ function PostalDeskAppInner() {
                 });
                 if (!ok) return;
                 setContacts((prev) => prev.filter((x) => !(x.name === c.name && x.city === c.city && x.poBox === c.poBox)));
+                if (authSession?.user) {
+                  void fetch('/api/contacts', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(c),
+                  }).catch(() => {});
+                }
                 showToast('Correspondent removed');
               }}
               onComposeToContact={(c) => {
@@ -1584,12 +1599,21 @@ function PostalDeskAppInner() {
           );
           playVintageSound('paper', prefs.soundEnabled);
           showToast('Letter collected into Letterbox');
-          if (authSession?.user) {
+          if (authSession?.user?.id) {
+            const uid = authSession.user.id;
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/collect`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ version: ltr.version || 1 }),
-            }).catch(() => {});
+            })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((data: { letter?: ServerLetterRow } | null) => {
+                if (data?.letter) {
+                  const updated = mapServerLetterToRecord(data.letter, uid);
+                  setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                }
+              })
+              .catch(() => {});
           }
         }}
         onCycleNext={() =>
@@ -1675,12 +1699,21 @@ function PostalDeskAppInner() {
           );
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Filed in Keepsakes');
-          if (authSession?.user) {
+          if (authSession?.user?.id) {
+            const uid = authSession.user.id;
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/archive`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ archived: !ltr.archived, version: ltr.version || 1 }),
-            }).catch(() => {});
+            })
+              .then((res) => (res.ok ? res.json() : null))
+              .then((data: { letter?: ServerLetterRow } | null) => {
+                if (data?.letter) {
+                  const updated = mapServerLetterToRecord(data.letter, uid);
+                  setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                }
+              })
+              .catch(() => {});
           }
         }}
         onBlockSender={handleBlockSender}

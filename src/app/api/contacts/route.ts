@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { db } from '@/db';
+import { db, withDbSession } from '@/db';
 import { contacts } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { readJsonBody } from '@/lib/security/http';
@@ -20,7 +20,8 @@ const deleteContactSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -43,17 +44,19 @@ export async function GET(request: NextRequest) {
     .orderBy(desc(contacts.createdAt))
     .limit(200);
 
-  return NextResponse.json({
-    contacts: rows.map((r) => ({
-      name: r.name,
-      city: r.citySlug,
-      poBox: r.postalAddress || r.poBoxCode || '',
-    })),
+    return NextResponse.json({
+      contacts: rows.map((r) => ({
+        name: r.name,
+        city: r.citySlug,
+        poBox: r.postalAddress || r.poBoxCode || '',
+      })),
+    });
   });
 }
 
 export async function POST(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -108,18 +111,20 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return NextResponse.json({
-    ok: true,
-    contact: {
-      name,
-      city,
-      poBox: postalAddress || poBoxCode || poBox,
-    },
+    return NextResponse.json({
+      ok: true,
+      contact: {
+        name,
+        city,
+        poBox: postalAddress || poBoxCode || poBox,
+      },
+    });
   });
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -145,5 +150,6 @@ export async function DELETE(request: NextRequest) {
       )
     );
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  });
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { withDbSession } from '@/db';
 import { parsePostalAddress } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const resolved = await resolveRecipientByAddress(rawInput);
+  const resolved = await withDbSession(() => resolveRecipientByAddress(rawInput));
 
   await constantTimePadding(startedAt, 120);
 

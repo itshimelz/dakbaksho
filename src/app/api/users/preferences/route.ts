@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
-import { db } from '@/db';
+import { db, withDbSession } from '@/db';
 import { userPoBoxAliases, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
@@ -10,52 +10,56 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 import { updatePreferencesSchema } from '@/lib/security/validation';
 
 export async function GET(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-  const [row] = await db
-    .select({
-      poBoxCode: users.poBoxCode,
-      handle: users.handle,
-      homeCitySlug: users.homeCitySlug,
-      receivingPolicy: users.receivingPolicy,
-      allowAnonymousMail: users.allowAnonymousMail,
-      hideHandle: users.hideHandle,
-      anonDailyCap: users.anonDailyCap,
-      defaultPaper: users.defaultPaper,
-      defaultFrame: users.defaultFrame,
-      defaultInk: users.defaultInk,
-      defaultFont: users.defaultFont,
-    })
-    .from(users)
-    .where(eq(users.id, session.user.id))
-    .limit(1);
+    const [row] = await db
+      .select({
+        name: users.name,
+        poBoxCode: users.poBoxCode,
+        handle: users.handle,
+        homeCitySlug: users.homeCitySlug,
+        receivingPolicy: users.receivingPolicy,
+        allowAnonymousMail: users.allowAnonymousMail,
+        hideHandle: users.hideHandle,
+        anonDailyCap: users.anonDailyCap,
+        defaultPaper: users.defaultPaper,
+        defaultFrame: users.defaultFrame,
+        defaultInk: users.defaultInk,
+        defaultFont: users.defaultFont,
+      })
+      .from(users)
+      .where(eq(users.id, session.user.id))
+      .limit(1);
 
-  if (!row) {
-    return NextResponse.json({ error: 'User not found' }, { status: 404 });
-  }
+    if (!row) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
 
-  const aliases = await db
-    .select({
-      poBoxCode: userPoBoxAliases.poBoxCode,
-      retiredAt: userPoBoxAliases.retiredAt,
-    })
-    .from(userPoBoxAliases)
-    .where(eq(userPoBoxAliases.userId, session.user.id));
+    const aliases = await db
+      .select({
+        poBoxCode: userPoBoxAliases.poBoxCode,
+        retiredAt: userPoBoxAliases.retiredAt,
+      })
+      .from(userPoBoxAliases)
+      .where(eq(userPoBoxAliases.userId, session.user.id));
 
-  return NextResponse.json({
-    preferences: {
-      ...row,
-      postalEmail: row.handle ? formatPostalEmail(row.handle) : null,
-    },
-    aliases,
+    return NextResponse.json({
+      preferences: {
+        ...row,
+        postalEmail: row.handle ? formatPostalEmail(row.handle) : null,
+      },
+      aliases,
+    });
   });
 }
 
 export async function PATCH(request: NextRequest) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -106,43 +110,46 @@ export async function PATCH(request: NextRequest) {
         .onConflictDoNothing();
     }
 
-    const [row] = await tx
-      .update(users)
-      .set({
-        ...(data.receivingPolicy !== undefined ? { receivingPolicy: data.receivingPolicy } : {}),
-        ...(data.allowAnonymousMail !== undefined
-          ? { allowAnonymousMail: data.allowAnonymousMail }
-          : {}),
-        ...(data.hideHandle !== undefined ? { hideHandle: data.hideHandle } : {}),
-        ...(data.anonDailyCap !== undefined ? { anonDailyCap: data.anonDailyCap } : {}),
-        ...(data.homeCitySlug !== undefined ? { homeCitySlug: data.homeCitySlug } : {}),
-        ...(data.defaultPaper !== undefined ? { defaultPaper: data.defaultPaper } : {}),
-        ...(data.defaultFrame !== undefined ? { defaultFrame: data.defaultFrame } : {}),
-        ...(data.defaultInk !== undefined ? { defaultInk: data.defaultInk } : {}),
-        ...(data.defaultFont !== undefined ? { defaultFont: data.defaultFont } : {}),
-        poBoxCode: nextPoBoxCode,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, session.user.id))
-      .returning({
-        poBoxCode: users.poBoxCode,
-        homeCitySlug: users.homeCitySlug,
-        receivingPolicy: users.receivingPolicy,
-        allowAnonymousMail: users.allowAnonymousMail,
-        hideHandle: users.hideHandle,
-        anonDailyCap: users.anonDailyCap,
-        defaultPaper: users.defaultPaper,
-        defaultFrame: users.defaultFrame,
-        defaultInk: users.defaultInk,
-        defaultFont: users.defaultFont,
-      });
+      const [row] = await tx
+        .update(users)
+        .set({
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.receivingPolicy !== undefined ? { receivingPolicy: data.receivingPolicy } : {}),
+          ...(data.allowAnonymousMail !== undefined
+            ? { allowAnonymousMail: data.allowAnonymousMail }
+            : {}),
+          ...(data.hideHandle !== undefined ? { hideHandle: data.hideHandle } : {}),
+          ...(data.anonDailyCap !== undefined ? { anonDailyCap: data.anonDailyCap } : {}),
+          ...(data.homeCitySlug !== undefined ? { homeCitySlug: data.homeCitySlug } : {}),
+          ...(data.defaultPaper !== undefined ? { defaultPaper: data.defaultPaper } : {}),
+          ...(data.defaultFrame !== undefined ? { defaultFrame: data.defaultFrame } : {}),
+          ...(data.defaultInk !== undefined ? { defaultInk: data.defaultInk } : {}),
+          ...(data.defaultFont !== undefined ? { defaultFont: data.defaultFont } : {}),
+          poBoxCode: nextPoBoxCode,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, session.user.id))
+        .returning({
+          name: users.name,
+          poBoxCode: users.poBoxCode,
+          homeCitySlug: users.homeCitySlug,
+          receivingPolicy: users.receivingPolicy,
+          allowAnonymousMail: users.allowAnonymousMail,
+          hideHandle: users.hideHandle,
+          anonDailyCap: users.anonDailyCap,
+          defaultPaper: users.defaultPaper,
+          defaultFrame: users.defaultFrame,
+          defaultInk: users.defaultInk,
+          defaultFont: users.defaultFont,
+        });
 
-    return row;
+      return row;
+    });
+
+    if (!updated) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ preferences: updated });
   });
-
-  if (!updated) {
-    return NextResponse.json({ error: 'User not found' }, { status: 404 });
-  }
-
-  return NextResponse.json({ preferences: updated });
 }

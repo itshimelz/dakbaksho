@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Client, Pool } from 'pg';
 import * as schema from './schema';
@@ -5,6 +6,7 @@ import * as schema from './schema';
 type Db = NodePgDatabase<typeof schema>;
 
 const globalForDb = globalThis as unknown as { pgPool?: Pool; drizzleDb?: Db };
+const requestClientStorage = new AsyncLocalStorage<Client>();
 
 export function isDbConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL);
@@ -29,9 +31,29 @@ function createWorkerClient(): Client {
   });
 }
 
+export async function withDbSession<T>(fn: () => Promise<T>): Promise<T> {
+  if (!isCloudflareWorkersRuntime()) {
+    return fn();
+  }
+  if (requestClientStorage.getStore()) {
+    return fn();
+  }
+  const client = createWorkerClient();
+  await client.connect();
+  try {
+    return await requestClientStorage.run(client, fn);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 function createCloudflarePoolAdapter(): Pool {
   const adapter = {
     async query(...args: unknown[]) {
+      const scoped = requestClientStorage.getStore();
+      if (scoped) {
+        return await (scoped.query as (...a: unknown[]) => Promise<unknown>)(...args);
+      }
       const client = createWorkerClient();
       await client.connect();
       try {
@@ -41,6 +63,11 @@ function createCloudflarePoolAdapter(): Pool {
       }
     },
     async connect() {
+      const scoped = requestClientStorage.getStore();
+      if (scoped) {
+        const release = () => {};
+        return Object.assign(scoped, { release });
+      }
       const client = createWorkerClient();
       await client.connect();
       const release = () => {

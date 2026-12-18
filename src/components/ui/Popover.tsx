@@ -31,11 +31,17 @@ export function Popover({ open, onClose, title, children, align = 'left', trigge
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
+    if (isMobile) {
+      document.body.classList.add('modal-scroll-lock');
+    }
     return () => {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
+      if (isMobile) {
+        document.body.classList.remove('modal-scroll-lock');
+      }
     };
-  }, [open, onClose, triggerRef]);
+  }, [open, onClose, triggerRef, isMobile]);
 
   useLayoutEffect(() => {
     if (!open || isMobile) return;
