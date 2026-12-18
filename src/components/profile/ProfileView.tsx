@@ -55,7 +55,7 @@ export function ProfileView({
   const confirm = useConfirm();
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [authBusy, setAuthBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [authStatus, setAuthStatus] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [signupName, setSignupName] = useState('');
@@ -127,7 +127,11 @@ export function ProfileView({
               data-auth-mode="login"
               role="tab"
               aria-selected={authMode === 'login'}
-              onClick={() => setAuthMode('login')}
+              disabled={authBusy}
+              onClick={() => {
+                setAuthMode('login');
+                setAuthStatus(null);
+              }}
             >
               Sign In
             </button>
@@ -138,15 +142,24 @@ export function ProfileView({
               data-auth-mode="signup"
               role="tab"
               aria-selected={authMode === 'signup'}
-              onClick={() => setAuthMode('signup')}
+              disabled={authBusy}
+              onClick={() => {
+                setAuthMode('signup');
+                setAuthStatus(null);
+              }}
             >
               Register PO Box
             </button>
           </div>
 
-          {error && (
-            <div id="authErrorBox" className="auth-error visible">
-              {error}
+          {authStatus && (
+            <div
+              id="authErrorBox"
+              className={`addr-resolve-pill tone-${authStatus.tone === 'info' ? 'warn' : authStatus.tone}`}
+              style={{ marginBottom: 12, padding: '8px 10px', fontSize: '0.82rem' }}
+              role={authStatus.tone === 'err' ? 'alert' : 'status'}
+            >
+              {authStatus.text}
             </div>
           )}
 
@@ -155,11 +168,21 @@ export function ProfileView({
               id="loginForm"
               onSubmit={async (e) => {
                 e.preventDefault();
-                setError('');
+                if (!loginEmail.trim() || !loginPassword) {
+                  setAuthStatus({ tone: 'err', text: 'Enter your email and password.' });
+                  return;
+                }
+                setAuthStatus({ tone: 'info', text: 'Signing in to your PO Box...' });
                 setAuthBusy(true);
                 try {
                   const err = await onSignIn(loginEmail, loginPassword);
-                  setError(err || '');
+                  if (err) {
+                    setAuthStatus({ tone: 'err', text: err });
+                  } else {
+                    setAuthStatus({ tone: 'ok', text: 'Signed in. Opening your 1886 Postal Desk...' });
+                  }
+                } catch {
+                  setAuthStatus({ tone: 'err', text: 'Unable to sign in right now. Please try again.' });
                 } finally {
                   setAuthBusy(false);
                 }
@@ -174,6 +197,7 @@ export function ProfileView({
                   type="email"
                   autoComplete="email"
                   required
+                  disabled={authBusy}
                   className="panel-input"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
@@ -188,13 +212,14 @@ export function ProfileView({
                   type="password"
                   autoComplete="current-password"
                   required
+                  disabled={authBusy}
                   className="panel-input"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                 />
               </div>
               <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
-                {authBusy ? 'Opening PO Box...' : 'Open My PO Box'}
+                {authBusy ? 'Signing In...' : 'Open My PO Box'}
               </button>
             </form>
           ) : (
@@ -202,7 +227,14 @@ export function ProfileView({
               id="signupForm"
               onSubmit={async (e) => {
                 e.preventDefault();
-                setError('');
+                if (!signupName.trim() || !signupEmail.trim() || signupPassword.length < 10) {
+                  setAuthStatus({
+                    tone: 'err',
+                    text: 'Provide your full name, email, and a password of at least 10 characters.',
+                  });
+                  return;
+                }
+                setAuthStatus({ tone: 'info', text: 'Creating your account and assigning your PO Box...' });
                 setAuthBusy(true);
                 try {
                   const err = await onSignUp({
@@ -212,7 +244,13 @@ export function ProfileView({
                     bio: signupBio,
                     homeCity: signupCity,
                   });
-                  setError(err || '');
+                  if (err) {
+                    setAuthStatus({ tone: 'err', text: err });
+                  } else {
+                    setAuthStatus({ tone: 'ok', text: 'Account created! Preparing your 1886 Postal Desk...' });
+                  }
+                } catch {
+                  setAuthStatus({ tone: 'err', text: 'Unable to create account right now. Please try again.' });
                 } finally {
                   setAuthBusy(false);
                 }
@@ -222,13 +260,13 @@ export function ProfileView({
                 <label className="field-caption" htmlFor="signupName">
                   Full Name
                 </label>
-                <input id="signupName" required autoComplete="name" className="panel-input" value={signupName} onChange={(e) => setSignupName(e.target.value)} />
+                <input id="signupName" required disabled={authBusy} autoComplete="name" className="panel-input" value={signupName} onChange={(e) => setSignupName(e.target.value)} />
               </div>
               <div className="auth-field">
                 <label className="field-caption" htmlFor="signupEmail">
                   Email
                 </label>
-                <input id="signupEmail" type="email" required autoComplete="email" className="panel-input" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} />
+                <input id="signupEmail" type="email" required disabled={authBusy} autoComplete="email" className="panel-input" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} />
               </div>
               <div className="auth-field">
                 <label className="field-caption" htmlFor="signupPassword">
@@ -240,6 +278,7 @@ export function ProfileView({
                   autoComplete="new-password"
                   minLength={10}
                   required
+                  disabled={authBusy}
                   className="panel-input"
                   value={signupPassword}
                   onChange={(e) => setSignupPassword(e.target.value)}
@@ -253,10 +292,10 @@ export function ProfileView({
                 <label className="field-caption" htmlFor="signupBio">
                   Brief Biography
                 </label>
-                <textarea id="signupBio" className="panel-input" rows={3} value={signupBio} onChange={(e) => setSignupBio(e.target.value)} />
+                <textarea id="signupBio" disabled={authBusy} className="panel-input" rows={3} value={signupBio} onChange={(e) => setSignupBio(e.target.value)} />
               </div>
               <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
-                {authBusy ? 'Registering PO Box...' : 'Register 1886 PO Box'}
+                {authBusy ? 'Creating Account...' : 'Register 1886 PO Box'}
               </button>
             </form>
           )}

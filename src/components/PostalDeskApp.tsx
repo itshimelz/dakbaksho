@@ -1038,33 +1038,41 @@ function PostalDeskAppInner() {
                 if (!email.trim() || !password) {
                   return 'Enter your registry email and password.';
                 }
-                const res = await signIn.email({
-                  email: email.trim(),
-                  password,
-                });
-                if (res.error) {
-                  return res.error.message || 'Invalid email or password.';
+                try {
+                  const res = await signIn.email({
+                    email: email.trim(),
+                    password,
+                  });
+                  if (res.error) {
+                    return res.error.message || 'Invalid email or password.';
+                  }
+                  await refetchSession();
+                  showToast('Signed in to your PO Box');
+                  return null;
+                } catch {
+                  return 'Unable to reach the server. Please check your connection and try again.';
                 }
-                await refetchSession();
-                showToast('Signed in to your PO Box');
-                return null;
               }}
               onSignUp={async (data) => {
                 if (!data.name.trim() || !data.email.trim() || data.password.length < 10) {
                   return 'Provide your name, email, and a password of at least 10 characters.';
                 }
-                const res = await signUp.email({
-                  email: data.email.trim(),
-                  password: data.password,
-                  name: data.name.trim(),
-                  homeCitySlug: data.homeCity || 'dhaka',
-                } as Parameters<typeof signUp.email>[0]);
-                if (res.error) {
-                  return res.error.message || 'Could not register PO Box.';
+                try {
+                  const res = await signUp.email({
+                    email: data.email.trim(),
+                    password: data.password,
+                    name: data.name.trim(),
+                    homeCitySlug: data.homeCity || 'dhaka',
+                  } as Parameters<typeof signUp.email>[0]);
+                  if (res.error) {
+                    return res.error.message || 'Could not register PO Box.';
+                  }
+                  await refetchSession();
+                  showToast('PO Box registered and signed in');
+                  return null;
+                } catch {
+                  return 'Unable to reach the server. Please check your connection and try again.';
                 }
-                await refetchSession();
-                showToast('PO Box registered and signed in');
-                return null;
               }}
               onSaveProfile={async (patch) => {
                 if (!user) return;
@@ -1140,7 +1148,11 @@ function PostalDeskAppInner() {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(serverPatch),
-                  }).catch(() => {});
+                  })
+                    .then((res) => {
+                      if (!res.ok) showToast('Could not save settings to server.');
+                    })
+                    .catch(() => showToast('Network error while saving settings.'));
                 }
               }}
               onBlockPoBox={handleBlockPoBox}
