@@ -78,6 +78,7 @@ export interface DeskDraft {
   seal: LetterRecord['seal'];
   waxColor: string;
   replyToId: string | null;
+  replyViaCoupon?: boolean;
 }
 
 export interface DeskPersistedState {

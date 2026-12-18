@@ -116,4 +116,6 @@ export interface LetterRecord {
   deliveryState?: DeliveryState;
   version: number;
   replyToId?: string | null;
+  hasReplyCoupon?: boolean;
+  replyCoupon?: string | null;
 }

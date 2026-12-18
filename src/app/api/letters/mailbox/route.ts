@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
@@ -31,12 +31,17 @@ export async function GET(request: NextRequest) {
     Omit<
       typeof letters.$inferSelect,
       'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'
-    >
+    > & { hasReplyCoupon: boolean }
   > = [];
+
+  const selectColumns = {
+    ...clientLetterColumns,
+    hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL`,
+  };
 
   if (bucket === 'transit') {
     rows = await db
-      .select(clientLetterColumns)
+      .select(selectColumns)
       .from(letters)
       .where(
         and(
@@ -48,7 +53,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'inbox') {
     rows = await db
-      .select(clientLetterColumns)
+      .select(selectColumns)
       .from(letters)
       .where(
         and(
@@ -60,7 +65,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'keepsakes') {
     rows = await db
-      .select(clientLetterColumns)
+      .select(selectColumns)
       .from(letters)
       .where(
         and(
@@ -72,7 +77,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'quarantined') {
     rows = await db
-      .select(clientLetterColumns)
+      .select(selectColumns)
       .from(letters)
       .where(
         and(
@@ -84,7 +89,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'sent') {
     rows = await db
-      .select(clientLetterColumns)
+      .select(selectColumns)
       .from(letters)
       .where(eq(letters.senderUserId, session.user.id))
       .orderBy(desc(letters.sentAt))

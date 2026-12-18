@@ -188,6 +188,22 @@ function PostalDeskAppInner() {
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
+  const [issuedCoupon, setIssuedCoupon] = useState<{ token: string; url: string } | null>(null);
+  const [couponView, setCouponView] = useState<{
+    token: string;
+    loading: boolean;
+    error: string | null;
+    originalName: string | null;
+    replies: Array<{
+      letterId: string;
+      senderDisplayName: string;
+      salutation: string | null;
+      bodyText: string | null;
+      closing: string | null;
+      sentAt: string;
+      carrierMode: string;
+    }>;
+  } | null>(null);
 
   useEffect(() => {
     const state = loadPersistedState();
@@ -200,12 +216,67 @@ function PostalDeskAppInner() {
     const initialDraft = loadDraft(null);
     const params = new URLSearchParams(window.location.search);
     const toParam = params.get('to')?.trim();
+    const couponParam = params.get('coupon')?.trim();
     const tabParam = readTabFromUrl();
     if (toParam) {
       initialDraft.recipientIdentifier = toParam;
       setActiveTab('desk');
     } else if (tabParam) {
       setActiveTab(tabParam);
+    }
+    if (couponParam && couponParam.startsWith('RC-')) {
+      setCouponView({
+        token: couponParam,
+        loading: true,
+        error: null,
+        originalName: null,
+        replies: [],
+      });
+      void fetch(`/api/letters/reply-coupon?token=${encodeURIComponent(couponParam)}`, {
+        cache: 'no-store',
+      })
+        .then(async (res) => {
+          const data = (await res.json().catch(() => ({}))) as {
+            valid?: boolean;
+            error?: string;
+            original?: { senderDisplayName?: string };
+            replies?: Array<{
+              letterId: string;
+              senderDisplayName: string;
+              salutation: string | null;
+              bodyText: string | null;
+              closing: string | null;
+              sentAt: string;
+              carrierMode: string;
+            }>;
+          };
+          if (!res.ok || !data.valid) {
+            setCouponView({
+              token: couponParam,
+              loading: false,
+              error: data.error || 'Return coupon not found or expired.',
+              originalName: null,
+              replies: [],
+            });
+            return;
+          }
+          setCouponView({
+            token: couponParam,
+            loading: false,
+            error: null,
+            originalName: data.original?.senderDisplayName ?? 'An Anonymous Correspondent',
+            replies: Array.isArray(data.replies) ? data.replies : [],
+          });
+        })
+        .catch(() => {
+          setCouponView({
+            token: couponParam,
+            loading: false,
+            error: 'Unable to check return coupon right now.',
+            originalName: null,
+            replies: [],
+          });
+        });
     }
     setDraft(initialDraft);
     setHydrated(true);
@@ -579,7 +650,7 @@ function PostalDeskAppInner() {
   );
 
   const handleClearReply = useCallback(() => {
-    patchDraft({ replyToId: null });
+    patchDraft({ replyToId: null, replyViaCoupon: false });
   }, [patchDraft]);
 
   const handlePreviewAtlas = useCallback(() => {
@@ -807,6 +878,10 @@ function PostalDeskAppInner() {
     setActiveTab('transit');
     showToast('Letter posted · 1886');
     playVintageSound('chime', prefs.soundEnabled);
+    if (letter.replyCoupon && typeof window !== 'undefined') {
+      const couponUrl = `${window.location.origin}/?coupon=${encodeURIComponent(letter.replyCoupon)}`;
+      setIssuedCoupon({ token: letter.replyCoupon, url: couponUrl });
+    }
   }, [user, prefs.soundEnabled, showToast]);
 
   const openLetterFlow = useCallback(
@@ -1450,12 +1525,16 @@ function PostalDeskAppInner() {
         onClose={() => setReaderLetter(null)}
         onReply={(ltr) => {
           setReaderLetter(null);
+          const hasHandleOrBox = Boolean(ltr.senderPostalAddress);
+          const useCoupon = !hasHandleOrBox && Boolean(ltr.hasReplyCoupon);
           setDraft((d) => ({
             ...d,
             recipientName: ltr.senderName,
             recipientCity: ltr.senderCity,
+            recipientIdentifier: hasHandleOrBox ? (ltr.senderPostalAddress ?? '') : '',
             salutation: `My Dear ${ltr.senderName.split(' ')[0]},`,
             replyToId: ltr.id,
+            replyViaCoupon: useCoupon,
             body: '',
           }));
           setActiveTab('desk');
@@ -1480,6 +1559,125 @@ function PostalDeskAppInner() {
       <div id="toastBar" className={`toast-bar${toast ? ' visible' : ''}`}>
         {toast}
       </div>
+
+      {issuedCoupon && (
+        <div
+          className="modal-overlay open"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Private Return Coupon"
+        >
+          <div className="confirm-card" style={{ maxWidth: 460 }}>
+            <div className="confirm-kicker">Private Return Coupon · Save This Link</div>
+            <h2 className="confirm-title">Receive Replies Anonymously</h2>
+            <p className="confirm-message">
+              No account or handle was shared with the receiver. Save this private coupon link to
+              check back for replies anytime without ever revealing who you are.
+            </p>
+            <div
+              className="addr-resolve-pill tone-ok"
+              style={{ marginBottom: 12, wordBreak: 'break-all', fontSize: '0.72rem' }}
+            >
+              {issuedCoupon.url}
+            </div>
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(issuedCoupon.url);
+                  showToast('Private reply link copied');
+                }}
+              >
+                Copy Private Link
+              </button>
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => setIssuedCoupon(null)}
+              >
+                I Saved It
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {couponView && (
+        <div
+          className="modal-overlay open"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Anonymous Return Coupon Replies"
+        >
+          <div className="confirm-card" style={{ maxWidth: 520, maxHeight: '82vh', overflowY: 'auto' }}>
+            <div className="confirm-kicker">Anonymous Return Coupon</div>
+            <h2 className="confirm-title">
+              Replies for {couponView.originalName || 'Correspondent'}
+            </h2>
+            {couponView.loading ? (
+              <p className="confirm-message">Checking the General Post Office for replies...</p>
+            ) : couponView.error ? (
+              <p className="confirm-message" style={{ color: 'var(--wax-red)' }}>
+                {couponView.error}
+              </p>
+            ) : couponView.replies.length === 0 ? (
+              <p className="confirm-message">
+                No replies have arrived yet. Keep this private link and check back later.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
+                {couponView.replies.map((r) => (
+                  <div
+                    key={r.letterId}
+                    style={{
+                      border: '1px solid var(--rule-light)',
+                      background: 'var(--parchment-alt)',
+                      padding: '12px 14px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontFamily: 'var(--font-stamp)',
+                        fontSize: '0.62rem',
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase',
+                        color: 'var(--ink-muted)',
+                        marginBottom: 6,
+                      }}
+                    >
+                      From: {r.senderDisplayName} · {r.carrierMode}
+                    </div>
+                    {r.salutation && (
+                      <div style={{ fontStyle: 'italic', marginBottom: 6 }}>{r.salutation}</div>
+                    )}
+                    <div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.55, marginBottom: 6 }}>
+                      {r.bodyText || '(Encrypted correspondence)'}
+                    </div>
+                    {r.closing && (
+                      <div style={{ textAlign: 'right', fontStyle: 'italic' }}>{r.closing}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => {
+                  setCouponView(null);
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete('coupon');
+                  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

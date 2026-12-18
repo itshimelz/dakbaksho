@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
@@ -18,7 +18,10 @@ export async function GET(request: NextRequest) {
   }
 
   const waiting = await db
-    .select(clientLetterColumns)
+    .select({
+      ...clientLetterColumns,
+      hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL`,
+    })
     .from(letters)
     .where(
       and(

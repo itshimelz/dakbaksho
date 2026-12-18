@@ -20,7 +20,13 @@ import {
   resolveRecipientByAddress,
 } from '@/lib/postal/handle-registry';
 import { calculate1886Transit } from '@/lib/postal/transit';
-import { constantTimePadding, hashAnonFingerprint, hashEmailLookup } from '@/lib/security/crypto';
+import {
+  constantTimePadding,
+  generateAnonReplyCoupon,
+  hashAnonFingerprint,
+  hashAnonReplyToken,
+  hashEmailLookup,
+} from '@/lib/security/crypto';
 import { getClientIp, readJsonBody } from '@/lib/security/http';
 import {
   createSignedGuestSession,
@@ -160,199 +166,241 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!input.recipientIdentifier) {
-      return NextResponse.json(
-        { error: 'Recipient PO Box code or @1886post.org address is required.' },
-        { status: 400 }
-      );
-    }
-
-    const parsedAddr = parsePostalAddress(input.recipientIdentifier);
-    if (parsedAddr.kind === 'invalid') {
-      return NextResponse.json({ error: parsedAddr.error }, { status: 400 });
-    }
-
     let recipientUser: typeof users.$inferSelect | undefined;
     let recipientEmailHash: string | null = null;
     let recipientPoBoxCode: string | null = null;
     let recipientPostalAddress: string | null = null;
     let isProvisionalRecipient = false;
+    let couponTargetDisplayName: string | null = null;
+    let couponTargetCitySlug: string | null = null;
+    let deliveryState: string = 'PENDING_CLAIM';
 
-    if (parsedAddr.kind === 'external_email') {
-      recipientEmailHash = hashEmailLookup(parsedAddr.email);
-      const rows = await db
-        .select()
-        .from(users)
-        .where(eq(users.emailLookupHash, recipientEmailHash))
+    if (input.replyViaCoupon && input.replyToLetterId) {
+      const [orig] = await db
+        .select({
+          letterId: letters.letterId,
+          recipientUserId: letters.recipientUserId,
+          anonReplyTokenHash: letters.anonReplyTokenHash,
+          senderDisplayName: letters.senderDisplayName,
+          senderCitySlug: letters.senderCitySlug,
+        })
+        .from(letters)
+        .where(eq(letters.letterId, input.replyToLetterId))
         .limit(1);
-      recipientUser = rows[0];
-      if (recipientUser?.handle) {
-        recipientPostalAddress = formatPostalEmail(recipientUser.handle);
-      }
-    } else {
-      const resolved = await resolveRecipientByAddress(input.recipientIdentifier);
-      recipientUser = resolved?.user;
-      recipientPoBoxCode = resolved?.poBoxCode ?? (parsedAddr.kind === 'po_box' ? parsedAddr.code : null);
-      recipientPostalAddress =
-        resolved?.postalAddress ??
-        (parsedAddr.kind === 'postal_email' ? parsedAddr.address : null);
-      isProvisionalRecipient = Boolean(resolved?.provisionalHandle);
 
-      if (
-        isProvisionalRecipient &&
-        senderGuestSessionHash &&
-        resolved?.provisionalHandle?.guestSessionHash === senderGuestSessionHash
-      ) {
+      if (!orig || !orig.anonReplyTokenHash) {
         return NextResponse.json(
-          {
-            error: 'You cannot dispatch a letter to your own @1886post.org address.',
-            code: 'SELF_SEND_FORBIDDEN',
-          },
+          { error: 'This letter does not have an active anonymous return coupon.' },
+          { status: 404 }
+        );
+      }
+
+      if (orig.recipientUserId && session?.user?.id !== orig.recipientUserId) {
+        return NextResponse.json(
+          { error: 'Only the original recipient can reply using this return coupon.' },
+          { status: 403 }
+        );
+      }
+
+      couponTargetDisplayName = orig.senderDisplayName || 'An Anonymous Correspondent';
+      couponTargetCitySlug = orig.senderCitySlug;
+      deliveryState = 'QUEUED';
+    } else {
+      if (!input.recipientIdentifier) {
+        return NextResponse.json(
+          { error: 'Recipient PO Box code or @1886post.org address is required.' },
           { status: 400 }
         );
       }
-    }
 
-    if (!recipientUser && !isProvisionalRecipient) {
-      const fallbackTransit = calculate1886Transit(input.senderCity, input.recipientCity);
-      const fallbackArrival = new Date(Date.now() + fallbackTransit.durationMs);
-      if (isAnon) {
-        await constantTimePadding(startedAt, 150);
-        return NextResponse.json(
-          {
-            status: 'accepted',
-            letterId: null,
-            encrypted: input.encryptionVersion === 1,
-            carrier: fallbackTransit.carrier,
-            postage: fallbackTransit.postage,
-            arrivesAt: fallbackArrival.toISOString(),
-          },
-          { status: 202 }
-        );
+      const parsedAddr = parsePostalAddress(input.recipientIdentifier);
+      if (parsedAddr.kind === 'invalid') {
+        return NextResponse.json({ error: parsedAddr.error }, { status: 400 });
       }
-      return NextResponse.json(
-        {
-          error:
-            parsedAddr.kind === 'postal_email'
-              ? 'Recipient @1886post.org address not found.'
-              : parsedAddr.kind === 'po_box'
-                ? 'Recipient PO Box not found.'
-                : 'Mail can only be sent to an existing PO Box or @1886post.org handle.',
-        },
-        { status: 404 }
-      );
-    }
 
-    if (recipientUser && parsedAddr.kind === 'postal_email' && recipientUser.hideHandle) {
-      if (isAnon) {
-        await constantTimePadding(startedAt, 150);
-        return NextResponse.json(
-          {
-            status: 'accepted',
-            letterId: null,
-            encrypted: input.encryptionVersion === 1,
-            carrier: 'City Foot Post',
-            postage: '1d',
-            arrivesAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
-          },
-          { status: 202 }
-        );
-      }
-      return NextResponse.json(
-        { error: 'This correspondent accepts mail by PO Box only.' },
-        { status: 404 }
-      );
-    }
-
-    let deliveryState: string = isProvisionalRecipient ? 'QUEUED' : 'PENDING_CLAIM';
-
-    if (recipientUser) {
-      const isSelf = !isAnon && session!.user.id === recipientUser.id;
-
-      let isBlocked = false;
-      if (isAnon && anonFpHash) {
-        const blocked = await db
-          .select({ id: userBlockedSenders.id })
-          .from(userBlockedSenders)
-          .where(
-            and(
-              eq(userBlockedSenders.userId, recipientUser.id),
-              eq(userBlockedSenders.blockedAnonFpHash, anonFpHash)
-            )
-          )
+      if (parsedAddr.kind === 'external_email') {
+        recipientEmailHash = hashEmailLookup(parsedAddr.email);
+        const rows = await db
+          .select()
+          .from(users)
+          .where(eq(users.emailLookupHash, recipientEmailHash))
           .limit(1);
-        isBlocked = blocked.length > 0;
-      } else if (!isAnon && session?.user) {
-        const blocked = await db
-          .select({ id: userBlockedSenders.id })
-          .from(userBlockedSenders)
-          .where(
-            and(
-              eq(userBlockedSenders.userId, recipientUser.id),
-              eq(userBlockedSenders.blockedUserId, session.user.id)
-            )
-          )
-          .limit(1);
-        isBlocked = blocked.length > 0;
-      }
+        recipientUser = rows[0];
+        if (recipientUser?.handle) {
+          recipientPostalAddress = formatPostalEmail(recipientUser.handle);
+        }
+      } else {
+        const resolved = await resolveRecipientByAddress(input.recipientIdentifier);
+        recipientUser = resolved?.user;
+        recipientPoBoxCode =
+          resolved?.poBoxCode ?? (parsedAddr.kind === 'po_box' ? parsedAddr.code : null);
+        recipientPostalAddress =
+          resolved?.postalAddress ??
+          (parsedAddr.kind === 'postal_email' ? parsedAddr.address : null);
+        isProvisionalRecipient = Boolean(resolved?.provisionalHandle);
 
-      const policy: ReceivingPolicy = recipientUser.receivingPolicy ?? 'EVERYONE';
-
-      let isContact = false;
-      if (!isAnon && session?.user && policy === 'CONTACTS_ONLY' && senderPoBoxCode) {
-        const matchCondition = senderPostalAddress
-          ? or(
-              eq(contacts.poBoxCode, senderPoBoxCode),
-              eq(contacts.postalAddress, senderPostalAddress)
-            )
-          : eq(contacts.poBoxCode, senderPoBoxCode);
-        const [contactRow] = await db
-          .select({ contactId: contacts.contactId })
-          .from(contacts)
-          .where(and(eq(contacts.userId, recipientUser.id), matchCondition))
-          .limit(1);
-        isContact = Boolean(contactRow);
-      }
-
-      let withinAnonCap = true;
-      if (isAnon && recipientUser.allowAnonymousMail) {
-        if (recipientUser.anonDailyCap <= 0) {
-          withinAnonCap = false;
-        } else {
-          const shield = await checkRateLimit(
-            `rl:inbox:anon_rcpt:${recipientUser.id}`,
-            recipientUser.anonDailyCap,
-            recipientUser.anonDailyCap / 86400
+        if (
+          isProvisionalRecipient &&
+          senderGuestSessionHash &&
+          resolved?.provisionalHandle?.guestSessionHash === senderGuestSessionHash
+        ) {
+          return NextResponse.json(
+            {
+              error: 'You cannot dispatch a letter to your own @1886post.org address.',
+              code: 'SELF_SEND_FORBIDDEN',
+            },
+            { status: 400 }
           );
-          withinAnonCap = shield.allowed;
         }
       }
 
-      const decision = evaluateReceivingDecision({
-        isAnon,
-        isSelf,
-        isBlocked,
-        isContact,
-        policy,
-        allowAnonymousMail: recipientUser.allowAnonymousMail,
-        withinAnonCap,
-      });
-
-      if (decision.outcome === 'REJECT') {
-        const message =
-          decision.reason === 'SELF_SEND_FORBIDDEN'
-            ? 'You cannot dispatch a letter to your own postal address.'
-            : 'This correspondent has paused incoming mail.';
+      if (!recipientUser && !isProvisionalRecipient) {
+        const fallbackTransit = calculate1886Transit(input.senderCity, input.recipientCity);
+        const fallbackArrival = new Date(Date.now() + fallbackTransit.durationMs);
+        if (isAnon) {
+          await constantTimePadding(startedAt, 150);
+          return NextResponse.json(
+            {
+              status: 'accepted',
+              letterId: null,
+              encrypted: input.encryptionVersion === 1,
+              carrier: fallbackTransit.carrier,
+              postage: fallbackTransit.postage,
+              arrivesAt: fallbackArrival.toISOString(),
+            },
+            { status: 202 }
+          );
+        }
         return NextResponse.json(
-          { error: message, code: decision.reason },
-          { status: decision.httpStatus ?? 403 }
+          {
+            error:
+              parsedAddr.kind === 'postal_email'
+                ? 'Recipient @1886post.org address not found.'
+                : parsedAddr.kind === 'po_box'
+                  ? 'Recipient PO Box not found.'
+                  : 'Mail can only be sent to an existing PO Box or @1886post.org handle.',
+          },
+          { status: 404 }
         );
       }
 
-      deliveryState = decision.deliveryState ?? 'QUEUED';
+      if (recipientUser && parsedAddr.kind === 'postal_email' && recipientUser.hideHandle) {
+        if (isAnon) {
+          await constantTimePadding(startedAt, 150);
+          return NextResponse.json(
+            {
+              status: 'accepted',
+              letterId: null,
+              encrypted: input.encryptionVersion === 1,
+              carrier: 'City Foot Post',
+              postage: '1d',
+              arrivesAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+            },
+            { status: 202 }
+          );
+        }
+        return NextResponse.json(
+          { error: 'This correspondent accepts mail by PO Box only.' },
+          { status: 404 }
+        );
+      }
+
+      deliveryState = isProvisionalRecipient ? 'QUEUED' : 'PENDING_CLAIM';
+
+      if (recipientUser) {
+        const isSelf = !isAnon && session!.user.id === recipientUser.id;
+
+        let isBlocked = false;
+        if (isAnon && anonFpHash) {
+          const blocked = await db
+            .select({ id: userBlockedSenders.id })
+            .from(userBlockedSenders)
+            .where(
+              and(
+                eq(userBlockedSenders.userId, recipientUser.id),
+                eq(userBlockedSenders.blockedAnonFpHash, anonFpHash)
+              )
+            )
+            .limit(1);
+          isBlocked = blocked.length > 0;
+        } else if (!isAnon && session?.user) {
+          const blocked = await db
+            .select({ id: userBlockedSenders.id })
+            .from(userBlockedSenders)
+            .where(
+              and(
+                eq(userBlockedSenders.userId, recipientUser.id),
+                eq(userBlockedSenders.blockedUserId, session.user.id)
+              )
+            )
+            .limit(1);
+          isBlocked = blocked.length > 0;
+        }
+
+        const policy: ReceivingPolicy = recipientUser.receivingPolicy ?? 'EVERYONE';
+
+        let isContact = false;
+        if (!isAnon && session?.user && policy === 'CONTACTS_ONLY' && senderPoBoxCode) {
+          const matchCondition = senderPostalAddress
+            ? or(
+                eq(contacts.poBoxCode, senderPoBoxCode),
+                eq(contacts.postalAddress, senderPostalAddress)
+              )
+            : eq(contacts.poBoxCode, senderPoBoxCode);
+          const [contactRow] = await db
+            .select({ contactId: contacts.contactId })
+            .from(contacts)
+            .where(and(eq(contacts.userId, recipientUser.id), matchCondition))
+            .limit(1);
+          isContact = Boolean(contactRow);
+        }
+
+        let withinAnonCap = true;
+        if (isAnon && recipientUser.allowAnonymousMail) {
+          if (recipientUser.anonDailyCap <= 0) {
+            withinAnonCap = false;
+          } else {
+            const shield = await checkRateLimit(
+              `rl:inbox:anon_rcpt:${recipientUser.id}`,
+              recipientUser.anonDailyCap,
+              recipientUser.anonDailyCap / 86400
+            );
+            withinAnonCap = shield.allowed;
+          }
+        }
+
+        const decision = evaluateReceivingDecision({
+          isAnon,
+          isSelf,
+          isBlocked,
+          isContact,
+          policy,
+          allowAnonymousMail: recipientUser.allowAnonymousMail,
+          withinAnonCap,
+        });
+
+        if (decision.outcome === 'REJECT') {
+          const message =
+            decision.reason === 'SELF_SEND_FORBIDDEN'
+              ? 'You cannot dispatch a letter to your own postal address.'
+              : 'This correspondent has paused incoming mail.';
+          return NextResponse.json(
+            { error: message, code: decision.reason },
+            { status: decision.httpStatus ?? 403 }
+          );
+        }
+
+        deliveryState = decision.deliveryState ?? 'QUEUED';
+      }
     }
 
-    const effectiveRecipientCity = recipientUser?.homeCitySlug || input.recipientCity;
+    const shouldIssueReplyCoupon =
+      !input.replyViaCoupon && (input.anonymous || (!session?.user && !senderPostalAddress));
+    const replyCoupon = shouldIssueReplyCoupon ? generateAnonReplyCoupon() : null;
+    const anonReplyTokenHash = replyCoupon ? hashAnonReplyToken(replyCoupon) : null;
+
+    const effectiveRecipientCity =
+      couponTargetCitySlug || recipientUser?.homeCitySlug || input.recipientCity;
     const transit = calculate1886Transit(input.senderCity, effectiveRecipientCity);
     const sentAt = new Date();
     const arrivesAt = new Date(sentAt.getTime() + transit.durationMs);
@@ -380,11 +428,13 @@ export async function POST(request: NextRequest) {
               (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
           senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,
+          anonReplyTokenHash,
           recipientUserId: recipientUser?.id ?? null,
           recipientPoBoxCode: recipientUser?.poBoxCode ?? recipientPoBoxCode,
           recipientPostalAddress,
           recipientEmailHash,
           recipientDisplayName:
+            couponTargetDisplayName ||
             input.recipientName ||
             (recipientUser?.hideHandle ? undefined : recipientPostalAddress) ||
             recipientPoBoxCode ||
@@ -487,6 +537,7 @@ export async function POST(request: NextRequest) {
         deliveryState: isAnon ? 'QUEUED' : deliveryState,
         destinationCitySlug: effectiveRecipientCity,
         senderPostalAddress: input.anonymous ? null : senderPostalAddress,
+        replyCoupon,
         recipientPostalAddress: recipientUser?.hideHandle ? null : recipientPostalAddress,
         provisionalExpiresAt,
         encrypted: isEncrypted,

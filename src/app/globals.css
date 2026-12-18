@@ -5243,7 +5243,8 @@
       margin-top: 6px;
     }
 
-    .postcard-party .dropdown-trigger {
+    .postcard-party .dropdown-trigger,
+    .postcard-right .dropdown-trigger {
       background: transparent;
       border: none;
       border-bottom: 1.5px dashed var(--rule-dark);
@@ -5256,7 +5257,9 @@
     }
 
     .postcard-party .dropdown-trigger:hover,
-    .postcard-party .dropdown-trigger.open {
+    .postcard-party .dropdown-trigger.open,
+    .postcard-right .dropdown-trigger:hover,
+    .postcard-right .dropdown-trigger.open {
       background: rgba(175, 142, 75, 0.08);
       border-bottom-color: var(--wax-red);
       border-bottom-style: solid;

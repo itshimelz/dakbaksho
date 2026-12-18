@@ -35,6 +35,18 @@ export function generatePoBoxCode(countryCode = 'BD', postCode = '1000'): string
   return `${countryCode.toUpperCase()}-${postCode.replace(/[^A-Z0-9]/gi, '').slice(0, 5)}-${suffix}`;
 }
 
+export function generateAnonReplyCoupon(): string {
+  return `RC-${crypto.randomBytes(18).toString('base64url')}`;
+}
+
+export function hashAnonReplyToken(token: string): string {
+  const salt = getEnvSecret('ANON_FINGERPRINT_SALT', 'dev-1886-anon-salt-change-me');
+  return crypto
+    .createHmac('sha256', salt)
+    .update(`reply-coupon:${token.trim()}`)
+    .digest('hex');
+}
+
 export async function constantTimePadding(startMs: number, minDurationMs = 140): Promise<void> {
   const elapsed = Date.now() - startMs;
   if (elapsed < minDurationMs) {

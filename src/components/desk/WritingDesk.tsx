@@ -264,11 +264,13 @@ export const WritingDesk = React.memo(function WritingDesk({
     playVintageSound(sound, soundEnabled);
   }
 
+  const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
   const canDispatch =
     !submitting &&
     Boolean(draft.body.trim()) &&
-    Boolean(draft.recipientIdentifier.trim()) &&
-    (addressStatus.tone === 'ok' || addressStatus.tone === 'warn');
+    (isCouponReply ||
+      (Boolean(draft.recipientIdentifier.trim()) &&
+        (addressStatus.tone === 'ok' || addressStatus.tone === 'warn')));
 
   async function handleDispatch() {
     if (!canDispatch) return;
@@ -334,7 +336,9 @@ export const WritingDesk = React.memo(function WritingDesk({
         senderCity: draft.senderCity,
         ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
         ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
-        recipientIdentifier: ident || undefined,
+        recipientIdentifier: isCouponReply ? undefined : ident || undefined,
+        replyToLetterId: draft.replyToId ?? null,
+        replyViaCoupon: isCouponReply,
         recipientName: effectiveRecipientName,
         recipientCity: draft.recipientCity,
         stationery: {
@@ -412,7 +416,15 @@ export const WritingDesk = React.memo(function WritingDesk({
         return;
       }
 
-      onRequestDispatch(letter);
+      const dispatchData = (await res.json().catch(() => ({}))) as {
+        letterId?: string | null;
+        replyCoupon?: string | null;
+      };
+      onRequestDispatch({
+        ...letter,
+        id: dispatchData.letterId || letter.id,
+        replyCoupon: dispatchData.replyCoupon ?? null,
+      });
     } catch {
       setAddressStatus({
         tone: 'err',
@@ -1170,21 +1182,34 @@ export const WritingDesk = React.memo(function WritingDesk({
                     />
                   </div>
                   <div>
-                    <label htmlFor="recipientIdentifier" className="field-caption">
-                      PO Box Code or @{POSTAL_EMAIL_DOMAIN} Handle
-                    </label>
-                    <input
-                      id="recipientIdentifier"
-                      type="text"
-                      className="postcard-line-input"
-                      placeholder="e.g. BD-1000-8842A or clara@1886post.org"
-                      value={draft.recipientIdentifier}
-                      onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
-                    />
-                    {addressStatus.tone !== 'idle' && (
-                      <div className={`addr-resolve-pill tone-${addressStatus.tone}`} role="status">
-                        {addressStatus.label}
+                    {isCouponReply ? (
+                      <div className="anon-notice-box" role="status" style={{ marginTop: 4 }}>
+                        <strong>Private Return Coupon attached.</strong> Your reply will be routed straight back to this sender without revealing their real name, handle, or PO Box.
                       </div>
+                    ) : (
+                      <>
+                        <label htmlFor="recipientIdentifier" className="field-caption">
+                          PO Box Code or @{POSTAL_EMAIL_DOMAIN} Handle
+                        </label>
+                        <input
+                          id="recipientIdentifier"
+                          type="text"
+                          className="postcard-line-input"
+                          placeholder="e.g. BD-1000-8842A or clara@1886post.org"
+                          value={draft.recipientIdentifier}
+                          onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
+                        />
+                        {replyLabel && !draft.recipientIdentifier.trim() && (
+                          <div className="addr-resolve-pill tone-warn" role="status">
+                            This letter has no return address or coupon. Enter a verified PO Box or handle to reply.
+                          </div>
+                        )}
+                        {addressStatus.tone !== 'idle' && (
+                          <div className={`addr-resolve-pill tone-${addressStatus.tone}`} role="status">
+                            {addressStatus.label}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
