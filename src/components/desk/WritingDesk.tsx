@@ -76,6 +76,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     tone: 'idle' | 'checking' | 'ok' | 'err';
     label: string;
   }>({ tone: 'idle', label: '' });
+  const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
   const [honeypot, setHoneypot] = useState('');
   const formLoadedAtRef = useRef<number>(Date.now());
   const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -272,8 +273,12 @@ export const WritingDesk = React.memo(function WritingDesk({
   }
 
   function handleDispatch() {
-    if (!draft.body.trim() || !draft.recipientName.trim() || submitting) return;
+    const hasRecipient = Boolean(draft.recipientIdentifier.trim() || draft.recipientName.trim());
+    if (!draft.body.trim() || !hasRecipient || submitting) return;
     setSubmitting(true);
+    const effectiveRecipientName = draft.recipientName.trim() || 'Correspondent';
+    const effectiveSalutation = draft.salutation.trim() || 'Dear Correspondent,';
+    const effectiveClosing = draft.closing.trim() || 'Yours faithfully,';
     const clientDispatchId = crypto.randomUUID();
     const now = Date.now();
     const letter: LetterRecord = {
@@ -282,12 +287,12 @@ export const WritingDesk = React.memo(function WritingDesk({
       senderType: draft.anonymous ? 'ANONYMOUS' : 'USER',
       senderName: draft.anonymous ? 'An Anonymous Correspondent' : draft.senderName,
       senderCity: draft.senderCity,
-      recipientName: draft.recipientName,
+      recipientName: effectiveRecipientName,
       recipientCity: draft.recipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
-      salutation: draft.salutation,
+      salutation: effectiveSalutation,
       body: draft.body,
-      closing: draft.closing,
+      closing: effectiveClosing,
       paper: draft.paper,
       frame: draft.frame,
       ink: draft.ink,
@@ -325,7 +330,7 @@ export const WritingDesk = React.memo(function WritingDesk({
           ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
           ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
           recipientIdentifier: ident || undefined,
-          recipientName: draft.recipientName,
+          recipientName: effectiveRecipientName,
           recipientCity: draft.recipientCity,
           stationery: {
             paper: draft.paper,
@@ -341,9 +346,9 @@ export const WritingDesk = React.memo(function WritingDesk({
         let requestBody: Record<string, unknown> = {
           ...basePayload,
           encryptionVersion: 0,
-          salutation: draft.salutation,
+          salutation: effectiveSalutation,
           body: draft.body,
-          closing: draft.closing,
+          closing: effectiveClosing,
         };
 
         if (
@@ -646,9 +651,25 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
 
               <div>
-                <label htmlFor="letterBody" className="field-caption">
-                  Correspondence
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <label htmlFor="letterBody" className="field-caption" style={{ marginBottom: 0 }}>
+                    Correspondence
+                  </label>
+                  {!draft.body.trim() && (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ padding: '2px 8px', fontSize: '0.6rem' }}
+                      onClick={() =>
+                        onDraftChange({
+                          body: 'I write this note by candlelight to send warm regards across the miles. I hope this letter finds you in good health and spirits.',
+                        })
+                      }
+                    >
+                      Use Starter Note
+                    </button>
+                  )}
+                </div>
                 <textarea
                   id="letterBody"
                   className="vintage-textarea"
@@ -904,22 +925,54 @@ export const WritingDesk = React.memo(function WritingDesk({
               )}
               {!isSignedIn && !draft.anonymous && (
                 <div style={{ marginTop: 8 }}>
-                  <label htmlFor="guestHandleInput" className="field-caption">
-                    Claim Your First @{POSTAL_EMAIL_DOMAIN} Address (No Sign-In Required)
-                  </label>
-                  <div className="handle-input-row">
-                    <input
-                      id="guestHandleInput"
-                      type="text"
-                      className="panel-input"
-                      value={draft.guestHandle ?? ''}
-                      onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
-                      placeholder="yourname"
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                    <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
-                  </div>
+                  {!showGuestHandle ? (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ width: '100%', justifyContent: 'space-between', fontSize: '0.64rem', padding: '6px 10px' }}
+                      onClick={() => setShowGuestHandle(true)}
+                    >
+                      <span>Optional: reserve a @{POSTAL_EMAIL_DOMAIN} reply address</span>
+                      <span>+</span>
+                    </button>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <label htmlFor="guestHandleInput" className="field-caption" style={{ marginBottom: 0 }}>
+                          Optional @{POSTAL_EMAIL_DOMAIN} Reply Address (7-Day Guest Hold)
+                        </label>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ padding: '2px 7px', fontSize: '0.58rem' }}
+                          onClick={() => {
+                            setShowGuestHandle(false);
+                            onDraftChange({ guestHandle: '' });
+                          }}
+                        >
+                          Hide
+                        </button>
+                      </div>
+                      <div className="handle-input-row" style={{ marginTop: 4 }}>
+                        <input
+                          id="guestHandleInput"
+                          type="text"
+                          className="panel-input"
+                          value={draft.guestHandle ?? ''}
+                          onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
+                          placeholder="yourname"
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                        <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
+                      </div>
+                      {guestHandleStatus.tone !== 'idle' && (
+                        <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
+                          {guestHandleStatus.label}
+                        </div>
+                      )}
+                    </>
+                  )}
                   <input
                     type="text"
                     tabIndex={-1}
@@ -929,11 +982,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                     onChange={(e) => setHoneypot(e.target.value)}
                     style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
                   />
-                  {guestHandleStatus.tone !== 'idle' && (
-                    <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
-                      {guestHandleStatus.label}
-                    </div>
-                  )}
                 </div>
               )}
             </div>
@@ -1066,7 +1114,7 @@ export const WritingDesk = React.memo(function WritingDesk({
             type="button"
             id="dispatchBtn"
             className="primary-dispatch-btn"
-            disabled={submitting || !draft.body.trim() || !draft.recipientName.trim()}
+            disabled={submitting || !draft.body.trim() || (!draft.recipientIdentifier.trim() && !draft.recipientName.trim())}
             onClick={handleDispatch}
           >
             {submitting ? 'Sealing & Posting...' : 'Fold, Seal & Dispatch'}

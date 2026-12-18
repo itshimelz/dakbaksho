@@ -298,16 +298,32 @@ export function ProfileView({
                   <h2 id="profileDisplayName" className="dossier-name">
                     {user.name}
                   </h2>
-                  <button
-                    type="button"
-                    id="profilePoBox"
-                    className="pobox-copy-btn"
-                    title="Copy PO Box code"
-                    onClick={handleCopyPoBox}
-                  >
-                    <span>{user.poBox}</span>
-                    {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                  </button>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                    <button
+                      type="button"
+                      id="profilePoBox"
+                      className="pobox-copy-btn"
+                      title="Copy PO Box code"
+                      onClick={handleCopyPoBox}
+                    >
+                      <span>{user.poBox}</span>
+                      {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      style={{ padding: '4px 8px', fontSize: '0.62rem' }}
+                      title="Copy direct compose link for your PO Box"
+                      onClick={() => {
+                        const target = user.handle && !hideHandle ? formatPostalEmail(user.handle) : user.poBox;
+                        const link = `${window.location.origin}/?to=${encodeURIComponent(target)}`;
+                        void navigator.clipboard?.writeText(link);
+                        onToast(`Copied direct link for ${target}`);
+                      }}
+                    >
+                      Share Link
+                    </button>
+                  </div>
                   {user.handle && (
                     <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                       <button

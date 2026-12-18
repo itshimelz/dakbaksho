@@ -179,7 +179,13 @@ function PostalDeskAppInner() {
     setBlockedSenders(loadBlockedSenders());
     setNotifications(loadNotifications());
     setPrefs(loadPrefs());
-    setDraft(loadDraft(null));
+    const initialDraft = loadDraft(null);
+    const toParam = new URLSearchParams(window.location.search).get('to')?.trim();
+    if (toParam) {
+      initialDraft.recipientIdentifier = toParam;
+      setActiveTab('desk');
+    }
+    setDraft(initialDraft);
     setHydrated(true);
   }, []);
 

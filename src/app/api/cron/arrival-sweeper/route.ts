@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const dispatchedResult = await db.execute(sql`
+  const sweepResult = await db.execute(sql`
     WITH ready_to_depart AS (
       SELECT letter_id
       FROM letters
@@ -30,19 +30,15 @@ export async function POST(request: NextRequest) {
       LIMIT 500
       FOR UPDATE SKIP LOCKED
     ),
-    updated AS (
+    departed AS (
       UPDATE letters l
       SET delivery_state = 'IN_TRANSIT',
           version = l.version + 1
       FROM ready_to_depart r
       WHERE l.letter_id = r.letter_id
       RETURNING l.letter_id
-    )
-    SELECT COUNT(*)::int AS departed_count FROM updated;
-  `);
-
-  const arrivedResult = await db.execute(sql`
-    WITH due_letters AS (
+    ),
+    due_letters AS (
       SELECT letter_id, recipient_user_id
       FROM letters
       WHERE delivery_state = 'IN_TRANSIT'
@@ -51,7 +47,7 @@ export async function POST(request: NextRequest) {
       LIMIT 500
       FOR UPDATE SKIP LOCKED
     ),
-    updated AS (
+    arrived AS (
       UPDATE letters l
       SET delivery_state = 'ARRIVED_AT_POSTBOX',
           version = l.version + 1
@@ -61,7 +57,7 @@ export async function POST(request: NextRequest) {
     ),
     per_user AS (
       SELECT recipient_user_id, COUNT(*)::int AS cnt
-      FROM updated
+      FROM arrived
       WHERE recipient_user_id IS NOT NULL
       GROUP BY recipient_user_id
     ),
@@ -72,19 +68,52 @@ export async function POST(request: NextRequest) {
           updated_at = NOW()
       FROM per_user p
       WHERE c.user_id = p.recipient_user_id
+    ),
+    expired_claims AS (
+      SELECT letter_id, sender_user_id
+      FROM letters
+      WHERE delivery_state = 'PENDING_CLAIM'
+        AND sent_at <= NOW() - INTERVAL '30 days'
+      ORDER BY sent_at ASC
+      LIMIT 250
+      FOR UPDATE SKIP LOCKED
+    ),
+    expired AS (
+      UPDATE letters l
+      SET delivery_state = 'RETURNED_TO_SENDER',
+          version = l.version + 1
+      FROM expired_claims e
+      WHERE l.letter_id = e.letter_id
+      RETURNING l.letter_id, l.sender_user_id
+    ),
+    events AS (
+      INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
+      SELECT
+        'LETTER',
+        u.letter_id::text,
+        'LETTER_RETURNED_UNCLAIMED',
+        jsonb_build_object('letterId', u.letter_id, 'senderUserId', u.sender_user_id)
+      FROM expired u
     )
     SELECT
-      (SELECT COUNT(*)::int FROM updated) AS arrived_count,
+      (SELECT COUNT(*)::int FROM departed) AS departed_count,
+      (SELECT COUNT(*)::int FROM arrived) AS arrived_count,
+      (SELECT COUNT(*)::int FROM expired) AS expired_count,
       COALESCE(
         (SELECT json_agg(json_build_object('userId', recipient_user_id, 'cnt', cnt)) FROM per_user),
         '[]'::json
       ) AS arrived_users;
   `);
 
-  const arrivedRow = arrivedResult.rows[0] as
-    | { arrived_count?: number; arrived_users?: Array<{ userId: string; cnt: number }> }
+  const sweepRow = sweepResult.rows[0] as
+    | {
+        departed_count?: number;
+        arrived_count?: number;
+        expired_count?: number;
+        arrived_users?: Array<{ userId: string; cnt: number }>;
+      }
     | undefined;
-  const arrivedUsers = Array.isArray(arrivedRow?.arrived_users) ? arrivedRow.arrived_users : [];
+  const arrivedUsers = Array.isArray(sweepRow?.arrived_users) ? sweepRow.arrived_users : [];
 
   let pushSentCount = 0;
   if (arrivedUsers.length > 0 && isWebPushConfigured()) {
@@ -127,43 +156,11 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const expiredResult = await db.execute(sql`
-    WITH expired_claims AS (
-      SELECT letter_id, sender_user_id
-      FROM letters
-      WHERE delivery_state = 'PENDING_CLAIM'
-        AND sent_at <= NOW() - INTERVAL '30 days'
-      ORDER BY sent_at ASC
-      LIMIT 250
-      FOR UPDATE SKIP LOCKED
-    ),
-    updated AS (
-      UPDATE letters l
-      SET delivery_state = 'RETURNED_TO_SENDER',
-          version = l.version + 1
-      FROM expired_claims e
-      WHERE l.letter_id = e.letter_id
-      RETURNING l.letter_id, l.sender_user_id
-    ),
-    events AS (
-      INSERT INTO outbox_events (aggregate_type, aggregate_id, event_type, payload)
-      SELECT
-        'LETTER',
-        u.letter_id::text,
-        'LETTER_RETURNED_UNCLAIMED',
-        jsonb_build_object('letterId', u.letter_id, 'senderUserId', u.sender_user_id)
-      FROM updated u
-    )
-    SELECT COUNT(*)::int AS expired_count FROM updated;
-  `);
-
   return NextResponse.json({
     ok: true,
-    departedCount:
-      (dispatchedResult.rows[0] as { departed_count?: number } | undefined)?.departed_count ?? 0,
-    arrivedCount: arrivedRow?.arrived_count ?? 0,
+    departedCount: sweepRow?.departed_count ?? 0,
+    arrivedCount: sweepRow?.arrived_count ?? 0,
     pushSentCount,
-    expiredCount:
-      (expiredResult.rows[0] as { expired_count?: number } | undefined)?.expired_count ?? 0,
+    expiredCount: sweepRow?.expired_count ?? 0,
   });
 }
