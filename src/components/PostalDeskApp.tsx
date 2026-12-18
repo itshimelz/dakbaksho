@@ -110,6 +110,7 @@ import {
   SettingsIcon,
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
+import { PullToRefresh } from '@/components/ui/PullToRefresh';
 import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   defaultDraft,
@@ -435,6 +436,74 @@ function PostalDeskAppInner() {
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
+  const handlePullRefresh = useCallback(async () => {
+    setEraTick(Date.now());
+    try {
+      const tasks: Promise<unknown>[] = [Promise.resolve(refetchSession())];
+      if (authSession?.user) {
+        tasks.push(
+          fetch('/api/notifications', { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: { notifications?: DeskNotification[] } | null) => {
+              if (Array.isArray(data?.notifications)) {
+                setNotifications(data.notifications);
+              }
+            })
+        );
+        tasks.push(
+          fetch('/api/users/preferences', { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then(
+              (
+                data: {
+                  preferences?: {
+                    poBoxCode?: string;
+                    handle?: string | null;
+                    homeCitySlug?: string;
+                    receivingPolicy?: DeskPrefs['receivingPolicy'];
+                    allowAnonymousMail?: boolean;
+                    hideHandle?: boolean;
+                    anonDailyCap?: number;
+                    defaultPaper?: DeskUser['defaultPaper'];
+                    defaultInk?: DeskUser['defaultInk'];
+                    defaultFont?: DeskUser['defaultFont'];
+                  };
+                } | null
+              ) => {
+                const p = data?.preferences;
+                if (!p) return;
+                setUser((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        poBox: p.poBoxCode || prev.poBox,
+                        handle: p.handle ?? prev.handle,
+                        homeCity: p.homeCitySlug || prev.homeCity,
+                        defaultPaper: p.defaultPaper || prev.defaultPaper,
+                        defaultInk: p.defaultInk || prev.defaultInk,
+                        defaultFont: p.defaultFont || prev.defaultFont,
+                      }
+                    : prev
+                );
+                setPrefs((prev) => ({
+                  ...prev,
+                  receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
+                  allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
+                  hideHandle: p.hideHandle ?? prev.hideHandle,
+                  anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
+                }));
+              }
+            )
+        );
+      }
+      await Promise.allSettled(tasks);
+      setEraTick(Date.now());
+      showToast('Post Office refreshed');
+    } catch {
+      showToast('Unable to refresh right now');
+    }
+  }, [authSession?.user, refetchSession, showToast]);
+
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
     setDraft((d) => {
       const next = { ...d, ...patch };
@@ -719,6 +788,18 @@ function PostalDeskAppInner() {
   return (
     <div className={prefs.gaslampEnabled ? 'gaslamp-mode' : ''}>
       <OpeningCurtain />
+      <PullToRefresh
+        onRefresh={handlePullRefresh}
+        disabled={
+          activeTab === 'atlas' ||
+          stackOpen ||
+          notifOpen ||
+          menuOpen ||
+          !!readerLetter ||
+          !!unsealLetter ||
+          !!ritualLetter
+        }
+      />
 
       <div className="app-shell">
         <header className="masthead">

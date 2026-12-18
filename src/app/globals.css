@@ -8498,3 +8498,73 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+
+    @media (max-width: 880px), (pointer: coarse) {
+      html,
+      body {
+        overscroll-behavior-y: contain;
+      }
+    }
+
+    .ptr-banner {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      z-index: 1400;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      border: 1px solid var(--rule-dark);
+      outline: 1px solid var(--rule-light);
+      outline-offset: -4px;
+      font-family: var(--font-stamp);
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: transform 0.2s ease, opacity 0.18s ease, background-color 0.15s ease, color 0.15s ease;
+      will-change: transform, opacity;
+    }
+
+    .ptr-banner.ready {
+      background-color: var(--parchment-alt);
+      border-color: var(--wax-red);
+      color: var(--wax-red);
+    }
+
+    .ptr-banner.refreshing {
+      border-color: var(--wax-red);
+      color: var(--wax-red);
+    }
+
+    .ptr-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      transition: transform 0.12s linear;
+    }
+
+    .ptr-icon.spinning {
+      animation: ptr-spin 0.8s linear infinite;
+    }
+
+    @keyframes ptr-spin {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (min-width: 881px) and (pointer: fine) {
+      .ptr-banner {
+        display: none;
+      }
+    }
