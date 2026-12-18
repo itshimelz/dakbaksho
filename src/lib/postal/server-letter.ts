@@ -1,0 +1,125 @@
+import type {
+  CarrierMode,
+  DeliveryState,
+  FrameStyleId,
+  InkColorId,
+  LetterFontId,
+  LetterRecord,
+  PaperStockId,
+  SealEmblemId,
+  StampId,
+} from '@/types/postal';
+
+export interface ServerLetterRow {
+  letterId: string;
+  senderType: string;
+  senderUserId: string | null;
+  senderPostalAddress: string | null;
+  senderDisplayName: string;
+  senderCitySlug: string;
+  recipientUserId: string | null;
+  recipientPoBoxCode: string | null;
+  recipientPostalAddress: string | null;
+  recipientDisplayName: string;
+  recipientCitySlug: string;
+  distanceKm: number;
+  leagues: number;
+  carrierMode: string;
+  totalHours: number;
+  postageTariff: string;
+  sentAt: string | Date;
+  arrivesAt: string | Date;
+  collectedAt?: string | Date | null;
+  openedAt?: string | Date | null;
+  archivedAt?: string | Date | null;
+  salutation: string | null;
+  bodyText: string | null;
+  closing: string | null;
+  encryptionVersion?: number;
+  encryptedPayload?: string | null;
+  payloadIv?: string | null;
+  recipientWrappedKey?: string | null;
+  senderWrappedKey?: string | null;
+  stationerySpec?: {
+    paper?: string;
+    frame?: string;
+    ink?: string;
+    font?: string;
+    stamp?: string;
+    seal?: string;
+    waxColor?: string;
+  } | null;
+  deliveryState: string;
+  version: number;
+  replyToLetterId?: string | null;
+  hasReplyCoupon?: boolean;
+}
+
+function toMs(value: string | Date | null | undefined, fallback: number): number {
+  if (!value) return fallback;
+  if (value instanceof Date) return value.getTime();
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export function mapServerLetterToRecord(
+  row: ServerLetterRow,
+  currentUserId: string
+): LetterRecord {
+  const isIncoming = row.recipientUserId === currentUserId;
+  const isAnon = row.senderType === 'ANONYMOUS';
+  const spec = row.stationerySpec ?? {};
+  const state = row.deliveryState as DeliveryState;
+  const now = Date.now();
+
+  return {
+    id: row.letterId,
+    direction: isIncoming ? 'incoming' : 'outgoing',
+    senderType: isAnon ? 'ANONYMOUS' : 'USER',
+    senderName: row.senderDisplayName || (isAnon ? 'An Anonymous Correspondent' : 'Correspondent'),
+    senderCity: row.senderCitySlug || 'dhaka',
+    senderPostalAddress: isAnon ? undefined : (row.senderPostalAddress ?? undefined),
+    recipientName: row.recipientDisplayName || 'Correspondent',
+    recipientCity: row.recipientCitySlug || 'dhaka',
+    recipientPoBoxCode: row.recipientPoBoxCode ?? undefined,
+    recipientPostalAddress: row.recipientPostalAddress ?? undefined,
+    salutation: row.salutation ?? '',
+    body:
+      row.bodyText ??
+      (row.encryptionVersion === 1
+        ? '(Encrypted letter — unlock with your passphrase in Settings.)'
+        : ''),
+    closing: row.closing ?? '',
+    encryptionVersion: row.encryptionVersion ?? 0,
+    encryptedPayload: row.encryptedPayload ?? null,
+    payloadIv: row.payloadIv ?? null,
+    recipientWrappedKey: row.recipientWrappedKey ?? null,
+    senderWrappedKey: row.senderWrappedKey ?? null,
+    paper: (spec.paper as PaperStockId) || 'stock-cream',
+    frame: (spec.frame as FrameStyleId) || 'frame-classic',
+    ink: (spec.ink as InkColorId) || 'ink-sepia',
+    font: (spec.font as LetterFontId) || 'font-literary',
+    stamp: (spec.stamp as StampId) || 'bengal',
+    seal: (spec.seal as SealEmblemId) || 'rose',
+    waxColor: spec.waxColor || '#7A1F1F',
+    sentAtMs: toMs(row.sentAt, now),
+    arrivesAtMs: toMs(row.arrivesAt, now),
+    distanceKm: Number(row.distanceKm) || 0,
+    leagues: Number(row.leagues) || 0,
+    carrier: (row.carrierMode as CarrierMode) || 'City Foot Post',
+    totalHours: Number(row.totalHours) || 0,
+    postage: row.postageTariff || '½ Anna (6 Pies)',
+    opened: Boolean(row.openedAt) || state === 'OPENED' || state === 'ARCHIVED',
+    archived: Boolean(row.archivedAt) || state === 'ARCHIVED',
+    collected:
+      Boolean(row.collectedAt) ||
+      state === 'COLLECTED' ||
+      state === 'OPENED' ||
+      state === 'ARCHIVED',
+    quarantined: state === 'QUARANTINED',
+    deliveryState: state,
+    version: Number(row.version) || 1,
+    replyToId: row.replyToLetterId ?? null,
+    hasReplyCoupon: Boolean(row.hasReplyCoupon),
+  };
+}

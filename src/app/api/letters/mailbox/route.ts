@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
-const VALID_BUCKETS = new Set(['transit', 'inbox', 'keepsakes', 'sent', 'quarantined']);
+const VALID_BUCKETS = new Set(['all', 'transit', 'inbox', 'keepsakes', 'sent', 'quarantined']);
 
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -39,7 +39,19 @@ export async function GET(request: NextRequest) {
     hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL`,
   };
 
-  if (bucket === 'transit') {
+  if (bucket === 'all') {
+    rows = await db
+      .select(selectColumns)
+      .from(letters)
+      .where(
+        or(
+          eq(letters.recipientUserId, session.user.id),
+          eq(letters.senderUserId, session.user.id)
+        )
+      )
+      .orderBy(desc(letters.sentAt))
+      .limit(Math.max(limit, 100));
+  } else if (bucket === 'transit') {
     rows = await db
       .select(selectColumns)
       .from(letters)

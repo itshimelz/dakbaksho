@@ -133,6 +133,7 @@ import {
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
+import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
 import type { BlockedSenderEntry, DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
@@ -525,6 +526,22 @@ function PostalDeskAppInner() {
   useEffect(() => {
     if (!hydrated || !authSession?.user) return;
     let cancelled = false;
+    const currentUserId = authSession.user.id;
+    void fetch('/api/letters/mailbox?bucket=all&limit=100', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { letters?: ServerLetterRow[] } | null) => {
+        if (cancelled || !Array.isArray(data?.letters)) return;
+        setLetters(data.letters.map((row) => mapServerLetterToRecord(row, currentUserId)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authSession?.user, activeTab, notifOpen]);
+
+  useEffect(() => {
+    if (!hydrated || !authSession?.user) return;
+    let cancelled = false;
     void fetch('/api/notifications')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { notifications?: DeskNotification[] } | null) => {
@@ -593,6 +610,16 @@ function PostalDeskAppInner() {
     try {
       const tasks: Promise<unknown>[] = [Promise.resolve(refetchSession())];
       if (authSession?.user) {
+        tasks.push(
+          fetch('/api/letters/mailbox?bucket=all&limit=100', { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: { letters?: ServerLetterRow[] } | null) => {
+              if (Array.isArray(data?.letters) && authSession.user?.id) {
+                const uid = authSession.user.id;
+                setLetters(data.letters.map((row) => mapServerLetterToRecord(row, uid)));
+              }
+            })
+        );
         tasks.push(
           fetch('/api/notifications', { cache: 'no-store' })
             .then((res) => (res.ok ? res.json() : null))
@@ -954,12 +981,29 @@ function PostalDeskAppInner() {
 
   const onUnsealed = useCallback(
     (letter: LetterRecord) => {
-      setLetters((prev) => prev.map((l) => (l.id === letter.id ? { ...l, opened: true } : l)));
+      setLetters((prev) =>
+        prev.map((l) => (l.id === letter.id ? { ...l, opened: true, deliveryState: 'OPENED' } : l))
+      );
       setUnsealLetter(null);
-      setReaderLetter({ ...letter, opened: true });
+      setReaderLetter({ ...letter, opened: true, deliveryState: 'OPENED' });
       playVintageSound('paper', prefs.soundEnabled);
+      if (authSession?.user) {
+        void fetch(`/api/letters/${encodeURIComponent(letter.id)}/unseal`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version: letter.version || 1 }),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { letter?: ServerLetterRow } | null) => {
+            if (data?.letter && authSession.user?.id) {
+              const updated = mapServerLetterToRecord(data.letter, authSession.user.id);
+              setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+            }
+          })
+          .catch(() => {});
+      }
     },
-    [prefs.soundEnabled]
+    [authSession?.user, prefs.soundEnabled]
   );
 
   if (!hydrated) {
@@ -1535,9 +1579,18 @@ function PostalDeskAppInner() {
         letters={buckets.uncollected}
         onClose={() => setStackOpen(false)}
         onCollectOne={(ltr) => {
-          setLetters((prev) => prev.map((x) => (x.id === ltr.id ? { ...x, collected: true } : x)));
+          setLetters((prev) =>
+            prev.map((x) => (x.id === ltr.id ? { ...x, collected: true, deliveryState: 'COLLECTED' } : x))
+          );
           playVintageSound('paper', prefs.soundEnabled);
           showToast('Letter collected into Letterbox');
+          if (authSession?.user) {
+            void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/collect`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ version: ltr.version || 1 }),
+            }).catch(() => {});
+          }
         }}
         onCycleNext={() =>
           setLetters((prev) => {
@@ -1552,11 +1605,16 @@ function PostalDeskAppInner() {
         onCollectAll={() => {
           setLetters((prev) =>
             prev.map((x) =>
-              x.arrivesAtMs <= nowEra && !x.archived ? { ...x, collected: true } : x
+              x.arrivesAtMs <= nowEra && !x.archived
+                ? { ...x, collected: true, deliveryState: 'COLLECTED' }
+                : x
             )
           );
           setStackOpen(false);
           showToast('All letters collected');
+          if (authSession?.user) {
+            void fetch('/api/letters/collect-all', { method: 'POST' }).catch(() => {});
+          }
         }}
       />
 
@@ -1604,9 +1662,26 @@ function PostalDeskAppInner() {
             tone: 'primary',
           });
           if (!ok) return;
-          setLetters((prev) => prev.map((x) => (x.id === ltr.id ? { ...x, archived: !x.archived } : x)));
+          setLetters((prev) =>
+            prev.map((x) =>
+              x.id === ltr.id
+                ? {
+                    ...x,
+                    archived: !x.archived,
+                    deliveryState: !x.archived ? 'ARCHIVED' : 'OPENED',
+                  }
+                : x
+            )
+          );
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Filed in Keepsakes');
+          if (authSession?.user) {
+            void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/archive`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ archived: !ltr.archived, version: ltr.version || 1 }),
+            }).catch(() => {});
+          }
         }}
         onBlockSender={handleBlockSender}
       />
