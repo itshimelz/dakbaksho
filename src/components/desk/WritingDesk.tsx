@@ -408,10 +408,21 @@ export const WritingDesk = React.memo(function WritingDesk({
         body: JSON.stringify(requestBody),
       });
       if (!res.ok) {
-        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        const contentType = res.headers.get('content-type') || '';
+        const errData = contentType.includes('application/json')
+          ? ((await res.json().catch(() => ({}))) as { error?: string })
+          : {};
+        const fallback =
+          res.status === 404
+            ? 'Recipient PO Box or handle does not exist yet.'
+            : res.status === 429
+              ? 'Too many letters sent. Please wait a moment and try again.'
+              : res.status >= 500
+                ? 'Postal server is temporarily unavailable. Please try again.'
+                : `Unable to dispatch letter (HTTP ${res.status}).`;
         setAddressStatus({
           tone: 'err',
-          label: errData.error ?? 'Recipient PO Box or handle does not exist yet.',
+          label: errData.error || fallback,
         });
         return;
       }
