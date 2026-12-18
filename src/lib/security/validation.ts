@@ -44,14 +44,14 @@ const cityIdSchema = z
 const baseDispatchFields = {
   clientDispatchId: z.string().uuid(),
   anonymous: z.boolean().default(false),
-  senderName: z.string().trim().min(1).max(80),
+  senderName: z.string().trim().max(80).optional().default(''),
   senderCity: cityIdSchema,
   guestHandle: z.string().trim().min(3).max(64).optional(),
   turnstileToken: z.string().trim().max(2048).optional(),
   honeypot: z.string().max(120).optional(),
   formLoadedAtMs: z.number().int().positive().optional(),
   recipientIdentifier: z.string().trim().min(3).max(160).optional(),
-  recipientName: z.string().trim().min(1).max(80),
+  recipientName: z.string().trim().max(80).optional().default(''),
   recipientCity: cityIdSchema,
   stationery: stationerySpecSchema,
   replyToLetterId: z.string().uuid().nullable().optional(),
@@ -60,7 +60,7 @@ const baseDispatchFields = {
 const plaintextDispatchSchema = z.object({
   ...baseDispatchFields,
   encryptionVersion: z.literal(0).optional().default(0),
-  salutation: z.string().trim().min(1).max(120),
+  salutation: z.string().trim().max(120).optional().default('Dear Correspondent,'),
   body: z
     .string()
     .trim()
@@ -70,7 +70,7 @@ const plaintextDispatchSchema = z.object({
       (val) => val.split(/\s+/).filter(Boolean).length <= MAX_LETTER_WORDS,
       `Letters may not exceed ${MAX_LETTER_WORDS} words.`
     ),
-  closing: z.string().trim().min(1).max(120),
+  closing: z.string().trim().max(120).optional().default('Yours faithfully,'),
 });
 
 const encryptedDispatchSchema = z.object({

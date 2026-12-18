@@ -370,14 +370,21 @@ export async function POST(request: NextRequest) {
           senderUserId: isAnon ? null : session!.user.id,
           senderPostalAddress,
           senderGuestSessionHash,
-          senderDisplayName: input.senderName,
+          senderDisplayName:
+            input.senderName ||
+            senderPostalAddress ||
+            (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
           senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,
           recipientUserId: recipientUser?.id ?? null,
           recipientPoBoxCode: recipientUser?.poBoxCode ?? recipientPoBoxCode,
           recipientPostalAddress,
           recipientEmailHash,
-          recipientDisplayName: input.recipientName,
+          recipientDisplayName:
+            input.recipientName ||
+            (recipientUser?.hideHandle ? undefined : recipientPostalAddress) ||
+            recipientPoBoxCode ||
+            'Correspondent',
           recipientCitySlug: effectiveRecipientCity,
           distanceKm: transit.distanceKm,
           leagues: transit.leagues,

@@ -268,10 +268,16 @@ export const WritingDesk = React.memo(function WritingDesk({
   async function handleDispatch() {
     if (!canDispatch) return;
     setSubmitting(true);
+    const guestHandleTrimmed = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
     const effectiveSenderName = draft.anonymous
       ? 'An Anonymous Correspondent'
-      : draft.senderName.trim() || 'A Guest Correspondent';
-    const effectiveRecipientName = draft.recipientName.trim() || 'Correspondent';
+      : draft.senderName.trim() ||
+        (guestHandleTrimmed ? formatPostalEmail(guestHandleTrimmed) : '') ||
+        'A Guest Correspondent';
+    const effectiveRecipientName =
+      draft.recipientName.trim() ||
+      draft.recipientIdentifier.trim() ||
+      'Correspondent';
     const effectiveSalutation = draft.salutation.trim() || 'Dear Correspondent,';
     const effectiveClosing = draft.closing.trim() || 'Yours faithfully,';
     const clientDispatchId = crypto.randomUUID();
