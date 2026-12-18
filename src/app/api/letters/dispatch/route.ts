@@ -235,6 +235,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (recipientUser && parsedAddr.kind === 'postal_email' && recipientUser.hideHandle) {
+      if (isAnon) {
+        await constantTimePadding(startedAt, 150);
+        return NextResponse.json(
+          {
+            status: 'accepted',
+            letterId: null,
+            encrypted: input.encryptionVersion === 1,
+            carrier: 'City Foot Post',
+            postage: '1d',
+            arrivesAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+          },
+          { status: 202 }
+        );
+      }
+      return NextResponse.json(
+        { error: 'This correspondent accepts mail by PO Box only.' },
+        { status: 404 }
+      );
+    }
+
     let deliveryState: string = isProvisionalRecipient ? 'QUEUED' : 'PENDING_CLAIM';
 
     if (recipientUser) {
@@ -411,7 +432,7 @@ export async function POST(request: NextRequest) {
         deliveryState: isAnon ? 'QUEUED' : deliveryState,
         destinationCitySlug: effectiveRecipientCity,
         senderPostalAddress,
-        recipientPostalAddress,
+        recipientPostalAddress: recipientUser?.hideHandle ? null : recipientPostalAddress,
         provisionalExpiresAt,
         encrypted: isEncrypted,
         carrier: transit.carrier,

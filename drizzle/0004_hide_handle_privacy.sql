@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "hide_handle" boolean DEFAULT false NOT NULL;

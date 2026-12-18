@@ -54,6 +54,7 @@ export interface DeskPrefs {
   defaultAnonymous: boolean;
   receivingPolicy: ReceivingPolicy;
   allowAnonymousMail: boolean;
+  hideHandle: boolean;
   anonDailyCap: number;
 }
 

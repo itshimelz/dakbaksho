@@ -126,6 +126,7 @@ export const updatePreferencesSchema = z
   .object({
     receivingPolicy: receivingPolicySchema.optional(),
     allowAnonymousMail: z.boolean().optional(),
+    hideHandle: z.boolean().optional(),
     anonDailyCap: z.number().int().min(0).max(100).optional(),
     homeCitySlug: cityIdSchema.optional(),
     defaultPaper: stationerySpecSchema.shape.paper.optional(),

@@ -59,6 +59,7 @@ export const auth = betterAuth({
       homeCitySlug: { type: 'string', required: false, defaultValue: 'dhaka' },
       receivingPolicy: { type: 'string', required: false, defaultValue: 'EVERYONE' },
       allowAnonymousMail: { type: 'boolean', required: false, defaultValue: true },
+      hideHandle: { type: 'boolean', required: false, defaultValue: false },
       anonDailyCap: { type: 'number', required: false, defaultValue: 15 },
     },
   },
@@ -90,6 +91,7 @@ export const auth = betterAuth({
               homeCitySlug,
               receivingPolicy: 'EVERYONE',
               allowAnonymousMail: true,
+              hideHandle: false,
               anonDailyCap: 15,
             },
           };

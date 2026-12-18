@@ -36,12 +36,15 @@ export async function GET(request: NextRequest) {
   await constantTimePadding(startedAt, 120);
 
   if (resolved?.user && resolved.user.status === 'ACTIVE') {
+    if (parsed.kind === 'postal_email' && resolved.user.hideHandle) {
+      return NextResponse.json({ valid: false }, { status: 404 });
+    }
     return NextResponse.json(
       {
         valid: true,
         addressType: parsed.kind,
         canonicalCode: resolved.user.poBoxCode,
-        postalEmail: resolved.postalAddress ?? null,
+        postalEmail: resolved.user.hideHandle ? null : (resolved.postalAddress ?? null),
         destinationCitySlug: resolved.user.homeCitySlug,
         receivingPolicy: resolved.user.receivingPolicy,
         acceptsAnonymous:

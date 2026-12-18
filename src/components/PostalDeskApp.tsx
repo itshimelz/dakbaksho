@@ -191,6 +191,7 @@ function PostalDeskAppInner() {
           homeCitySlug?: string;
           receivingPolicy?: DeskPrefs['receivingPolicy'];
           allowAnonymousMail?: boolean;
+          hideHandle?: boolean;
           anonDailyCap?: number;
         })
       | undefined;
@@ -224,6 +225,7 @@ function PostalDeskAppInner() {
           homeCitySlug?: string;
           receivingPolicy?: DeskPrefs['receivingPolicy'];
           allowAnonymousMail?: boolean;
+          hideHandle?: boolean;
           anonDailyCap?: number;
           defaultPaper?: DeskUser['defaultPaper'];
           defaultInk?: DeskUser['defaultInk'];
@@ -249,6 +251,7 @@ function PostalDeskAppInner() {
           ...prev,
           receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
           allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
+          hideHandle: p.hideHandle ?? prev.hideHandle,
           anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
         }));
         setDraft((prev) => ({
@@ -998,6 +1001,22 @@ function PostalDeskAppInner() {
               user={user}
               letters={letters}
               contacts={contacts}
+              hideHandle={prefs.hideHandle}
+              onToggleHideHandle={(nextHidden) => {
+                setPrefs((prev) => ({ ...prev, hideHandle: nextHidden }));
+                if (user) {
+                  void fetch('/api/users/preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hideHandle: nextHidden }),
+                  }).catch(() => {});
+                }
+                showToast(
+                  nextHidden
+                    ? 'Handle hidden — PO Box only mode enabled'
+                    : 'Handle visible — both PO Box and @1886post.org enabled'
+                );
+              }}
               onSignIn={async (email, password) => {
                 if (!email.trim() || !password) {
                   return 'Enter your registry email and password.';
@@ -1097,6 +1116,7 @@ function PostalDeskAppInner() {
                 const serverPatch: Record<string, unknown> = {};
                 if (patch.receivingPolicy !== undefined) serverPatch.receivingPolicy = patch.receivingPolicy;
                 if (patch.allowAnonymousMail !== undefined) serverPatch.allowAnonymousMail = patch.allowAnonymousMail;
+                if (patch.hideHandle !== undefined) serverPatch.hideHandle = patch.hideHandle;
                 if (patch.anonDailyCap !== undefined) serverPatch.anonDailyCap = patch.anonDailyCap;
                 if (Object.keys(serverPatch).length > 0) {
                   void fetch('/api/users/preferences', {

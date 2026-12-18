@@ -420,6 +420,21 @@ export function SettingsView({
             <div className="settings-list" style={{ marginBottom: 14 }}>
               <label className="setting-toggle-row">
                 <div className="setting-copy">
+                  <div className="setting-title">Hide Handle (PO Box Only)</div>
+                  <div className="setting-desc">
+                    Keep your PO Box visible while hiding your @1886post.org handle from address lookup and handle-addressed mail.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="vintage-switch"
+                  checked={prefs.hideHandle}
+                  onChange={(e) => onUpdatePrefs({ hideHandle: e.target.checked })}
+                />
+              </label>
+
+              <label className="setting-toggle-row">
+                <div className="setting-copy">
                   <div className="setting-title">Accept Anonymous Mail</div>
                   <div className="setting-desc">
                     When disabled, anonymous dispatches are silently routed to Held Mail.

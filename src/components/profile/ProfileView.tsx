@@ -19,6 +19,8 @@ export function ProfileView({
   user,
   letters,
   contacts,
+  hideHandle = false,
+  onToggleHideHandle,
   onSignIn,
   onSignUp,
   onSaveProfile,
@@ -32,6 +34,8 @@ export function ProfileView({
   user: DeskUser | null;
   letters: LetterRecord[];
   contacts: DeskContact[];
+  hideHandle?: boolean;
+  onToggleHideHandle?: (nextHidden: boolean) => void;
   onSignIn: (email: string, password: string) => Promise<string | null>;
   onSignUp: (data: {
     name: string;
@@ -305,21 +309,39 @@ export function ProfileView({
                     {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
                   </button>
                   {user.handle && (
-                    <button
-                      type="button"
-                      className="pobox-copy-btn"
-                      title={`Copy @${POSTAL_EMAIL_DOMAIN} address`}
-                      onClick={() => {
-                        const addr = formatPostalEmail(user.handle!);
-                        void navigator.clipboard?.writeText(addr);
-                        setCopiedPostalEmail(true);
-                        onToast(`Copied ${addr}`);
-                        window.setTimeout(() => setCopiedPostalEmail(false), 1800);
-                      }}
-                    >
-                      <span>{formatPostalEmail(user.handle)}</span>
-                      {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                    </button>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="pobox-copy-btn"
+                        style={hideHandle ? { opacity: 0.65, textDecoration: 'line-through' } : undefined}
+                        title={
+                          hideHandle
+                            ? `Hidden from others (PO Box only) · Click to copy @${POSTAL_EMAIL_DOMAIN}`
+                            : `Copy @${POSTAL_EMAIL_DOMAIN} address`
+                        }
+                        onClick={() => {
+                          const addr = formatPostalEmail(user.handle!);
+                          void navigator.clipboard?.writeText(addr);
+                          setCopiedPostalEmail(true);
+                          onToast(`Copied ${addr}`);
+                          window.setTimeout(() => setCopiedPostalEmail(false), 1800);
+                        }}
+                      >
+                        <span>{formatPostalEmail(user.handle)}</span>
+                        {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
+                      </button>
+                      {onToggleHideHandle && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ padding: '4px 8px', fontSize: '0.62rem' }}
+                          aria-pressed={hideHandle}
+                          onClick={() => onToggleHideHandle(!hideHandle)}
+                        >
+                          {hideHandle ? 'Hidden · PO Box Only' : 'Handle Visible'}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
                 {!user.handle && (

@@ -49,6 +49,7 @@ export function defaultPrefs(): DeskPrefs {
     defaultAnonymous: false,
     receivingPolicy: 'EVERYONE',
     allowAnonymousMail: true,
+    hideHandle: false,
     anonDailyCap: 15,
   };
 }

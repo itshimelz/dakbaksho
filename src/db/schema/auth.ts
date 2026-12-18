@@ -38,6 +38,7 @@ export const users = pgTable('users', {
     .notNull()
     .default('EVERYONE'),
   allowAnonymousMail: boolean('allow_anonymous_mail').notNull().default(true),
+  hideHandle: boolean('hide_handle').notNull().default(false),
   anonDailyCap: smallint('anon_daily_cap').notNull().default(15),
   status: text('status').notNull().default('ACTIVE'),
   version: bigint('version', { mode: 'number' }).notNull().default(1),
