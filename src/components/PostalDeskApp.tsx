@@ -136,6 +136,23 @@ import { formatPostalEmail } from '@/lib/postal/handles';
 import type { BlockedSenderEntry, DeskContact, DeskDraft, DeskNotification, DeskPrefs, DeskUser } from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
+const VALID_TABS = new Set<ActiveTab>([
+  'desk',
+  'transit',
+  'letterbox',
+  'keepsakes',
+  'atlas',
+  'profile',
+  'settings',
+]);
+
+function readTabFromUrl(): ActiveTab | null {
+  if (typeof window === 'undefined') return null;
+  const raw = new URLSearchParams(window.location.search).get('tab');
+  if (raw && VALID_TABS.has(raw as ActiveTab)) return raw as ActiveTab;
+  return null;
+}
+
 export function PostalDeskApp() {
   return (
     <ConfirmProvider>
@@ -181,13 +198,47 @@ function PostalDeskAppInner() {
     setNotifications(loadNotifications());
     setPrefs(loadPrefs());
     const initialDraft = loadDraft(null);
-    const toParam = new URLSearchParams(window.location.search).get('to')?.trim();
+    const params = new URLSearchParams(window.location.search);
+    const toParam = params.get('to')?.trim();
+    const tabParam = readTabFromUrl();
     if (toParam) {
       initialDraft.recipientIdentifier = toParam;
       setActiveTab('desk');
+    } else if (tabParam) {
+      setActiveTab(tabParam);
     }
     setDraft(initialDraft);
     setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const url = new URL(window.location.href);
+    if (activeTab === 'desk') {
+      url.searchParams.delete('tab');
+    } else {
+      url.searchParams.set('tab', activeTab);
+    }
+    if (activeTab !== 'settings') {
+      url.searchParams.delete('section');
+    }
+    if (activeTab !== 'profile') {
+      url.searchParams.delete('profileTab');
+    }
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [hydrated, activeTab]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readTabFromUrl();
+      setActiveTab(next ?? 'desk');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {

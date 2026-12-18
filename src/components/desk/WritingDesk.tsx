@@ -881,7 +881,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     checked={draft.anonymous}
                     onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
                   />
-                  <span>SEND ANONYMOUSLY (BY PO BOX CODE OR EMAIL ONLY)</span>
+                  <span>SEND ANONYMOUSLY (HIDE NAME &amp; @{POSTAL_EMAIL_DOMAIN.toUpperCase()} HANDLE)</span>
                 </label>
 
                 <div className="route-party-box postcard-party">
@@ -895,10 +895,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                         id="senderName"
                         type="text"
                         className="postcard-line-input"
-                        value={draft.senderName}
+                        value={draft.anonymous ? '' : draft.senderName}
                         disabled={draft.anonymous}
                         onChange={(e) => onDraftChange({ senderName: e.target.value })}
-                        placeholder="Your name"
+                        placeholder={draft.anonymous ? 'Hidden — anonymous dispatch' : 'Your name'}
                       />
                     </div>
                     <div>
@@ -910,6 +910,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                       />
                     </div>
                   </div>
+                  {draft.anonymous && (
+                    <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8, lineHeight: 1.45 }}>
+                      Anonymous mode is ON. Your name and @{POSTAL_EMAIL_DOMAIN} handle are hidden and will NOT be shared. The receiver will only see &ldquo;An Anonymous Correspondent&rdquo; and cannot trace who sent this letter — not even from a PO Box number.
+                    </div>
+                  )}
                   {isSignedIn && userPostalEmail && !draft.anonymous && (
                     <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8 }}>
                       From: {userPostalEmail}

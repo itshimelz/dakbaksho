@@ -79,7 +79,27 @@ export function SettingsView({
   onOpenProfile: () => void;
   onToast: (msg: string) => void;
 }) {
-  const [section, setSection] = useState<SettingsSection>('desk');
+  const [section, setSection] = useState<SettingsSection>(() => {
+    if (typeof window === 'undefined') return 'desk';
+    const s = new URLSearchParams(window.location.search).get('section');
+    if (s === 'desk' || s === 'stationery' || s === 'security' || s === 'account') return s;
+    return 'desk';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (section === 'desk') {
+      url.searchParams.delete('section');
+    } else {
+      url.searchParams.set('section', section);
+    }
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [section]);
 
   const [defPaper, setDefPaper] = useState<PaperStockId>(user?.defaultPaper || 'stock-cream');
   const [defInk, setDefInk] = useState<InkColorId>(user?.defaultInk || 'ink-sepia');

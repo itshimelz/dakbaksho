@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { STAMPS } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
@@ -64,7 +64,27 @@ export function ProfileView({
   const [signupBio, setSignupBio] = useState('');
   const [signupCity, setSignupCity] = useState('dhaka');
 
-  const [subTab, setSubTab] = useState<ProfileSubTab>('collection');
+  const [subTab, setSubTab] = useState<ProfileSubTab>(() => {
+    if (typeof window === 'undefined') return 'collection';
+    const t = new URLSearchParams(window.location.search).get('profileTab');
+    if (t === 'collection' || t === 'contacts' || t === 'identity') return t;
+    return 'collection';
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (subTab === 'collection') {
+      url.searchParams.delete('profileTab');
+    } else {
+      url.searchParams.set('profileTab', subTab);
+    }
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [subTab]);
   const [copiedPoBox, setCopiedPoBox] = useState(false);
   const [copiedPostalEmail, setCopiedPostalEmail] = useState(false);
   const [claimInput, setClaimInput] = useState('');
