@@ -257,14 +257,19 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const [dim, setDim] = useState<AtlasDim>('2d');
   const [scale, setScale] = useState<AtlasScale>('world');
   const [focus, setFocus] = useState<AtlasFocus>('route');
-  const [playing, setPlaying] = useState(true);
-  const [live, setLive] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [live, setLive] = useState(() => {
+    const now = eraMs ?? Date.now();
+    return letters.some((l) => l.arrivesAtMs > now);
+  });
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [routeId, setRouteId] = useState<string>(() => {
     if (selectedLetterId) return selectedLetterId;
     const now = eraMs ?? Date.now();
     if (letters.some((l) => l.arrivesAtMs > now)) return 'all_in_transit';
-    return letters[0]?.id || 'desk_draft';
+    if (letters[0]?.id) return letters[0].id;
+    if (draftRoute && draftRoute.senderCity !== draftRoute.recipientCity) return 'desk_draft';
+    return 'atlas_overview';
   });
   const [geoReady, setGeoReady] = useState<boolean>(() => Boolean(getCachedWorldAtlasGeometry()));
   const [status, setStatus] = useState<string>(() =>
@@ -365,7 +370,9 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const isAllInTransit = routeId === 'all_in_transit' && inTransitItems.length > 0;
 
   const activeLetter = useMemo(() => {
-    if (routeId === 'desk_draft' || routeId === 'all_in_transit') return null;
+    if (routeId === 'desk_draft' || routeId === 'all_in_transit' || routeId === 'atlas_overview') {
+      return null;
+    }
     return letters.find((l) => l.id === routeId) || null;
   }, [letters, routeId]);
 
@@ -377,6 +384,11 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       ),
     [activeLetter, isAllInTransit, inTransitItems, draftRoute]
   );
+
+  const hasActiveRoute =
+    isAllInTransit ||
+    Boolean(activeLetter) ||
+    (routeId === 'desk_draft' && endpoints.from.id !== endpoints.to.id);
 
   const sampledRoute = useMemo(
     () => sampleGreatCircleRoute(endpoints.from, endpoints.to, 96),
@@ -404,6 +416,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     activeLetter,
     inTransitItems,
     isAllInTransit,
+    hasActiveRoute,
     eraMs,
     gaslampEnabled,
   });
@@ -419,6 +432,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     activeLetter,
     inTransitItems,
     isAllInTransit,
+    hasActiveRoute,
     eraMs,
     gaslampEnabled,
   };
@@ -768,7 +782,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
       }
 
-      if (!s.isAllInTransit) {
+      if (s.hasActiveRoute && !s.isAllInTransit) {
         const routePts = s.sampledRoute;
         const cachedPts: ([number, number] | null)[] = Array.from({ length: routePts.length });
         octx.save();
@@ -1055,7 +1069,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         progressRef.current = t;
         pulseRef.current = (pulseRef.current + dt * 0.7) % 1;
         needsNextFrame = true;
-      } else if (s.playing) {
+      } else if (s.playing && s.hasActiveRoute) {
         t = (progressRef.current + dt / 14) % 1;
         progressRef.current = t;
         pulseRef.current = (pulseRef.current + dt * 0.85) % 1;
@@ -1226,7 +1240,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
       }
 
-      if (!s.isAllInTransit) {
+      if (s.hasActiveRoute && !s.isAllInTransit) {
         const [curLon, curLat] = s.routeInterpolator(t);
         const carrierPt = projectVisibleWith(proj, s.dim, curLon, curLat);
         if (carrierPt) {
@@ -1536,18 +1550,25 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         region: 'LIVE',
       });
     }
-    opts.push({
-      id: 'desk_draft',
-      label: draftRoute
-        ? `${shortCityName(getCityById(draftRoute.senderCity))} → ${shortCityName(getCityById(draftRoute.recipientCity))}`
-        : 'Current Desk Draft Route',
-      region: 'DRAFT',
-    });
+    if (draftRoute && draftRoute.senderCity !== draftRoute.recipientCity) {
+      opts.push({
+        id: 'desk_draft',
+        label: `${shortCityName(getCityById(draftRoute.senderCity))} → ${shortCityName(getCityById(draftRoute.recipientCity))}`,
+        region: 'DRAFT',
+      });
+    }
     for (const l of letters) {
       opts.push({
         id: l.id,
         label: `${shortCityName(getCityById(l.senderCity))} → ${shortCityName(getCityById(l.recipientCity))}`,
         region: l.arrivesAtMs > now ? 'IN TRANSIT' : l.archived ? 'KEEPSAKE' : 'DELIVERED',
+      });
+    }
+    if (opts.length === 0) {
+      opts.push({
+        id: 'atlas_overview',
+        label: '1886 Postal Atlas Overview',
+        region: 'ATLAS',
       });
     }
     return opts;
@@ -1610,7 +1631,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
                 setRouteId(id);
                 progressRef.current = 0;
                 lastReportedPctRef.current = -1;
-                if (id !== 'desk_draft') onSelectLetter?.(id);
+                if (id !== 'desk_draft' && id !== 'atlas_overview') onSelectLetter?.(id);
               }}
             />
           </div>
@@ -1638,6 +1659,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
               id="atlasPlayBtn"
               className={`icon-btn atlas-play-compact${playing && !live ? ' active' : ''}`}
               aria-pressed={playing && !live}
+              disabled={!hasActiveRoute || isAllInTransit}
               onClick={() => {
                 setLive(false);
                 setPlaying((p) => !p);
@@ -1740,7 +1762,9 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           {status} · <span ref={zoomLabelDomRef}>1.0×</span>
         </div>
         <div id="atlasBulletin" className="atlas-bulletin">
-          1886 Dispatch · {endpoints.carrier} · {endpoints.distanceKm.toLocaleString()} km ({endpoints.leagues} leagues)
+          {hasActiveRoute
+            ? `1886 Dispatch · ${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues)`
+            : '1886 Postal Atlas · Address a letter to plot a dispatch route'}
         </div>
 
         <div className="atlas-zoom-controls" aria-label="Map Zoom Controls">
@@ -1890,7 +1914,9 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           <div id="telRoute" className="telemetry-value">
             {isAllInTransit
               ? `All In-Transit Mail (${inTransitItems.length})`
-              : `${shortCityName(endpoints.from)} → ${shortCityName(endpoints.to)}`}
+              : hasActiveRoute
+                ? `${shortCityName(endpoints.from)} → ${shortCityName(endpoints.to)}`
+                : 'No Active Dispatch'}
           </div>
         </div>
         <div className="telemetry-cell">
@@ -1898,7 +1924,9 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           <div id="telCarrier" className="telemetry-value">
             {isAllInTransit
               ? `${inTransitItems.length} Active Dispatch${inTransitItems.length === 1 ? '' : 'es'}`
-              : `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km`}
+              : hasActiveRoute
+                ? `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km`
+                : 'Awaiting Destination'}
           </div>
         </div>
         <div className="telemetry-cell">
@@ -1912,35 +1940,40 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           <div id="telProgress" ref={progressDomRef} className="telemetry-value">
             {isAllInTransit
               ? 'Live · Select a route to scrub'
-              : `0%${endpoints.totalHours ? ` · ${formatDurationMinutes(endpoints.totalMinutes)}` : ''}`}
+              : hasActiveRoute
+                ? `0%${endpoints.totalHours ? ` · ${formatDurationMinutes(endpoints.totalMinutes)}` : ''}`
+                : '—'}
           </div>
         </div>
       </div>
 
-      <div className="atlas-scrubber-bar">
-        <span className="field-caption" style={{ margin: 0 }}>
-          Voyage Scrubber
-        </span>
-        <input
-          id="atlasScrubber"
-          ref={scrubberDomRef}
-          type="range"
-          min={0}
-          max={100}
-          defaultValue={0}
-          className="atlas-scrubber-input"
-          aria-label="Scrub letter position along route"
-          onInput={(e) => {
-            const v = Number((e.target as HTMLInputElement).value);
-            jumpToProgress(v);
-          }}
-        />
-        <span id="atlasScrubberPct" ref={scrubberPctDomRef} className="word-count">
-          0%
-        </span>
-      </div>
+      {hasActiveRoute && !isAllInTransit && (
+        <div className="atlas-scrubber-bar">
+          <span className="field-caption" style={{ margin: 0 }}>
+            Voyage Scrubber
+          </span>
+          <input
+            id="atlasScrubber"
+            ref={scrubberDomRef}
+            type="range"
+            min={0}
+            max={100}
+            defaultValue={0}
+            className="atlas-scrubber-input"
+            aria-label="Scrub letter position along route"
+            onInput={(e) => {
+              const v = Number((e.target as HTMLInputElement).value);
+              jumpToProgress(v);
+            }}
+          />
+          <span id="atlasScrubberPct" ref={scrubberPctDomRef} className="word-count">
+            0%
+          </span>
+        </div>
+      )}
 
-      <div className="transit-log-card">
+      {hasActiveRoute && (
+        <div className="transit-log-card">
         <h3 className="section-heading" style={{ marginBottom: 4 }}>
           <span>1886 Historical Transit Log</span>
           <span className="word-count">{endpoints.postage}</span>
@@ -1969,6 +2002,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 });

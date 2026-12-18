@@ -7638,8 +7638,27 @@
       }
 
       .atlas-stage {
-        height: 320px !important;
-        min-height: 300px !important;
+        height: 280px !important;
+        min-height: 260px !important;
+      }
+
+      .atlas-compass {
+        width: 40px !important;
+        height: 40px !important;
+        bottom: 8px !important;
+        right: 8px !important;
+      }
+
+      .atlas-compass svg {
+        width: 30px;
+        height: 30px;
+      }
+
+      .atlas-scalebar {
+        bottom: 8px !important;
+        left: 8px !important;
+        padding: 3px 6px !important;
+        font-size: 0.56rem !important;
       }
 
       #atlasBulletin {
@@ -7663,9 +7682,15 @@
       }
 
       .atlas-zoom-btn {
-        width: 32px !important;
-        height: 32px !important;
-        font-size: 0.92rem !important;
+        width: 30px !important;
+        height: 30px !important;
+        font-size: 0.88rem !important;
+      }
+
+      .atlas-intransit-strip {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        padding-bottom: 2px;
       }
 
       .atlas-telemetry {
@@ -7675,11 +7700,30 @@
       }
 
       .telemetry-cell {
-        padding: 7px 8px !important;
+        padding: 7px 9px !important;
       }
 
-      .telemetry-val {
-        font-size: 0.88rem !important;
+      .telemetry-value {
+        font-size: 0.86rem !important;
+      }
+
+      .atlas-scrubber-bar {
+        padding: 6px 10px !important;
+        gap: 8px !important;
+        margin-top: 8px !important;
+      }
+
+      .transit-log-card {
+        margin-top: 8px !important;
+        padding: 10px !important;
+      }
+
+      .transit-log-list {
+        gap: 6px !important;
+      }
+
+      .log-step {
+        padding: 8px 10px !important;
       }
 
       /* Scroll-Safe Letter Reader Modal (Root Parchment BG Never Breaks on Scroll) */
