@@ -440,43 +440,41 @@ export async function resolveRecipientByAddress(
         postalAddress: direct.handle ? formatPostalEmail(direct.handle) : undefined,
       };
     }
-    const [alias] = await db
-      .select({ userId: userPoBoxAliases.userId })
+    const [aliasedRow] = await db
+      .select({ user: users })
       .from(userPoBoxAliases)
+      .innerJoin(users, eq(userPoBoxAliases.userId, users.id))
       .where(eq(userPoBoxAliases.poBoxCode, parsed.code))
       .limit(1);
-    if (!alias) return { poBoxCode: parsed.code };
-    const [aliasedUser] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, alias.userId))
-      .limit(1);
+    if (!aliasedRow) return { poBoxCode: parsed.code };
+    const aliasedUser = aliasedRow.user;
     return {
       user: aliasedUser,
-      poBoxCode: aliasedUser?.poBoxCode ?? parsed.code,
-      postalAddress: aliasedUser?.handle ? formatPostalEmail(aliasedUser.handle) : undefined,
+      poBoxCode: aliasedUser.poBoxCode,
+      postalAddress: aliasedUser.handle ? formatPostalEmail(aliasedUser.handle) : undefined,
     };
   }
 
-  const [handleRow] = await db
-    .select()
+  const [joined] = await db
+    .select({
+      handleRow: postalHandles,
+      owner: users,
+    })
     .from(postalHandles)
+    .leftJoin(users, eq(postalHandles.ownerUserId, users.id))
     .where(eq(postalHandles.handleCanonical, parsed.canonical))
     .limit(1);
 
-  if (!handleRow) {
+  if (!joined) {
     return { postalAddress: parsed.address };
   }
 
-  if (handleRow.kind === 'ACTIVE' && handleRow.ownerUserId) {
-    const [owner] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, handleRow.ownerUserId))
-      .limit(1);
+  const { handleRow, owner } = joined;
+
+  if (handleRow.kind === 'ACTIVE' && handleRow.ownerUserId && owner) {
     return {
       user: owner,
-      poBoxCode: owner?.poBoxCode,
+      poBoxCode: owner.poBoxCode,
       postalAddress: formatPostalEmail(handleRow.handle),
     };
   }

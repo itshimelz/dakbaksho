@@ -1,0 +1,12 @@
+# Cloudflare Workers local preview secrets (copy to .dev.vars and fill DATABASE_URL)
+DATABASE_URL="postgresql://postgres.ahmcydnyaestcwwyarzc:<YOUR_DB_PASSWORD>@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"
+NEXT_PUBLIC_APP_URL="http://localhost:8787"
+BETTER_AUTH_URL="http://localhost:8787"
+BETTER_AUTH_SECRET="replace-with-32-byte-hex-secret"
+EMAIL_LOOKUP_HMAC_PEPPER="replace-with-32-byte-hex-secret"
+ANON_FINGERPRINT_SALT="replace-with-32-byte-hex-secret"
+GUEST_SESSION_SECRET="replace-with-32-byte-hex-secret"
+CRON_SECRET="replace-with-32-byte-hex-secret"
+NEXT_PUBLIC_SUPABASE_URL="https://ahmcydnyaestcwwyarzc.supabase.co"
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_K0jWseVKFVoJ2KEF77VXxg_Us7bE5JA"
+NEXT_PUBLIC_POSTAL_DOMAIN="1886post.org"

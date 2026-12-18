@@ -528,7 +528,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           .translate([w / 2, h / 2])
           .rotate([-cam.lon, -cam.lat, 0])
           .clipAngle(90)
-          .precision(fastPrecision ? 1.5 : 0.35);
+          .precision(fastPrecision ? 1.5 : cam.zoom >= 14 ? 0.15 : 0.35);
         return { proj, projScale, centerLat: cam.lat };
       }
       const baseScale = w / (2 * Math.PI);
@@ -540,7 +540,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         .rotate([-cam.lon, 0, 0])
         .center([0, centerLat])
         .clipExtent([[-36, -36], [w + 36, h + 36]])
-        .precision(fastPrecision ? 1.6 : 0.35);
+        .precision(fastPrecision ? 1.6 : cam.zoom >= 35 ? 0.15 : 0.35);
       return { proj, projScale, centerLat };
     },
     []
@@ -580,14 +580,15 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       }
       const s = stateRef.current;
       const cam = cameraRef.current;
-      if (!fastPrecision && cam.zoom >= 4.8) {
+      const detailZoomThreshold = currentDim === '3d' ? 2.8 : 4.8;
+      if (!fastPrecision && cam.zoom >= detailZoomThreshold) {
         ensureDetailedGeometry();
       }
-      const useDetailed = !fastPrecision && cam.zoom >= 4.8 && Boolean(geo50Ref.current);
+      const useDetailed = !fastPrecision && cam.zoom >= detailZoomThreshold && Boolean(geo50Ref.current);
       const geo = useDetailed ? geo50Ref.current : geoRef.current;
       const detailTag = geo ? geo.detail : 'none';
       const routeKey = `${s.endpoints.from.id}>${s.endpoints.to.id}`;
-      const cacheKey = `${currentDim}|${w}|${h}|${dpr}|${cam.lon.toFixed(3)}|${cam.lat.toFixed(3)}|${cam.zoom.toFixed(4)}|${gaslamp ? 1 : 0}|${detailTag}|${fastPrecision ? 1 : 0}|${routeKey}`;
+      const cacheKey = `${currentDim}|${w}|${h}|${dpr}|${cam.lon.toFixed(4)}|${cam.lat.toFixed(4)}|${cam.zoom.toFixed(4)}|${gaslamp ? 1 : 0}|${detailTag}|${fastPrecision ? 1 : 0}|${routeKey}`;
       const targetW = Math.round(w * dpr);
       const targetH = Math.round(h * dpr);
       if (baseCacheKeyRef.current === cacheKey && off.width === targetW && off.height === targetH) {
@@ -656,11 +657,38 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           octx.fillStyle = landColor;
           octx.fill();
 
+          if (geo.bangladesh && cam.zoom >= 2.8) {
+            octx.beginPath();
+            path(geo.bangladesh);
+            octx.fillStyle = gaslamp ? 'rgba(186, 152, 92, 0.28)' : 'rgba(198, 168, 108, 0.24)';
+            octx.fill();
+          }
+
+          if (cam.zoom >= 5.0) {
+            octx.save();
+            octx.beginPath();
+            path(BENGAL_RIVERS_GEO);
+            octx.strokeStyle = gaslamp ? 'rgba(48, 84, 108, 0.36)' : 'rgba(46, 88, 118, 0.34)';
+            octx.lineWidth = cam.zoom >= 12 ? 1.35 : 1.0;
+            octx.lineCap = 'round';
+            octx.lineJoin = 'round';
+            octx.stroke();
+            octx.restore();
+          }
+
           octx.beginPath();
           path(geo.borders);
           octx.strokeStyle = borderColor;
-          octx.lineWidth = 0.55;
+          octx.lineWidth = cam.zoom >= 8 ? 0.85 : 0.55;
           octx.stroke();
+
+          if (geo.bangladesh && cam.zoom >= 2.8) {
+            octx.beginPath();
+            path(geo.bangladesh);
+            octx.strokeStyle = 'rgba(134, 32, 29, 0.55)';
+            octx.lineWidth = cam.zoom >= 8 ? 1.3 : 0.95;
+            octx.stroke();
+          }
 
           octx.beginPath();
           path(geo.land);
@@ -742,7 +770,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
       if (!s.isAllInTransit) {
         const routePts = s.sampledRoute;
-        const cachedPts: ([number, number] | null)[] = new Array(routePts.length);
+        const cachedPts: ([number, number] | null)[] = Array.from({ length: routePts.length });
         octx.save();
         octx.beginPath();
         octx.setLineDash([5, 5]);
@@ -801,27 +829,36 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         projectedList.push({ city, x: p[0], y: p[1] });
         if (city.id === s.endpoints.from.id || city.id === s.endpoints.to.id) continue;
 
-        const r = city.hub ? 3 : 2.1;
+        const isUpazila = city.tier === 'upazila';
+        const r = city.hub ? 3 : isUpazila ? 1.7 : 2.1;
         octx.beginPath();
-        octx.arc(p[0], p[1], r + 1.4, 0, Math.PI * 2);
+        octx.arc(p[0], p[1], r + 1.3, 0, Math.PI * 2);
         octx.fillStyle = 'rgba(246, 239, 224, 0.85)';
         octx.fill();
 
         octx.beginPath();
         octx.arc(p[0], p[1], r, 0, Math.PI * 2);
-        octx.fillStyle = city.hub ? '#211914' : '#534438';
+        octx.fillStyle = city.hub ? '#211914' : isUpazila ? '#7B5E4B' : '#534438';
         octx.fill();
 
-        if ((city.hub && cam.zoom >= 1.15) || (!city.hub && cam.zoom >= 10.5)) {
+        const showDistrictLabel =
+          !city.hub &&
+          !isUpazila &&
+          ((currentDim === '2d' && cam.zoom >= 10.5) || (currentDim === '3d' && cam.zoom >= 5.5));
+        const showUpazilaLabel =
+          isUpazila &&
+          ((currentDim === '2d' && cam.zoom >= 24) || (currentDim === '3d' && cam.zoom >= 11));
+
+        if ((city.hub && cam.zoom >= 1.15) || showDistrictLabel || showUpazilaLabel) {
           const label = shortCityName(city);
-          const fontSize = city.hub ? 9.5 : 8.5;
+          const fontSize = city.hub ? 9.5 : isUpazila ? 8 : 8.5;
           const lx = p[0] + 6;
           const ly = p[1] + 3;
           if (reserveLabel(lx, ly, label, fontSize)) {
             octx.font = `500 ${fontSize}px Georgia, serif`;
             octx.fillStyle = 'rgba(246, 239, 224, 0.86)';
             octx.fillText(label, lx + 0.8, ly + 0.8);
-            octx.fillStyle = '#3A2D24';
+            octx.fillStyle = isUpazila ? '#5A4638' : '#3A2D24';
             octx.fillText(label, lx, ly);
           }
         }
@@ -904,7 +941,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         scalebarLabelDomRef.current.textContent = bar.label;
       }
 
-      const nextZoomLabel = `${cam.zoom.toFixed(1)}×`;
+      const nextZoomLabel = cam.zoom >= 100 ? `${Math.round(cam.zoom)}×` : `${cam.zoom.toFixed(1)}×`;
       if (lastZoomLabelRef.current !== nextZoomLabel) {
         lastZoomLabelRef.current = nextZoomLabel;
         if (zoomLabelDomRef.current) {
@@ -1253,17 +1290,17 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       const { min: minZ, max: maxZ } = ATLAS_ZOOM_LIMITS[s.dim];
       const nextZoom = clamp(cam.zoom * factor, minZ, maxZ);
 
-      if (s.dim === '2d' && Math.abs(nextZoom - cam.zoom) > 0.0001) {
+      if (Math.abs(nextZoom - cam.zoom) > 0.0001) {
         const rect = canvas.getBoundingClientRect();
         const px = e.clientX - rect.left;
         const py = e.clientY - rect.top;
-        const { proj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, '2d');
+        const { proj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, s.dim);
         const before = proj.invert?.([px, py]);
         cam.zoom = nextZoom;
-        if (before) {
-          const { proj: afterProj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, '2d');
+        if (before && Number.isFinite(before[0]) && Number.isFinite(before[1])) {
+          const { proj: afterProj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, s.dim);
           const after = afterProj.invert?.([px, py]);
-          if (after) {
+          if (after && Number.isFinite(after[0]) && Number.isFinite(after[1])) {
             cam.lon = normalizeLon(cam.lon + (before[0] - after[0]));
             cam.lat = clamp(cam.lat + (before[1] - after[1]), -78, 78);
           }
@@ -1327,6 +1364,8 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         if (drag.pinchStartDist > 0) {
           const s = stateRef.current;
           const { min: minZ, max: maxZ } = ATLAS_ZOOM_LIMITS[s.dim];
+          cameraRef.current.velLon = 0;
+          cameraRef.current.velLat = 0;
           cameraRef.current.zoom = clamp(
             drag.pinchStartZoom * (dist / drag.pinchStartDist),
             minZ,
@@ -1410,7 +1449,20 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
             16
           );
           if (hit) {
-            const targetZoom = stateRef.current.dim === '3d' ? Math.max(cameraRef.current.zoom, 2.0) : Math.max(cameraRef.current.zoom, 4.2);
+            const isUpazila = hit.city.tier === 'upazila';
+            const minFocusZoom =
+              stateRef.current.dim === '3d'
+                ? isUpazila
+                  ? 14
+                  : 4.5
+                : isUpazila
+                  ? 42
+                  : 12;
+            const targetZoom = clamp(
+              Math.max(cameraRef.current.zoom, minFocusZoom),
+              ATLAS_ZOOM_LIMITS[stateRef.current.dim].min,
+              ATLAS_ZOOM_LIMITS[stateRef.current.dim].max
+            );
             tweenCameraTo({ lon: hit.city.lng, lat: hit.city.lat, zoom: targetZoom }, 380);
           }
         }
@@ -1428,7 +1480,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       const py = e.clientY - rect.top;
       const s = stateRef.current;
       const maxZ = ATLAS_ZOOM_LIMITS[s.dim].max;
-      const nextZoom = clamp(cameraRef.current.zoom * 1.65, 1, maxZ);
+      const nextZoom = clamp(cameraRef.current.zoom * 1.8, 1, maxZ);
       const { proj } = buildProjection(stageSizeRef.current.w, stageSizeRef.current.h, s.dim);
       const inverted = proj.invert?.([px, py]);
       if (inverted && Number.isFinite(inverted[0]) && Number.isFinite(inverted[1])) {
@@ -1698,7 +1750,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
             className="atlas-zoom-btn"
             aria-label="Zoom in"
             title="Zoom In (+)"
-            onClick={() => zoomStep(1.4)}
+            onClick={() => zoomStep(1.55)}
           >
             +
           </button>
@@ -1708,7 +1760,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
             className="atlas-zoom-btn"
             aria-label="Zoom out"
             title="Zoom Out (-)"
-            onClick={() => zoomStep(1 / 1.4)}
+            onClick={() => zoomStep(1 / 1.55)}
           >
             −
           </button>
@@ -1747,7 +1799,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
                 {tooltip.city.name} ({tooltip.city.postCode})
               </div>
               <div style={{ color: 'var(--ink-secondary)' }}>
-                {tooltip.city.region} · {formatLatLng(tooltip.city.lng, tooltip.city.lat)}
+                {tooltip.city.district ? `${tooltip.city.district}, ${tooltip.city.region}` : tooltip.city.region} · {formatLatLng(tooltip.city.lng, tooltip.city.lat)}
               </div>
               <div style={{ color: 'var(--wax-red)', marginTop: 2 }}>
                 {tooltip.role === 'origin'

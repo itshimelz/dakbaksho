@@ -40,7 +40,7 @@ export default function AboutPage() {
             <p>
               Modern chat rewards speed over thought. When a message crosses the world in fifty
               milliseconds, it invites a five-word reply. By tying delivery time to real distance
-              between 64 Bangladesh districts and 15 international postal hubs, The 1886 Postal Desk
+              between 64 Bangladesh districts, upazila post offices, and 15 international postal hubs, The 1886 Postal Desk
               gives letters weight, anticipation, and room to breathe.
             </p>
           </section>

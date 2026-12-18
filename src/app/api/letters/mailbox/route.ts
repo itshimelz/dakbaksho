@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { letters } from '@/db/schema';
+import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 const VALID_BUCKETS = new Set(['transit', 'inbox', 'keepsakes', 'sent', 'quarantined']);
@@ -27,11 +26,16 @@ export async function GET(request: NextRequest) {
   const rawLimit = Number(request.nextUrl.searchParams.get('limit') || '50');
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.floor(rawLimit)), 100) : 50;
 
-  let rows: Array<typeof letters.$inferSelect> = [];
+  let rows: Array<
+    Omit<
+      typeof letters.$inferSelect,
+      'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'
+    >
+  > = [];
 
   if (bucket === 'transit') {
     rows = await db
-      .select()
+      .select(clientLetterColumns)
       .from(letters)
       .where(
         and(
@@ -43,7 +47,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'inbox') {
     rows = await db
-      .select()
+      .select(clientLetterColumns)
       .from(letters)
       .where(
         and(
@@ -55,7 +59,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'keepsakes') {
     rows = await db
-      .select()
+      .select(clientLetterColumns)
       .from(letters)
       .where(
         and(
@@ -67,7 +71,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'quarantined') {
     rows = await db
-      .select()
+      .select(clientLetterColumns)
       .from(letters)
       .where(
         and(
@@ -79,7 +83,7 @@ export async function GET(request: NextRequest) {
       .limit(limit);
   } else if (bucket === 'sent') {
     rows = await db
-      .select()
+      .select(clientLetterColumns)
       .from(letters)
       .where(eq(letters.senderUserId, session.user.id))
       .orderBy(desc(letters.sentAt))
@@ -88,6 +92,6 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     bucket,
-    letters: rows.map((row) => sanitizeLetterForClient(row)),
+    letters: rows,
   });
 }

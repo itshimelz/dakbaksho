@@ -100,41 +100,23 @@ export async function POST(
 
     if (row && parsed.data.blockSender) {
       if (row.senderUserId) {
-        const existing = await tx
-          .select({ id: userBlockedSenders.id })
-          .from(userBlockedSenders)
-          .where(
-            and(
-              eq(userBlockedSenders.userId, session.user.id),
-              eq(userBlockedSenders.blockedUserId, row.senderUserId)
-            )
-          )
-          .limit(1);
-        if (existing.length === 0) {
-          await tx.insert(userBlockedSenders).values({
+        await tx
+          .insert(userBlockedSenders)
+          .values({
             userId: session.user.id,
             blockedUserId: row.senderUserId,
             reason: 'Rejected from quarantine',
-          });
-        }
+          })
+          .onConflictDoNothing();
       } else if (row.senderAnonFpHash) {
-        const existing = await tx
-          .select({ id: userBlockedSenders.id })
-          .from(userBlockedSenders)
-          .where(
-            and(
-              eq(userBlockedSenders.userId, session.user.id),
-              eq(userBlockedSenders.blockedAnonFpHash, row.senderAnonFpHash)
-            )
-          )
-          .limit(1);
-        if (existing.length === 0) {
-          await tx.insert(userBlockedSenders).values({
+        await tx
+          .insert(userBlockedSenders)
+          .values({
             userId: session.user.id,
             blockedAnonFpHash: row.senderAnonFpHash,
             reason: 'Rejected anonymous sender from quarantine',
-          });
-        }
+          })
+          .onConflictDoNothing();
       }
     }
 

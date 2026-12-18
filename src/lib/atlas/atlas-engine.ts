@@ -8,8 +8,8 @@ export type AtlasScale = 'world' | 'country' | 'city';
 export type AtlasFocus = 'route' | 'sender' | 'receiver';
 
 export const ATLAS_ZOOM_LIMITS: Record<AtlasDim, { min: number; max: number }> = {
-  '2d': { min: 0.85, max: 40 },
-  '3d': { min: 0.65, max: 12 },
+  '2d': { min: 0.85, max: 180 },
+  '3d': { min: 0.65, max: 48 },
 };
 
 export interface RouteEndpoints {
@@ -51,10 +51,16 @@ export interface SampledRoutePoint {
 
 export const HUB_CITIES: readonly PostalCity[] = CITIES.filter((c) => c.hub);
 
-export const DISTRICT_CITIES: readonly PostalCity[] = CITIES.filter((c) => !c.hub);
+export const CORE_ATLAS_CITIES: readonly PostalCity[] = CITIES.filter((c) => c.tier !== 'upazila');
+
+export const DISTRICT_CITIES: readonly PostalCity[] = CITIES.filter(
+  (c) => !c.hub && c.tier !== 'upazila'
+);
+
+export const UPAZILA_CITIES: readonly PostalCity[] = CITIES.filter((c) => c.tier === 'upazila');
 
 const EARTH_RADIUS_KM = 6371;
-const NICE_SCALE_KM = [2, 5, 10, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+const NICE_SCALE_KM = [1, 2, 5, 10, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
 
 export function isBangladeshCity(city: PostalCity): boolean {
   return city.region.endsWith('Div.');
@@ -110,7 +116,7 @@ export function sampleGreatCircleRoute(
 ): SampledRoutePoint[] {
   const count = Math.max(8, segments);
   const interp = geoInterpolate([from.lng, from.lat], [to.lng, to.lat]);
-  const pts: SampledRoutePoint[] = new Array(count + 1);
+  const pts: SampledRoutePoint[] = Array.from({ length: count + 1 });
   for (let i = 0; i <= count; i++) {
     const t = i / count;
     const [lon, lat] = interp(t);
@@ -141,17 +147,24 @@ export function computeCameraTarget(
     (focus === 'sender' && isBangladeshCity(from)) ||
     (focus === 'receiver' && isBangladeshCity(to)) ||
     isDomesticBD;
+  const focusedUpazila =
+    (focus === 'sender' && from.tier === 'upazila') ||
+    (focus === 'receiver' && to.tier === 'upazila') ||
+    (focus === 'route' && (from.tier === 'upazila' || to.tier === 'upazila'));
 
   if (dim === '3d') {
-    if (scale === 'city') return { lon, lat, zoom: focusedBD ? 6.8 : 4.2 };
+    if (scale === 'city') {
+      return { lon, lat, zoom: focusedUpazila ? 14 : focusedBD ? 9.5 : 5.2 };
+    }
     if (scale === 'country') {
       if (isDomesticBD) {
-        return { lon, lat, zoom: clamp(16 / Math.max(angularDistDeg, 1.8), 4.0, 7.5) };
+        return { lon, lat, zoom: clamp(18 / Math.max(angularDistDeg, 0.9), 4.5, 16) };
       }
-      return { lon, lat, zoom: focusedBD ? 4.4 : 2.1 };
+      return { lon, lat, zoom: focusedBD ? 5.2 : 2.3 };
     }
     if (focus === 'route') {
-      if (angularDistDeg < 4.5) return { lon, lat, zoom: clamp(15 / Math.max(angularDistDeg, 2.0), 3.6, 6.2) };
+      if (angularDistDeg < 0.45) return { lon, lat, zoom: 16 };
+      if (angularDistDeg < 4.5) return { lon, lat, zoom: clamp(16 / Math.max(angularDistDeg, 1.2), 3.8, 12) };
       if (angularDistDeg < 15) return { lon, lat, zoom: 2.3 };
       if (angularDistDeg < 45) return { lon, lat, zoom: 1.45 };
       return { lon, lat, zoom: 1.02 };
@@ -160,11 +173,11 @@ export function computeCameraTarget(
   }
 
   if (scale === 'city') {
-    return { lon, lat, zoom: focusedBD ? 22 : 12 };
+    return { lon, lat, zoom: focusedUpazila ? 46 : focusedBD ? 30 : 14 };
   }
   if (scale === 'country') {
     if (isDomesticBD && focus === 'route') {
-      return { lon, lat, zoom: clamp(64 / Math.max(angularDistDeg, 1.6), 11.5, 28) };
+      return { lon, lat, zoom: clamp(68 / Math.max(angularDistDeg, 0.9), 11.5, 52) };
     }
     if (focusedBD) {
       return { lon: 90.35, lat: 23.75, zoom: 13.5 };
@@ -176,9 +189,10 @@ export function computeCameraTarget(
   }
 
   if (focus === 'route') {
-    if (angularDistDeg < 0.6) return { lon, lat, zoom: 26 };
+    if (angularDistDeg < 0.35) return { lon, lat, zoom: 52 };
+    if (angularDistDeg < 0.8) return { lon, lat, zoom: 32 };
     if (angularDistDeg < 4.5) {
-      return { lon, lat, zoom: clamp(60 / Math.max(angularDistDeg, 1.6), 11, 24) };
+      return { lon, lat, zoom: clamp(64 / Math.max(angularDistDeg, 1.4), 11, 28) };
     }
     if (angularDistDeg < 12) return { lon, lat, zoom: clamp(78 / angularDistDeg, 5.2, 10.5) };
     if (angularDistDeg < 26) return { lon, lat, zoom: 3.1 };
@@ -254,10 +268,20 @@ export function getVisibleCitiesForZoom(
   fromId: string,
   toId: string
 ): readonly PostalCity[] {
-  const showDistricts = (dim === '2d' && zoom >= 3.2) || (dim === '3d' && zoom >= 2.2);
-  if (showDistricts) return CITIES;
+  const showUpazilas = (dim === '2d' && zoom >= 12) || (dim === '3d' && zoom >= 6.5);
+  if (showUpazilas) return CITIES;
+
   const from = getCityById(fromId);
   const to = getCityById(toId);
+  const showDistricts = (dim === '2d' && zoom >= 3.2) || (dim === '3d' && zoom >= 2.2);
+  if (showDistricts) {
+    if (from.tier !== 'upazila' && to.tier !== 'upazila') return CORE_ATLAS_CITIES;
+    const extra: PostalCity[] = [];
+    if (from.tier === 'upazila') extra.push(from);
+    if (to.tier === 'upazila' && to.id !== from.id) extra.push(to);
+    return [...CORE_ATLAS_CITIES, ...extra];
+  }
+
   if (from.hub && to.hub) return HUB_CITIES;
   const extra: PostalCity[] = [];
   if (!from.hub) extra.push(from);
@@ -330,7 +354,7 @@ export function buildHistoricalTransitLog(
   const rawSteps = [
     {
       id: 'postmark',
-      title: `${fromName} G.P.O. (${endpoints.from.postCode})`,
+      title: `${fromName} ${endpoints.from.tier === 'upazila' ? 'Sub-P.O.' : 'G.P.O.'} (${endpoints.from.postCode})`,
       detail: `Wax-sealed, franked (${endpoints.postage}), and entered in the 1886 dispatch ledger.`,
       threshold: 0,
     },

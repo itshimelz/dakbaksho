@@ -13,13 +13,18 @@ export function isDbConfigured(): boolean {
 function getPool(): Pool {
   if (!globalForDb.pgPool) {
     if (!process.env.DATABASE_URL) {
-      throw new Error('DATABASE_URL is not set (demo mode)');
+      throw new Error('DATABASE_URL is not set.');
     }
+    const parsedMax = Number(process.env.PG_POOL_MAX);
+    const maxConnections = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 10;
+
     globalForDb.pgPool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      max: 20,
-      idleTimeoutMillis: 30_000,
+      max: maxConnections,
+      idleTimeoutMillis: 20_000,
       connectionTimeoutMillis: 5_000,
+      statement_timeout: 10_000,
+      idle_in_transaction_session_timeout: 15_000,
     });
   }
   return globalForDb.pgPool;

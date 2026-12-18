@@ -663,6 +663,22 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
 
               <div className="letter-signoff-block">
+                <div className="signoff-right">
+                  <label htmlFor="letterClosing" className="field-caption" style={{ textAlign: 'right' }}>
+                    Closing
+                  </label>
+                  <input
+                    id="letterClosing"
+                    type="text"
+                    className="vintage-input closing-input"
+                    value={draft.closing}
+                    onChange={(e) => onDraftChange({ closing: e.target.value })}
+                    placeholder="Yours faithfully,"
+                  />
+                  <div id="signaturePreview" className="signature-preview">
+                    {draft.anonymous ? 'Anonymous' : draft.senderName}
+                  </div>
+                </div>
                 <div className="signoff-left-group">
                   <img
                     className="desk-pen-art"
@@ -683,22 +699,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                         style={{ transform: `scaleX(${Math.min(1, wordCount / MAX_LETTER_WORDS)})` }}
                       />
                     </div>
-                  </div>
-                </div>
-                <div className="signoff-right">
-                  <label htmlFor="letterClosing" className="field-caption" style={{ textAlign: 'right' }}>
-                    Closing
-                  </label>
-                  <input
-                    id="letterClosing"
-                    type="text"
-                    className="vintage-input closing-input"
-                    value={draft.closing}
-                    onChange={(e) => onDraftChange({ closing: e.target.value })}
-                    placeholder="Yours faithfully,"
-                  />
-                  <div id="signaturePreview" className="signature-preview">
-                    {draft.anonymous ? 'Anonymous' : draft.senderName}
                   </div>
                 </div>
               </div>

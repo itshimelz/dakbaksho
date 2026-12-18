@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { letters } from '@/db/schema';
+import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
@@ -18,7 +17,7 @@ export async function GET(request: NextRequest) {
   }
 
   const waiting = await db
-    .select()
+    .select(clientLetterColumns)
     .from(letters)
     .where(
       and(
@@ -30,6 +29,6 @@ export async function GET(request: NextRequest) {
     .limit(50);
 
   return NextResponse.json({
-    letters: waiting.map((row) => sanitizeLetterForClient(row)),
+    letters: waiting,
   });
 }

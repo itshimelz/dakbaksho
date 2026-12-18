@@ -12,7 +12,6 @@ import type {
 
 export const STORAGE_KEYS = {
   state: 'vintage_post_1886_state_v2',
-  users: 'vintage_post_1886_users_v1',
   draft: 'vintage_post_1886_draft_v1',
   contacts: 'vintage_post_1886_contacts_v1',
   prefs: 'vintage_post_1886_prefs_v1',
@@ -87,14 +86,6 @@ export function loadPersistedState(): DeskPersistedState {
 
 export function savePersistedState(state: DeskPersistedState): void {
   writeJson(STORAGE_KEYS.state, state);
-}
-
-export function loadUsers(): DeskUser[] {
-  return readJson<DeskUser[]>(STORAGE_KEYS.users, []);
-}
-
-export function saveUsers(users: DeskUser[]): void {
-  writeJson(STORAGE_KEYS.users, users);
 }
 
 export function loadContacts(): DeskContact[] {

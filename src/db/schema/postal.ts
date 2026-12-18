@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   bigserial,
   index,
@@ -71,12 +72,77 @@ export const letters = pgTable(
   (t) => [
     uniqueIndex('idx_letters_client_dispatch_id').on(t.clientDispatchId),
     index('idx_letters_recipient_state_arrives').on(t.recipientUserId, t.deliveryState, t.arrivesAt),
-    index('idx_letters_sweeper').on(t.deliveryState, t.arrivesAt),
-    index('idx_letters_unclaimed_email').on(t.recipientEmailHash, t.deliveryState),
-    index('idx_letters_recipient_postal_addr').on(t.recipientPostalAddress, t.deliveryState),
-    index('idx_letters_sender_guest').on(t.senderGuestSessionHash),
+    index('idx_letters_recipient_archived')
+      .on(t.recipientUserId, t.archivedAt)
+      .where(sql`${t.deliveryState} = 'ARCHIVED'`),
+    index('idx_letters_recipient_quarantined')
+      .on(t.recipientUserId, t.sentAt)
+      .where(sql`${t.deliveryState} = 'QUARANTINED'`),
+    index('idx_letters_sender_sent')
+      .on(t.senderUserId, t.sentAt)
+      .where(sql`${t.senderUserId} IS NOT NULL`),
+    index('idx_letters_sweeper_queued')
+      .on(t.sentAt)
+      .where(sql`${t.deliveryState} = 'QUEUED'`),
+    index('idx_letters_sweeper_in_transit')
+      .on(t.arrivesAt)
+      .where(sql`${t.deliveryState} = 'IN_TRANSIT'`),
+    index('idx_letters_sweeper_pending_claim')
+      .on(t.sentAt)
+      .where(sql`${t.deliveryState} = 'PENDING_CLAIM'`),
+    index('idx_letters_unclaimed_email')
+      .on(t.recipientEmailHash)
+      .where(
+        sql`${t.recipientEmailHash} IS NOT NULL AND ${t.deliveryState} = 'PENDING_CLAIM' AND ${t.recipientUserId} IS NULL`
+      ),
+    index('idx_letters_recipient_postal_addr')
+      .on(t.recipientPostalAddress)
+      .where(sql`${t.recipientPostalAddress} IS NOT NULL AND ${t.recipientUserId} IS NULL`),
+    index('idx_letters_sender_guest')
+      .on(t.senderGuestSessionHash)
+      .where(sql`${t.senderGuestSessionHash} IS NOT NULL`),
   ]
 );
+
+export const clientLetterColumns = {
+  letterId: letters.letterId,
+  sentAt: letters.sentAt,
+  clientDispatchId: letters.clientDispatchId,
+  senderType: letters.senderType,
+  senderUserId: letters.senderUserId,
+  senderPostalAddress: letters.senderPostalAddress,
+  senderDisplayName: letters.senderDisplayName,
+  senderCitySlug: letters.senderCitySlug,
+  recipientUserId: letters.recipientUserId,
+  recipientPoBoxCode: letters.recipientPoBoxCode,
+  recipientPostalAddress: letters.recipientPostalAddress,
+  recipientDisplayName: letters.recipientDisplayName,
+  recipientCitySlug: letters.recipientCitySlug,
+  originGpoId: letters.originGpoId,
+  destinationGpoId: letters.destinationGpoId,
+  distanceKm: letters.distanceKm,
+  leagues: letters.leagues,
+  carrierMode: letters.carrierMode,
+  totalHours: letters.totalHours,
+  postageTariff: letters.postageTariff,
+  arrivesAt: letters.arrivesAt,
+  salutation: letters.salutation,
+  bodyText: letters.bodyText,
+  wordCount: letters.wordCount,
+  closing: letters.closing,
+  encryptionVersion: letters.encryptionVersion,
+  encryptedPayload: letters.encryptedPayload,
+  payloadIv: letters.payloadIv,
+  recipientWrappedKey: letters.recipientWrappedKey,
+  senderWrappedKey: letters.senderWrappedKey,
+  stationerySpec: letters.stationerySpec,
+  replyToLetterId: letters.replyToLetterId,
+  deliveryState: letters.deliveryState,
+  collectedAt: letters.collectedAt,
+  openedAt: letters.openedAt,
+  archivedAt: letters.archivedAt,
+  version: letters.version,
+};
 
 export const letterRouteLegs = pgTable(
   'letter_route_legs',
@@ -123,7 +189,17 @@ export const userBlockedSenders = pgTable(
     reason: text('reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('idx_blocked_user_lookup').on(t.userId, t.blockedUserId, t.blockedAnonFpHash)]
+  (t) => [
+    uniqueIndex('idx_blocked_user_pair')
+      .on(t.userId, t.blockedUserId)
+      .where(sql`${t.blockedUserId} IS NOT NULL`),
+    uniqueIndex('idx_blocked_anon_pair')
+      .on(t.userId, t.blockedAnonFpHash)
+      .where(sql`${t.blockedAnonFpHash} IS NOT NULL`),
+    index('idx_blocked_sender_fk')
+      .on(t.blockedUserId)
+      .where(sql`${t.blockedUserId} IS NOT NULL`),
+  ]
 );
 
 export const userPhilatelistLedger = pgTable(
@@ -153,7 +229,15 @@ export const contacts = pgTable(
     postalAddress: text('postal_address'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('idx_contacts_user').on(t.userId)]
+  (t) => [
+    index('idx_contacts_user').on(t.userId),
+    index('idx_contacts_user_po_box')
+      .on(t.userId, t.poBoxCode)
+      .where(sql`${t.poBoxCode} IS NOT NULL`),
+    index('idx_contacts_user_postal_addr')
+      .on(t.userId, t.postalAddress)
+      .where(sql`${t.postalAddress} IS NOT NULL`),
+  ]
 );
 
 export const notifications = pgTable(
@@ -169,7 +253,14 @@ export const notifications = pgTable(
     isRead: boolean('is_read').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('idx_notif_user_unread').on(t.userId, t.isRead, t.createdAt)]
+  (t) => [
+    index('idx_notif_user_unread')
+      .on(t.userId, t.createdAt)
+      .where(sql`${t.isRead} = false`),
+    index('idx_notif_letter_id')
+      .on(t.letterId)
+      .where(sql`${t.letterId} IS NOT NULL`),
+  ]
 );
 
 export const outboxEvents = pgTable(
@@ -183,5 +274,9 @@ export const outboxEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
   },
-  (t) => [index('idx_outbox_unprocessed').on(t.createdAt)]
+  (t) => [
+    index('idx_outbox_unprocessed')
+      .on(t.createdAt)
+      .where(sql`${t.processedAt} IS NULL`),
+  ]
 );

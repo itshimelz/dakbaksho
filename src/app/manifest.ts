@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'The 1886 Postal Desk',
     short_name: '1886 Post',
     description:
-      'Compose, wax-seal, and dispatch slow-mail correspondence across 64 Bangladesh districts and 15 global postal hubs.',
+      'Compose, wax-seal, and dispatch slow-mail correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
     start_url: '/?source=pwa',
     scope: '/',
     display: 'standalone',

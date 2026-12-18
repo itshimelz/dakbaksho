@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
     }
 
     let senderPostalAddress: string | null = null;
+    let senderPoBoxCode: string | null = null;
     let senderGuestSessionHash: string | null = null;
     let newGuestCookieValue: string | null = null;
     let provisionalExpiresAt: string | null = null;
@@ -83,12 +84,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Dispatch rate limit reached.' }, { status: 429 });
       }
       const [senderRow] = await db
-        .select({ handle: users.handle })
+        .select({ handle: users.handle, poBoxCode: users.poBoxCode })
         .from(users)
         .where(eq(users.id, session.user.id))
         .limit(1);
-      if (senderRow?.handle) {
-        senderPostalAddress = formatPostalEmail(senderRow.handle);
+      if (senderRow) {
+        senderPoBoxCode = senderRow.poBoxCode;
+        if (senderRow.handle) {
+          senderPostalAddress = formatPostalEmail(senderRow.handle);
+        }
       }
     } else if (!input.anonymous && input.guestHandle) {
       const existingCookie = request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value;
@@ -266,27 +270,19 @@ export async function POST(request: NextRequest) {
       const policy: ReceivingPolicy = recipientUser.receivingPolicy ?? 'EVERYONE';
 
       let isContact = false;
-      if (!isAnon && session?.user && policy === 'CONTACTS_ONLY') {
-        const [senderRow] = await db
-          .select({ poBoxCode: users.poBoxCode, handle: users.handle })
-          .from(users)
-          .where(eq(users.id, session.user.id))
+      if (!isAnon && session?.user && policy === 'CONTACTS_ONLY' && senderPoBoxCode) {
+        const matchCondition = senderPostalAddress
+          ? or(
+              eq(contacts.poBoxCode, senderPoBoxCode),
+              eq(contacts.postalAddress, senderPostalAddress)
+            )
+          : eq(contacts.poBoxCode, senderPoBoxCode);
+        const [contactRow] = await db
+          .select({ contactId: contacts.contactId })
+          .from(contacts)
+          .where(and(eq(contacts.userId, recipientUser.id), matchCondition))
           .limit(1);
-        if (senderRow) {
-          const senderEmailAddr = senderRow.handle ? formatPostalEmail(senderRow.handle) : null;
-          const matchCondition = senderEmailAddr
-            ? or(
-                eq(contacts.poBoxCode, senderRow.poBoxCode),
-                eq(contacts.postalAddress, senderEmailAddr)
-              )
-            : eq(contacts.poBoxCode, senderRow.poBoxCode);
-          const [contactRow] = await db
-            .select({ contactId: contacts.contactId })
-            .from(contacts)
-            .where(and(eq(contacts.userId, recipientUser.id), matchCondition))
-            .limit(1);
-          isContact = Boolean(contactRow);
-        }
+        isContact = Boolean(contactRow);
       }
 
       let withinAnonCap = true;

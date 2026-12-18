@@ -2,16 +2,6 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isSameOriginRequest, MAX_API_BODY_BYTES } from '@/lib/security/http';
 
-const DEMO_API_PREFIXES = [
-  '/api/auth',
-  '/api/letters',
-  '/api/users',
-  '/api/address',
-  '/api/handles',
-  '/api/ai',
-  '/api/cron',
-];
-
 const JSON_API_PREFIXES = ['/api/letters', '/api/users', '/api/address', '/api/handles', '/api/ai'];
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
@@ -57,17 +47,6 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isDemoApi =
-    !process.env.DATABASE_URL && DEMO_API_PREFIXES.some((p) => pathname.startsWith(p));
-
-  if (isDemoApi) {
-    return applySecurityHeaders(
-      NextResponse.json(
-        { error: 'Demo mode: backend services are not configured yet.', demo: true },
-        { status: 503, headers: { 'Retry-After': '3600' } }
-      )
-    );
-  }
 
   const isMutating = MUTATING_METHODS.has(request.method);
   const isApi = pathname.startsWith('/api/');

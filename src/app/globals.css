@@ -93,6 +93,19 @@
       background-color: #A6894B;
     }
 
+    @media (max-width: 880px) {
+      * {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+
+      ::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
+    }
+
     html {
       margin: 0;
       padding: 0;
@@ -757,6 +770,7 @@
 
     .letter-signoff-block {
       display: flex;
+      flex-direction: row-reverse;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: flex-end;
@@ -849,8 +863,12 @@
       outline: none;
     }
 
-    .panel-input:focus {
-      border-color: var(--wax-red);
+    input:focus,
+    input:focus-visible,
+    textarea:focus,
+    textarea:focus-visible {
+      outline: none;
+      box-shadow: none;
     }
 
     /* Custom Flat Vintage Searchable Dropdown */
@@ -2496,12 +2514,15 @@
 
       .masthead-inner {
         padding: 10px 12px;
-        flex-direction: column;
-        align-items: stretch;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
       }
 
       .clock-and-tools {
-        justify-content: space-between;
+        width: auto;
+        justify-content: flex-end;
       }
 
       .era-clock {
@@ -3685,8 +3706,8 @@
       }
 
       .clock-and-tools {
-        width: 100%;
-        justify-content: space-between;
+        width: auto;
+        justify-content: flex-end;
         gap: 6px;
       }
 
@@ -3722,11 +3743,6 @@
         min-height: 34px;
       }
 
-      #soundToggleLabel,
-      #gaslampToggleLabel {
-        display: none;
-      }
-
       #notifNavBtn {
         order: 1;
         padding: 6px 9px;
@@ -3735,20 +3751,6 @@
 
       #notifNavBtn > span:not(.tab-badge) {
         display: none;
-      }
-
-      #profileNavBtn {
-        order: 1;
-        padding: 6px 9px;
-        min-height: 34px;
-        max-width: 140px;
-      }
-
-      #profileNavLabel {
-        font-size: 0.64rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
 
       /* Fixed Native-Style Bottom App Navigation Bar */
@@ -3905,21 +3907,38 @@
       }
 
       .letter-signoff-block {
-        margin-top: 10px;
+        flex-direction: column;
+        align-items: stretch;
+        margin-top: 12px;
+        padding-top: 12px;
+        gap: 12px;
+      }
+
+      .signoff-left-group {
+        align-items: center;
+        justify-content: space-between;
         padding-top: 10px;
-        gap: 10px;
+        border-top: 1px dashed var(--rule-light);
+      }
+
+      .desk-pen-art {
+        height: 52px;
       }
 
       .word-limit-wrap {
-        min-width: 130px;
+        flex: 1;
+        min-width: 0;
+        max-width: 200px;
       }
 
       .word-limit-bar {
-        width: 128px;
+        width: 100%;
       }
 
       .signoff-right {
-        min-width: 150px;
+        min-width: 0;
+        width: 100%;
+        margin-left: 0;
       }
 
       .signature-preview {
@@ -4082,10 +4101,6 @@
 
       .atlas-telemetry {
         grid-template-columns: 1fr;
-      }
-
-      #profileNavLabel {
-        display: none;
       }
 
       .brand-title {
@@ -4816,8 +4831,6 @@
 
     /* Crisp keyboard accessibility focus ring (zero blur shadow) */
     button:focus-visible,
-    input:focus-visible,
-    textarea:focus-visible,
     [tabindex]:focus-visible {
       outline: 2px solid var(--wax-red);
       outline-offset: 2px;
@@ -5039,6 +5052,52 @@
       align-items: center;
       gap: 7px;
       line-height: 1;
+    }
+
+    .desk-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 230px;
+      background-color: var(--parchment);
+      border: 1.5px solid var(--ink-primary);
+      box-shadow: 0 10px 28px rgba(24, 15, 9, 0.28);
+      padding: 6px;
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .desk-menu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .desk-menu-item:hover,
+    .desk-menu-item.active {
+      background: var(--parchment-alt);
+      border-color: var(--ink-muted);
+    }
+
+    .desk-menu-divider {
+      height: 1px;
+      background: var(--ink-muted);
+      opacity: 0.35;
+      margin: 4px 0;
     }
 
     .brand-crest {
@@ -5617,9 +5676,7 @@
 
     /* Accessible Focus-Visible Rings (Zero Shadow) */
     button:focus-visible,
-    [role="button"]:focus-visible,
-    input:focus-visible,
-    textarea:focus-visible {
+    [role="button"]:focus-visible {
       outline: 2px solid var(--wax-red);
       outline-offset: 2px;
     }
@@ -5756,9 +5813,7 @@
       cursor: not-allowed;
     }
 
-    .dropdown-search:focus,
     .dropdown-trigger:focus-visible,
-    .panel-input:focus-visible,
     .popover-trigger:focus-visible,
     .icon-btn:focus-visible,
     .primary-dispatch-btn:focus-visible,
@@ -5981,8 +6036,6 @@
 
     /* Accessible crisp focus-visible outline across interactive controls */
     button:focus-visible,
-    input:focus-visible,
-    textarea:focus-visible,
     select:focus-visible {
       outline: 2px solid var(--wax-red);
       outline-offset: 2px;
@@ -7139,9 +7192,7 @@
       .brand-eyebrow,
       .brand-sub,
       .era-clock,
-      .masthead-utility-group,
-      #profileNavLabel,
-      #settingsNavLabel {
+      .masthead-utility-group {
         display: none !important;
       }
 
@@ -7154,8 +7205,7 @@
       }
 
       #notifNavBtn,
-      #profileNavBtn,
-      #settingsNavBtn {
+      #deskMenuBtn {
         width: 36px !important;
         height: 36px !important;
         min-height: 36px !important;
@@ -7168,8 +7218,7 @@
       }
 
       #notifNavBtn .btn-svg-ico,
-      #profileNavBtn .btn-svg-ico,
-      #settingsNavBtn .btn-svg-ico {
+      #deskMenuBtn .btn-svg-ico {
         width: 16px !important;
         height: 16px !important;
       }

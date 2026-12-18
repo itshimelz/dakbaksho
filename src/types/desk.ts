@@ -35,7 +35,6 @@ export interface DeskUser {
   id: string;
   name: string;
   email: string;
-  password: string;
   homeCity: string;
   bio: string;
   poBox: string;

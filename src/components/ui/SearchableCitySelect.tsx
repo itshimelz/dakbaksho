@@ -7,7 +7,7 @@ import { useIsMobile } from '@/lib/hooks/useIsMobile';
 
 const SEARCH_INDEX = CITIES.map((city) => ({
   city,
-  haystack: `${city.name} ${city.region} ${city.postCode}`.toLowerCase(),
+  haystack: `${city.name} ${city.district ?? ''} ${city.region} ${city.postCode}`.toLowerCase(),
 }));
 
 export const SearchableCitySelect = React.memo(function SearchableCitySelect({
@@ -80,7 +80,7 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
         <input
           type="text"
           className="dropdown-search"
-          placeholder="Search district, city, or post code..."
+          placeholder="Search upazila, district, city, or post code..."
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -99,7 +99,7 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
             aria-disabled="true"
             style={{ cursor: 'default', color: 'var(--ink-muted)' }}
           >
-            No district or post code found
+            No post office, upazila, or post code found
           </li>
         )}
         {matches.map((c, idx) => (
@@ -115,7 +115,7 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
           >
             <span>{c.name}</span>
             <span className="dropdown-item-region">
-              {c.postCode} · {c.region}
+              {c.district ? `${c.postCode} · ${c.district} · ${c.region}` : `${c.postCode} · ${c.region}`}
             </span>
           </li>
         ))}

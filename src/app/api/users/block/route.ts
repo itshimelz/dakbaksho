@@ -113,26 +113,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const duplicate = await db
-    .select({ id: userBlockedSenders.id })
-    .from(userBlockedSenders)
-    .where(
-      blockedUserId
-        ? and(
-            eq(userBlockedSenders.userId, session.user.id),
-            eq(userBlockedSenders.blockedUserId, blockedUserId)
-          )
-        : and(
-            eq(userBlockedSenders.userId, session.user.id),
-            eq(userBlockedSenders.blockedAnonFpHash, blockedAnonFpHash!)
-          )
-    )
-    .limit(1);
-
-  if (duplicate.length > 0) {
-    return NextResponse.json({ status: 'already_blocked', id: duplicate[0].id });
-  }
-
   const [created] = await db
     .insert(userBlockedSenders)
     .values({
@@ -141,7 +121,27 @@ export async function POST(request: NextRequest) {
       blockedAnonFpHash,
       reason: parsed.data.reason ?? null,
     })
+    .onConflictDoNothing()
     .returning({ id: userBlockedSenders.id, createdAt: userBlockedSenders.createdAt });
+
+  if (!created) {
+    const [existing] = await db
+      .select({ id: userBlockedSenders.id })
+      .from(userBlockedSenders)
+      .where(
+        blockedUserId
+          ? and(
+              eq(userBlockedSenders.userId, session.user.id),
+              eq(userBlockedSenders.blockedUserId, blockedUserId)
+            )
+          : and(
+              eq(userBlockedSenders.userId, session.user.id),
+              eq(userBlockedSenders.blockedAnonFpHash, blockedAnonFpHash!)
+            )
+      )
+      .limit(1);
+    return NextResponse.json({ status: 'already_blocked', id: existing?.id ?? null });
+  }
 
   return NextResponse.json(
     { status: 'blocked', id: created.id, createdAtMs: created.createdAt.getTime() },

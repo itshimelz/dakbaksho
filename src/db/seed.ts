@@ -3,7 +3,7 @@ import { cities, countries, gpoOffices } from './schema';
 import { CITIES } from '../lib/constants/cities';
 
 async function seed() {
-  console.log('Seeding 1886 Postal Desk countries, 79 cities, and GPO offices...');
+  console.log(`Seeding 1886 Postal Desk countries, ${CITIES.length} postal stations, and GPO/upazila offices...`);
 
   const countryRows = [
     { countryCode: 'BD', name: 'Bangladesh', historicalName: 'Eastern Bengal', currencyLabel: 'Annas & Pies', landmassGroup: 'eurasia_south' },
@@ -42,18 +42,19 @@ async function seed() {
 
   for (const c of CITIES) {
     const cc = inferCountry(c.region);
+    const isUpazila = c.tier === 'upazila';
     const [insertedCity] = await db
       .insert(cities)
       .values({
         slug: c.id,
         countryCode: cc,
-        regionName: c.region,
+        regionName: c.district ? `${c.district}, ${c.region}` : c.region,
         name: c.name,
         primaryPostCode: c.postCode,
         lat: c.lat,
         lng: c.lng,
         isMajorHub: Boolean(c.hub),
-        lodTier: c.hub ? 1 : 4,
+        lodTier: c.hub ? 1 : isUpazila ? 6 : 4,
       })
       .onConflictDoNothing()
       .returning();
@@ -63,20 +64,20 @@ async function seed() {
         .insert(gpoOffices)
         .values({
           cityId: insertedCity.cityId,
-          gpoCode: `${cc}-${c.id.slice(0, 4).toUpperCase()}-GPO-${c.postCode}`,
-          officeName: `${c.name.split(' (')[0]} General Post Office`,
+          gpoCode: `${cc}-${c.id.toUpperCase()}-${c.postCode}`,
+          officeName: `${c.name.split(' (')[0]} ${isUpazila ? 'Upazila Post Office' : 'General Post Office'}`,
           postalCode: c.postCode,
-          officeTier: c.hub ? 'NATIONAL_GPO' : 'DISTRICT_PO',
+          officeTier: c.hub ? 'NATIONAL_GPO' : isUpazila ? 'UPAZILA_PO' : 'DISTRICT_PO',
           lat: c.lat,
           lng: c.lng,
           supportsSteamer: Boolean(c.hub),
-          supportsRailway: true,
+          supportsRailway: !isUpazila,
         })
         .onConflictDoNothing();
     }
   }
 
-  console.log(`Seed complete (${CITIES.length} cities & GPO offices).`);
+  console.log(`Seed complete (${CITIES.length} postal stations & offices).`);
 }
 
 seed()

@@ -143,7 +143,7 @@ export const metadata: Metadata = {
   applicationName: 'The 1886 Postal Desk',
   title: 'The 1886 Postal Desk — Vintage Letter Post',
   description:
-    'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts and 15 global postal hubs.',
+    'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,

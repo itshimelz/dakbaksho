@@ -110,6 +110,7 @@ import {
   SettingsIcon,
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
+import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   defaultDraft,
   defaultPrefs,
@@ -121,14 +122,12 @@ import {
   loadNotifications,
   loadPersistedState,
   loadPrefs,
-  loadUsers,
   saveBlockedSenders,
   saveContacts,
   saveDraft,
   saveNotifications,
   savePersistedState,
   savePrefs,
-  saveUsers,
 } from '@/lib/postal/desk-state';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date } from '@/lib/postal/transit';
@@ -146,12 +145,12 @@ export function PostalDeskApp() {
 
 function PostalDeskAppInner() {
   const confirm = useConfirm();
+  const { data: authSession, refetch: refetchSession } = useSession();
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('desk');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
-  const [users, setUsers] = useState<DeskUser[]>([]);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [user, setUser] = useState<DeskUser | null>(null);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
   const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
@@ -161,40 +160,115 @@ function PostalDeskAppInner() {
 
   const [stackOpen, setStackOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [readerLetter, setReaderLetter] = useState<LetterRecord | null>(null);
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
 
-  const user = useMemo(
-    () => users.find((u) => u.id === currentUserId) || null,
-    [users, currentUserId]
-  );
-
   useEffect(() => {
     const state = loadPersistedState();
-    const loadedUsers = loadUsers();
-    const u = loadedUsers.find((x) => x.id === state.currentUserId) || null;
     setLetters(state.letters);
     setAlmanacOffsetMs(state.almanacOffsetMs);
-    setCurrentUserId(u?.id ?? null);
-    setUsers(loadedUsers);
     setContacts(loadContacts());
     setBlockedSenders(loadBlockedSenders());
     setNotifications(loadNotifications());
     setPrefs(loadPrefs());
-    setDraft(loadDraft(u));
+    setDraft(loadDraft(null));
     setHydrated(true);
   }, []);
 
   useEffect(() => {
+    const sessionUser = authSession?.user as
+      | (NonNullable<typeof authSession>['user'] & {
+          poBoxCode?: string;
+          handle?: string | null;
+          homeCitySlug?: string;
+          receivingPolicy?: DeskPrefs['receivingPolicy'];
+          allowAnonymousMail?: boolean;
+          anonDailyCap?: number;
+        })
+      | undefined;
+
+    if (!sessionUser) {
+      setUser(null);
+      return;
+    }
+
+    let cancelled = false;
+    const baseUser: DeskUser = {
+      id: sessionUser.id,
+      name: sessionUser.name || 'Correspondent',
+      email: sessionUser.email,
+      homeCity: sessionUser.homeCitySlug || 'dhaka',
+      bio: 'A correspondent of the 1886 postal world.',
+      poBox: sessionUser.poBoxCode || buildCanonicalPoBoxCode(sessionUser.homeCitySlug || 'dhaka'),
+      handle: sessionUser.handle || undefined,
+      defaultSeal: 'rose',
+      defaultWaxColor: '#7A1F1F',
+      joinedMs: sessionUser.createdAt ? new Date(sessionUser.createdAt).getTime() : Date.now(),
+    };
+    setUser(baseUser);
+
+    void fetch('/api/users/preferences')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: {
+        preferences?: {
+          poBoxCode?: string;
+          handle?: string | null;
+          homeCitySlug?: string;
+          receivingPolicy?: DeskPrefs['receivingPolicy'];
+          allowAnonymousMail?: boolean;
+          anonDailyCap?: number;
+          defaultPaper?: DeskUser['defaultPaper'];
+          defaultInk?: DeskUser['defaultInk'];
+          defaultFont?: DeskUser['defaultFont'];
+        };
+      } | null) => {
+        if (cancelled || !data?.preferences) return;
+        const p = data.preferences;
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                poBox: p.poBoxCode || prev.poBox,
+                handle: p.handle ?? prev.handle,
+                homeCity: p.homeCitySlug || prev.homeCity,
+                defaultPaper: p.defaultPaper || prev.defaultPaper,
+                defaultInk: p.defaultInk || prev.defaultInk,
+                defaultFont: p.defaultFont || prev.defaultFont,
+              }
+            : prev
+        );
+        setPrefs((prev) => ({
+          ...prev,
+          receivingPolicy: p.receivingPolicy ?? prev.receivingPolicy,
+          allowAnonymousMail: p.allowAnonymousMail ?? prev.allowAnonymousMail,
+          anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
+        }));
+        setDraft((prev) => ({
+          ...prev,
+          senderName: prev.senderName || baseUser.name,
+          senderCity: p.homeCitySlug || prev.senderCity,
+        }));
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession?.user]);
+
+  useEffect(() => {
     if (!hydrated) return;
-    savePersistedState({ letters, almanacOffsetMs, currentUserId });
-  }, [hydrated, letters, almanacOffsetMs, currentUserId]);
+    savePersistedState({ letters, almanacOffsetMs, currentUserId: user?.id ?? null });
+  }, [hydrated, letters, almanacOffsetMs, user?.id]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -245,14 +319,33 @@ function PostalDeskAppInner() {
   }, [hydrated, notifications]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    saveUsers(users);
-  }, [hydrated, users]);
-
-  useEffect(() => {
     const id = window.setInterval(() => setEraTick(Date.now()), 30000);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null;
+      if (target && menuContainerRef.current && !menuContainerRef.current.contains(target)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -577,51 +670,21 @@ function PostalDeskAppInner() {
                   {formatEraClockLabel(nowEra)}
                 </div>
               </div>
-              <div className="masthead-utility-group" role="group" aria-label="Desk Atmosphere Controls">
-                <button
-                  type="button"
-                  id="soundToggleBtn"
-                  className="icon-btn"
-                  aria-pressed={prefs.soundEnabled}
-                  onClick={() =>
-                    setPrefs((p) => {
-                      const next = { ...p, soundEnabled: !p.soundEnabled };
-                      if (next.soundEnabled) playVintageSound('chime', true);
-                      return next;
-                    })
-                  }
-                >
-                  <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M3 7.5H6.8L11.8 3.5V16.5L6.8 12.5H3V7.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M14.5 6.8C16.1 8.4 16.1 11.6 14.5 13.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                  <span id="soundToggleLabel">Sound: {prefs.soundEnabled ? 'On' : 'Off'}</span>
-                </button>
-                <button
-                  type="button"
-                  id="gaslampToggleBtn"
-                  className="icon-btn"
-                  aria-pressed={prefs.gaslampEnabled}
-                  onClick={() => setPrefs((p) => ({ ...p, gaslampEnabled: !p.gaslampEnabled }))}
-                >
-                  <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <path d="M10 2.5C7.8 5.2 6.5 7.2 6.5 9.4C6.5 11.5 8.1 13 10 13C11.9 13 13.5 11.5 13.5 9.4C13.5 7.2 12.2 5.2 10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M6.8 15.6H13.2M8 17.8H12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                  <span id="gaslampToggleLabel">Gaslamp: {prefs.gaslampEnabled ? 'On' : 'Off'}</span>
-                </button>
-              </div>
               <div className="popover-anchor">
                 <button
                   ref={notifTriggerRef}
                   type="button"
                   id="notifNavBtn"
                   className={`icon-btn${notifOpen ? ' open' : ''}`}
+                  aria-label="Postal Dispatch Notices"
                   aria-expanded={notifOpen}
                   aria-haspopup="dialog"
                   onMouseEnter={prewarmAtlas}
                   onFocus={prewarmAtlas}
-                  onClick={() => setNotifOpen((o) => !o)}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setNotifOpen((o) => !o);
+                  }}
                 >
                   <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <path d="M10 2.8C7.1 2.8 5.2 4.9 5.2 7.8V11.8L3.4 14.2H16.6L14.8 11.8V7.8C14.8 4.9 12.9 2.8 10 2.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -675,29 +738,93 @@ function PostalDeskAppInner() {
                   )}
                 </Popover>
               </div>
-              <button
-                type="button"
-                id="profileNavBtn"
-                className={`icon-btn${activeTab === 'profile' ? ' active' : ''}`}
-                aria-label="Correspondent Profile"
-                onClick={() => setActiveTab('profile')}
-              >
-                <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                  <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
-                  <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                </svg>
-                <span id="profileNavLabel">{user?.name || 'Sign In'}</span>
-              </button>
-              <button
-                type="button"
-                id="settingsNavBtn"
-                className={`icon-btn${activeTab === 'settings' ? ' active' : ''}`}
-                aria-label="Desk Settings"
-                onClick={() => setActiveTab('settings')}
-              >
-                <SettingsIcon />
-                <span id="settingsNavLabel">Settings</span>
-              </button>
+              <div className="popover-anchor" ref={menuContainerRef}>
+                <button
+                  ref={menuTriggerRef}
+                  type="button"
+                  id="deskMenuBtn"
+                  className={`icon-btn${menuOpen ? ' open' : ''}`}
+                  aria-label="Desk Menu"
+                  aria-expanded={menuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => {
+                    setNotifOpen(false);
+                    setMenuOpen((o) => !o);
+                  }}
+                >
+                  <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3.5 5.5H16.5M3.5 10H16.5M3.5 14.5H16.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </button>
+                {menuOpen && (
+                  <div className="desk-dropdown-menu" role="menu" aria-label="Postal Desk Menu">
+                    <button
+                      type="button"
+                      id="profileNavBtn"
+                      role="menuitem"
+                      className={`desk-menu-item${activeTab === 'profile' ? ' active' : ''}`}
+                      onClick={() => {
+                        setActiveTab('profile');
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                      <span id="profileNavLabel">{user?.name || 'Sign In / Account'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="settingsNavBtn"
+                      role="menuitem"
+                      className={`desk-menu-item${activeTab === 'settings' ? ' active' : ''}`}
+                      onClick={() => {
+                        setActiveTab('settings');
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <SettingsIcon />
+                      <span id="settingsNavLabel">Desk Settings</span>
+                    </button>
+                    <div className="desk-menu-divider" />
+                    <button
+                      type="button"
+                      id="soundToggleBtn"
+                      role="menuitemcheckbox"
+                      aria-checked={prefs.soundEnabled}
+                      className="desk-menu-item"
+                      onClick={() =>
+                        setPrefs((p) => {
+                          const next = { ...p, soundEnabled: !p.soundEnabled };
+                          if (next.soundEnabled) playVintageSound('chime', true);
+                          return next;
+                        })
+                      }
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M3 7.5H6.8L11.8 3.5V16.5L6.8 12.5H3V7.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M14.5 6.8C16.1 8.4 16.1 11.6 14.5 13.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                      <span id="soundToggleLabel">Sound: {prefs.soundEnabled ? 'On' : 'Off'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="gaslampToggleBtn"
+                      role="menuitemcheckbox"
+                      aria-checked={prefs.gaslampEnabled}
+                      className="desk-menu-item"
+                      onClick={() => setPrefs((p) => ({ ...p, gaslampEnabled: !p.gaslampEnabled }))}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M10 2.5C7.8 5.2 6.5 7.2 6.5 9.4C6.5 11.5 8.1 13 10 13C11.9 13 13.5 11.5 13.5 9.4C13.5 7.2 12.2 5.2 10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M6.8 15.6H13.2M8 17.8H12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                      <span id="gaslampToggleLabel">Gaslamp: {prefs.gaslampEnabled ? 'On' : 'Off'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </header>
@@ -824,34 +951,36 @@ function PostalDeskAppInner() {
               user={user}
               letters={letters}
               contacts={contacts}
-              onSignIn={(email, password) => {
-                const found = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password);
-                if (!found) return 'No matching PO Box credentials in the local registry.';
-                setCurrentUserId(found.id);
+              onSignIn={async (email, password) => {
+                if (!email.trim() || !password) {
+                  return 'Enter your registry email and password.';
+                }
+                const res = await signIn.email({
+                  email: email.trim(),
+                  password,
+                });
+                if (res.error) {
+                  return res.error.message || 'Invalid email or password.';
+                }
+                await refetchSession();
+                showToast('Signed in to your PO Box');
                 return null;
               }}
-              onSignUp={(data) => {
-                if (!data.name.trim() || !data.email.trim() || data.password.length < 4) {
-                  return 'Provide name, email, and a password of at least 4 characters.';
+              onSignUp={async (data) => {
+                if (!data.name.trim() || !data.email.trim() || data.password.length < 10) {
+                  return 'Provide your name, email, and a password of at least 10 characters.';
                 }
-                if (users.some((u) => u.email.toLowerCase() === data.email.toLowerCase())) {
-                  return 'That email already holds a PO Box in this desk.';
-                }
-                const city = data.homeCity || 'dhaka';
-                const nu: DeskUser = {
-                  id: `usr_${Date.now()}`,
-                  name: data.name.trim(),
+                const res = await signUp.email({
                   email: data.email.trim(),
                   password: data.password,
-                  homeCity: city,
-                  bio: data.bio || 'A new correspondent of the 1886 postal world.',
-                  poBox: buildCanonicalPoBoxCode(city),
-                  defaultSeal: 'rose',
-                  defaultWaxColor: '#7A1F1F',
-                  joinedMs: Date.now(),
-                };
-                setUsers((prev) => [...prev, nu]);
-                setCurrentUserId(nu.id);
+                  name: data.name.trim(),
+                  homeCitySlug: data.homeCity || 'dhaka',
+                } as Parameters<typeof signUp.email>[0]);
+                if (res.error) {
+                  return res.error.message || 'Could not register PO Box.';
+                }
+                await refetchSession();
+                showToast('PO Box registered and signed in');
                 return null;
               }}
               onSaveProfile={async (patch) => {
@@ -863,7 +992,14 @@ function PostalDeskAppInner() {
                   tone: 'primary',
                 });
                 if (!ok) return;
-                setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
+                setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+                if (patch.homeCity) {
+                  void fetch('/api/users/preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ homeCitySlug: patch.homeCity }),
+                  }).catch(() => {});
+                }
                 showToast('Profile updated');
               }}
               onAddContact={handleSaveContact}
@@ -935,7 +1071,16 @@ function PostalDeskAppInner() {
                 });
                 if (!ok) return;
                 if (user) {
-                  setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
+                  setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+                  void fetch('/api/users/preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      defaultPaper: patch.defaultPaper,
+                      defaultInk: patch.defaultInk,
+                      defaultFont: patch.defaultFont,
+                    }),
+                  }).catch(() => {});
                 }
                 patchDraft({
                   paper: patch.defaultPaper,
@@ -965,7 +1110,9 @@ function PostalDeskAppInner() {
                   tone: 'danger',
                 });
                 if (!ok) return;
-                setCurrentUserId(null);
+                await signOut().catch(() => {});
+                setUser(null);
+                await refetchSession();
                 setActiveTab('profile');
               }}
               onOpenProfile={() => setActiveTab('profile')}

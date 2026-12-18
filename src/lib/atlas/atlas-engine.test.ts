@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { geoEquirectangular, geoInterpolate } from 'd3-geo';
-import { getCityById } from '../constants/cities';
+import { CITIES, getCityById, UPAZILA_OFFICES } from '../constants/cities';
 import { calculate1886Transit, formatDurationMinutes } from '../postal/transit';
 import {
+  ATLAS_ZOOM_LIMITS,
   buildHistoricalTransitLog,
   computeCameraTarget,
   computeCarrierBearingRad,
   computeScalebar,
+  CORE_ATLAS_CITIES,
   countWords,
   findNearestProjectedCity,
   getVisibleCitiesForZoom,
@@ -62,9 +64,12 @@ test('computeCameraTarget frames sender, receiver, and route scales sensibly in 
 test('computeScalebar produces clean cartographic steps that shrink as zoom increases', () => {
   const worldBar = computeScalebar(140, 23, '2d');
   const zoomedBar = computeScalebar(1400, 23, '2d');
+  const deepZoomBar = computeScalebar(28000, 23, '2d');
   assert.ok(worldBar.km > zoomedBar.km);
+  assert.ok(zoomedBar.km > deepZoomBar.km);
   assert.ok(worldBar.widthPx >= 38 && worldBar.widthPx <= 124);
   assert.match(zoomedBar.label, /km$/);
+  assert.ok(deepZoomBar.km <= 25);
 });
 
 test('isOrthographicVisible culls cities on the far hemisphere', () => {
@@ -72,13 +77,49 @@ test('isOrthographicVisible culls cities on the far hemisphere', () => {
   assert.equal(isOrthographicVisible(-90, -23.8, 90.4, 23.8), false);
 });
 
-test('getVisibleCitiesForZoom applies LOD culling and always keeps non-hub endpoints', () => {
-  const lowZoom = getVisibleCitiesForZoom('2d', 1.2, 'coxs_bazar', 'london');
-  assert.ok(lowZoom.some((c) => c.id === 'coxs_bazar'));
+test('getVisibleCitiesForZoom applies 3-tier LOD culling and always keeps active endpoints', () => {
+  const lowZoom = getVisibleCitiesForZoom('2d', 1.2, 'savar', 'london');
+  assert.ok(lowZoom.some((c) => c.id === 'savar'));
   assert.ok(lowZoom.length < 30);
 
-  const highZoom = getVisibleCitiesForZoom('2d', 4.5, 'coxs_bazar', 'london');
-  assert.equal(highZoom.length, 79);
+  const midZoom = getVisibleCitiesForZoom('2d', 4.5, 'coxs_bazar', 'london');
+  assert.equal(midZoom.length, CORE_ATLAS_CITIES.length);
+
+  const midZoomWithUpazila = getVisibleCitiesForZoom('2d', 4.5, 'savar', 'london');
+  assert.equal(midZoomWithUpazila.length, CORE_ATLAS_CITIES.length + 1);
+  assert.ok(midZoomWithUpazila.some((c) => c.id === 'savar'));
+
+  const highZoom2d = getVisibleCitiesForZoom('2d', 14, 'coxs_bazar', 'london');
+  assert.equal(highZoom2d.length, CITIES.length);
+
+  const highZoom3d = getVisibleCitiesForZoom('3d', 8, 'coxs_bazar', 'london');
+  assert.equal(highZoom3d.length, CITIES.length);
+});
+
+test('ATLAS_ZOOM_LIMITS supports deep 2D and 3D upazila-level zoom', () => {
+  assert.ok(ATLAS_ZOOM_LIMITS['2d'].max >= 150);
+  assert.ok(ATLAS_ZOOM_LIMITS['3d'].max >= 40);
+  assert.ok(ATLAS_ZOOM_LIMITS['2d'].min > 0 && ATLAS_ZOOM_LIMITS['3d'].min > 0);
+});
+
+test('Bangladesh upazila post offices have unique IDs, 4-digit post codes, and valid coordinates', () => {
+  assert.ok(UPAZILA_OFFICES.length >= 200, `expected >= 200 upazila offices, got ${UPAZILA_OFFICES.length}`);
+  const ids = new Set<string>();
+  const districts = new Set<string>();
+  for (const city of CITIES) {
+    assert.ok(!ids.has(city.id), `duplicate city id: ${city.id}`);
+    ids.add(city.id);
+  }
+  for (const po of UPAZILA_OFFICES) {
+    assert.equal(po.tier, 'upazila');
+    assert.ok(po.region.endsWith('Div.'), `expected BD division for ${po.id}`);
+    assert.ok(po.district && po.district.length > 0, `missing district for ${po.id}`);
+    districts.add(po.district);
+    assert.match(po.postCode, /^\d{4}$/, `invalid BD postCode ${po.postCode} for ${po.id}`);
+    assert.ok(po.lat >= 20.5 && po.lat <= 26.7, `out-of-bounds lat ${po.lat} for ${po.id}`);
+    assert.ok(po.lng >= 88.0 && po.lng <= 92.8, `out-of-bounds lng ${po.lng} for ${po.id}`);
+  }
+  assert.equal(districts.size, 64, `expected all 64 districts covered, got ${districts.size}`);
 });
 
 test('findNearestProjectedCity returns closest city within hit radius', () => {
