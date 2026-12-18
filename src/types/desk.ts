@@ -60,6 +60,7 @@ export interface DeskPrefs {
 
 export interface DeskDraft {
   senderName: string;
+  anonymousAlias?: string;
   senderCity: string;
   recipientName: string;
   recipientCity: string;

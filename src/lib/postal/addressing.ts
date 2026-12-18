@@ -190,7 +190,8 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
   if (clean.senderType === 'ANONYMOUS') {
     clean.senderUserId = null;
     clean.senderPostalAddress = null;
-    clean.senderDisplayName = 'An Anonymous Correspondent';
+    const rawName = typeof clean.senderDisplayName === 'string' ? clean.senderDisplayName.trim() : '';
+    clean.senderDisplayName = rawName || 'An Anonymous Correspondent';
   }
   return clean as Omit<T, 'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
 }

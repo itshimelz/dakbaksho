@@ -90,7 +90,12 @@ export const WritingDesk = React.memo(function WritingDesk({
   const origin = getCityById(draft.senderCity);
   const dest = getCityById(draft.recipientCity);
   const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label} · ${FONT_MAP[draft.font]?.label || 'Literary Serif'}`;
-  const monogram = `${getInitials(draft.anonymous ? 'A C' : draft.senderName)
+  const activeSenderDisplay = draft.anonymous
+    ? (draft.anonymousAlias?.trim() || '')
+    : draft.senderName;
+  const monogram = `${getInitials(
+    draft.anonymous ? activeSenderDisplay || 'A C' : draft.senderName
+  )
     .split('')
     .join('. ')}. · 1886`;
   const todayLabel = useMemo(() => format1886Date(Date.now()), []);
@@ -270,7 +275,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     setSubmitting(true);
     const guestHandleTrimmed = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
     const effectiveSenderName = draft.anonymous
-      ? 'An Anonymous Correspondent'
+      ? (draft.anonymousAlias?.trim() || 'An Anonymous Correspondent')
       : draft.senderName.trim() ||
         (guestHandleTrimmed ? formatPostalEmail(guestHandleTrimmed) : '') ||
         'A Guest Correspondent';
@@ -325,7 +330,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       const basePayload = {
         clientDispatchId,
         anonymous: draft.anonymous,
-        senderName: draft.anonymous ? '' : letter.senderName,
+        senderName: draft.anonymous ? (draft.anonymousAlias?.trim() ?? '') : letter.senderName,
         senderCity: draft.senderCity,
         ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
         ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
@@ -576,7 +581,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                         >
                           <WaxSealSvg
                             sealId={se.id}
-                            initials={draft.anonymous ? 'AN' : getInitials(draft.senderName || 'G')}
+                            initials={
+                              draft.anonymous
+                                ? activeSenderDisplay
+                                  ? getInitials(activeSenderDisplay)
+                                  : 'AN'
+                                : getInitials(draft.senderName || 'G')
+                            }
                             size={28}
                             color={draft.waxColor}
                           />
@@ -708,7 +719,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                     placeholder="Yours faithfully,"
                   />
                   <div id="signaturePreview" className="signature-preview">
-                    {draft.anonymous ? 'Anonymous' : draft.senderName}
+                    {draft.anonymous
+                      ? activeSenderDisplay || 'An Anonymous Correspondent'
+                      : draft.senderName}
                   </div>
                 </div>
                 <div className="signoff-left-group">
@@ -765,7 +778,9 @@ export const WritingDesk = React.memo(function WritingDesk({
             <div className="desk-env-top">
               <div className="desk-env-return">
                 <div id="previewReturnName">
-                  {draft.anonymous ? 'ANONYMOUS DISPATCH' : draft.senderName.toUpperCase()}
+                  {draft.anonymous
+                    ? (activeSenderDisplay || 'ANONYMOUS DISPATCH').toUpperCase()
+                    : draft.senderName.toUpperCase()}
                 </div>
                 <div id="previewReturnCity">{origin.name.toUpperCase()}</div>
               </div>
@@ -822,7 +837,13 @@ export const WritingDesk = React.memo(function WritingDesk({
               <div id="previewSealSlot">
                 <WaxSealSvg
                   sealId={draft.seal}
-                  initials={draft.anonymous ? 'AN' : getInitials(draft.senderName || 'G')}
+                  initials={
+                    draft.anonymous
+                      ? activeSenderDisplay
+                        ? getInitials(activeSenderDisplay)
+                        : 'AN'
+                      : getInitials(draft.senderName || 'G')
+                  }
                   size={34}
                   color={draft.waxColor}
                 />
@@ -886,19 +907,26 @@ export const WritingDesk = React.memo(function WritingDesk({
 
                 <div className="route-party-box postcard-party">
                   <span className="route-party-badge">From · Sender</span>
-                  <div className="form-grid-2">
+                  <div className="postcard-sender-fields">
                     <div>
                       <label htmlFor="senderName" className="field-caption">
-                        Your Name
+                        {draft.anonymous ? 'Pen Name / Sign-Off (Optional)' : 'Your Name (Editable)'}
                       </label>
                       <input
                         id="senderName"
                         type="text"
                         className="postcard-line-input"
-                        value={draft.anonymous ? '' : draft.senderName}
-                        disabled={draft.anonymous}
-                        onChange={(e) => onDraftChange({ senderName: e.target.value })}
-                        placeholder={draft.anonymous ? 'Hidden — anonymous dispatch' : 'Your name'}
+                        value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
+                        onChange={(e) =>
+                          draft.anonymous
+                            ? onDraftChange({ anonymousAlias: e.target.value })
+                            : onDraftChange({ senderName: e.target.value })
+                        }
+                        placeholder={
+                          draft.anonymous
+                            ? 'Optional alias (blank = Anonymous)'
+                            : 'Your name or pen name'
+                        }
                       />
                     </div>
                     <div>
@@ -911,8 +939,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                     </div>
                   </div>
                   {draft.anonymous && (
-                    <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8, lineHeight: 1.45 }}>
-                      Anonymous mode is ON. Your name and @{POSTAL_EMAIL_DOMAIN} handle are hidden and will NOT be shared. The receiver will only see &ldquo;An Anonymous Correspondent&rdquo; and cannot trace who sent this letter — not even from a PO Box number.
+                    <div className="anon-notice-box" role="status">
+                      <strong>Identity hidden.</strong> Your real account name and @{POSTAL_EMAIL_DOMAIN} handle are never shared. Only the optional pen name above (or &ldquo;An Anonymous Correspondent&rdquo;) is shown—untraceable from any PO Box or handle.
                     </div>
                   )}
                   {isSignedIn && userPostalEmail && !draft.anonymous && (

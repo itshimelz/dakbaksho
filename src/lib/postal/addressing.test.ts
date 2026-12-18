@@ -184,7 +184,7 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
     senderType: 'ANONYMOUS',
     senderUserId: 'usr_secret',
     senderPostalAddress: 'secret@1886post.org',
-    senderDisplayName: 'Real Sender Name',
+    senderDisplayName: '   ',
     senderGuestSessionHash: 'guest-hash',
     senderAnonFpHash: 'fp-hash',
   });
@@ -194,4 +194,15 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
   assert.equal(clean.senderDisplayName, 'An Anonymous Correspondent');
   assert.equal('senderGuestSessionHash' in clean, false);
   assert.equal('senderAnonFpHash' in clean, false);
+
+  const withAlias = sanitizeLetterForClient({
+    letterId: 'anon-2',
+    senderType: 'ANONYMOUS',
+    senderUserId: 'usr_secret',
+    senderPostalAddress: 'secret@1886post.org',
+    senderDisplayName: 'A Midnight Reader',
+  });
+  assert.equal(withAlias.senderUserId, null);
+  assert.equal(withAlias.senderPostalAddress, null);
+  assert.equal(withAlias.senderDisplayName, 'A Midnight Reader');
 });
