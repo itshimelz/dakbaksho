@@ -33,7 +33,8 @@ export const LetterGridView = React.memo(function LetterGridView({
         filtered = filtered.filter((l) => {
           const origin = getCityById(l.senderCity).name.toLowerCase();
           const dest = getCityById(l.recipientCity).name.toLowerCase();
-          const haystack = `${l.senderName} ${l.recipientName} ${origin} ${dest} ${l.salutation} ${l.body}`.toLowerCase();
+          const contentText = l.opened ? `${l.salutation} ${l.body}` : '';
+          const haystack = `${l.senderName} ${l.recipientName} ${origin} ${dest} ${contentText}`.toLowerCase();
           return haystack.includes(q);
         });
       }

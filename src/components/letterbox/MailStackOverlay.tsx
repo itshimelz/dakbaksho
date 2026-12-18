@@ -65,7 +65,7 @@ export function MailStackOverlay({
                 <div className="stack-card-mid">
                   <div className="stack-card-sender">{letter.senderName}</div>
                   <div className="stack-card-route">{originShort} &rarr; {destShort}</div>
-                  <div className="stack-card-excerpt">&ldquo;{letter.body.slice(0, 62)}&hellip;&rdquo;</div>
+                  <div className="stack-card-excerpt">Sealed · Collect &amp; Break Seal to Read</div>
                 </div>
                 <div className="stack-card-bottom">
                   <span className="envelope-mode-badge" style={{ margin: 0 }}>{letter.carrier}</span>

@@ -5018,8 +5018,8 @@
       }
 
       .envelope-grid {
-        grid-template-columns: 1fr;
-        gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
       }
 
       .side-panel,
@@ -7605,7 +7605,88 @@
 
       /* Tighter Cards, Envelopes, Profile & Settings on Mobile */
       .envelope-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 8px !important;
+      }
+
+      .real-envelope {
+        border-width: 1.5px;
+        min-width: 0;
+        contain-intrinsic-size: 196px;
+      }
+
+      .real-envelope .env-flap-header {
+        height: 44px;
+      }
+
+      .real-envelope .env-postmark-corner {
+        left: 6px;
+        top: 5px;
+      }
+
+      .real-envelope .postmark-circle {
+        width: 30px;
+        height: 30px;
+        font-size: 0.42rem;
+        padding: 2px;
+      }
+
+      .real-envelope .env-stamp-corner {
+        right: 6px;
+        top: 5px;
+        transform: scale(0.72);
+        transform-origin: top right;
+      }
+
+      .real-envelope .env-flap-seal {
+        bottom: -11px;
+        transform: translateX(-50%) scale(0.68);
+      }
+
+      .real-envelope .env-body {
+        padding: 16px 8px 8px;
+        gap: 6px;
+      }
+
+      .real-envelope .envelope-mode-badge {
+        font-size: 0.5rem;
+        padding: 2px 5px;
+        letter-spacing: 0.04em;
+        margin-bottom: 4px;
+      }
+
+      .real-envelope .envelope-address {
+        font-size: 0.92rem;
+        line-height: 1.18;
+        word-break: break-word;
+      }
+
+      .real-envelope .envelope-route {
+        font-size: 0.62rem;
+        line-height: 1.25;
+      }
+
+      .real-envelope .transit-stats {
+        font-size: 0.54rem;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+
+      .real-envelope .env-footer,
+      .real-envelope .env-actions {
+        padding: 6px 8px;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+
+      .real-envelope .env-footer .icon-btn,
+      .real-envelope .env-actions .icon-btn,
+      .real-envelope .env-footer button,
+      .real-envelope .env-actions button {
+        font-size: 0.54rem;
+        padding: 4px 6px;
+        width: 100%;
+        justify-content: center;
       }
 
       .registry-inner,
