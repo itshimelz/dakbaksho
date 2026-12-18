@@ -4204,20 +4204,21 @@
       .popover-panel.mobile-fixed,
       .notif-popover {
         position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
+        inset-inline: 0 !important;
         bottom: 0 !important;
         top: auto !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 78vh !important;
+        max-height: 82dvh !important;
         overflow-y: auto;
+        overscroll-behavior: contain;
         z-index: 260 !important;
-        border-left: none !important;
-        border-right: none !important;
+        border-inline: none !important;
         border-bottom: none !important;
-        border-top: 2px solid var(--ink-primary) !important;
-        padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-radius: 12px 12px 0 0 !important;
+        padding-block: 24px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-inline: 16px !important;
       }
 
       .popover-panel.open {
@@ -4226,17 +4227,28 @@
 
       /* Replace top pointer cone with a centered flat grabber handle on mobile bottom sheets */
       .popover-panel::before {
-        top: 7px !important;
+        top: 8px !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
-        width: 40px !important;
+        width: 38px !important;
         height: 4px !important;
         border: none !important;
+        border-radius: 2px !important;
         background-color: var(--rule-dark) !important;
+        opacity: 0.65;
       }
 
       .popover-panel::after {
         display: none !important;
+      }
+
+      .popover-panel .popover-header {
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+      }
+
+      .popover-panel .popover-section {
+        margin-bottom: 16px;
       }
 
       /* ALL SEARCHABLE DROPDOWNS -> NATIVE BOTTOM SHEET ON MOBILE */
@@ -4244,30 +4256,32 @@
       .atlas-route-select .dropdown-menu,
       .profile-dropdown-wrap .dropdown-menu {
         position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
+        inset-inline: 0 !important;
         bottom: 0 !important;
         top: auto !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 74vh !important;
-        z-index: 265 !important;
-        border-left: none !important;
-        border-right: none !important;
+        max-height: 76dvh !important;
+        overscroll-behavior: contain;
+        z-index: 270 !important;
+        border-inline: none !important;
         border-bottom: none !important;
-        border-top: 2px solid var(--ink-primary) !important;
-        padding-top: 12px !important;
-        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-radius: 12px 12px 0 0 !important;
+        padding-block: 10px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-inline: 16px !important;
         background-color: var(--parchment) !important;
       }
 
       .dropdown-menu::before {
         content: "";
         display: block;
-        width: 40px;
+        width: 38px;
         height: 4px;
+        border-radius: 2px;
         background-color: var(--rule-dark);
-        margin: 0 auto 8px;
+        opacity: 0.65;
+        margin: 0 auto 12px;
       }
 
       .dropdown-menu.open {
@@ -4275,11 +4289,15 @@
       }
 
       .dropdown-list {
-        max-height: 54vh !important;
+        max-height: 54dvh !important;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding-top: 8px;
       }
 
       .dropdown-option {
-        padding: 11px 14px !important;
+        padding: 12px 12px !important;
         font-size: 0.96rem !important;
       }
 
@@ -4296,20 +4314,23 @@
       .modal-backdrop.open .unseal-stage {
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 88vh !important;
+        max-height: 88dvh !important;
         overflow-y: auto;
+        overscroll-behavior: contain;
         margin: 0 !important;
-        border-left: none !important;
-        border-right: none !important;
+        border-inline: none !important;
         border-bottom: none !important;
-        border-top: 2px solid var(--ink-primary) !important;
+        border-top: 3px solid var(--wax-red) !important;
+        border-radius: 12px 12px 0 0 !important;
+        padding-inline: 16px !important;
         padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)) !important;
         animation: mobileSheetUp 0.25s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
 
       .unseal-stage {
         background-color: var(--desk-bg);
-        padding: 18px 14px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-block: 18px calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-inline: 16px !important;
       }
     }
 
@@ -7427,8 +7448,7 @@
       .popover-panel.mobile-fixed,
       .notif-popover {
         position: fixed !important;
-        left: 0 !important;
-        right: 0 !important;
+        inset-inline: 0 !important;
         bottom: 0 !important;
         top: auto !important;
         width: 100% !important;
@@ -7439,11 +7459,11 @@
         z-index: 260 !important;
         background-color: var(--parchment) !important;
         border-top: 3px solid var(--wax-red) !important;
-        border-left: none !important;
-        border-right: none !important;
+        border-inline: none !important;
         border-bottom: none !important;
         border-radius: 12px 12px 0 0 !important;
-        padding: 20px 14px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-block: 24px calc(20px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-inline: 16px !important;
       }
 
       .popover-panel::before {
@@ -7456,8 +7476,8 @@
       }
 
       .popover-header {
-        padding-bottom: 8px;
-        margin-bottom: 10px;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
         border-bottom: 1px solid var(--rule-light);
       }
 
