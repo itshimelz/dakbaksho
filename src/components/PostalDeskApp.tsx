@@ -145,7 +145,7 @@ export function PostalDeskApp() {
 
 function PostalDeskAppInner() {
   const confirm = useConfirm();
-  const { data: authSession, refetch: refetchSession } = useSession();
+  const { data: authSession, isPending: authPending, refetch: refetchSession } = useSession();
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('desk');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
@@ -257,6 +257,18 @@ function PostalDeskAppInner() {
           senderName: prev.senderName || baseUser.name,
           senderCity: p.homeCitySlug || prev.senderCity,
         }));
+        if (!p.handle) {
+          void fetch('/api/users/handle')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((h: { mode?: string; handle?: string | null; postalEmail?: string | null; promotedFromGuest?: boolean } | null) => {
+              if (cancelled || !h?.handle) return;
+              setUser((prev) => (prev ? { ...prev, handle: h.handle ?? prev.handle } : prev));
+              if (h.promotedFromGuest && h.postalEmail) {
+                setToast(`Permanently reserved ${h.postalEmail} to your account`);
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {});
 
@@ -264,6 +276,60 @@ function PostalDeskAppInner() {
       cancelled = true;
     };
   }, [authSession?.user]);
+
+  useEffect(() => {
+    if (!hydrated || authPending || authSession?.user) return;
+    try {
+      if (window.sessionStorage.getItem('postal_desk_provisional_prompted_v1')) return;
+    } catch {
+      return;
+    }
+
+    let cancelled = false;
+    void fetch('/api/users/handle')
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        async (
+          data: {
+            mode?: string;
+            handle?: string | null;
+            postalEmail?: string | null;
+            expiresAt?: string | null;
+          } | null
+        ) => {
+          if (cancelled || data?.mode !== 'provisional' || !data.postalEmail) return;
+          try {
+            window.sessionStorage.setItem('postal_desk_provisional_prompted_v1', '1');
+          } catch {}
+
+          let expiryLabel = 'soon';
+          if (data.expiresAt) {
+            const diffDays = Math.max(
+              1,
+              Math.ceil((new Date(data.expiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+            );
+            expiryLabel = `in ${diffDays} day${diffDays === 1 ? '' : 's'}`;
+          }
+
+          const shouldCreate = await confirm({
+            title: 'Reserve Your @1886post.org Address',
+            message: `You currently hold "${data.postalEmail}" on a 7-day guest hold (expires ${expiryLabel}). Create an account now to permanently reserve this handle before it expires.`,
+            confirmLabel: 'Create Account',
+            cancelLabel: 'Later',
+            tone: 'primary',
+          });
+          if (!cancelled && shouldCreate) {
+            setActiveTab('profile');
+            setToast(`Create an account to permanently reserve ${data.postalEmail}`);
+          }
+        }
+      )
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authPending, authSession?.user, confirm]);
 
   useEffect(() => {
     if (!hydrated) return;
