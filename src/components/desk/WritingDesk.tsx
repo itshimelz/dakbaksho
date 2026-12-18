@@ -28,7 +28,6 @@ import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { countWords } from '@/lib/atlas/atlas-engine';
-import { normalizePoBoxCode } from '@/lib/postal/addressing';
 import {
   formatPostalEmail,
   parsePostalAddress,
@@ -189,21 +188,9 @@ export const WritingDesk = React.memo(function WritingDesk({
         if (controller.signal.aborted) return;
       }
 
-      if (!isPostalEmail) {
-        const localMatch = contacts.find(
-          (c) => normalizePoBoxCode(c.poBox) === parsed.code
-        );
-        if (localMatch) {
-          if (localMatch.city !== draft.recipientCity) {
-            onDraftChange({ recipientCity: localMatch.city });
-          }
-          setAddressStatus({ tone: 'ok', label: 'Verified in Address Book' });
-          return;
-        }
-      }
       setAddressStatus({
-        tone: 'ok',
-        label: isPostalEmail ? `Valid @${POSTAL_EMAIL_DOMAIN} Format` : 'Valid PO Box Format',
+        tone: 'err',
+        label: 'Unable to verify recipient address right now.',
       });
     }, 320);
 
@@ -272,9 +259,14 @@ export const WritingDesk = React.memo(function WritingDesk({
     playVintageSound(sound, soundEnabled);
   }
 
-  function handleDispatch() {
-    const hasRecipient = Boolean(draft.recipientIdentifier.trim() || draft.recipientName.trim());
-    if (!draft.body.trim() || !hasRecipient || submitting) return;
+  const canDispatch =
+    !submitting &&
+    Boolean(draft.body.trim()) &&
+    Boolean(draft.recipientIdentifier.trim()) &&
+    (addressStatus.tone === 'ok' || addressStatus.tone === 'warn');
+
+  async function handleDispatch() {
+    if (!canDispatch) return;
     setSubmitting(true);
     const effectiveRecipientName = draft.recipientName.trim() || 'Correspondent';
     const effectiveSalutation = draft.salutation.trim() || 'Dear Correspondent,';
@@ -315,97 +307,107 @@ export const WritingDesk = React.memo(function WritingDesk({
       replyToId: draft.replyToId,
     };
 
-    void (async () => {
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 3500);
-      try {
-        const ident = draft.recipientIdentifier.trim();
-        const parsedRecipient = ident ? parsePostalAddress(ident) : null;
-        const guestHandleClean = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
-        const basePayload = {
-          clientDispatchId,
-          anonymous: draft.anonymous,
-          senderName: letter.senderName,
-          senderCity: draft.senderCity,
-          ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
-          ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
-          recipientIdentifier: ident || undefined,
-          recipientName: effectiveRecipientName,
-          recipientCity: draft.recipientCity,
-          stationery: {
-            paper: draft.paper,
-            frame: draft.frame,
-            ink: draft.ink,
-            font: draft.font,
-            stamp: draft.stamp,
-            seal: draft.seal,
-            waxColor: draft.waxColor,
-          },
-        };
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const ident = draft.recipientIdentifier.trim();
+      const parsedRecipient = ident ? parsePostalAddress(ident) : null;
+      const guestHandleClean = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
+      const basePayload = {
+        clientDispatchId,
+        anonymous: draft.anonymous,
+        senderName: letter.senderName,
+        senderCity: draft.senderCity,
+        ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
+        ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
+        recipientIdentifier: ident || undefined,
+        recipientName: effectiveRecipientName,
+        recipientCity: draft.recipientCity,
+        stationery: {
+          paper: draft.paper,
+          frame: draft.frame,
+          ink: draft.ink,
+          font: draft.font,
+          stamp: draft.stamp,
+          seal: draft.seal,
+          waxColor: draft.waxColor,
+        },
+      };
 
-        let requestBody: Record<string, unknown> = {
-          ...basePayload,
-          encryptionVersion: 0,
-          salutation: effectiveSalutation,
-          body: draft.body,
-          closing: effectiveClosing,
-        };
+      let requestBody: Record<string, unknown> = {
+        ...basePayload,
+        encryptionVersion: 0,
+        salutation: effectiveSalutation,
+        body: draft.body,
+        closing: effectiveClosing,
+      };
 
-        if (
-          parsedRecipient &&
-          (parsedRecipient.kind === 'po_box' || parsedRecipient.kind === 'postal_email') &&
-          typeof window !== 'undefined' &&
-          window.crypto?.subtle
-        ) {
-          const keyLookup =
-            parsedRecipient.kind === 'postal_email'
-              ? parsedRecipient.address
-              : parsedRecipient.code;
-          const pubRes = await fetch(
-            `/api/users/public-key?address=${encodeURIComponent(keyLookup)}`,
-            { signal: controller.signal }
-          );
-          if (pubRes.ok) {
-            const { publicKeyJwk: recipientPub } = (await pubRes.json()) as {
-              publicKeyJwk?: JsonWebKey;
-            };
-            if (recipientPub) {
-              let senderPub: JsonWebKey | null = null;
-              if (!draft.anonymous) {
-                const meRes = await fetch('/api/users/keys', { signal: controller.signal });
-                if (meRes.ok) {
-                  const meData = (await meRes.json()) as { publicKeyJwk?: JsonWebKey };
-                  senderPub = meData.publicKeyJwk ?? null;
-                }
+      if (
+        parsedRecipient &&
+        (parsedRecipient.kind === 'po_box' || parsedRecipient.kind === 'postal_email') &&
+        typeof window !== 'undefined' &&
+        window.crypto?.subtle
+      ) {
+        const keyLookup =
+          parsedRecipient.kind === 'postal_email'
+            ? parsedRecipient.address
+            : parsedRecipient.code;
+        const pubRes = await fetch(
+          `/api/users/public-key?address=${encodeURIComponent(keyLookup)}`,
+          { signal: controller.signal }
+        );
+        if (pubRes.ok) {
+          const { publicKeyJwk: recipientPub } = (await pubRes.json()) as {
+            publicKeyJwk?: JsonWebKey;
+          };
+          if (recipientPub) {
+            let senderPub: JsonWebKey | null = null;
+            if (!draft.anonymous) {
+              const meRes = await fetch('/api/users/keys', { signal: controller.signal });
+              if (meRes.ok) {
+                const meData = (await meRes.json()) as { publicKeyJwk?: JsonWebKey };
+                senderPub = meData.publicKeyJwk ?? null;
               }
-              const envelope = await encryptLetterForPair(
-                { salutation: draft.salutation, body: draft.body, closing: draft.closing },
-                recipientPub,
-                senderPub
-              );
-              requestBody = {
-                ...basePayload,
-                ...envelope,
-                wordCount,
-              };
             }
+            const envelope = await encryptLetterForPair(
+              { salutation: effectiveSalutation, body: draft.body, closing: effectiveClosing },
+              recipientPub,
+              senderPub
+            );
+            requestBody = {
+              ...basePayload,
+              ...envelope,
+              wordCount,
+            };
           }
         }
-
-        await fetch('/api/letters/dispatch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify(requestBody),
-        });
-      } catch {
-      } finally {
-        window.clearTimeout(timeoutId);
       }
-    })();
 
-    onRequestDispatch(letter);
-    setSubmitting(false);
+      const res = await fetch('/api/letters/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify(requestBody),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setAddressStatus({
+          tone: 'err',
+          label: errData.error ?? 'Recipient PO Box or handle does not exist yet.',
+        });
+        return;
+      }
+
+      onRequestDispatch(letter);
+    } catch {
+      setAddressStatus({
+        tone: 'err',
+        label: 'Unable to dispatch letter. Please verify recipient and try again.',
+      });
+    } finally {
+      window.clearTimeout(timeoutId);
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -1152,8 +1154,10 @@ export const WritingDesk = React.memo(function WritingDesk({
             type="button"
             id="dispatchBtn"
             className="primary-dispatch-btn"
-            disabled={submitting || !draft.body.trim() || (!draft.recipientIdentifier.trim() && !draft.recipientName.trim())}
-            onClick={handleDispatch}
+            disabled={!canDispatch}
+            onClick={() => {
+              void handleDispatch();
+            }}
           >
             {submitting ? 'Sealing & Posting...' : 'Fold, Seal & Dispatch'}
           </button>

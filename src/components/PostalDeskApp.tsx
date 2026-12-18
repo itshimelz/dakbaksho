@@ -370,9 +370,16 @@ function PostalDeskAppInner() {
   useEffect(() => {
     if (!hydrated) return;
     const flush = () => saveDraft(draftLatestRef.current);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
     window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
       flush();
     };
   }, [hydrated]);
@@ -414,7 +421,11 @@ function PostalDeskAppInner() {
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
-    setDraft((d) => ({ ...d, ...patch }));
+    setDraft((d) => {
+      const next = { ...d, ...patch };
+      saveDraft(next);
+      return next;
+    });
   }, []);
 
   const handleSaveContact = useCallback(

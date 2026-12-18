@@ -207,7 +207,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!recipientUser && !isProvisionalRecipient && !recipientEmailHash) {
+    if (!recipientUser && !isProvisionalRecipient) {
       const fallbackTransit = calculate1886Transit(input.senderCity, input.recipientCity);
       const fallbackArrival = new Date(Date.now() + fallbackTransit.durationMs);
       if (isAnon) {
@@ -229,7 +229,9 @@ export async function POST(request: NextRequest) {
           error:
             parsedAddr.kind === 'postal_email'
               ? 'Recipient @1886post.org address not found.'
-              : 'Recipient PO Box not found.',
+              : parsedAddr.kind === 'po_box'
+                ? 'Recipient PO Box not found.'
+                : 'Mail can only be sent to an existing PO Box or @1886post.org handle.',
         },
         { status: 404 }
       );
