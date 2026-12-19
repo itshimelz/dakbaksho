@@ -181,6 +181,8 @@ export async function POST(request: NextRequest) {
       const [orig] = await db
         .select({
           letterId: letters.letterId,
+          senderType: letters.senderType,
+          senderUserId: letters.senderUserId,
           recipientUserId: letters.recipientUserId,
           anonReplyTokenHash: letters.anonReplyTokenHash,
           senderDisplayName: letters.senderDisplayName,
@@ -190,18 +192,44 @@ export async function POST(request: NextRequest) {
         .where(eq(letters.letterId, input.replyToLetterId))
         .limit(1);
 
-      if (!orig || !orig.anonReplyTokenHash) {
+      const canBlindReplyToAccount = Boolean(orig && orig.senderType === 'ANONYMOUS' && orig.senderUserId);
+      const canReplyViaGuestCoupon = Boolean(orig?.anonReplyTokenHash);
+
+      if (!orig || (!canBlindReplyToAccount && !canReplyViaGuestCoupon)) {
         return NextResponse.json(
-          { error: 'This letter does not have an active anonymous return coupon.' },
+          { error: 'This letter cannot receive an anonymous reply.' },
           { status: 404 }
         );
       }
 
       if (orig.recipientUserId && session?.user?.id !== orig.recipientUserId) {
         return NextResponse.json(
-          { error: 'Only the original recipient can reply using this return coupon.' },
+          { error: 'Only the original recipient can reply privately to this letter.' },
           { status: 403 }
         );
+      }
+
+      if (orig.senderUserId) {
+        if (session?.user?.id && session.user.id === orig.senderUserId) {
+          return NextResponse.json(
+            { error: 'You cannot reply to your own letter.', code: 'SELF_SEND_FORBIDDEN' },
+            { status: 400 }
+          );
+        }
+        const [origSender] = await db
+          .select()
+          .from(users)
+          .where(eq(users.id, orig.senderUserId))
+          .limit(1);
+        if (!origSender) {
+          return NextResponse.json(
+            { error: 'The original sender account is no longer available.' },
+            { status: 404 }
+          );
+        }
+        recipientUser = origSender;
+        recipientPoBoxCode = null;
+        recipientPostalAddress = null;
       }
 
       couponTargetDisplayName = orig.senderDisplayName || 'An Anonymous Correspondent';
@@ -411,7 +439,7 @@ export async function POST(request: NextRequest) {
     }
 
     const shouldIssueReplyCoupon =
-      !input.replyViaCoupon && (input.anonymous || (!session?.user && !senderPostalAddress));
+      !input.replyViaCoupon && !session?.user && (input.anonymous || !senderPostalAddress);
     const replyCoupon = shouldIssueReplyCoupon ? generateAnonReplyCoupon() : null;
     const anonReplyTokenHash = replyCoupon ? hashAnonReplyToken(replyCoupon) : null;
 
@@ -434,7 +462,7 @@ export async function POST(request: NextRequest) {
           sentAt,
           clientDispatchId: input.clientDispatchId,
           senderType: isAnon ? 'ANONYMOUS' : 'USER',
-          senderUserId: input.anonymous || isAnon ? null : session!.user.id,
+          senderUserId: session?.user ? session.user.id : null,
           senderPostalAddress: input.anonymous ? null : senderPostalAddress,
           senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
           senderDisplayName: input.anonymous
@@ -446,7 +474,9 @@ export async function POST(request: NextRequest) {
           senderAnonFpHash: anonFpHash,
           anonReplyTokenHash,
           recipientUserId: recipientUser?.id ?? null,
-          recipientPoBoxCode: recipientUser?.poBoxCode ?? recipientPoBoxCode,
+          recipientPoBoxCode: input.replyViaCoupon
+            ? null
+            : (recipientUser?.poBoxCode ?? recipientPoBoxCode),
           recipientPostalAddress,
           recipientEmailHash,
           recipientDisplayName:

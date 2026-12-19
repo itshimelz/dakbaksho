@@ -31,13 +31,14 @@ export function Popover({ open, onClose, title, children, align = 'left', trigge
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
-    if (isMobile) {
+    const addedScrollLock = isMobile && !document.body.classList.contains('modal-scroll-lock');
+    if (addedScrollLock) {
       document.body.classList.add('modal-scroll-lock');
     }
     return () => {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
-      if (isMobile) {
+      if (addedScrollLock) {
         document.body.classList.remove('modal-scroll-lock');
       }
     };

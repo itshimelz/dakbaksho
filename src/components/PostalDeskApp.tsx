@@ -191,10 +191,12 @@ function PostalDeskAppInner() {
   const [stackOpen, setStackOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [alertDismissed, setAlertDismissed] = useState(false);
+  const [collectBusy, setCollectBusy] = useState(false);
+  const [seenTransitIds, setSeenTransitIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const lastSyncMsRef = useRef(0);
+  const mutationEpochRef = useRef(0);
   const syncInFlightRef = useRef<Promise<boolean> | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -228,6 +230,15 @@ function PostalDeskAppInner() {
     setBlockedSenders(loadBlockedSenders());
     setNotifications(loadNotifications());
     setPrefs(loadPrefs());
+    try {
+      const rawSeen = window.localStorage.getItem('postal_desk_seen_transit_banner_v1');
+      if (rawSeen) {
+        const parsed = JSON.parse(rawSeen) as unknown;
+        if (Array.isArray(parsed)) {
+          setSeenTransitIds(parsed.filter((id): id is string => typeof id === 'string'));
+        }
+      }
+    } catch {}
     const initialDraft = loadDraft(null);
     const params = new URLSearchParams(window.location.search);
     const toParam = params.get('to')?.trim();
@@ -483,6 +494,7 @@ function PostalDeskAppInner() {
       if (!opts?.force && now - lastSyncMsRef.current < 15_000) return true;
       if (syncInFlightRef.current) return syncInFlightRef.current;
 
+      const startEpoch = mutationEpochRef.current;
       const task = (async () => {
         try {
           const res = await fetch('/api/sync', { cache: 'no-store' });
@@ -564,7 +576,7 @@ function PostalDeskAppInner() {
             }
           }
 
-          if (Array.isArray(data.letters)) {
+          if (Array.isArray(data.letters) && mutationEpochRef.current === startEpoch) {
             setLetters(data.letters.map((row) => mapServerLetterToRecord(row, uid)));
           }
           if (Array.isArray(data.notifications)) {
@@ -654,16 +666,26 @@ function PostalDeskAppInner() {
     };
   }, [syncFromServer, authSession?.user?.id, prefs.soundEnabled]);
 
+  const nowEra = eraTick + almanacOffsetMs;
+  const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
+  const stackVisible = stackOpen && buckets.uncollected.length > 0;
+
+  useEffect(() => {
+    if (stackOpen && buckets.uncollected.length === 0) {
+      setStackOpen(false);
+    }
+  }, [stackOpen, buckets.uncollected.length]);
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const locked = Boolean(
-      readerLetter || stackOpen || issuedCoupon || couponView || unsealLetter || ritualLetter
+      readerLetter || stackVisible || issuedCoupon || couponView || unsealLetter || ritualLetter
     );
     document.body.classList.toggle('modal-scroll-lock', locked);
     return () => {
       document.body.classList.remove('modal-scroll-lock');
     };
-  }, [readerLetter, stackOpen, issuedCoupon, couponView, unsealLetter, ritualLetter]);
+  }, [readerLetter, stackVisible, issuedCoupon, couponView, unsealLetter, ritualLetter]);
 
   useEffect(() => {
     const id = window.setInterval(() => setEraTick(Date.now()), 30000);
@@ -676,16 +698,38 @@ function PostalDeskAppInner() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const nowEra = eraTick + almanacOffsetMs;
-  const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
   const unreadNotifs = useMemo(
     () => notifications.filter((n) => !n.read).length + incomingContactRequests.length,
     [notifications, incomingContactRequests.length]
   );
-  const showIncomingAlert = useMemo(
-    () => !alertDismissed && buckets.inTransit.some((l) => l.direction === 'incoming'),
-    [alertDismissed, buckets.inTransit]
+  const seenTransitSet = useMemo(() => new Set(seenTransitIds), [seenTransitIds]);
+  const unseenIncomingTransitIds = useMemo(
+    () =>
+      buckets.inTransit
+        .filter((l) => l.direction === 'incoming' && !seenTransitSet.has(l.id))
+        .map((l) => l.id),
+    [buckets.inTransit, seenTransitSet]
   );
+  const dismissIncomingTransitBanner = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setSeenTransitIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...ids])).slice(-200);
+      try {
+        window.localStorage.setItem('postal_desk_seen_transit_banner_v1', JSON.stringify(merged));
+      } catch {}
+      return merged;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || unseenIncomingTransitIds.length === 0) return;
+    if (activeTab === 'transit' || activeTab === 'atlas') {
+      dismissIncomingTransitBanner(unseenIncomingTransitIds);
+    }
+  }, [hydrated, activeTab, unseenIncomingTransitIds, dismissIncomingTransitBanner]);
+
+  const showIncomingAlert =
+    unseenIncomingTransitIds.length > 0 && activeTab !== 'transit' && activeTab !== 'atlas';
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
@@ -707,22 +751,43 @@ function PostalDeskAppInner() {
     }
   }, [refetchSession, syncFromServer, showToast]);
 
-  const handleCollectAll = useCallback(() => {
+  const handleCollectAll = useCallback(async () => {
+    if (collectBusy || buckets.uncollected.length === 0) return;
+    mutationEpochRef.current += 1;
+    setCollectBusy(true);
+    setStackOpen(false);
     setLetters((prev) =>
       prev.map((x) =>
-        x.direction === 'incoming' && x.arrivesAtMs <= nowEra && !x.archived
+        x.direction === 'incoming' && x.arrivesAtMs <= nowEra && !x.archived && !x.collected
           ? { ...x, collected: true, deliveryState: 'COLLECTED' }
           : x
       )
     );
-    setStackOpen(false);
-    showToast('All letters collected');
-    if (authSession?.user) {
-      void fetch('/api/letters/collect-all', { method: 'POST' })
-        .then(() => syncFromServer({ force: true }))
-        .catch(() => {});
+    try {
+      if (authSession?.user) {
+        const res = await fetch('/api/letters/collect-all', { method: 'POST' });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          showToast(data.error || 'Could not collect letters right now');
+          await syncFromServer({ force: true });
+          return;
+        }
+        playVintageSound('paper', prefs.soundEnabled);
+        showToast('All letters collected');
+        await syncFromServer({ force: true });
+        return;
+      }
+      playVintageSound('paper', prefs.soundEnabled);
+      showToast('All letters collected');
+    } catch {
+      showToast('Unable to collect letters right now');
+      if (authSession?.user) {
+        await syncFromServer({ force: true });
+      }
+    } finally {
+      setCollectBusy(false);
     }
-  }, [authSession?.user, nowEra, showToast, syncFromServer]);
+  }, [collectBusy, buckets.uncollected.length, authSession?.user, nowEra, prefs.soundEnabled, showToast, syncFromServer]);
 
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
     setDraft((d) => {
@@ -898,6 +963,7 @@ function PostalDeskAppInner() {
         tone: 'danger',
       });
       if (!ok) return;
+      mutationEpochRef.current += 1;
       setLetters((prev) =>
         prev.map((x) =>
           x.id === letter.id ? { ...x, deliveryState: 'RECALLED' } : x
@@ -1020,6 +1086,7 @@ function PostalDeskAppInner() {
               }
       );
       if (!ok) return;
+      mutationEpochRef.current += 1;
       if (action === 'accept') {
         setLetters((prev) =>
           prev.map((x) =>
@@ -1103,6 +1170,7 @@ function PostalDeskAppInner() {
 
   const onUnsealed = useCallback(
     (letter: LetterRecord) => {
+      mutationEpochRef.current += 1;
       setLetters((prev) =>
         prev.map((l) => (l.id === letter.id ? { ...l, opened: true, deliveryState: 'OPENED' } : l))
       );
@@ -1429,13 +1497,36 @@ function PostalDeskAppInner() {
               <span id="incomingAlertMsg">A letter is currently in transit to you.</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setActiveTab('transit')}>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ padding: '6px 10px' }}
+                onClick={() => {
+                  dismissIncomingTransitBanner(unseenIncomingTransitIds);
+                  setActiveTab('transit');
+                }}
+              >
                 Track Progress
               </button>
-              <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onMouseEnter={prewarmAtlas} onFocus={prewarmAtlas} onClick={() => setActiveTab('atlas')}>
+              <button
+                type="button"
+                className="icon-btn"
+                style={{ padding: '6px 10px' }}
+                onMouseEnter={prewarmAtlas}
+                onFocus={prewarmAtlas}
+                onClick={() => {
+                  dismissIncomingTransitBanner(unseenIncomingTransitIds);
+                  setActiveTab('atlas');
+                }}
+              >
                 2D/3D Map
               </button>
-              <button type="button" className="popover-close" aria-label="Dismiss notification" onClick={() => setAlertDismissed(true)}>
+              <button
+                type="button"
+                className="popover-close"
+                aria-label="Dismiss notification"
+                onClick={() => dismissIncomingTransitBanner(unseenIncomingTransitIds)}
+              >
                 ×
               </button>
             </div>
@@ -1526,8 +1617,14 @@ function PostalDeskAppInner() {
                   <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setStackOpen(true)}>
                     Open Postbox Stack
                   </button>
-                  <button type="button" className="icon-btn btn-crimson" style={{ padding: '6px 10px' }} onClick={handleCollectAll}>
-                    Collect All
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson"
+                    style={{ padding: '6px 10px' }}
+                    disabled={collectBusy}
+                    onClick={() => void handleCollectAll()}
+                  >
+                    {collectBusy ? 'Collecting...' : 'Collect All'}
                   </button>
                 </div>
               </div>
@@ -1809,7 +1906,7 @@ function PostalDeskAppInner() {
         )}
       </div>
 
-      {buckets.uncollected.length > 0 && (
+      {buckets.uncollected.length > 0 && activeTab !== 'letterbox' && (
         <button
           type="button"
           id="arrivalMailboxBtn"
@@ -1829,13 +1926,17 @@ function PostalDeskAppInner() {
       )}
 
       <MailStackOverlay
-        open={stackOpen}
+        open={stackVisible}
         letters={buckets.uncollected}
+        collectBusy={collectBusy}
         onClose={() => setStackOpen(false)}
         onCollectOne={(ltr) => {
+          mutationEpochRef.current += 1;
+          const remaining = buckets.uncollected.length - 1;
           setLetters((prev) =>
             prev.map((x) => (x.id === ltr.id ? { ...x, collected: true, deliveryState: 'COLLECTED' } : x))
           );
+          if (remaining <= 0) setStackOpen(false);
           playVintageSound('paper', prefs.soundEnabled);
           showToast('Letter collected into Letterbox');
           if (authSession?.user?.id) {
@@ -1845,14 +1946,23 @@ function PostalDeskAppInner() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ version: ltr.version || 1 }),
             })
-              .then((res) => (res.ok ? res.json() : null))
-              .then((data: { letter?: ServerLetterRow } | null) => {
+              .then(async (res) => {
+                if (!res.ok) {
+                  const err = (await res.json().catch(() => ({}))) as { error?: string };
+                  showToast(err.error || 'Could not collect letter right now');
+                  await syncFromServer({ force: true });
+                  return;
+                }
+                const data = (await res.json().catch(() => ({}))) as { letter?: ServerLetterRow };
                 if (data?.letter) {
                   const updated = mapServerLetterToRecord(data.letter, uid);
                   setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
                 }
               })
-              .catch(() => {});
+              .catch(() => {
+                showToast('Unable to collect letter right now');
+                void syncFromServer({ force: true });
+              });
           }
         }}
         onCycleNext={() =>
@@ -1906,6 +2016,13 @@ function PostalDeskAppInner() {
         onRequestContact={handleRequestContact}
         onReply={(ltr) => {
           setReaderLetter(null);
+          setStackOpen(false);
+          setUnsealLetter(null);
+          setMenuOpen(false);
+          setNotifOpen(false);
+          if (typeof document !== 'undefined') {
+            document.body.classList.remove('modal-scroll-lock');
+          }
           const hasHandleOrBox = Boolean(ltr.senderPostalAddress);
           const useCoupon = !hasHandleOrBox && Boolean(ltr.hasReplyCoupon);
           setDraft((d) => ({
@@ -1919,6 +2036,9 @@ function PostalDeskAppInner() {
             body: '',
           }));
           setActiveTab('desk');
+          if (typeof window !== 'undefined') {
+            window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+          }
         }}
         onToggleArchive={async (ltr) => {
           const ok = await confirm({
@@ -1930,6 +2050,7 @@ function PostalDeskAppInner() {
             tone: 'primary',
           });
           if (!ok) return;
+          mutationEpochRef.current += 1;
           setLetters((prev) =>
             prev.map((x) =>
               x.id === ltr.id

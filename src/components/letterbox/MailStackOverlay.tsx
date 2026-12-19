@@ -12,6 +12,7 @@ import type { LetterRecord } from '@/types/postal';
 export function MailStackOverlay({
   open,
   letters,
+  collectBusy = false,
   onClose,
   onCollectOne,
   onCycleNext,
@@ -19,6 +20,7 @@ export function MailStackOverlay({
 }: {
   open: boolean;
   letters: LetterRecord[];
+  collectBusy?: boolean;
   onClose: () => void;
   onCollectOne: (letter: LetterRecord) => void;
   onCycleNext: () => void;
@@ -86,8 +88,8 @@ export function MailStackOverlay({
               <button type="button" className="stack-btn-secondary" onClick={onCycleNext}>
                 Next Letter &rarr;
               </button>
-              <button type="button" className="stack-btn-secondary" onClick={onCollectAll}>
-                Collect All ({letters.length})
+              <button type="button" className="stack-btn-secondary" disabled={collectBusy} onClick={onCollectAll}>
+                {collectBusy ? 'Collecting...' : `Collect All (${letters.length})`}
               </button>
             </div>
           )}

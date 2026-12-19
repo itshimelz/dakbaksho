@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
         .update(letters)
         .set({
           deliveryState: 'COLLECTED',
-          collectedAt: sql`COALESCE(${letters.collectedAt}, ${now})`,
+          collectedAt: sql`COALESCE(${letters.collectedAt}, NOW())`,
           version: sql`${letters.version} + 1`,
         })
         .where(
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
               eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX'),
               and(
                 inArray(letters.deliveryState, ['QUEUED', 'IN_TRANSIT']),
-                lte(letters.arrivesAt, now)
+                lte(letters.arrivesAt, sql`NOW()`)
               )
             )
           )
@@ -53,6 +53,6 @@ export async function POST(request: NextRequest) {
       return rows.map((r) => r.id);
     });
 
-    return NextResponse.json({ collectedCount: collectedIds.length, collectedIds });
+    return NextResponse.json({ ok: true, collectedCount: collectedIds.length, collectedIds });
   });
 }

@@ -1103,7 +1103,15 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                   {draft.anonymous && (
                     <div className="anon-notice-box" role="status">
-                      <strong>Identity hidden.</strong> Your real account name and @{POSTAL_EMAIL_DOMAIN} handle are never shared. Only the optional pen name above (or &ldquo;An Anonymous Correspondent&rdquo;) is shown—untraceable from any PO Box or handle.
+                      {isSignedIn ? (
+                        <>
+                          <strong>Identity hidden.</strong> Your name, @{POSTAL_EMAIL_DOMAIN} handle, and PO Box are never shared &mdash; any replies will still arrive privately in your Letterbox.
+                        </>
+                      ) : (
+                        <>
+                          <strong>Identity hidden.</strong> Your name and details are never shared &mdash; after posting, you&rsquo;ll receive a private link to check for replies.
+                        </>
+                      )}
                     </div>
                   )}
                   {isSignedIn && userPostalEmail && !draft.anonymous && (
@@ -1343,7 +1351,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div>
                     {isCouponReply ? (
                       <div className="anon-notice-box" role="status" style={{ marginTop: 4 }}>
-                        <strong>Private Return Coupon attached.</strong> Your reply will be routed straight back to this sender without revealing their real name, handle, or PO Box.
+                        <strong>Private anonymous reply.</strong> The sender&rsquo;s identity remains hidden and your reply will be delivered privately.
                       </div>
                     ) : (
                       <>

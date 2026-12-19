@@ -42,8 +42,8 @@ export async function POST(
         .update(letters)
         .set({
           deliveryState: 'OPENED',
-          collectedAt: sql`COALESCE(${letters.collectedAt}, ${now})`,
-          openedAt: sql`COALESCE(${letters.openedAt}, ${now})`,
+          collectedAt: sql`COALESCE(${letters.collectedAt}, NOW())`,
+          openedAt: sql`COALESCE(${letters.openedAt}, NOW())`,
           version: sql`${letters.version} + 1`,
         })
         .where(
@@ -54,7 +54,7 @@ export async function POST(
               inArray(letters.deliveryState, ['COLLECTED', 'ARRIVED_AT_POSTBOX']),
               and(
                 inArray(letters.deliveryState, ['QUEUED', 'IN_TRANSIT']),
-                lte(letters.arrivesAt, now)
+                lte(letters.arrivesAt, sql`NOW()`)
               )
             )
           )
