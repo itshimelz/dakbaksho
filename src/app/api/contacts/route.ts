@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, or } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
-import { contacts } from '@/db/schema';
+import { contacts, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { formatPostalEmail, parsePostalAddress } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
@@ -77,23 +78,44 @@ export async function POST(request: NextRequest) {
   }
 
   const { name, city, poBox } = parsed.data;
-  const isEmail = poBox.includes('@');
-  const poBoxCode = isEmail ? null : poBox.toUpperCase();
-  const postalAddress = isEmail ? poBox.toLowerCase() : null;
+  const parsedAddr = parsePostalAddress(poBox);
+  if (parsedAddr.kind !== 'po_box' && parsedAddr.kind !== 'postal_email') {
+    return NextResponse.json(
+      { error: 'Enter a valid PO Box code or @1886post.org address.' },
+      { status: 400 }
+    );
+  }
+
+  const poBoxCode = parsedAddr.kind === 'po_box' ? parsedAddr.code : null;
+  const postalAddress = parsedAddr.kind === 'postal_email' ? parsedAddr.address : null;
+
+  const [selfRow] = await db
+    .select({ poBoxCode: users.poBoxCode, handle: users.handle })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
+
+  if (selfRow) {
+    const selfEmail = selfRow.handle ? formatPostalEmail(selfRow.handle).toLowerCase() : null;
+    if (
+      (poBoxCode && selfRow.poBoxCode?.toUpperCase() === poBoxCode) ||
+      (postalAddress && selfEmail === postalAddress)
+    ) {
+      return NextResponse.json(
+        { error: 'You cannot add your own postal address as a contact.' },
+        { status: 400 }
+      );
+    }
+  }
+
+  const matchCond = poBoxCode
+    ? eq(contacts.poBoxCode, poBoxCode)
+    : eq(contacts.postalAddress, postalAddress!);
 
   const existing = await db
     .select({ contactId: contacts.contactId })
     .from(contacts)
-    .where(
-      and(
-        eq(contacts.userId, session.user.id),
-        or(
-          and(eq(contacts.name, name), eq(contacts.citySlug, city)),
-          ...(poBoxCode ? [eq(contacts.poBoxCode, poBoxCode)] : []),
-          ...(postalAddress ? [eq(contacts.postalAddress, postalAddress)] : [])
-        )
-      )
-    )
+    .where(and(eq(contacts.userId, session.user.id), matchCond))
     .limit(1);
 
   if (existing[0]) {
@@ -139,16 +161,27 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid contact.' }, { status: 400 });
   }
 
-  const { name, city } = parsed.data;
-  await db
-    .delete(contacts)
-    .where(
-      and(
-        eq(contacts.userId, session.user.id),
-        eq(contacts.name, name),
-        eq(contacts.citySlug, city)
-      )
-    );
+  const { name, city, poBox } = parsed.data;
+  const trimmedAddr = poBox?.trim() ?? '';
+
+  if (trimmedAddr) {
+    const addrCond = trimmedAddr.includes('@')
+      ? eq(contacts.postalAddress, trimmedAddr.toLowerCase())
+      : eq(contacts.poBoxCode, trimmedAddr.toUpperCase());
+    await db
+      .delete(contacts)
+      .where(and(eq(contacts.userId, session.user.id), addrCond));
+  } else {
+    await db
+      .delete(contacts)
+      .where(
+        and(
+          eq(contacts.userId, session.user.id),
+          eq(contacts.name, name),
+          eq(contacts.citySlug, city)
+        )
+      );
+  }
 
     return NextResponse.json({ ok: true });
   });

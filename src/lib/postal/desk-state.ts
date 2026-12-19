@@ -155,11 +155,11 @@ export function letterBuckets(letters: LetterRecord[], eraMs: number) {
     (l) => !l.quarantined && l.deliveryState !== 'RECALLED' && l.deliveryState !== 'QUARANTINED'
   );
   const quarantined = letters.filter(
-    (l) => l.quarantined || l.deliveryState === 'QUARANTINED'
+    (l) => l.direction === 'incoming' && (l.quarantined || l.deliveryState === 'QUARANTINED')
   );
   const uncollected = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && !l.collected);
   const inTransit = active.filter((l) => l.arrivesAtMs > eraMs);
   const inbox = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected);
-  const keepsakes = active.filter((l) => l.archived);
+  const keepsakes = active.filter((l) => l.direction === 'incoming' && l.archived);
   return { uncollected, inTransit, inbox, keepsakes, quarantined };
 }

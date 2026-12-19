@@ -581,22 +581,7 @@ function PostalDeskAppInner() {
             }
           }
           if (Array.isArray(data.contacts)) {
-            if (data.contacts.length === 0) {
-              const local = loadContacts();
-              if (local.length > 0) {
-                await Promise.allSettled(
-                  local.map((c) =>
-                    fetch('/api/contacts', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify(c),
-                    })
-                  )
-                );
-              }
-            } else {
-              setContacts(data.contacts);
-            }
+            setContacts(data.contacts);
           }
           return true;
         } catch {
@@ -701,6 +686,23 @@ function PostalDeskAppInner() {
     }
   }, [refetchSession, syncFromServer, showToast]);
 
+  const handleCollectAll = useCallback(() => {
+    setLetters((prev) =>
+      prev.map((x) =>
+        x.direction === 'incoming' && x.arrivesAtMs <= nowEra && !x.archived
+          ? { ...x, collected: true, deliveryState: 'COLLECTED' }
+          : x
+      )
+    );
+    setStackOpen(false);
+    showToast('All letters collected');
+    if (authSession?.user) {
+      void fetch('/api/letters/collect-all', { method: 'POST' })
+        .then(() => syncFromServer({ force: true }))
+        .catch(() => {});
+    }
+  }, [authSession?.user, nowEra, showToast, syncFromServer]);
+
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
     setDraft((d) => {
       const next = { ...d, ...patch };
@@ -711,33 +713,58 @@ function PostalDeskAppInner() {
 
   const handleSaveContact = useCallback(
     async (c: DeskContact) => {
+      const trimmedAddr = c.poBox.trim();
+      if (!trimmedAddr) {
+        showToast('Enter a PO Box code or @1886post.org handle first');
+        return;
+      }
+      const normalizedContact: DeskContact = {
+        name: c.name.trim() || 'Correspondent',
+        city: c.city,
+        poBox: trimmedAddr.includes('@') ? trimmedAddr.toLowerCase() : trimmedAddr.toUpperCase(),
+      };
       const ok = await confirm({
         title: 'Save Correspondent?',
-        message: `Add "${c.name}" (${c.poBox}) to your address book?`,
+        message: `Add "${normalizedContact.name}" (${normalizedContact.poBox}) to your address book?`,
         confirmLabel: 'Save Contact',
         tone: 'primary',
       });
       if (!ok) return;
-      setContacts((prev) => [c, ...prev.filter((x) => !(x.name === c.name && x.city === c.city))]);
       if (authSession?.user) {
         try {
           const res = await fetch('/api/contacts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(c),
+            body: JSON.stringify(normalizedContact),
           });
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            contact?: DeskContact;
+          };
           if (!res.ok) {
-            showToast('Saved on this device (sync failed)');
+            showToast(data.error || 'Could not save contact');
             return;
           }
+          const saved = data.contact ?? normalizedContact;
+          setContacts((prev) => [
+            saved,
+            ...prev.filter((x) => x.poBox.toLowerCase() !== saved.poBox.toLowerCase()),
+          ]);
+          void syncFromServer({ force: true });
+          showToast('Contact saved to address book');
+          return;
         } catch {
-          showToast('Saved on this device (sync failed)');
+          showToast('Unable to save contact right now');
           return;
         }
       }
+      setContacts((prev) => [
+        normalizedContact,
+        ...prev.filter((x) => x.poBox.toLowerCase() !== normalizedContact.poBox.toLowerCase()),
+      ]);
       showToast('Contact saved to address book');
     },
-    [authSession?.user, confirm, showToast]
+    [authSession?.user, confirm, showToast, syncFromServer]
   );
 
   const handleRequestContact = useCallback(
@@ -759,6 +786,11 @@ function PostalDeskAppInner() {
         }
         if (data.status === 'already_connected') {
           showToast('Already connected in your Address Book');
+          void syncFromServer({ force: true });
+          return;
+        }
+        if (data.status === 'accepted') {
+          showToast('Connected! Added to your Address Book.');
           void syncFromServer({ force: true });
           return;
         }
@@ -1008,13 +1040,6 @@ function PostalDeskAppInner() {
     ritualLetterRef.current = null;
     setRitualLetter(null);
     setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
-    setContacts((prev) => {
-      if (prev.some((c) => c.name === letter.recipientName && c.city === letter.recipientCity)) return prev;
-      return [
-        { name: letter.recipientName, city: letter.recipientCity, poBox: letter.recipientPoBoxCode || buildCanonicalPoBoxCode(letter.recipientCity) },
-        ...prev,
-      ];
-    });
     setNotifications((prev) => [
       {
         id: `ntf_${letter.id}`,
@@ -1404,7 +1429,11 @@ function PostalDeskAppInner() {
           <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
             <LetterboxIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Inbox">Letterbox</span>
-            {buckets.inbox.length > 0 && <span id="badgeLetterbox" className="tab-badge alert">{buckets.inbox.length}</span>}
+            {buckets.inbox.length + buckets.uncollected.length > 0 && (
+              <span id="badgeLetterbox" className="tab-badge alert">
+                {buckets.inbox.length + buckets.uncollected.length}
+              </span>
+            )}
           </button>
           <button type="button" className={`nav-tab${activeTab === 'keepsakes' ? ' active' : ''}`} onClick={() => setActiveTab('keepsakes')}>
             <KeepsakeIcon className="nav-tab-ico" />
@@ -1459,6 +1488,24 @@ function PostalDeskAppInner() {
 
         {activeTab === 'letterbox' && (
           <section id="view-letterbox" className="view-panel active" aria-label="Delivered Letterbox">
+            {buckets.uncollected.length > 0 && (
+              <div className="incoming-alert-banner visible" role="status" style={{ marginBottom: 12 }}>
+                <div className="incoming-alert-text">
+                  <span className="incoming-alert-tag">Arrived</span>
+                  <span>
+                    {buckets.uncollected.length} new letter{buckets.uncollected.length === 1 ? '' : 's'} arrived at your Postbox.
+                  </span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                  <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setStackOpen(true)}>
+                    Open Postbox Stack
+                  </button>
+                  <button type="button" className="icon-btn btn-crimson" style={{ padding: '6px 10px' }} onClick={handleCollectAll}>
+                    Collect All
+                  </button>
+                </div>
+              </div>
+            )}
             <LetterGridView
               letters={buckets.inbox}
               mode="letterbox"
@@ -1606,7 +1653,9 @@ function PostalDeskAppInner() {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(c),
-                  }).catch(() => {});
+                  })
+                    .then(() => syncFromServer({ force: true }))
+                    .catch(() => {});
                 }
                 showToast('Correspondent removed');
               }}
@@ -1714,6 +1763,13 @@ function PostalDeskAppInner() {
                 if (!ok) return;
                 await signOut().catch(() => {});
                 setUser(null);
+                setLetters([]);
+                setNotifications([]);
+                setContacts([]);
+                setBlockedSenders([]);
+                setIncomingContactRequests([]);
+                setPendingContactLetterIds([]);
+                lastSyncMsRef.current = 0;
                 await refetchSession();
                 setActiveTab('profile');
               }}
@@ -1772,7 +1828,13 @@ function PostalDeskAppInner() {
         }}
         onCycleNext={() =>
           setLetters((prev) => {
-            const firstIdx = prev.findIndex((l) => l.arrivesAtMs <= nowEra && !l.collected && !l.archived);
+            const firstIdx = prev.findIndex(
+              (l) =>
+                l.direction === 'incoming' &&
+                l.arrivesAtMs <= nowEra &&
+                !l.collected &&
+                !l.archived
+            );
             if (firstIdx === -1) return prev;
             const copy = [...prev];
             const [item] = copy.splice(firstIdx, 1);
@@ -1780,20 +1842,7 @@ function PostalDeskAppInner() {
             return copy;
           })
         }
-        onCollectAll={() => {
-          setLetters((prev) =>
-            prev.map((x) =>
-              x.arrivesAtMs <= nowEra && !x.archived
-                ? { ...x, collected: true, deliveryState: 'COLLECTED' }
-                : x
-            )
-          );
-          setStackOpen(false);
-          showToast('All letters collected');
-          if (authSession?.user) {
-            void fetch('/api/letters/collect-all', { method: 'POST' }).catch(() => {});
-          }
-        }}
+        onCollectAll={handleCollectAll}
       />
 
       <UnsealRitual
@@ -1815,17 +1864,15 @@ function PostalDeskAppInner() {
         letter={readerLetter}
         onClose={() => setReaderLetter(null)}
         contactState={(() => {
-          if (!readerLetter || !authSession?.user || !readerLetter.canRequestContact) return 'none';
-          if (readerLetter.senderType === 'ANONYMOUS') return 'none';
-          const alreadyContact = contacts.some(
-            (c) =>
-              (readerLetter.senderPostalAddress &&
-                c.poBox.toLowerCase() === readerLetter.senderPostalAddress.toLowerCase()) ||
-              c.name.toLowerCase() === readerLetter.senderName.toLowerCase()
-          );
-          if (alreadyContact) return 'connected';
-          if (pendingContactLetterIds.includes(readerLetter.id)) return 'pending';
-          return 'can_request';
+          if (!readerLetter || !authSession?.user || readerLetter.senderType === 'ANONYMOUS') return 'none';
+          if (readerLetter.contactStatus === 'connected') return 'connected';
+          if (readerLetter.contactStatus === 'pending' || pendingContactLetterIds.includes(readerLetter.id)) {
+            return 'pending';
+          }
+          if (readerLetter.contactStatus === 'can_request' || readerLetter.canRequestContact) {
+            return 'can_request';
+          }
+          return 'none';
         })()}
         onRequestContact={handleRequestContact}
         onReply={(ltr) => {

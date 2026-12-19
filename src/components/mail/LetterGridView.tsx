@@ -26,7 +26,7 @@ export const LetterGridView = React.memo(function LetterGridView({
         .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
     } else {
       filtered = letters
-        .filter((l) => l.archived)
+        .filter((l) => l.direction === 'incoming' && l.archived)
         .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
       const q = query.trim().toLowerCase();
       if (q) {
@@ -75,7 +75,7 @@ export const LetterGridView = React.memo(function LetterGridView({
           )}
         </div>
       ) : (
-        <div className="envelope-grid">
+        <div className={`envelope-grid${list.length === 1 ? ' single-item' : ''}`}>
           {list.map((l) => (
             <EnvelopeCard key={l.id} letter={l} mode={mode} eraMs={eraMs} onOpen={onOpen} />
           ))}

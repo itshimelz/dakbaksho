@@ -102,7 +102,7 @@ export const TransitView = React.memo(function TransitView({
                   <span className="env-dir-dot" aria-hidden="true" />
                   <span>Receiving · On The Way To You ({incoming.length})</span>
                 </div>
-                <div className="envelope-grid">
+                <div className={`envelope-grid${incoming.length === 1 ? ' single-item' : ''}`}>
                   {incoming.map((l) => (
                     <EnvelopeCard
                       key={l.id}
@@ -121,7 +121,7 @@ export const TransitView = React.memo(function TransitView({
                   <span aria-hidden="true">&#8599;</span>
                   <span>Sending · Dispatched By You ({outgoing.length})</span>
                 </div>
-                <div className="envelope-grid">
+                <div className={`envelope-grid${outgoing.length === 1 ? ' single-item' : ''}`}>
                   {outgoing.map((l) => (
                     <EnvelopeCard
                       key={l.id}
@@ -147,7 +147,7 @@ export const TransitView = React.memo(function TransitView({
               </p>
             </div>
           ) : (
-            <div className="envelope-grid">
+            <div className={`envelope-grid${visibleList.length === 1 ? ' single-item' : ''}`}>
               {visibleList.map((l) => (
                 <EnvelopeCard
                   key={l.id}

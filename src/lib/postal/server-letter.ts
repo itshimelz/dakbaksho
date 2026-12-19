@@ -1,5 +1,6 @@
 import type {
   CarrierMode,
+  ContactStatus,
   DeliveryState,
   FrameStyleId,
   InkColorId,
@@ -54,6 +55,7 @@ export interface ServerLetterRow {
   replyToLetterId?: string | null;
   hasReplyCoupon?: boolean;
   canRequestContact?: boolean;
+  senderContactStatus?: ContactStatus;
 }
 
 function toMs(value: string | Date | null | undefined, fallback: number): number {
@@ -127,5 +129,12 @@ export function mapServerLetterToRecord(
         isIncoming &&
         (row.canRequestContact ?? (row.senderUserId !== null && row.senderUserId !== currentUserId))
     ),
+    contactStatus:
+      isAnon || !isIncoming
+        ? 'none'
+        : (row.senderContactStatus ??
+          ((row.canRequestContact ?? (row.senderUserId !== null && row.senderUserId !== currentUserId))
+            ? 'can_request'
+            : 'none')),
   };
 }

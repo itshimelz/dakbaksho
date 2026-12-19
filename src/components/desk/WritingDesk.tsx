@@ -1296,13 +1296,21 @@ export const WritingDesk = React.memo(function WritingDesk({
                         id="saveCurrentContactBtn"
                         className="icon-btn"
                         style={{ width: '100%', justifyContent: 'center' }}
-                        onClick={() =>
+                        disabled={!draft.recipientIdentifier.trim()}
+                        title={
+                          draft.recipientIdentifier.trim()
+                            ? 'Save current recipient to your Address Book'
+                            : 'Enter a PO Box code or @1886post.org handle first'
+                        }
+                        onClick={() => {
+                          const addr = draft.recipientIdentifier.trim();
+                          if (!addr) return;
                           onSaveContact({
                             name: draft.recipientName.trim() || 'Correspondent',
                             city: draft.recipientCity,
-                            poBox: draft.recipientIdentifier.trim() || `PO-${dest.postCode}`,
-                          })
-                        }
+                            poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
+                          });
+                        }}
                       >
                         + Save Current Recipient
                       </button>

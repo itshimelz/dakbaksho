@@ -11,6 +11,9 @@ import {
   RECALL_WINDOW_MS,
   sanitizeLetterForClient,
 } from './addressing';
+import { letterBuckets } from './desk-state';
+import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
+import type { LetterRecord } from '@/types/postal';
 
 test('buildCanonicalPoBoxCode generates deterministic city-based PO Box codes', () => {
   const entropy = new Uint8Array([0, 1, 2, 3, 4]);
@@ -205,4 +208,131 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
   assert.equal(withAlias.senderUserId, null);
   assert.equal(withAlias.senderPostalAddress, null);
   assert.equal(withAlias.senderDisplayName, 'A Midnight Reader');
+});
+
+test('letterBuckets keeps outgoing letters out of incoming-only buckets', () => {
+  const eraMs = 1_000_000;
+  const makeLetter = (overrides: Partial<LetterRecord>): LetterRecord => ({
+    id: 'ltr-1',
+    direction: 'incoming',
+    senderType: 'USER',
+    senderName: 'Sender',
+    senderCity: 'dhaka',
+    recipientName: 'Recipient',
+    recipientCity: 'bogura',
+    salutation: 'Dear Friend,',
+    body: 'Hello',
+    closing: 'Yours,',
+    paper: 'stock-cream',
+    frame: 'frame-classic',
+    ink: 'ink-sepia',
+    font: 'font-literary',
+    stamp: 'bengal',
+    seal: 'rose',
+    waxColor: '#7A1F1F',
+    sentAtMs: eraMs - 500_000,
+    arrivesAtMs: eraMs - 10_000,
+    distanceKm: 100,
+    leagues: 20,
+    carrier: 'Horse Mail Coach',
+    totalHours: 2,
+    postage: '1 Anna',
+    opened: false,
+    archived: false,
+    collected: false,
+    version: 1,
+    ...overrides,
+  });
+
+  const letters: LetterRecord[] = [
+    makeLetter({ id: 'out-transit', direction: 'outgoing', arrivesAtMs: eraMs + 60_000 }),
+    makeLetter({ id: 'out-arrived', direction: 'outgoing', arrivesAtMs: eraMs - 1000, collected: false }),
+    makeLetter({ id: 'out-collected', direction: 'outgoing', arrivesAtMs: eraMs - 1000, collected: true }),
+    makeLetter({ id: 'out-archived', direction: 'outgoing', arrivesAtMs: eraMs - 1000, archived: true, deliveryState: 'ARCHIVED' }),
+    makeLetter({ id: 'out-quarantined', direction: 'outgoing', arrivesAtMs: eraMs - 1000, quarantined: true, deliveryState: 'QUARANTINED' }),
+    makeLetter({ id: 'in-transit', direction: 'incoming', arrivesAtMs: eraMs + 60_000 }),
+    makeLetter({ id: 'in-uncollected', direction: 'incoming', arrivesAtMs: eraMs - 1000, collected: false, deliveryState: 'ARRIVED_AT_POSTBOX' }),
+    makeLetter({ id: 'in-inbox', direction: 'incoming', arrivesAtMs: eraMs - 1000, collected: true, deliveryState: 'COLLECTED' }),
+    makeLetter({ id: 'in-keepsake', direction: 'incoming', arrivesAtMs: eraMs - 1000, collected: true, opened: true, archived: true, deliveryState: 'ARCHIVED' }),
+    makeLetter({ id: 'in-quarantined', direction: 'incoming', arrivesAtMs: eraMs - 1000, quarantined: true, deliveryState: 'QUARANTINED' }),
+  ];
+
+  const b = letterBuckets(letters, eraMs);
+  assert.deepEqual(
+    b.inTransit.map((l) => l.id),
+    ['out-transit', 'in-transit']
+  );
+  assert.deepEqual(
+    b.uncollected.map((l) => l.id),
+    ['in-uncollected']
+  );
+  assert.deepEqual(
+    b.inbox.map((l) => l.id),
+    ['in-inbox']
+  );
+  assert.deepEqual(
+    b.keepsakes.map((l) => l.id),
+    ['in-keepsake']
+  );
+  assert.deepEqual(
+    b.quarantined.map((l) => l.id),
+    ['in-quarantined']
+  );
+});
+
+test('mapServerLetterToRecord preserves server senderContactStatus safely', () => {
+  const baseRow: ServerLetterRow = {
+    letterId: 'ltr-contact-1',
+    senderType: 'USER',
+    senderUserId: 'usr-sender',
+    senderPostalAddress: 'sender@1886post.org',
+    senderDisplayName: 'Clara',
+    senderCitySlug: 'dhaka',
+    recipientUserId: 'usr-viewer',
+    recipientPoBoxCode: 'BD-1000-23456',
+    recipientPostalAddress: null,
+    recipientDisplayName: 'Viewer',
+    recipientCitySlug: 'bogura',
+    distanceKm: 166,
+    leagues: 34,
+    carrierMode: 'Horse Mail Coach',
+    totalHours: 3,
+    postageTariff: '1 Anna',
+    sentAt: '2026-12-19T00:00:00.000Z',
+    arrivesAt: '2026-12-19T03:00:00.000Z',
+    salutation: 'Dear Viewer,',
+    bodyText: 'Hello!',
+    closing: 'Yours,',
+    deliveryState: 'OPENED',
+    version: 1,
+  };
+
+  assert.equal(
+    mapServerLetterToRecord({ ...baseRow, senderContactStatus: 'connected' }, 'usr-viewer').contactStatus,
+    'connected'
+  );
+  assert.equal(
+    mapServerLetterToRecord({ ...baseRow, senderContactStatus: 'pending' }, 'usr-viewer').contactStatus,
+    'pending'
+  );
+  assert.equal(
+    mapServerLetterToRecord({ ...baseRow, senderContactStatus: 'can_request' }, 'usr-viewer').contactStatus,
+    'can_request'
+  );
+  assert.equal(
+    mapServerLetterToRecord({ ...baseRow, senderType: 'ANONYMOUS', senderContactStatus: 'connected' }, 'usr-viewer').contactStatus,
+    'none'
+  );
+  assert.equal(
+    mapServerLetterToRecord(
+      {
+        ...baseRow,
+        senderUserId: 'usr-viewer',
+        recipientUserId: 'usr-other',
+        senderContactStatus: 'connected',
+      },
+      'usr-viewer'
+    ).contactStatus,
+    'none'
+  );
 });

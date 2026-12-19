@@ -46,6 +46,8 @@ export type ReceivingPolicy =
 
 export type NameVisibility = 'ONLY_ME' | 'CONTACTS' | 'EVERYONE';
 
+export type ContactStatus = 'none' | 'can_request' | 'pending' | 'connected';
+
 export type DeliveryState =
   | 'QUEUED'
   | 'IN_TRANSIT'
@@ -121,4 +123,5 @@ export interface LetterRecord {
   hasReplyCoupon?: boolean;
   replyCoupon?: string | null;
   canRequestContact?: boolean;
+  contactStatus?: ContactStatus;
 }

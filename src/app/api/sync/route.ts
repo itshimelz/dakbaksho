@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import {
   clientLetterColumns,
@@ -14,6 +14,7 @@ import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { checkRateLimit } from '@/lib/security/rate-limit';
+import type { ContactStatus } from '@/types/postal';
 
 export async function GET(request: NextRequest) {
   return withDbSession(async () => {
@@ -104,6 +105,7 @@ export async function GET(request: NextRequest) {
     const incomingContactReqs = await db
       .select({
         requestId: contactRequests.requestId,
+        requesterUserId: contactRequests.requesterUserId,
         letterId: contactRequests.letterId,
         createdAt: contactRequests.createdAt,
         requesterName: users.name,
@@ -121,10 +123,78 @@ export async function GET(request: NextRequest) {
     const outgoingContactReqs = await db
       .select({
         letterId: contactRequests.letterId,
+        targetUserId: contactRequests.targetUserId,
       })
       .from(contactRequests)
       .where(and(eq(contactRequests.requesterUserId, userId), eq(contactRequests.status, 'PENDING')))
       .limit(100);
+
+    const incomingSenderIds = Array.from(
+      new Set(
+        letterRows
+          .filter(
+            (row) =>
+              row.recipientUserId === userId &&
+              row.senderType === 'USER' &&
+              Boolean(row.senderUserId) &&
+              row.senderUserId !== userId
+          )
+          .map((row) => row.senderUserId as string)
+      )
+    );
+
+    const senderDirectory = new Map<string, { poBoxCode: string; handle: string | null }>();
+    if (incomingSenderIds.length > 0) {
+      const senderRows = await db
+        .select({
+          id: users.id,
+          poBoxCode: users.poBoxCode,
+          handle: users.handle,
+        })
+        .from(users)
+        .where(inArray(users.id, incomingSenderIds));
+      for (const s of senderRows) {
+        senderDirectory.set(s.id, { poBoxCode: s.poBoxCode, handle: s.handle });
+      }
+    }
+
+    const savedPoBoxes = new Set(
+      contactRows
+        .map((c) => c.poBoxCode?.trim().toUpperCase())
+        .filter((v): v is string => Boolean(v))
+    );
+    const savedPostalEmails = new Set(
+      contactRows
+        .map((c) => c.postalAddress?.trim().toLowerCase())
+        .filter((v): v is string => Boolean(v))
+    );
+    const pendingOutgoingTargets = new Set(outgoingContactReqs.map((r) => r.targetUserId));
+
+    const resolveSenderContactStatus = (row: (typeof letterRows)[number]): ContactStatus => {
+      if (
+        row.recipientUserId !== userId ||
+        row.senderType !== 'USER' ||
+        !row.senderUserId ||
+        row.senderUserId === userId
+      ) {
+        return 'none';
+      }
+      const sender = senderDirectory.get(row.senderUserId);
+      if (sender) {
+        const senderPoBox = sender.poBoxCode?.trim().toUpperCase();
+        const senderEmail = sender.handle ? formatPostalEmail(sender.handle).toLowerCase() : null;
+        if (
+          (senderPoBox && savedPoBoxes.has(senderPoBox)) ||
+          (senderEmail && savedPostalEmails.has(senderEmail))
+        ) {
+          return 'connected';
+        }
+      }
+      if (pendingOutgoingTargets.has(row.senderUserId)) {
+        return 'pending';
+      }
+      return 'can_request';
+    };
 
     return NextResponse.json(
       {
@@ -135,7 +205,12 @@ export async function GET(request: NextRequest) {
               postalEmail: userRow.handle ? formatPostalEmail(userRow.handle) : null,
             }
           : null,
-        letters: letterRows.map((row) => sanitizeLetterForClient(row)),
+        letters: letterRows.map((row) =>
+          sanitizeLetterForClient({
+            ...row,
+            senderContactStatus: resolveSenderContactStatus(row),
+          })
+        ),
         notifications: notifRows.map((r) => ({
           id: r.id,
           letterId: r.letterId ?? '',

@@ -25,6 +25,57 @@ const respondRequestSchema = z.object({
   action: z.enum(['accept', 'decline']),
 });
 
+type ContactPeerRow = {
+  id: string;
+  name: string;
+  homeCitySlug: string;
+  poBoxCode: string;
+  handle: string | null;
+  hideHandle: boolean;
+};
+
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function upsertMutualContacts(
+  tx: DbTransaction,
+  userA: ContactPeerRow,
+  userB: ContactPeerRow
+) {
+  const upsertOne = async (ownerId: string, peer: ContactPeerRow) => {
+    const peerPostal = peer.handle && !peer.hideHandle ? formatPostalEmail(peer.handle) : null;
+    const cond = peerPostal
+      ? or(eq(contacts.poBoxCode, peer.poBoxCode), eq(contacts.postalAddress, peerPostal))
+      : eq(contacts.poBoxCode, peer.poBoxCode);
+    const [exists] = await tx
+      .select({ contactId: contacts.contactId })
+      .from(contacts)
+      .where(and(eq(contacts.userId, ownerId), cond))
+      .limit(1);
+    if (exists) {
+      await tx
+        .update(contacts)
+        .set({
+          name: peer.name,
+          citySlug: peer.homeCitySlug,
+          poBoxCode: peer.poBoxCode,
+          postalAddress: peerPostal,
+        })
+        .where(eq(contacts.contactId, exists.contactId));
+    } else {
+      await tx.insert(contacts).values({
+        userId: ownerId,
+        name: peer.name,
+        citySlug: peer.homeCitySlug,
+        poBoxCode: peer.poBoxCode,
+        postalAddress: peerPostal,
+      });
+    }
+  };
+
+  await upsertOne(userA.id, userB);
+  await upsertOne(userB.id, userA);
+}
+
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
@@ -121,6 +172,55 @@ export async function POST(request: NextRequest) {
 
     if (existingPending) {
       return NextResponse.json({ status: 'pending', requestId: existingPending.requestId });
+    }
+
+    const [reversePending] = await db
+      .select({ requestId: contactRequests.requestId, letterId: contactRequests.letterId })
+      .from(contactRequests)
+      .where(
+        and(
+          eq(contactRequests.requesterUserId, targetUser.id),
+          eq(contactRequests.targetUserId, session.user.id),
+          eq(contactRequests.status, 'PENDING')
+        )
+      )
+      .limit(1);
+
+    if (reversePending) {
+      const pairUsers = await db
+        .select({
+          id: users.id,
+          name: users.name,
+          homeCitySlug: users.homeCitySlug,
+          poBoxCode: users.poBoxCode,
+          handle: users.handle,
+          hideHandle: users.hideHandle,
+        })
+        .from(users)
+        .where(inArray(users.id, [session.user.id, targetUser.id]));
+
+      const requester = pairUsers.find((u) => u.id === session.user.id);
+      const target = pairUsers.find((u) => u.id === targetUser.id);
+      if (requester && target) {
+        const now = new Date();
+        await db.transaction(async (tx) => {
+          await tx
+            .update(contactRequests)
+            .set({ status: 'ACCEPTED', respondedAt: now })
+            .where(eq(contactRequests.requestId, reversePending.requestId));
+
+          await upsertMutualContacts(tx, requester, target);
+
+          await tx.insert(notifications).values({
+            userId: target.id,
+            letterId: reversePending.letterId ?? letter.letterId,
+            title: 'Contact Connected',
+            message: `${requester.name} accepted your contact request and is now in your Address Book.`,
+          });
+        });
+
+        return NextResponse.json({ status: 'accepted' });
+      }
     }
 
     const requesterName = session.user.name || 'A Correspondent';
@@ -244,7 +344,6 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Correspondent account not found.' }, { status: 404 });
     }
 
-    const targetPostal = target.handle && !target.hideHandle ? formatPostalEmail(target.handle) : null;
     const requesterPostal =
       requester.handle && !requester.hideHandle ? formatPostalEmail(requester.handle) : null;
 
@@ -252,44 +351,18 @@ export async function PATCH(request: NextRequest) {
       await tx
         .update(contactRequests)
         .set({ status: 'ACCEPTED', respondedAt: now })
-        .where(eq(contactRequests.requestId, requestId));
+        .where(
+          or(
+            eq(contactRequests.requestId, requestId),
+            and(
+              eq(contactRequests.requesterUserId, target.id),
+              eq(contactRequests.targetUserId, requester.id),
+              eq(contactRequests.status, 'PENDING')
+            )
+          )
+        );
 
-      const upsertMutual = async (
-        ownerId: string,
-        peer: { name: string; homeCitySlug: string; poBoxCode: string },
-        peerPostal: string | null
-      ) => {
-        const cond = peerPostal
-          ? or(eq(contacts.poBoxCode, peer.poBoxCode), eq(contacts.postalAddress, peerPostal))
-          : eq(contacts.poBoxCode, peer.poBoxCode);
-        const [exists] = await tx
-          .select({ contactId: contacts.contactId })
-          .from(contacts)
-          .where(and(eq(contacts.userId, ownerId), cond))
-          .limit(1);
-        if (exists) {
-          await tx
-            .update(contacts)
-            .set({
-              name: peer.name,
-              citySlug: peer.homeCitySlug,
-              poBoxCode: peer.poBoxCode,
-              postalAddress: peerPostal,
-            })
-            .where(eq(contacts.contactId, exists.contactId));
-        } else {
-          await tx.insert(contacts).values({
-            userId: ownerId,
-            name: peer.name,
-            citySlug: peer.homeCitySlug,
-            poBoxCode: peer.poBoxCode,
-            postalAddress: peerPostal,
-          });
-        }
-      };
-
-      await upsertMutual(requester.id, target, targetPostal);
-      await upsertMutual(target.id, requester, requesterPostal);
+      await upsertMutualContacts(tx, requester, target);
 
       await tx.insert(notifications).values({
         userId: requester.id,

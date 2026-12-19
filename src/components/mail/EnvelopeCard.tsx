@@ -63,7 +63,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : ''}`}
+      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -199,13 +199,13 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
               {isOpened ? 'Unsealed · Read Again' : 'Break Wax Seal & Open'}
             </span>
-            <span>{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</span>
+            <span className="env-footer-meta">{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</span>
           </>
         )}
         {mode === 'keepsakes' && (
           <>
             <span className="seal-status-text unsealed">Keepsake Ribbon · Re-Read</span>
-            <span>{format1886ShortDate(letter.sentAtMs)}</span>
+            <span className="env-footer-meta">{format1886ShortDate(letter.sentAtMs)}</span>
           </>
         )}
       </div>

@@ -103,6 +103,7 @@ export function ProfileView({
   const [newContactName, setNewContactName] = useState('');
   const [newContactCity, setNewContactCity] = useState('dhaka');
   const [newContactPoBox, setNewContactPoBox] = useState('');
+  const [newContactError, setNewContactError] = useState<string | null>(null);
 
   React.useEffect(() => {
     if (!user) return;
@@ -114,7 +115,7 @@ export function ProfileView({
   const stats = useMemo(() => {
     const sent = letters.filter((l) => l.direction === 'outgoing').length;
     const received = letters.filter((l) => l.direction === 'incoming').length;
-    const keepsakes = letters.filter((l) => l.archived).length;
+    const keepsakes = letters.filter((l) => l.direction === 'incoming' && l.archived).length;
     const km = letters.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
     return { sent, received, keepsakes, km };
   }, [letters]);
@@ -724,13 +725,21 @@ export function ProfileView({
               className="add-contact-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!newContactName.trim()) return;
+                const name = newContactName.trim();
+                const addr = newContactPoBox.trim();
+                if (!name) {
+                  setNewContactError('Enter the correspondent name.');
+                  return;
+                }
+                if (!addr) {
+                  setNewContactError('Enter a valid PO Box code or @1886post.org handle.');
+                  return;
+                }
+                setNewContactError(null);
                 onAddContact({
-                  name: newContactName.trim(),
+                  name,
                   city: newContactCity,
-                  poBox:
-                    newContactPoBox.trim().toUpperCase() ||
-                    `PO-${newContactCity.slice(0, 3).toUpperCase()}-1886`,
+                  poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
                 });
                 setNewContactName('');
                 setNewContactPoBox('');
@@ -744,7 +753,10 @@ export function ProfileView({
                   className="panel-input"
                   placeholder="Full name"
                   value={newContactName}
-                  onChange={(e) => setNewContactName(e.target.value)}
+                  onChange={(e) => {
+                    setNewContactName(e.target.value);
+                    if (newContactError) setNewContactError(null);
+                  }}
                 />
                 <div className="profile-dropdown-wrap">
                   <SearchableCitySelect
@@ -755,14 +767,22 @@ export function ProfileView({
                 </div>
                 <input
                   className="panel-input"
-                  placeholder="PO Box (optional)"
+                  placeholder="PO Box or @1886post.org handle"
                   value={newContactPoBox}
-                  onChange={(e) => setNewContactPoBox(e.target.value)}
+                  onChange={(e) => {
+                    setNewContactPoBox(e.target.value);
+                    if (newContactError) setNewContactError(null);
+                  }}
                 />
                 <button type="submit" className="icon-btn btn-crimson" style={{ justifyContent: 'center' }}>
                   Add
                 </button>
               </div>
+              {newContactError && (
+                <div className="addr-resolve-pill tone-error" role="status" style={{ marginTop: 6 }}>
+                  {newContactError}
+                </div>
+              )}
             </form>
           </div>
         </div>

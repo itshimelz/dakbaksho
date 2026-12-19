@@ -1785,6 +1785,7 @@
     .real-envelope {
       background-color: var(--envelope-kraft);
       border: 2px solid var(--ink-primary);
+      box-shadow: 0 2px 0 rgba(36, 28, 24, 0.14);
       position: relative;
       display: flex;
       flex-direction: column;
@@ -1793,7 +1794,7 @@
       contain: layout style paint;
       content-visibility: auto;
       contain-intrinsic-size: 260px;
-      transition: transform 0.16s ease, border-color 0.16s ease;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
     .real-envelope.clickable {
@@ -1803,6 +1804,15 @@
     .real-envelope.clickable:hover {
       transform: translateY(-3px);
       border-color: var(--wax-red);
+      box-shadow: 0 7px 16px rgba(36, 28, 24, 0.15);
+    }
+
+    .real-envelope.env-letterbox.sealed {
+      border-top: 3px solid var(--wax-red);
+    }
+
+    .real-envelope.env-keepsake {
+      border-top: 3px solid var(--brass);
     }
 
     /* Envelope Triangular Flap Header (Flat SVG Fold) */
@@ -1939,14 +1949,28 @@
     .env-footer-strip {
       background-color: var(--envelope-flap);
       border-top: 1px solid var(--rule-dark);
-      padding: 7px 14px;
+      padding: 8px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       font-family: var(--font-stamp);
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
+    }
+
+    .env-footer-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .env-footer-meta {
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .seal-status-text {
@@ -7606,87 +7630,198 @@
       /* Tighter Cards, Envelopes, Profile & Settings on Mobile */
       .envelope-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
+        gap: 9px !important;
+      }
+
+      .envelope-grid.single-item {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
       }
 
       .real-envelope {
         border-width: 1.5px;
         min-width: 0;
-        contain-intrinsic-size: 196px;
       }
 
-      .real-envelope .env-flap-header {
-        height: 44px;
+      /* 2-column compact card proportions on mobile */
+      .envelope-grid:not(.single-item) .real-envelope {
+        contain-intrinsic-size: 204px;
       }
 
-      .real-envelope .env-postmark-corner {
+      .envelope-grid:not(.single-item) .real-envelope .env-flap-header {
+        height: 46px;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .env-postmark-corner {
         left: 6px;
         top: 5px;
       }
 
-      .real-envelope .postmark-circle {
-        width: 30px;
-        height: 30px;
+      .envelope-grid:not(.single-item) .real-envelope .postmark-circle {
+        width: 32px;
+        height: 32px;
         font-size: 0.42rem;
         padding: 2px;
       }
 
-      .real-envelope .env-stamp-corner {
+      .envelope-grid:not(.single-item) .real-envelope .env-stamp-corner {
         right: 6px;
         top: 5px;
         transform: scale(0.72);
         transform-origin: top right;
       }
 
-      .real-envelope .env-flap-seal {
+      .envelope-grid:not(.single-item) .real-envelope .env-flap-seal {
         bottom: -11px;
-        transform: translateX(-50%) scale(0.68);
+        transform: translateX(-50%) scale(0.72);
       }
 
-      .real-envelope .env-body {
+      .envelope-grid:not(.single-item) .real-envelope .env-body {
         padding: 16px 8px 8px;
         gap: 6px;
       }
 
-      .real-envelope .envelope-mode-badge {
-        font-size: 0.5rem;
-        padding: 2px 5px;
-        letter-spacing: 0.04em;
+      .envelope-grid:not(.single-item) .real-envelope .env-badge-row {
+        gap: 4px;
         margin-bottom: 4px;
       }
 
-      .real-envelope .envelope-address {
-        font-size: 0.92rem;
+      .envelope-grid:not(.single-item) .real-envelope .envelope-mode-badge {
+        font-size: 0.5rem;
+        padding: 2px 5px;
+        letter-spacing: 0.04em;
+        margin-bottom: 0;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .envelope-address {
+        font-size: 0.96rem;
         line-height: 1.18;
         word-break: break-word;
       }
 
-      .real-envelope .envelope-route {
+      .envelope-grid:not(.single-item) .real-envelope .envelope-route {
         font-size: 0.62rem;
         line-height: 1.25;
       }
 
-      .real-envelope .transit-stats {
-        font-size: 0.54rem;
+      .envelope-grid:not(.single-item) .real-envelope .transit-progress-wrap {
+        padding: 6px 7px;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .transit-bar-track {
+        height: 6px;
+        margin: 4px 0;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .transit-stats {
+        font-size: 0.52rem;
         gap: 4px;
         flex-wrap: wrap;
       }
 
-      .real-envelope .env-footer,
-      .real-envelope .env-actions {
-        padding: 6px 8px;
-        gap: 4px;
-        flex-wrap: wrap;
+      .envelope-grid:not(.single-item) .real-envelope .env-footer-strip {
+        padding: 6px 7px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 5px;
+        font-size: 0.54rem;
+        text-align: center;
       }
 
-      .real-envelope .env-footer .icon-btn,
-      .real-envelope .env-actions .icon-btn,
-      .real-envelope .env-footer button,
-      .real-envelope .env-actions button {
-        font-size: 0.54rem;
-        padding: 4px 6px;
+      .envelope-grid:not(.single-item) .real-envelope .seal-status-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .env-footer-meta {
+        font-size: 0.52rem;
+        text-align: center;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .env-footer-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
         width: 100%;
-        justify-content: center;
+      }
+
+      .envelope-grid:not(.single-item) .real-envelope .env-track-btn {
+        font-size: 0.54rem;
+        padding: 5px 6px;
+        width: 100%;
+        text-align: center;
+      }
+
+      /* Full-width single-item card proportions on mobile */
+      .envelope-grid.single-item .real-envelope {
+        contain-intrinsic-size: 248px;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-flap-header {
+        height: 58px;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-postmark-corner {
+        left: 9px;
+        top: 7px;
+      }
+
+      .envelope-grid.single-item .real-envelope .postmark-circle {
+        width: 44px;
+        height: 44px;
+        font-size: 0.48rem;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-stamp-corner {
+        right: 9px;
+        top: 7px;
+        transform: scale(0.88);
+        transform-origin: top right;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-flap-seal {
+        bottom: -14px;
+        transform: translateX(-50%) scale(0.88);
+      }
+
+      .envelope-grid.single-item .real-envelope .env-body {
+        padding: 20px 14px 12px;
+        gap: 8px;
+      }
+
+      .envelope-grid.single-item .real-envelope .envelope-address {
+        font-size: 1.32rem;
+        line-height: 1.16;
+      }
+
+      .envelope-grid.single-item .real-envelope .envelope-route {
+        font-size: 0.8rem;
+        line-height: 1.3;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-footer-strip {
+        padding: 8px 12px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.62rem;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-footer-actions {
+        display: inline-flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .envelope-grid.single-item .real-envelope .env-track-btn {
+        font-size: 0.6rem;
+        padding: 5px 10px;
+        white-space: nowrap;
       }
 
       .registry-inner,
