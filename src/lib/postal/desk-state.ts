@@ -157,9 +157,9 @@ export function letterBuckets(letters: LetterRecord[], eraMs: number) {
   const quarantined = letters.filter(
     (l) => l.quarantined || l.deliveryState === 'QUARANTINED'
   );
-  const uncollected = active.filter((l) => l.arrivesAtMs <= eraMs && !l.archived && !l.collected);
+  const uncollected = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && !l.collected);
   const inTransit = active.filter((l) => l.arrivesAtMs > eraMs);
-  const inbox = active.filter((l) => l.arrivesAtMs <= eraMs && !l.archived && l.collected);
+  const inbox = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected);
   const keepsakes = active.filter((l) => l.archived);
   return { uncollected, inTransit, inbox, keepsakes, quarantined };
 }
