@@ -8,6 +8,8 @@ import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/po
 import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import { CheckIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
+import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
+import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
@@ -38,6 +40,7 @@ export function ProfileView({
   contactRequests = [],
   onRespondContactRequest,
   hideHandle = false,
+  postalLocation,
   onToggleHideHandle,
   onSignIn,
   onSignUp,
@@ -54,6 +57,7 @@ export function ProfileView({
   contactRequests?: DeskContactRequest[];
   onRespondContactRequest?: (requestId: string, action: 'accept' | 'decline') => Promise<void> | void;
   hideHandle?: boolean;
+  postalLocation: PostalLocationState;
   onToggleHideHandle?: (nextHidden: boolean) => void;
   onSignIn: (email: string, password: string) => Promise<string | null>;
   onSignUp: (data: {
@@ -84,7 +88,11 @@ export function ProfileView({
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupBio, setSignupBio] = useState('');
-  const [signupCity, setSignupCity] = useState('dhaka');
+  const [signupCity, setSignupCity] = useState(postalLocation.city.id);
+
+  useEffect(() => {
+    setSignupCity(postalLocation.city.id);
+  }, [postalLocation.city.id]);
   const [signupHoneypot, setSignupHoneypot] = useState('');
   const [signupChallenge, setSignupChallenge] = useState<{
     token: string;
@@ -406,9 +414,12 @@ export function ProfileView({
                   onChange={(e) => setSignupPassword(e.target.value)}
                 />
               </div>
-              <div className="auth-field profile-dropdown-wrap">
-                <span className="field-caption">Home Post Office</span>
-                <SearchableCitySelect value={signupCity} onChange={setSignupCity} label="Home Post Office" />
+              <div className="auth-field">
+                <LocationPostOfficeField
+                  label="Home Post Office (Auto-Detected)"
+                  cityId={signupCity}
+                  location={postalLocation}
+                />
               </div>
               <div className="auth-field">
                 <label className="field-caption" htmlFor="signupBio">
@@ -1164,8 +1175,14 @@ export function ProfileView({
               />
             </div>
             <div className="profile-dropdown-wrap">
-              <span className="field-caption">Home Post Office</span>
-              <SearchableCitySelect value={editCity} onChange={setEditCity} label="Home Post Office" />
+              <LocationPostOfficeField
+                label="Home Post Office"
+                cityId={editCity}
+                location={postalLocation}
+                actionLabel="Update to Current GPS"
+                onUseDetected={(detected) => setEditCity(detected.id)}
+                compact
+              />
             </div>
           </div>
           <div>

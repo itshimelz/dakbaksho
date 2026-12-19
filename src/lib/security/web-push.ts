@@ -9,7 +9,7 @@ export interface WebPushPayload {
   body: string;
   url?: string;
   tag?: string;
-  kind?: 'dispatch' | 'arrival' | 'contact' | 'test';
+  kind?: 'dispatch' | 'arrival' | 'delivered' | 'contact' | 'test';
   count?: number;
   timestamp?: number;
 }

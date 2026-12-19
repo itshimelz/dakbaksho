@@ -12,6 +12,7 @@ import {
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { deliverDueLetters } from '@/lib/postal/arrival-sweep';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import type { ContactStatus } from '@/types/postal';
@@ -48,6 +49,8 @@ export async function GET(request: NextRequest) {
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
+
+    await deliverDueLetters({ userId, limit: 20 }).catch(() => undefined);
 
     const letterRows = await db
       .select({

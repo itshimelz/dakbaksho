@@ -15,7 +15,7 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   response.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), interest-cohort=()'
+    'camera=(), microphone=(), geolocation=(self), interest-cohort=()'
   );
   if (isProd) {
     response.headers.set(

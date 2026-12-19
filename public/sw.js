@@ -1,4 +1,4 @@
-const CACHE_NAME = 'postal-desk-1886-v3';
+const CACHE_NAME = 'postal-desk-1886-v4';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -102,15 +102,27 @@ self.addEventListener('push', (event) => {
   }
 
   const tag = payload.tag || `postal-desk-${payload.kind || 'arrival'}`;
-  const kind = payload.kind || (tag.includes('dispatch') ? 'dispatch' : tag.includes('contact') ? 'contact' : tag.includes('test') ? 'test' : 'arrival');
+  const kind =
+    payload.kind ||
+    (tag.includes('delivered')
+      ? 'delivered'
+      : tag.includes('dispatch')
+        ? 'dispatch'
+        : tag.includes('contact')
+          ? 'contact'
+          : tag.includes('test')
+            ? 'test'
+            : 'arrival');
   const actions =
     kind === 'dispatch'
       ? [{ action: 'open', title: 'Track Mail' }]
-      : kind === 'contact'
-        ? [{ action: 'open', title: 'View Contacts' }]
-        : kind === 'test'
-          ? [{ action: 'open', title: 'Open Settings' }]
-          : [{ action: 'open', title: 'Open Postbox' }];
+      : kind === 'delivered'
+        ? [{ action: 'open', title: 'View Route' }]
+        : kind === 'contact'
+          ? [{ action: 'open', title: 'View Contacts' }]
+          : kind === 'test'
+            ? [{ action: 'open', title: 'Open Settings' }]
+            : [{ action: 'open', title: 'Open Postbox' }];
 
   event.waitUntil(
     (async () => {
@@ -130,6 +142,9 @@ self.addEventListener('push', (event) => {
             if (kind === 'dispatch') {
               title = `${count} Letters On The Way`;
               body = `Latest: ${payload.body}`;
+            } else if (kind === 'delivered') {
+              title = `${count} Sent Letters Delivered`;
+              body = 'Waiting in their Postboxes to be collected.';
             } else if (kind === 'arrival') {
               title = `${count} Letters Arrived`;
               body = 'Waiting in your Postbox. Tap to collect.';

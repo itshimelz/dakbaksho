@@ -26,7 +26,8 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
-import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
+import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
+import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { countWords } from '@/lib/atlas/atlas-engine';
 import {
   formatPostalEmail,
@@ -50,6 +51,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPostalEmail = null,
   userEmail = null,
   userPoBox = null,
+  postalLocation,
   onPreviewAtlas,
   onRequestDispatch,
 }: {
@@ -64,6 +66,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPostalEmail?: string | null;
   userEmail?: string | null;
   userPoBox?: string | null;
+  postalLocation: PostalLocationState;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
 }) {
@@ -90,11 +93,11 @@ export const WritingDesk = React.memo(function WritingDesk({
 
   const wordCount = useMemo(() => countWords(draft.body), [draft.body]);
   const transit = useMemo(
-    () => calculate1886Transit(draft.senderCity, draft.recipientCity),
+    () => (draft.recipientCity ? calculate1886Transit(draft.senderCity, draft.recipientCity) : null),
     [draft.senderCity, draft.recipientCity]
   );
   const origin = getCityById(draft.senderCity);
-  const dest = getCityById(draft.recipientCity);
+  const dest = draft.recipientCity ? getCityById(draft.recipientCity) : null;
   const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label} · ${FONT_MAP[draft.font]?.label || 'Literary Serif'}`;
   const activeSenderDisplay = draft.anonymous
     ? (draft.anonymousAlias?.trim() || '')
@@ -106,12 +109,13 @@ export const WritingDesk = React.memo(function WritingDesk({
     .join('. ')}. · ${new Date().getFullYear()}`;
   const todayLabel = useMemo(() => format1886Date(Date.now()), []);
   const arrivalLabel = useMemo(() => {
+    if (!transit) return '';
     const targetMs = Date.now() + transit.durationMs;
     const d = new Date(targetMs);
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
     return `${format1886Date(targetMs)} · ${hh}:${mm}`;
-  }, [transit.durationMs]);
+  }, [transit]);
 
   useEffect(() => {
     setDraftPill('Drafting...');
@@ -139,6 +143,9 @@ export const WritingDesk = React.memo(function WritingDesk({
     const raw = draft.recipientIdentifier.trim();
     if (!raw) {
       setAddressStatus({ tone: 'idle', label: '' });
+      if (!draft.replyToId && !draft.replyViaCoupon && draft.recipientCity) {
+        onDraftChange({ recipientCity: '' });
+      }
       return;
     }
 
@@ -282,6 +289,8 @@ export const WritingDesk = React.memo(function WritingDesk({
     draft.recipientIdentifier,
     draft.anonymous,
     draft.recipientCity,
+    draft.replyToId,
+    draft.replyViaCoupon,
     isSelfRecipient,
     verifyNonce,
     contacts,
@@ -416,6 +425,8 @@ export const WritingDesk = React.memo(function WritingDesk({
     const effectiveClosing = draft.closing.trim() || 'Yours faithfully,';
     const clientDispatchId = crypto.randomUUID();
     const now = Date.now();
+    const effectiveRecipientCity = draft.recipientCity || draft.senderCity;
+    const effectiveTransit = transit ?? calculate1886Transit(draft.senderCity, effectiveRecipientCity);
     const letter: LetterRecord = {
       id: clientDispatchId,
       direction: 'outgoing',
@@ -423,7 +434,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       senderName: effectiveSenderName,
       senderCity: draft.senderCity,
       recipientName: effectiveRecipientName,
-      recipientCity: draft.recipientCity,
+      recipientCity: effectiveRecipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
       salutation: effectiveSalutation,
       body: draft.body,
@@ -436,12 +447,12 @@ export const WritingDesk = React.memo(function WritingDesk({
       seal: draft.seal,
       waxColor: draft.waxColor,
       sentAtMs: now,
-      arrivesAtMs: now + transit.durationMs,
-      distanceKm: transit.distanceKm,
-      leagues: transit.leagues,
-      carrier: transit.carrier,
-      totalHours: transit.totalHours,
-      postage: transit.postage,
+      arrivesAtMs: now + effectiveTransit.durationMs,
+      distanceKm: effectiveTransit.distanceKm,
+      leagues: effectiveTransit.leagues,
+      carrier: effectiveTransit.carrier,
+      totalHours: effectiveTransit.totalHours,
+      postage: effectiveTransit.postage,
       opened: false,
       archived: false,
       collected: true,
@@ -990,12 +1001,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                 {draft.recipientName || 'Recipient'}
               </div>
               <div id="previewToCity" className="desk-env-city">
-                {dest.name} · {dest.postCode}
+                {dest ? `${dest.name} · ${dest.postCode}` : 'Awaiting recipient address'}
               </div>
             </div>
             <div className="desk-env-bottom">
               <span id="previewCarrierTag" className="envelope-mode-badge" style={{ margin: 0 }}>
-                {transit.carrier}
+                {transit ? transit.carrier : 'Carrier pending'}
               </span>
               <div id="previewSealSlot">
                 <WaxSealSvg
@@ -1093,11 +1104,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                       />
                     </div>
                     <div>
-                      <span className="field-caption">Origin Post Office</span>
-                      <SearchableCitySelect
-                        value={draft.senderCity}
-                        onChange={(id) => onDraftChange({ senderCity: id })}
+                      <LocationPostOfficeField
                         label="Origin Post Office"
+                        cityId={draft.senderCity}
+                        location={postalLocation}
+                        compact
                       />
                     </div>
                   </div>
@@ -1211,36 +1222,36 @@ export const WritingDesk = React.memo(function WritingDesk({
                     </div>
                     <div className="dispatch-route-node dest">
                       <span id="routeStripToCity" className="dispatch-route-city">
-                        {dest.name.split(' (')[0]}
+                        {dest ? dest.name.split(' (')[0] : 'Not selected'}
                       </span>
                       <span id="routeStripToCode" className="dispatch-route-code">
-                        {dest.postCode}
+                        {dest ? dest.postCode : '—'}
                       </span>
                     </div>
                   </div>
                   <div className="dispatch-row">
                     <span className="dispatch-label">Great-Circle Distance</span>
                     <span id="calcDistance" className="dispatch-value">
-                      {transit.distanceKm.toLocaleString()} km ({transit.leagues} leagues)
+                      {transit ? `${transit.distanceKm.toLocaleString()} km (${transit.leagues} leagues)` : '—'}
                     </span>
                   </div>
                   <div className="dispatch-row">
                     <span className="dispatch-label">Assigned Carrier</span>
                     <span id="calcCarrier" className="dispatch-value">
-                      {transit.carrier}
+                      {transit ? transit.carrier : '—'}
                     </span>
                   </div>
                   <div className="dispatch-row">
                     <span className="dispatch-label">1886 Transit &amp; Arrival</span>
                     <span id="calcArrival" className="dispatch-value">
-                      {formatDurationMinutes(transit.totalMinutes)} · {arrivalLabel}
+                      {transit ? `${formatDurationMinutes(transit.totalMinutes)} · ${arrivalLabel}` : '—'}
                     </span>
                   </div>
                   <div className="dispatch-row">
                     <span className="dispatch-label">1886 Postage Rate</span>
                     <span className="dispatch-value">
-                      <span id="calcPostage">{transit.postage}</span>
-                      <span className="postage-paid-chip">Paid</span>
+                      <span id="calcPostage">{transit ? transit.postage : '—'}</span>
+                      {transit && <span className="postage-paid-chip">Paid</span>}
                     </span>
                   </div>
                   <button
@@ -1248,6 +1259,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     id="previewOnAtlasBtn"
                     className="icon-btn"
                     style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
+                    disabled={!dest}
                     onClick={onPreviewAtlas}
                   >
                     View Animated Route on 2D / 3D Atlas
@@ -1315,7 +1327,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                           if (!addr) return;
                           onSaveContact({
                             name: draft.recipientName.trim() || 'Correspondent',
-                            city: draft.recipientCity,
+                            city: draft.recipientCity || draft.senderCity,
                             poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
                           });
                         }}
@@ -1341,12 +1353,18 @@ export const WritingDesk = React.memo(function WritingDesk({
                     />
                   </div>
                   <div>
-                    <span className="field-caption">Destination City</span>
-                    <SearchableCitySelect
-                      value={draft.recipientCity}
-                      onChange={(id) => onDraftChange({ recipientCity: id })}
-                      label="Destination City"
-                    />
+                    <span className="field-caption">Destination Post Office</span>
+                    <div
+                      className={`dest-auto-box${
+                        dest && (addressStatus.tone === 'ok' || isCouponReply || Boolean(draft.replyToId))
+                          ? ''
+                          : ' muted'
+                      }`}
+                    >
+                      {dest && (addressStatus.tone === 'ok' || isCouponReply || Boolean(draft.replyToId))
+                        ? `${dest.name} (${dest.postCode})`
+                        : 'Auto-detected from recipient PO Box or handle'}
+                    </div>
                   </div>
                   <div>
                     {isCouponReply ? (

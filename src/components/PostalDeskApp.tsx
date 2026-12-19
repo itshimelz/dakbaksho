@@ -136,6 +136,7 @@ import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
+import { usePostalLocation } from '@/lib/location/use-postal-location';
 import { clearCachedVaultPrivateKey } from '@/lib/security/e2ee';
 import type {
   BlockedSenderEntry,
@@ -176,6 +177,9 @@ export function PostalDeskApp() {
 function PostalDeskAppInner() {
   const confirm = useConfirm();
   const { data: authSession, isPending: authPending, refetch: refetchSession } = useSession();
+  const postalLocation = usePostalLocation();
+  const postalLocationRef = useRef(postalLocation);
+  postalLocationRef.current = postalLocation;
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('desk');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
@@ -429,6 +433,17 @@ function PostalDeskAppInner() {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (postalLocation.source === 'gps' || postalLocation.source === 'network') {
+      setDraft((prev) =>
+        prev.senderCity === postalLocation.city.id
+          ? prev
+          : { ...prev, senderCity: postalLocation.city.id }
+      );
+    }
+  }, [hydrated, postalLocation.source, postalLocation.city.id]);
+
+  useEffect(() => {
+    if (!hydrated) return;
     savePersistedState({ letters, almanacOffsetMs, currentUserId: user?.id ?? null });
   }, [hydrated, letters, almanacOffsetMs, user?.id]);
 
@@ -554,7 +569,11 @@ function PostalDeskAppInner() {
             setDraft((prev) => ({
               ...prev,
               senderName: prev.senderName || p.name || '',
-              senderCity: p.homeCitySlug || prev.senderCity,
+              senderCity:
+                postalLocationRef.current.source === 'gps' ||
+                postalLocationRef.current.source === 'network'
+                  ? postalLocationRef.current.city.id
+                  : p.homeCitySlug || prev.senderCity,
             }));
             if (!p.handle) {
               void fetch('/api/users/handle')
@@ -928,8 +947,17 @@ function PostalDeskAppInner() {
   );
 
   const handleClearReply = useCallback(() => {
-    patchDraft({ replyToId: null, replyViaCoupon: false });
-  }, [patchDraft]);
+    setDraft((prev) => {
+      const next = {
+        ...prev,
+        replyToId: null,
+        replyViaCoupon: false,
+        ...(prev.replyViaCoupon || !prev.recipientIdentifier.trim() ? { recipientCity: '' } : {}),
+      };
+      saveDraft(next);
+      return next;
+    });
+  }, []);
 
   const handlePreviewAtlas = useCallback(() => {
     setAtlasLetterId('desk_draft');
@@ -942,10 +970,13 @@ function PostalDeskAppInner() {
   }, []);
 
   const draftRoute = useMemo(
-    () => ({
-      senderCity: draft.senderCity,
-      recipientCity: draft.recipientCity,
-    }),
+    () =>
+      draft.recipientCity
+        ? {
+            senderCity: draft.senderCity,
+            recipientCity: draft.recipientCity,
+          }
+        : null,
     [draft.senderCity, draft.recipientCity]
   );
 
@@ -1318,10 +1349,13 @@ function PostalDeskAppInner() {
                     )}
                     {notifications.map((n) => {
                       const titleLower = n.title.toLowerCase();
+                      const isDelivered = titleLower.includes('delivered');
                       const kind: 'incoming' | 'outgoing' | 'contact' =
                         titleLower.includes('contact')
                           ? 'contact'
-                          : titleLower.includes('dispatched to') || titleLower.includes('sent')
+                          : isDelivered ||
+                              titleLower.includes('dispatched to') ||
+                              titleLower.includes('sent')
                             ? 'outgoing'
                             : 'incoming';
                       return (
@@ -1342,6 +1376,9 @@ function PostalDeskAppInner() {
                             }
                             if (kind === 'contact') {
                               setActiveTab('profile');
+                            } else if (isDelivered) {
+                              if (n.letterId) setAtlasLetterId(n.letterId);
+                              setActiveTab('atlas');
                             } else if (titleLower.includes('arrived')) {
                               setActiveTab('letterbox');
                             } else if (titleLower.includes('on the way') || titleLower.includes('dispatched')) {
@@ -1357,9 +1394,11 @@ function PostalDeskAppInner() {
                             <span className={`notif-kind-pill ${kind}`}>
                               {kind === 'incoming'
                                 ? '↙ Receiving'
-                                : kind === 'outgoing'
-                                  ? '↗ Sending'
-                                  : '✦ Contact'}
+                                : isDelivered
+                                  ? '✓ Delivered'
+                                  : kind === 'outgoing'
+                                    ? '↗ Sending'
+                                    : '✦ Contact'}
                             </span>
                             <span className="notif-item-time">
                               {format1886ShortDate(n.createdAtMs)} · {formatClockTime(n.createdAtMs)}
@@ -1585,6 +1624,7 @@ function PostalDeskAppInner() {
             userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}
             userEmail={user?.email ?? null}
             userPoBox={user?.poBox ?? null}
+            postalLocation={postalLocation}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
           />
@@ -1670,6 +1710,7 @@ function PostalDeskAppInner() {
               contactRequests={incomingContactRequests}
               onRespondContactRequest={handleRespondContactRequest}
               hideHandle={prefs.hideHandle}
+              postalLocation={postalLocation}
               onToggleHideHandle={(nextHidden) => {
                 setPrefs((prev) => ({ ...prev, hideHandle: nextHidden }));
                 if (user) {

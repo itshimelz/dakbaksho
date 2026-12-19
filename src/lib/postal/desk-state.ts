@@ -23,7 +23,7 @@ export function defaultDraft(user?: DeskUser | null, prefs?: DeskPrefs | null): 
     senderName: user?.name || '',
     senderCity: user?.homeCity || 'dhaka',
     recipientName: '',
-    recipientCity: 'london',
+    recipientCity: '',
     recipientIdentifier: '',
     anonymous: prefs?.defaultAnonymous ?? false,
     salutation: '',
@@ -122,7 +122,12 @@ export function saveNotifications(notifs: DeskNotification[]): void {
 }
 
 export function loadDraft(user?: DeskUser | null): DeskDraft {
-  return readJson(STORAGE_KEYS.draft, defaultDraft(user));
+  const base = defaultDraft(user);
+  const merged = { ...base, ...readJson<Partial<DeskDraft>>(STORAGE_KEYS.draft, {}) };
+  if (!merged.replyToId && !merged.recipientIdentifier?.trim()) {
+    merged.recipientCity = '';
+  }
+  return merged;
 }
 
 export function saveDraft(draft: DeskDraft): void {

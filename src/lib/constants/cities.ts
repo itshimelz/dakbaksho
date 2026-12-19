@@ -519,3 +519,40 @@ export const CITY_MAP: Record<string, PostalCity> = Object.fromEntries(
 export function getCityById(id: string): PostalCity {
   return CITY_MAP[id] ?? CITIES[0];
 }
+
+const EARTH_RADIUS_KM = 6371;
+
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180;
+}
+
+export function findNearestCityByCoords(
+  lat: number,
+  lng: number
+): { city: PostalCity; distanceKm: number } {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return { city: CITIES[0], distanceKm: 0 };
+  }
+  let bestCity = CITIES[0];
+  let bestDistKm = Number.POSITIVE_INFINITY;
+  const lat1 = toRad(lat);
+
+  for (const city of CITIES) {
+    const dLat = toRad(city.lat - lat);
+    const dLng = toRad(city.lng - lng);
+    const lat2 = toRad(city.lat);
+    const sinLat = Math.sin(dLat / 2);
+    const sinLng = Math.sin(dLng / 2);
+    const a = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLng * sinLng;
+    const distKm = 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(a)));
+    if (distKm < bestDistKm) {
+      bestDistKm = distKm;
+      bestCity = city;
+    }
+  }
+
+  return {
+    city: bestCity,
+    distanceKm: Math.round(bestDistKm * 10) / 10,
+  };
+}

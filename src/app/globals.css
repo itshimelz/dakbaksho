@@ -10546,3 +10546,115 @@
       text-transform: uppercase;
       color: var(--ink-muted);
     }
+
+    .location-po-box {
+      border: 1px solid var(--rule-mid);
+      background-color: var(--paper-soft);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .location-po-box.compact {
+      padding: 7px 9px;
+      gap: 4px;
+    }
+
+    .location-po-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .location-po-badge {
+      font-family: var(--font-stamp);
+      font-size: 0.52rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border: 1px solid currentColor;
+      white-space: nowrap;
+    }
+
+    .location-po-badge.tone-ok {
+      color: var(--wax-pine);
+      background-color: rgba(36, 72, 54, 0.1);
+    }
+
+    .location-po-badge.tone-warn {
+      color: var(--wax-ochre);
+      background-color: rgba(143, 100, 27, 0.11);
+    }
+
+    .location-po-badge.tone-err {
+      color: var(--wax-red);
+      background-color: rgba(134, 32, 29, 0.08);
+    }
+
+    .location-po-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .location-po-copy {
+      min-width: 0;
+      flex: 1 1 140px;
+    }
+
+    .location-po-name {
+      font-family: var(--font-serif);
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ink-main);
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .location-po-meta {
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    .location-po-btn {
+      font-size: 0.58rem !important;
+      min-height: 30px !important;
+      padding: 4px 9px !important;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .location-po-hint {
+      margin: 2px 0 0;
+      font-size: 0.7rem;
+      line-height: 1.4;
+      color: var(--wax-red);
+    }
+
+    .dest-auto-box {
+      border-bottom: 1px dashed var(--rule-mid);
+      padding: 6px 0 5px;
+      font-family: var(--font-serif);
+      font-size: 0.9rem;
+      color: var(--ink-main);
+    }
+
+    .dest-auto-box.muted {
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      font-style: italic;
+      color: var(--ink-muted);
+    }
+
+    @media (max-width: 420px) {
+      .location-po-btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }

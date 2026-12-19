@@ -14,6 +14,7 @@ import {
 import { letterBuckets } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
 import { format1886Date, format1886ShortDate, formatPostalDateTime } from './transit';
+import { findNearestCityByCoords } from '../constants/cities';
 import type { LetterRecord } from '@/types/postal';
 
 test('buildCanonicalPoBoxCode generates deterministic city-based PO Box codes', () => {
@@ -343,4 +344,11 @@ test('date formatters preserve real original year and time instead of shifting t
   assert.equal(format1886Date(sampleMs), '19th December, 2026');
   assert.equal(format1886ShortDate(sampleMs), '19 DEC 2026');
   assert.equal(formatPostalDateTime(sampleMs), '19th December, 2026 · 14:05');
+});
+
+test('findNearestCityByCoords resolves exact nearest post office and handles invalid coords', () => {
+  assert.equal(findNearestCityByCoords(23.711, 90.435).city.id, 'jatrabari');
+  assert.equal(findNearestCityByCoords(24.844, 89.37).city.id, 'bogura');
+  assert.equal(findNearestCityByCoords(51.508, -0.128).city.id, 'london');
+  assert.equal(findNearestCityByCoords(Number.NaN, 90.4).city.id, 'dhaka');
 });
