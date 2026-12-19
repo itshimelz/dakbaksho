@@ -13,8 +13,9 @@ import {
 } from './addressing';
 import { letterBuckets } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
-import { format1886Date, format1886ShortDate, formatPostalDateTime } from './transit';
+import { calculate1886Transit, format1886Date, format1886ShortDate, formatPostalDateTime } from './transit';
 import { CITIES, findNearestCityByCoords } from '../constants/cities';
+import { pickPostcardVariant } from './postcard-variants';
 import type { LetterRecord } from '@/types/postal';
 
 test('buildCanonicalPoBoxCode generates deterministic city-based PO Box codes', () => {
@@ -367,4 +368,68 @@ test('all postal cities have unique IDs and generate valid canonical PO Box code
     const code = buildCanonicalPoBoxCode(city.id, entropy);
     assert.equal(isCanonicalPoBoxCode(code), true, `Invalid PO Box for ${city.id}: ${code}`);
   }
+});
+
+test('pickPostcardVariant is deterministic, varied, and respects context pools', () => {
+  const base = {
+    id: 'ltr-1',
+    direction: 'incoming' as const,
+    senderType: 'USER' as const,
+    carrier: 'Horse Mail Coach' as const,
+    distanceKm: 166,
+  };
+  assert.equal(
+    pickPostcardVariant(base, 'letterbox').id,
+    pickPostcardVariant(base, 'letterbox').id
+  );
+
+  const inboxSet = new Set(
+    Array.from({ length: 24 }, (_, i) =>
+      pickPostcardVariant({ ...base, id: `inbox-letter-${i}` }, 'letterbox').id
+    )
+  );
+  assert.ok(inboxSet.size >= 4);
+
+  const oceanPool = new Set(['airmail-frame', 'sky-airmail', 'ribbon-slate', 'express-ribbon']);
+  for (let i = 0; i < 12; i++) {
+    const picked = pickPostcardVariant(
+      { ...base, id: `ocean-${i}`, carrier: 'Ocean Mail Steamer', distanceKm: 8000 },
+      'transit'
+    );
+    assert.ok(oceanPool.has(picked.id));
+  }
+
+  const keepsakePool = new Set(['archival-cream', 'kraft-post', 'ivory-post']);
+  for (let i = 0; i < 12; i++) {
+    const picked = pickPostcardVariant({ ...base, id: `keep-${i}` }, 'keepsakes');
+    assert.ok(keepsakePool.has(picked.id));
+  }
+
+  const anonPool = new Set(['kraft-post', 'ivory-post', 'archival-cream']);
+  for (let i = 0; i < 12; i++) {
+    const picked = pickPostcardVariant(
+      { ...base, id: `anon-${i}`, senderType: 'ANONYMOUS' },
+      'letterbox'
+    );
+    assert.ok(anonPool.has(picked.id));
+  }
+});
+
+test('calculate1886Transit express mode is strictly faster across all route tiers', () => {
+  const footStd = calculate1886Transit('dhaka', 'jatrabari');
+  const footExp = calculate1886Transit('dhaka', 'jatrabari', { express: true });
+  assert.ok(footExp.totalMinutes < footStd.totalMinutes);
+  assert.ok(footExp.totalMinutes >= 6);
+  assert.equal(footExp.express, true);
+  assert.match(footExp.postage, /Express$/);
+
+  const coachStd = calculate1886Transit('dhaka', 'bogura');
+  const coachExp = calculate1886Transit('dhaka', 'bogura', { express: true });
+  assert.ok(coachExp.totalMinutes < coachStd.totalMinutes);
+  assert.match(coachExp.postage, /Express$/);
+
+  const seaStd = calculate1886Transit('dhaka', 'london');
+  const seaExp = calculate1886Transit('dhaka', 'london', { express: true });
+  assert.ok(seaExp.totalMinutes < seaStd.totalMinutes);
+  assert.match(seaExp.postage, /Express$/);
 });

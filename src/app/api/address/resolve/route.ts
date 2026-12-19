@@ -5,6 +5,7 @@ import { contacts, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { formatPostalEmail, parsePostalAddress } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
+import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -46,38 +47,42 @@ export async function GET(request: NextRequest) {
 
       const isHandleLookup = parsed.kind === 'postal_email';
       const visibility = resolved.user.nameVisibility ?? 'ONLY_ME';
+      const session = await auth.api.getSession({ headers: request.headers });
+      const isMutualContact =
+        session?.user && session.user.id !== resolved.user.id
+          ? await areMutualContacts(session.user.id, resolved.user.id)
+          : false;
       let displayName: string | null = null;
 
       if (isHandleLookup && !resolved.user.hideHandle) {
         if (visibility === 'EVERYONE') {
           displayName = resolved.user.name;
-        } else if (visibility === 'CONTACTS') {
-          const session = await auth.api.getSession({ headers: request.headers });
-          if (session?.user) {
-            if (session.user.id === resolved.user.id) {
-              displayName = resolved.user.name;
-            } else {
-              const [viewer] = await db
-                .select({ poBoxCode: users.poBoxCode, handle: users.handle })
-                .from(users)
-                .where(eq(users.id, session.user.id))
+        } else if (visibility === 'CONTACTS' && session?.user) {
+          if (session.user.id === resolved.user.id) {
+            displayName = resolved.user.name;
+          } else if (isMutualContact) {
+            displayName = resolved.user.name;
+          } else {
+            const [viewer] = await db
+              .select({ poBoxCode: users.poBoxCode, handle: users.handle })
+              .from(users)
+              .where(eq(users.id, session.user.id))
+              .limit(1);
+            if (viewer) {
+              const viewerEmail = viewer.handle ? formatPostalEmail(viewer.handle) : null;
+              const matchCond = viewerEmail
+                ? or(
+                    eq(contacts.poBoxCode, viewer.poBoxCode),
+                    eq(contacts.postalAddress, viewerEmail)
+                  )
+                : eq(contacts.poBoxCode, viewer.poBoxCode);
+              const [isConnected] = await db
+                .select({ contactId: contacts.contactId })
+                .from(contacts)
+                .where(and(eq(contacts.userId, resolved.user.id), matchCond))
                 .limit(1);
-              if (viewer) {
-                const viewerEmail = viewer.handle ? formatPostalEmail(viewer.handle) : null;
-                const matchCond = viewerEmail
-                  ? or(
-                      eq(contacts.poBoxCode, viewer.poBoxCode),
-                      eq(contacts.postalAddress, viewerEmail)
-                    )
-                  : eq(contacts.poBoxCode, viewer.poBoxCode);
-                const [isConnected] = await db
-                  .select({ contactId: contacts.contactId })
-                  .from(contacts)
-                  .where(and(eq(contacts.userId, resolved.user.id), matchCond))
-                  .limit(1);
-                if (isConnected) {
-                  displayName = resolved.user.name;
-                }
+              if (isConnected) {
+                displayName = resolved.user.name;
               }
             }
           }
@@ -97,6 +102,7 @@ export async function GET(request: NextRequest) {
           receivingPolicy: resolved.user.receivingPolicy,
           acceptsAnonymous:
             resolved.user.allowAnonymousMail && resolved.user.receivingPolicy === 'EVERYONE',
+          isMutualContact,
           hasPublicKey: Boolean(resolved.user.publicKeyJwk),
           keyVersion: resolved.user.keyVersion,
         },
@@ -120,6 +126,7 @@ export async function GET(request: NextRequest) {
           displayName: null,
           receivingPolicy: 'EVERYONE',
           acceptsAnonymous: true,
+          isMutualContact: false,
           hasPublicKey: false,
         },
         {

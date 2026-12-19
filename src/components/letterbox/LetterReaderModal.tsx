@@ -303,39 +303,47 @@ export function LetterReaderModal({
         <div className="reader-scroll-body">
           {showDetails && (
             <div className="reader-details-drawer">
+              <div className="reader-details-head">
+                <div className="reader-details-lead">
+                  <StampSvg stampId={letter.stamp} size={32} />
+                  <div className="reader-details-heading-copy">
+                    <div className="reader-details-title">Postal Details</div>
+                    <div className="reader-details-summary">
+                      {letter.carrier} · {letter.distanceKm.toLocaleString()} km ·{' '}
+                      {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="reader-details-hide-btn"
+                  onClick={() => setShowDetails(false)}
+                >
+                  Hide
+                </button>
+              </div>
               <div className="reader-details-grid">
-                <div>
+                <div className="reader-detail-cell">
+                  <span className="field-caption">Posted</span>
+                  <div className="reader-detail-value">{formatPostalDateTime(letter.sentAtMs)}</div>
+                </div>
+                <div className="reader-detail-cell">
+                  <span className="field-caption">Arrived</span>
+                  <div className="reader-detail-value">{formatPostalDateTime(letter.arrivesAtMs)}</div>
+                </div>
+                <div className="reader-detail-cell">
                   <span className="field-caption">Stationery</span>
-                  <div>
+                  <div className="reader-detail-value">
                     {pMeta.label} · {fMeta.label}
                   </div>
                 </div>
-                <div>
+                <div className="reader-detail-cell">
                   <span className="field-caption">Ink &amp; Script</span>
-                  <div>
+                  <div className="reader-detail-value">
                     <span className="colophon-swatch" style={{ background: iMeta.hex }} />{' '}
                     {iMeta.label} · {fnMeta.label}
                   </div>
                 </div>
-                <div>
-                  <span className="field-caption">Carrier &amp; Distance</span>
-                  <div>
-                    {letter.carrier} ({letter.distanceKm.toLocaleString()} km)
-                  </div>
-                </div>
-                <div>
-                  <span className="field-caption">Posted &amp; Arrived</span>
-                  <div>
-                    {formatPostalDateTime(letter.sentAtMs)} &rarr; {formatPostalDateTime(letter.arrivesAtMs)}
-                  </div>
-                </div>
-                <div>
-                  <span className="field-caption">Transit Duration</span>
-                  <div>{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</div>
-                </div>
-              </div>
-              <div className="reader-details-stamp">
-                <StampSvg stampId={letter.stamp} size={34} />
               </div>
             </div>
           )}

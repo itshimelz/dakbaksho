@@ -3,6 +3,7 @@
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { canRecallLetter } from '@/lib/postal/addressing';
+import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import {
   format1886ShortDate,
   formatDurationMs,
@@ -10,6 +11,7 @@ import {
   getInitials,
 } from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
+import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 
@@ -43,6 +45,19 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const postmarkDate =
     mode === 'transit' ? format1886ShortDate(letter.sentAtMs) : format1886ShortDate(letter.arrivesAtMs);
 
+  const theme = pickPostcardVariant(letter, mode);
+  const isExpressLetter = letter.postage.toLowerCase().includes('express');
+  const rubberText =
+    mode === 'keepsakes'
+      ? 'KEEPSAKE'
+      : mode === 'transit'
+        ? isExpressLetter || theme.rubberStamp === 'EXPRESS'
+          ? 'EXPRESS'
+          : 'IN TRANSIT'
+        : isOpened
+          ? theme.rubberStamp
+          : 'SEALED';
+
   const primaryName = isIncoming
     ? `From: ${letter.senderName}`
     : `To: ${letter.recipientName}`;
@@ -63,7 +78,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope ${letter.paper || 'stock-cream'}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
+      className={`real-envelope postcard-card pc-theme-${theme.id}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -78,47 +93,38 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           : undefined
       }
       data-opened={isOpened ? 'true' : 'false'}
+      data-pc-theme={theme.id}
     >
-      <div className="env-flap-header">
-        <svg className="env-flap-svg" viewBox="0 0 360 68" preserveAspectRatio="none" aria-hidden="true">
-          {isOpened ? (
-            <>
-              <polygon points="0,0 360,0 180,58" fill="#E8D9B8" stroke="#241C18" strokeWidth="1.5" />
-              <line x1="0" y1="0" x2="180" y2="58" stroke="#241C18" strokeWidth="1" opacity="0.35" />
-              <line x1="360" y1="0" x2="180" y2="58" stroke="#241C18" strokeWidth="1" opacity="0.35" />
-            </>
-          ) : (
-            <polygon points="0,0 360,0 180,66" fill="#DAC8A4" stroke="#241C18" strokeWidth="1.5" />
-          )}
-        </svg>
-        <div className="env-postmark-corner">
-          <div className="postmark-circle">
+      <div className="pc-top">
+        <div className="pc-brand-col">
+          <div className="pc-header-row">
+            <PostcardEmblem emblem={theme.emblem} />
+            <span className="pc-header-wordmark">{theme.headerLabel}</span>
+          </div>
+          <span
+            className={`pc-rubber-stamp tone-${theme.stampTone}${
+              theme.rubberStamp === 'APPROVED' && mode !== 'transit' ? ' is-round' : ''
+            }`}
+          >
+            {rubberText}
+          </span>
+        </div>
+
+        <div className="pc-postage-col">
+          <PostcardCancelWaves />
+          <div className="postmark-circle pc-postmark">
             <span>{origin.name.split(' ')[0]}</span>
             <span>{postmarkDate}</span>
           </div>
-        </div>
-        <div className="env-stamp-corner">
-          <StampSvg stampId={letter.stamp} size={38} />
-        </div>
-        <div className={`env-flap-seal${isOpened ? ' seal-broken' : ''}`}>
-          {isOpened ? (
-            <div className="stage-wax-halves env-card-wax-halves" aria-hidden="true">
-              <div className="wax-half wax-half-left">
-                <WaxSealSvg sealId={letter.seal} initials={initials} size={38} color={waxCol} />
-              </div>
-              <div className="wax-half wax-half-right">
-                <WaxSealSvg sealId={letter.seal} initials={initials} size={38} color={waxCol} />
-              </div>
-            </div>
-          ) : (
-            <WaxSealSvg sealId={letter.seal} initials={initials} size={38} color={waxCol} />
-          )}
+          <div className="pc-stamp-slot">
+            <StampSvg stampId={letter.stamp} size={36} />
+          </div>
         </div>
       </div>
 
-      <div className="env-body">
-        <div className="env-address-block">
-          <div className="env-badge-row">
+      <div className={`pc-body${theme.showDivider ? ' has-divider' : ''}`}>
+        <div className="pc-left-meta">
+          <div className="env-badge-row pc-badge-row">
             {mode === 'transit' && (
               <span className={`env-dir-pill ${isIncoming ? 'incoming' : 'outgoing'}`}>
                 {isIncoming ? (
@@ -136,77 +142,98 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             )}
             <span className="envelope-mode-badge">{letter.carrier}</span>
           </div>
-          <h3 className="envelope-address">{primaryName}</h3>
-          <div className="envelope-route">
-            {origin.name} → {dest.name} ({letter.distanceKm.toLocaleString()} km)
+          <div className="pc-mini-origin">
+            {origin.name.split(' (')[0]} · {origin.postCode}
           </div>
         </div>
 
-        {mode === 'transit' && (
-          <div className="transit-progress-wrap">
-            <div className="transit-stats">
-              <span>{pct}% of journey</span>
-              <span>{formatRemainingMs(remMs)}</span>
-            </div>
-            <div className="transit-bar-track">
-              <div
-                className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
-                style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }}
-              />
-            </div>
-            <div className="transit-stats">
-              <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>
-              <span>Due {format1886ShortDate(letter.arrivesAtMs)}</span>
-            </div>
+        <div className="pc-address-lines">
+          <h3 className="envelope-address pc-address-title">{primaryName}</h3>
+          <div className="envelope-route pc-route-line">
+            {origin.name.split(' (')[0]} &rarr; {dest.name.split(' (')[0]} · {letter.distanceKm.toLocaleString()} km
           </div>
-        )}
+        </div>
       </div>
 
-      <div className="env-footer-strip">
-        {mode === 'transit' && (
-          <>
+      {mode === 'transit' && (
+        <div className="transit-progress-wrap pc-progress-wrap">
+          <div className="transit-stats">
+            <span>{pct}% of journey</span>
+            <span>{formatRemainingMs(remMs)}</span>
+          </div>
+          <div className="transit-bar-track">
+            <div
+              className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
+              style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }}
+            />
+          </div>
+          <div className="transit-stats">
+            <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>
+            <span>Due {format1886ShortDate(letter.arrivesAtMs)}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="env-footer-strip pc-footer-strip">
+        <div className="pc-seal-inline">
+          {isOpened ? (
+            <div className="stage-wax-halves pc-wax-halves" aria-hidden="true">
+              <div className="wax-half wax-half-left">
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
+              </div>
+              <div className="wax-half wax-half-right">
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
+              </div>
+            </div>
+          ) : (
+            <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
+          )}
+          {mode === 'transit' && (
             <span className="seal-status-text">
               {recallable ? 'Queued · Recallable' : 'Wax Seal Locked'}
             </span>
-            <div className="env-footer-actions">
-              {recallable && (
-                <button
-                  type="button"
-                  className="env-track-btn env-recall-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRecall?.(letter);
-                  }}
-                >
-                  Recall
-                </button>
-              )}
+          )}
+          {mode === 'letterbox' && (
+            <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
+              {isOpened ? 'Unsealed · Read Again' : 'Break Seal & Open'}
+            </span>
+          )}
+          {mode === 'keepsakes' && (
+            <span className="seal-status-text unsealed">Saved Keepsake</span>
+          )}
+        </div>
+
+        {mode === 'transit' && (
+          <div className="env-footer-actions">
+            {recallable && (
               <button
                 type="button"
-                className="env-track-btn"
+                className="env-track-btn env-recall-btn"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onTrack?.(letter.id);
+                  onRecall?.(letter);
                 }}
               >
-                Track on Map
+                Recall
               </button>
-            </div>
-          </>
+            )}
+            <button
+              type="button"
+              className="env-track-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onTrack?.(letter.id);
+              }}
+            >
+              Track on Map
+            </button>
+          </div>
         )}
         {mode === 'letterbox' && (
-          <>
-            <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
-              {isOpened ? 'Unsealed · Read Again' : 'Break Wax Seal & Open'}
-            </span>
-            <span className="env-footer-meta">{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</span>
-          </>
+          <span className="env-footer-meta">{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</span>
         )}
         {mode === 'keepsakes' && (
-          <>
-            <span className="seal-status-text unsealed">Keepsake Ribbon · Re-Read</span>
-            <span className="env-footer-meta">{format1886ShortDate(letter.sentAtMs)}</span>
-          </>
+          <span className="env-footer-meta">{format1886ShortDate(letter.sentAtMs)}</span>
         )}
       </div>
     </article>

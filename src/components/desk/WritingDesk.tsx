@@ -86,16 +86,29 @@ export const WritingDesk = React.memo(function WritingDesk({
   }>({ tone: 'idle', label: '' });
   const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
   const [honeypot, setHoneypot] = useState('');
+  const [isMutualContact, setIsMutualContact] = useState(false);
   const formLoadedAtRef = useRef<number>(Date.now());
   const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
   const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const wordCount = useMemo(() => countWords(draft.body), [draft.body]);
-  const transit = useMemo(
+  const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
+  const canUseExpress =
+    isMutualContact && !draft.anonymous && !isCouponReply && Boolean(draft.recipientCity);
+  const useExpress = canUseExpress && Boolean(draft.expressDelivery);
+  const standardTransit = useMemo(
     () => (draft.recipientCity ? calculate1886Transit(draft.senderCity, draft.recipientCity) : null),
     [draft.senderCity, draft.recipientCity]
   );
+  const expressPreview = useMemo(
+    () =>
+      canUseExpress
+        ? calculate1886Transit(draft.senderCity, draft.recipientCity, { express: true })
+        : null,
+    [canUseExpress, draft.senderCity, draft.recipientCity]
+  );
+  const transit = useExpress && expressPreview ? expressPreview : standardTransit;
   const origin = getCityById(draft.senderCity);
   const dest = draft.recipientCity ? getCityById(draft.recipientCity) : null;
   const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label} · ${FONT_MAP[draft.font]?.label || 'Literary Serif'}`;
@@ -142,14 +155,19 @@ export const WritingDesk = React.memo(function WritingDesk({
   useEffect(() => {
     const raw = draft.recipientIdentifier.trim();
     if (!raw) {
+      setIsMutualContact(false);
       setAddressStatus({ tone: 'idle', label: '' });
       if (!draft.replyToId && !draft.replyViaCoupon && draft.recipientCity) {
-        onDraftChange({ recipientCity: '' });
+        onDraftChange({ recipientCity: '', expressDelivery: false });
+      } else if (draft.expressDelivery) {
+        onDraftChange({ expressDelivery: false });
       }
       return;
     }
 
     if (isSelfRecipient) {
+      setIsMutualContact(false);
+      if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
       setAddressStatus({
         tone: 'err',
         label: 'You cannot send mail to your own email, handle, or PO Box.',
@@ -159,6 +177,8 @@ export const WritingDesk = React.memo(function WritingDesk({
 
     const parsed = parsePostalAddress(raw);
     if (parsed.kind === 'external_email') {
+      setIsMutualContact(false);
+      if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
       setAddressStatus({
         tone: 'warn',
         label: `Enter a verified PO Box or @${POSTAL_EMAIL_DOMAIN} handle.`,
@@ -166,6 +186,8 @@ export const WritingDesk = React.memo(function WritingDesk({
       return;
     }
     if (parsed.kind === 'invalid') {
+      setIsMutualContact(false);
+      if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
       setAddressStatus({
         tone: 'warn',
         label: parsed.error,
@@ -197,8 +219,14 @@ export const WritingDesk = React.memo(function WritingDesk({
               receivingPolicy?: string;
               hasPublicKey?: boolean;
               provisional?: boolean;
+              isMutualContact?: boolean;
             };
+            const mutual = Boolean(data.isMutualContact);
+            setIsMutualContact(mutual);
             const draftPatch: Partial<DeskDraft> = {};
+            if (!mutual && draft.expressDelivery) {
+              draftPatch.expressDelivery = false;
+            }
             if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
               draftPatch.recipientCity = data.destinationCitySlug;
             }
@@ -234,6 +262,8 @@ export const WritingDesk = React.memo(function WritingDesk({
             return;
           }
           if (res.status === 404) {
+            setIsMutualContact(false);
+            if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
             setAddressStatus({
               tone: 'err',
               label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
@@ -275,6 +305,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         }
       }
 
+      setIsMutualContact(false);
       setAddressStatus({
         tone: 'err',
         label: 'Unable to verify recipient address right now.',
@@ -289,6 +320,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     draft.recipientIdentifier,
     draft.anonymous,
     draft.recipientCity,
+    draft.expressDelivery,
     draft.replyToId,
     draft.replyViaCoupon,
     isSelfRecipient,
@@ -355,8 +387,6 @@ export const WritingDesk = React.memo(function WritingDesk({
     onDraftChange(patch);
     playVintageSound(sound, soundEnabled);
   }
-
-  const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
 
   useEffect(() => {
     setDispatchError(null);
@@ -477,6 +507,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         recipientIdentifier: isCouponReply ? undefined : ident || undefined,
         replyToLetterId: draft.replyToId ?? null,
         replyViaCoupon: isCouponReply,
+        expressDelivery: useExpress,
         recipientName: effectiveRecipientName,
         recipientCity: draft.recipientCity,
         stationery: {
@@ -1198,8 +1229,27 @@ export const WritingDesk = React.memo(function WritingDesk({
                     <span className="field-caption" style={{ margin: 0, color: 'var(--ink-primary)' }}>
                       1886 Postal Calculation
                     </span>
-                    <span className="dispatch-tag">Auto-Calculated</span>
+                    <span className={`dispatch-tag${useExpress ? ' is-express' : ''}`}>
+                      {useExpress ? 'Express Courier' : 'Auto-Calculated'}
+                    </span>
                   </div>
+                  {canUseExpress && expressPreview && standardTransit && (
+                    <label className={`express-toggle-row${useExpress ? ' active' : ''}`}>
+                      <div className="express-toggle-copy">
+                        <span className="express-toggle-title">Express Delivery · Mutual Contact</span>
+                        <span className="express-toggle-desc">
+                          Arrives in {formatDurationMinutes(expressPreview.totalMinutes)} instead of{' '}
+                          {formatDurationMinutes(standardTransit.totalMinutes)}
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        className="vintage-switch"
+                        checked={useExpress}
+                        onChange={(e) => onDraftChange({ expressDelivery: e.target.checked })}
+                      />
+                    </label>
+                  )}
                   <div className="dispatch-route-strip" aria-label="Route Summary">
                     <div className="dispatch-route-node">
                       <span id="routeStripFromCity" className="dispatch-route-city">

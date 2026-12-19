@@ -20,6 +20,7 @@ import {
   resolveRecipientByAddress,
 } from '@/lib/postal/handle-registry';
 import { calculate1886Transit, formatDurationMinutes } from '@/lib/postal/transit';
+import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import {
   constantTimePadding,
   generateAnonReplyCoupon,
@@ -442,7 +443,17 @@ export async function POST(request: NextRequest) {
 
     const effectiveRecipientCity =
       couponTargetCitySlug || recipientUser?.homeCitySlug || input.recipientCity;
-    const transit = calculate1886Transit(input.senderCity, effectiveRecipientCity);
+    const useExpress = Boolean(
+      input.expressDelivery &&
+        !input.anonymous &&
+        !input.replyViaCoupon &&
+        session?.user &&
+        recipientUser &&
+        (await areMutualContacts(session.user.id, recipientUser.id))
+    );
+    const transit = calculate1886Transit(input.senderCity, effectiveRecipientCity, {
+      express: useExpress,
+    });
     const sentAt = new Date();
     const arrivesAt = new Date(sentAt.getTime() + transit.durationMs);
     const recallUntil = new Date(sentAt.getTime() + RECALL_WINDOW_MS);
@@ -530,8 +541,10 @@ export async function POST(request: NextRequest) {
         await tx.insert(notifications).values({
           userId: recipientUser.id,
           letterId: inserted.letterId,
-          title: 'Mail On The Way',
-          message: `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`,
+          title: useExpress ? 'Express Mail On The Way' : 'Mail On The Way',
+          message: useExpress
+            ? `Express · ${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`
+            : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`,
         });
       }
       return inserted;
@@ -554,8 +567,10 @@ export async function POST(request: NextRequest) {
           subs.map(async (sub) => {
             try {
               const result = await sendWebPushNotification(sub, {
-                title: 'Mail On The Way',
-                body: `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
+                title: useExpress ? 'Express Mail On The Way' : 'Mail On The Way',
+                body: useExpress
+                  ? `Express · ${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`
+                  : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
                 url: '/?tab=transit',
                 tag: 'postal-desk-dispatch',
                 kind: 'dispatch',

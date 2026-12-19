@@ -26,6 +26,9 @@ const OCEAN_STEAMER_PORT_MINUTES = 180;
 const OCEAN_STEAMER_EXPONENT = 0.78;
 const OCEAN_STEAMER_SCALE = 1.55;
 
+const EXPRESS_TIME_MULTIPLIER = 0.35;
+const MIN_EXPRESS_MINUTES = 6;
+
 export function getOrdinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -78,11 +81,17 @@ export interface TransitEstimate {
   totalHours: number;
   durationMs: number;
   postage: string;
+  express: boolean;
 }
 
-export function calculate1886Transit(originId: string, destId: string): TransitEstimate {
+export function calculate1886Transit(
+  originId: string,
+  destId: string,
+  options?: { express?: boolean }
+): TransitEstimate {
   const origin = getCityById(originId);
   const dest = getCityById(destId);
+  const isExpress = Boolean(options?.express);
   const rawKm = haversineKm(origin, dest);
   const distanceKm = Math.round(rawKm);
   const leagues = Math.max(1, Math.round(rawKm / 4.828));
@@ -112,7 +121,9 @@ export function calculate1886Transit(originId: string, destId: string): TransitE
       Math.pow(rawKm, OCEAN_STEAMER_EXPONENT) * OCEAN_STEAMER_SCALE;
   }
 
-  const totalMinutes = Math.max(MIN_FOOT_POST_MINUTES, Math.round(minutes));
+  const totalMinutes = isExpress
+    ? Math.max(MIN_EXPRESS_MINUTES, Math.round(minutes * EXPRESS_TIME_MULTIPLIER))
+    : Math.max(MIN_FOOT_POST_MINUTES, Math.round(minutes));
   const totalHours = Math.max(1, Math.round(totalMinutes / 60));
   const isDomesticBD =
     origin.region.includes('Div.') && dest.region.includes('Div.');
@@ -126,6 +137,9 @@ export function calculate1886Transit(originId: string, destId: string): TransitE
   } else if (rawKm > 9000) {
     postage = '6d (6 Pence · Steamer)';
   }
+  if (isExpress) {
+    postage = `${postage} · Express`;
+  }
 
   return {
     origin,
@@ -137,6 +151,7 @@ export function calculate1886Transit(originId: string, destId: string): TransitE
     totalHours,
     durationMs: totalMinutes * 60 * 1000,
     postage,
+    express: isExpress,
   };
 }
 

@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { FONTS } from '@/lib/constants/stationery';
 import type { LetterFontId } from '@/types/postal';
 
-export function FontPicker({
+export const FontPicker = React.memo(function FontPicker({
   value,
   onChange,
   compact = false,
@@ -61,6 +61,8 @@ export function FontPicker({
           <div className="font-card-grid">
             {group.items.map((fn) => {
               const active = value === fn.id;
+              const useNormalStyle =
+                fn.lang === 'bn' || fn.category === 'handwritten' || fn.id === 'font-typewriter';
               return (
                 <button
                   key={fn.id}
@@ -71,7 +73,10 @@ export function FontPicker({
                 >
                   <span
                     className={`font-card-sample${fn.lang === 'bn' ? ' is-bn' : ''}${fn.category === 'handwritten' ? ' is-hand' : ''}`}
-                    style={{ fontFamily: fn.cssFamily }}
+                    style={{
+                      fontFamily: fn.cssFamily,
+                      fontStyle: useNormalStyle ? 'normal' : undefined,
+                    }}
                   >
                     {fn.sample}
                   </span>
@@ -87,4 +92,4 @@ export function FontPicker({
       ))}
     </div>
   );
-}
+});

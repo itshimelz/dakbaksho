@@ -58,6 +58,7 @@ const baseDispatchFields = {
   stationery: stationerySpecSchema,
   replyToLetterId: z.string().uuid().nullable().optional(),
   replyViaCoupon: z.boolean().optional().default(false),
+  expressDelivery: z.boolean().optional().default(false),
 };
 
 const plaintextDispatchSchema = z.object({

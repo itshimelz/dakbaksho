@@ -2,8 +2,10 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import { INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
-import { format1886Date, getInitials } from '@/lib/postal/transit';
+import { format1886Date, format1886ShortDate, getInitials } from '@/lib/postal/transit';
+import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { LetterboxIcon } from '@/components/icons/PostalIcons';
@@ -51,27 +53,55 @@ export function MailStackOverlay({
             const destShort = dest.name.split(' (')[0];
             const pMeta = PAPER_MAP[letter.paper];
             const iMeta = INK_MAP[letter.ink];
+            const theme = pickPostcardVariant(letter, 'stack');
+            const initials =
+              letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+                ? 'AN'
+                : getInitials(letter.senderName);
             return (
-              <div key={letter.id} className={`stack-letter-card ${letter.paper} pos-${idx}`}>
-                <svg className="env-seam-bg" viewBox="0 0 360 220" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                  <path d="M0 0L180 112L360 0" stroke="#5A4B3F" strokeWidth="1" strokeDasharray="4 3" />
-                </svg>
-                <div className="stack-card-top">
-                  <div className="stack-card-from">
-                    <div>FROM: {originShort} · {origin.postCode}</div>
-                    <div>ARRIVED: {format1886Date(letter.arrivesAtMs)}</div>
-                    <div className="stack-card-spec-tag">{pMeta.label} · {iMeta.label} Ink</div>
+              <div
+                key={letter.id}
+                className={`stack-letter-card postcard-card pc-theme-${theme.id} pos-${idx}`}
+                data-pc-theme={theme.id}
+              >
+                <div className="pc-top">
+                  <div className="pc-brand-col">
+                    <div className="pc-header-row">
+                      <PostcardEmblem emblem={theme.emblem} />
+                      <span className="pc-header-wordmark">{theme.headerLabel}</span>
+                    </div>
+                    <span className={`pc-rubber-stamp tone-${theme.stampTone}`}>
+                      ARRIVED
+                    </span>
                   </div>
-                  <StampSvg stampId={letter.stamp} size={38} />
+                  <div className="pc-postage-col">
+                    <PostcardCancelWaves />
+                    <div className="postmark-circle pc-postmark">
+                      <span>{originShort}</span>
+                      <span>{format1886ShortDate(letter.arrivesAtMs)}</span>
+                    </div>
+                    <div className="pc-stamp-slot">
+                      <StampSvg stampId={letter.stamp} size={36} />
+                    </div>
+                  </div>
                 </div>
+
                 <div className="stack-card-mid">
-                  <div className="stack-card-sender">{letter.senderName}</div>
-                  <div className="stack-card-route">{originShort} &rarr; {destShort}</div>
-                  <div className="stack-card-excerpt">Sealed · Collect &amp; Break Seal to Read</div>
+                  <div className="stack-card-from">
+                    FROM: {originShort} · {origin.postCode} · ARRIVED {format1886Date(letter.arrivesAtMs)}
+                  </div>
+                  <div className="pc-address-lines stack-pc-address">
+                    <div className="stack-card-sender">{letter.senderName}</div>
+                    <div className="stack-card-route">{originShort} &rarr; {destShort}</div>
+                  </div>
+                  <div className="stack-card-excerpt">
+                    {pMeta.label} · {iMeta.label} Ink · Sealed
+                  </div>
                 </div>
+
                 <div className="stack-card-bottom">
                   <span className="envelope-mode-badge" style={{ margin: 0 }}>{letter.carrier}</span>
-                  <WaxSealSvg sealId={letter.seal} initials={getInitials(letter.senderName)} size={36} color={letter.waxColor} />
+                  <WaxSealSvg sealId={letter.seal} initials={initials} size={30} color={letter.waxColor} />
                 </div>
               </div>
             );

@@ -90,6 +90,7 @@ export interface DeskDraft {
   waxColor: string;
   replyToId: string | null;
   replyViaCoupon?: boolean;
+  expressDelivery?: boolean;
 }
 
 export interface DeskPersistedState {
