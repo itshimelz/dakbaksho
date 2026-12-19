@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { hasNonAscii } from '@/lib/postal/transit';
 import type { SealEmblemId } from '@/types/postal';
 
 export const WaxSealSvg = React.memo(function WaxSealSvg({
@@ -14,6 +15,7 @@ export const WaxSealSvg = React.memo(function WaxSealSvg({
   size?: number;
   color?: string;
 }) {
+  const isNonLatin = hasNonAscii(initials);
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label={`${sealId} wax seal`}>
       <path
@@ -38,10 +40,10 @@ export const WaxSealSvg = React.memo(function WaxSealSvg({
             x="24"
             y="27.8"
             textAnchor="middle"
-            fontFamily="serif"
+            fontFamily={isNonLatin ? 'var(--font-bn-serif), serif' : 'serif'}
             fontWeight="700"
             fontSize="11.5"
-            letterSpacing="0.8"
+            letterSpacing={isNonLatin ? '0' : '0.8'}
             fill="#F6EFE0"
           >
             {initials}

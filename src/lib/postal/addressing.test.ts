@@ -13,7 +13,14 @@ import {
 } from './addressing';
 import { letterBuckets } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
-import { calculate1886Transit, format1886Date, format1886ShortDate, formatPostalDateTime } from './transit';
+import {
+  calculate1886Transit,
+  format1886Date,
+  format1886ShortDate,
+  formatMonogram,
+  formatPostalDateTime,
+  getInitials,
+} from './transit';
 import { CITIES, findNearestCityByCoords } from '../constants/cities';
 import { pickPostcardVariant } from './postcard-variants';
 import type { LetterRecord } from '@/types/postal';
@@ -432,4 +439,30 @@ test('calculate1886Transit express mode is strictly faster across all route tier
   const seaExp = calculate1886Transit('dhaka', 'london', { express: true });
   assert.ok(seaExp.totalMinutes < seaStd.totalMinutes);
   assert.match(seaExp.postage, /Express$/);
+});
+
+test('getInitials and formatMonogram keep Bengali vowel signs and conjuncts intact', () => {
+  assert.equal(getInitials('শুভাকাঙ্ক্ষী'), 'শু');
+  assert.equal(formatMonogram('শুভাকাঙ্ক্ষী'), 'শু');
+
+  assert.equal(getInitials('ক্ষমা'), 'ক্ষ');
+  assert.equal(formatMonogram('ক্ষমা'), 'ক্ষ');
+
+  assert.equal(getInitials('আফিফা তাসনিম'), 'আতা');
+  assert.equal(formatMonogram('আফিফা তাসনিম'), 'আ. তা.');
+
+  assert.equal(getInitials('শুভাকাঙ্ক্ষী হিমেল'), 'শুহি');
+  assert.equal(formatMonogram('শুভাকাঙ্ক্ষী হিমেল'), 'শু. হি.');
+
+  assert.equal(getInitials('Rahat'), 'RA');
+  assert.equal(formatMonogram('Rahat'), 'R. A.');
+
+  assert.equal(getInitials('Afifa Tasnim'), 'AT');
+  assert.equal(formatMonogram('Afifa Tasnim'), 'A. T.');
+
+  assert.equal(getInitials('G'), 'G');
+  assert.equal(formatMonogram('G'), 'G.');
+
+  assert.equal(getInitials(''), 'ER');
+  assert.equal(formatMonogram(''), 'E. R.');
 });

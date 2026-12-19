@@ -54,10 +54,56 @@ export function formatPostalDateTime(realMs: number): string {
   return `${format1886Date(realMs)} · ${formatPostalTime(realMs)}`;
 }
 
-export function getInitials(name: string): string {
+let graphemeSegmenter: Intl.Segmenter | null | undefined;
+
+function splitGraphemes(text: string): string[] {
+  if (!text) return [];
+  if (graphemeSegmenter === undefined) {
+    graphemeSegmenter =
+      typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+        : null;
+  }
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(text), (part) => part.segment);
+  }
+  return Array.from(text);
+}
+
+export function hasNonAscii(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    if (value.charCodeAt(i) > 0x7f) return true;
+  }
+  return false;
+}
+
+export function getInitialGraphemes(name: string): string[] {
   const parts = (name || 'E R').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  if (parts.length === 0) return ['E', 'R'];
+  if (parts.length === 1) {
+    const graphemes = splitGraphemes(parts[0]);
+    if (graphemes.length === 0) return ['E', 'R'];
+    if (/^[A-Za-z0-9]+$/.test(parts[0])) {
+      return graphemes.slice(0, 2).map((g) => g.toUpperCase());
+    }
+    return [graphemes[0]];
+  }
+  const first = splitGraphemes(parts[0])[0] ?? '';
+  const last = splitGraphemes(parts[parts.length - 1])[0] ?? '';
+  const result = [first, last].filter(Boolean).map((g) => (hasNonAscii(g) ? g : g.toUpperCase()));
+  return result.length > 0 ? result : ['E', 'R'];
+}
+
+export function getInitials(name: string): string {
+  return getInitialGraphemes(name).join('');
+}
+
+export function formatMonogram(name: string): string {
+  const graphemes = getInitialGraphemes(name);
+  if (graphemes.length === 1 && hasNonAscii(graphemes[0])) {
+    return graphemes[0];
+  }
+  return `${graphemes.join('. ')}.`;
 }
 
 export function haversineKm(c1: PostalCity, c2: PostalCity): number {

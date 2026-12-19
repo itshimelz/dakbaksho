@@ -6,7 +6,7 @@ import * as schema from '@/db/schema';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { isDisposableEmail } from '@/lib/postal/handles';
 import { hashEmailLookup } from '@/lib/security/crypto';
-import { getInitials } from '@/lib/postal/transit';
+import { formatMonogram } from '@/lib/postal/transit';
 
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const SESSION_TTL_DAYS = 14;
@@ -78,10 +78,7 @@ export const auth = betterAuth({
           const poBoxCode =
             (user as { poBoxCode?: string }).poBoxCode ||
             (await generateUniquePoBoxForCity(homeCitySlug));
-          const initials =
-            getInitials(user.name || 'E R')
-              .split('')
-              .join('. ') + '.';
+          const initials = formatMonogram(user.name || 'E R');
           return {
             data: {
               ...user,
