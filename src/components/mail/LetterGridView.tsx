@@ -22,7 +22,7 @@ export const LetterGridView = React.memo(function LetterGridView({
     let filtered = letters;
     if (mode === 'letterbox') {
       filtered = letters
-        .filter((l) => l.arrivesAtMs <= eraMs && !l.archived && l.collected)
+        .filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected)
         .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
     } else {
       filtered = letters
