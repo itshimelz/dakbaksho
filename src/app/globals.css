@@ -32,6 +32,14 @@
       --font-bn-classic: var(--font-bn-classic-next), 'Tiro Bangla', var(--font-body-next), Georgia, serif;
       --font-bn-hand: var(--font-bn-hand-next), 'Galada', var(--font-hand-next), cursive;
       --font-bn-calligraphy: var(--font-bn-calligraphy-next), 'Atma', var(--font-hand-next), cursive;
+      --type-display: clamp(1.35rem, 2.6vw, 1.75rem);
+      --type-page-title: clamp(1.65rem, 3.8vw, 2.25rem);
+      --type-h2: clamp(1.12rem, 1.6vw, 1.32rem);
+      --type-h3: 1.02rem;
+      --type-body: 1.0625rem;
+      --type-ui: 0.92rem;
+      --type-label: 0.72rem;
+      --type-micro: 0.65rem;
     }
 
     /* Strictly zero shadows anywhere in the application */
@@ -10447,7 +10455,7 @@
     }
 
     .e2ee-unlock-title {
-      font-family: var(--font-serif);
+      font-family: var(--font-display);
       font-size: 1.25rem;
       font-weight: 700;
       color: var(--ink-main);
@@ -10473,7 +10481,7 @@
       width: 100%;
       min-height: 42px;
       padding: 8px 10px;
-      font-family: var(--font-type);
+      font-family: var(--font-stamp);
       font-size: 0.88rem;
       color: var(--ink-main);
       background-color: var(--paper-soft);
@@ -10608,8 +10616,8 @@
     }
 
     .location-po-name {
-      font-family: var(--font-serif);
-      font-size: 0.92rem;
+      font-family: var(--font-display);
+      font-size: 0.96rem;
       font-weight: 700;
       color: var(--ink-main);
       line-height: 1.25;
@@ -10640,7 +10648,7 @@
     .dest-auto-box {
       border-bottom: 1px dashed var(--rule-mid);
       padding: 6px 0 5px;
-      font-family: var(--font-serif);
+      font-family: var(--font-body);
       font-size: 0.9rem;
       color: var(--ink-main);
     }
@@ -10656,5 +10664,534 @@
       .location-po-btn {
         width: 100%;
         justify-content: center;
+      }
+    }
+
+    .masthead {
+      border: 1px solid rgba(36, 28, 24, 0.35);
+      box-shadow: 0 4px 18px rgba(15, 10, 8, 0.22);
+      padding: 0;
+    }
+
+    .masthead-inner {
+      border: none;
+      padding: 12px 18px;
+    }
+
+    .masthead-utility-group {
+      border: 1px solid var(--rule-light);
+    }
+
+    .registry-card,
+    .auth-shell {
+      border: 1px solid rgba(36, 28, 24, 0.28);
+      box-shadow: 0 4px 18px rgba(15, 10, 8, 0.16);
+      padding: 0;
+    }
+
+    .album-card {
+      border: 1px solid rgba(36, 28, 24, 0.28);
+      box-shadow: 0 4px 18px rgba(15, 10, 8, 0.16);
+      padding: 20px 22px;
+    }
+
+    .registry-inner {
+      border: none;
+      background: transparent;
+      padding: 20px 22px;
+    }
+
+    .profile-subtabs {
+      border: 1px solid var(--rule-dark);
+    }
+
+    .profile-address-slot {
+      border: none;
+      background-color: var(--parchment-alt);
+      padding: 12px 14px;
+    }
+
+    .profile-address-status {
+      border: none;
+      padding: 2px 7px;
+    }
+
+    .profile-stats-strip {
+      gap: 0;
+      border-top: 1px solid var(--rule-light);
+      border-bottom: 1px solid var(--rule-light);
+      padding: 8px 0;
+    }
+
+    .profile-stats-strip .stat-cell {
+      border: none;
+      background: transparent;
+      border-right: 1px solid var(--rule-light);
+      padding: 6px 8px;
+    }
+
+    .profile-stats-strip .stat-cell:last-child {
+      border-right: none;
+    }
+
+    .contact-requests-box {
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+
+    .friend-request-card,
+    .friend-card {
+      border: none;
+      box-shadow: none;
+      background-color: var(--parchment-alt);
+      transition: background-color 0.16s ease;
+    }
+
+    .friend-card:hover {
+      border: none;
+      box-shadow: none;
+      background-color: rgba(175, 142, 75, 0.15);
+    }
+
+    .friend-card-footer {
+      border-top: 1px solid var(--rule-light);
+      padding-top: 8px;
+    }
+
+    .friend-addr-chip {
+      border: 1px solid var(--rule-light);
+      background-color: var(--parchment);
+    }
+
+    .album-stamp {
+      border: none;
+      background-color: var(--parchment-alt);
+    }
+
+    .setting-toggle-row,
+    .setting-action-row {
+      border: none;
+      border-bottom: 1px solid var(--rule-light);
+      background: transparent;
+      padding: 13px 2px;
+      border-radius: 0;
+    }
+
+    .setting-toggle-row:hover {
+      background-color: rgba(175, 142, 75, 0.08);
+    }
+
+    .setting-toggle-row:last-child,
+    .setting-action-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .policy-card {
+      border: 1px solid transparent;
+      background-color: var(--parchment-alt);
+      box-shadow: none;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .policy-card:hover {
+      background-color: rgba(175, 142, 75, 0.14);
+      border-color: rgba(36, 28, 24, 0.16);
+    }
+
+    .policy-card.active {
+      background-color: rgba(134, 32, 29, 0.09);
+      border-color: rgba(134, 32, 29, 0.34);
+      box-shadow: none;
+    }
+
+    .setting-info-note,
+    .anon-notice-box {
+      border: none;
+      background-color: rgba(134, 32, 29, 0.06);
+      padding: 10px 12px;
+    }
+
+    .desk-toolbar {
+      border: 1px solid rgba(36, 28, 24, 0.28);
+      box-shadow: 0 3px 12px rgba(15, 10, 8, 0.12);
+    }
+
+    #deskDispatchPane.side-panel {
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      padding: 0;
+    }
+
+    .postcard-sheet {
+      border: 1px solid rgba(36, 28, 24, 0.3);
+      box-shadow: 0 6px 22px rgba(15, 10, 8, 0.2);
+    }
+
+    .location-po-box,
+    .location-po-box.compact {
+      border: none;
+      border-bottom: 1px dashed var(--rule-light);
+      background: transparent;
+      padding: 4px 0 8px;
+    }
+
+    .location-po-badge {
+      border: none;
+      padding: 2px 7px;
+    }
+
+    .location-po-name {
+      color: var(--ink-primary);
+    }
+
+    .dest-auto-box {
+      border-bottom-color: var(--rule-light);
+      color: var(--ink-primary);
+    }
+
+    .dispatch-slip,
+    .postcard-calc {
+      border: none;
+      background-color: rgba(175, 142, 75, 0.09);
+      padding: 12px 14px;
+    }
+
+    .dispatch-tag,
+    .postage-paid-chip {
+      border: none;
+    }
+
+    .real-envelope {
+      border: 1px solid rgba(36, 28, 24, 0.26);
+      box-shadow: 0 3px 12px rgba(15, 10, 8, 0.15);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .real-envelope.clickable:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 10, 8, 0.2);
+    }
+
+    .transit-progress-wrap {
+      border: none;
+      background-color: rgba(36, 28, 24, 0.05);
+      padding: 8px 10px;
+    }
+
+    .env-dir-pill,
+    .envelope-mode-badge {
+      border: none;
+    }
+
+    .env-footer-strip {
+      border-top: 1px solid var(--rule-light);
+      background-color: rgba(36, 28, 24, 0.03);
+    }
+
+    .notif-item {
+      border: none;
+      border-bottom: 1px solid var(--rule-light);
+      background: transparent;
+    }
+
+    .notif-item:last-child {
+      border-bottom: none;
+    }
+
+    .notif-item.unread {
+      border-left: none;
+      background-color: rgba(134, 32, 29, 0.065);
+    }
+
+    .notif-kind-pill {
+      border: none;
+      padding: 2px 7px;
+    }
+
+    .modal-sheet-card,
+    .reader-sheet-card {
+      border: 1px solid rgba(36, 28, 24, 0.34);
+      box-shadow: 0 18px 44px rgba(10, 7, 5, 0.36);
+    }
+
+    .reader-details-drawer,
+    .e2ee-unlock-panel {
+      border: none;
+      background-color: var(--parchment-alt);
+      box-shadow: none;
+    }
+
+    .e2ee-unlock-title {
+      color: var(--ink-primary);
+    }
+
+    .e2ee-unlock-input {
+      background-color: var(--parchment);
+      color: var(--ink-primary);
+      border-color: var(--rule-light);
+    }
+
+    .e2ee-unlock-input:focus {
+      border-color: var(--ink-primary);
+    }
+
+    body.gaslamp-mode .masthead,
+    body.gaslamp-mode .registry-card,
+    body.gaslamp-mode .auth-shell,
+    body.gaslamp-mode .album-card,
+    body.gaslamp-mode .postcard-sheet,
+    body.gaslamp-mode .desk-toolbar,
+    body.gaslamp-mode .modal-sheet-card,
+    body.gaslamp-mode .reader-sheet-card {
+      border-color: rgba(28, 19, 12, 0.42);
+    }
+
+    body.gaslamp-mode .friend-card:hover,
+    body.gaslamp-mode .policy-card:hover {
+      background-color: rgba(194, 154, 76, 0.16);
+    }
+
+    body.gaslamp-mode .policy-card.active,
+    body.gaslamp-mode .setting-info-note,
+    body.gaslamp-mode .anon-notice-box,
+    body.gaslamp-mode .notif-item.unread {
+      background-color: rgba(145, 36, 32, 0.1);
+    }
+
+    body.gaslamp-mode .dispatch-slip,
+    body.gaslamp-mode .postcard-calc,
+    body.gaslamp-mode .transit-progress-wrap {
+      background-color: rgba(28, 19, 12, 0.06);
+    }
+
+    @media (max-width: 720px) {
+      .masthead-inner {
+        padding: 8px 12px;
+      }
+
+      .registry-inner {
+        padding: 14px 12px;
+      }
+
+      .profile-address-slot {
+        padding: 10px 12px;
+      }
+
+      .profile-stats-strip .stat-cell {
+        padding: 4px 4px;
+      }
+
+      .setting-toggle-row,
+      .setting-action-row {
+        padding: 11px 2px;
+      }
+
+      .album-card {
+        padding: 12px !important;
+      }
+
+      .postcard-sheet {
+        padding: 12px;
+      }
+
+      .dispatch-slip,
+      .postcard-calc {
+        padding: 10px 12px;
+      }
+
+      .friend-card {
+        padding: 10px 12px;
+      }
+    }
+
+    body {
+      font-kerning: normal;
+      font-feature-settings: "kern" 1, "liga" 1;
+      text-rendering: optimizeLegibility;
+    }
+
+    ::selection {
+      background-color: rgba(134, 32, 29, 0.18);
+      color: var(--ink-primary);
+    }
+
+    a {
+      text-underline-offset: 0.2em;
+      text-decoration-thickness: 1px;
+    }
+
+    .brand-title,
+    .dossier-name,
+    .legal-title,
+    .modal-sheet-title,
+    .reader-topbar-sender,
+    .envelope-address,
+    .e2ee-unlock-title,
+    .section-heading,
+    .legal-section h2 {
+      text-wrap: balance;
+      font-feature-settings: "kern" 1, "liga" 1;
+    }
+
+    .brand-title {
+      font-size: var(--type-display);
+      letter-spacing: 0.055em;
+      line-height: 1.08;
+    }
+
+    .legal-folio-card {
+      border: 1px solid rgba(36, 28, 24, 0.28);
+      padding: 0;
+    }
+
+    .legal-folio-inner {
+      border: none;
+      padding: 28px 32px;
+    }
+
+    .legal-title {
+      font-size: var(--type-page-title);
+      letter-spacing: -0.01em;
+      line-height: 1.12;
+    }
+
+    .legal-lead {
+      font-size: 1.12rem;
+      line-height: 1.62;
+      max-width: 64ch;
+      text-wrap: pretty;
+    }
+
+    .legal-section h2 {
+      font-size: var(--type-h2);
+      line-height: 1.22;
+      margin: 26px 0 8px;
+    }
+
+    .legal-section:first-of-type h2 {
+      margin-top: 18px;
+    }
+
+    .legal-section p,
+    .legal-list li {
+      font-size: 1.02rem;
+      line-height: 1.68;
+      max-width: 66ch;
+      text-wrap: pretty;
+    }
+
+    .legal-list {
+      padding-left: 20px;
+    }
+
+    .legal-list li + li {
+      margin-top: 6px;
+    }
+
+    .reader-clean-body {
+      line-height: 1.75;
+      text-wrap: pretty;
+      font-feature-settings: "kern" 1, "liga" 1;
+    }
+
+    .setting-title {
+      font-size: var(--type-h3);
+      line-height: 1.25;
+    }
+
+    .setting-desc,
+    .e2ee-unlock-desc,
+    .empty-ledger,
+    .anon-notice-box,
+    .setting-info-note {
+      font-size: var(--type-ui);
+      line-height: 1.5;
+      max-width: 62ch;
+      text-wrap: pretty;
+    }
+
+    .era-date,
+    .era-time,
+    .notif-item-time,
+    .transit-stats,
+    .dispatch-value,
+    .word-count,
+    .profile-stats-strip .stat-num,
+    .profile-address-value,
+    .friend-addr-chip,
+    .reader-pager-status,
+    code {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .field-caption,
+    .profile-address-label,
+    .dispatch-label,
+    .brand-sub {
+      font-size: var(--type-label);
+      letter-spacing: 0.06em;
+      line-height: 1.3;
+    }
+
+    .env-dir-pill,
+    .notif-kind-pill,
+    .location-po-badge,
+    .profile-address-status,
+    .notif-item-time,
+    .auth-shield-note {
+      font-size: var(--type-micro);
+      letter-spacing: 0.06em;
+      line-height: 1.25;
+    }
+
+    .nav-tab,
+    .transit-filter-pill,
+    .profile-subtab {
+      letter-spacing: 0.07em;
+      line-height: 1.25;
+    }
+
+    .nav-tab.active,
+    .transit-filter-pill.active,
+    .profile-subtab.active {
+      font-weight: 700;
+    }
+
+    @media (max-width: 720px) {
+      .legal-folio-inner {
+        padding: 20px 16px;
+      }
+
+      .legal-lead {
+        font-size: 1.04rem;
+      }
+
+      .legal-section p,
+      .legal-list li {
+        font-size: 0.98rem;
+      }
+
+      .brand-title {
+        font-size: 1.18rem;
+      }
+
+      .dossier-name {
+        font-size: 1.35rem;
+      }
+
+      .envelope-address {
+        font-size: 1.12rem;
+      }
+
+      .env-dir-pill,
+      .notif-kind-pill,
+      .location-po-badge,
+      .profile-address-status,
+      .notif-item-time,
+      .auth-shield-note {
+        font-size: 0.6rem;
       }
     }
