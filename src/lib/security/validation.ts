@@ -132,7 +132,7 @@ export const updatePreferencesSchema = z
     allowAnonymousMail: z.boolean().optional(),
     hideHandle: z.boolean().optional(),
     nameVisibility: nameVisibilitySchema.optional(),
-    anonDailyCap: z.number().int().min(0).max(100).optional(),
+    anonDailyCap: z.number().int().min(0).max(1000).optional(),
     homeCitySlug: cityIdSchema.optional(),
     defaultPaper: stationerySpecSchema.shape.paper.optional(),
     defaultFrame: stationerySpecSchema.shape.frame.optional(),

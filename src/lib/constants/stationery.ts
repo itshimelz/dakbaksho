@@ -7,8 +7,6 @@ import type {
   StampId,
 } from '@/types/postal';
 
-export const ERA_BASE_YEAR = 1886;
-export const ERA_YEAR_SHIFT = 2026 - ERA_BASE_YEAR;
 export const MAX_LETTER_WORDS = 500;
 
 export const PAPERS: readonly { id: PaperStockId; label: string; bgHex: string; gaslampHex: string }[] = [

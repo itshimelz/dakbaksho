@@ -7,13 +7,16 @@ import { format1886Date, getInitials } from '@/lib/postal/transit';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
 import { CheckIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import type { DeskContact, DeskContactRequest, DeskUser } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
-type ProfileSubTab = 'collection' | 'contacts' | 'identity';
+type ProfileSubTab = 'collection' | 'contacts';
+
+type ActiveProfileModal = null | 'add_friend' | 'edit_profile' | 'claim_handle';
 
 type FriendAvatarTone = 'crimson' | 'pine' | 'indigo' | 'ochre';
 
@@ -63,7 +66,6 @@ export function ProfileView({
   onAddContact: (contact: DeskContact) => void;
   onDeleteContact: (contact: DeskContact) => void;
   onComposeToContact: (contact: DeskContact) => void;
-  onJumpDesk: () => void;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
 }) {
@@ -82,7 +84,7 @@ export function ProfileView({
   const [subTab, setSubTab] = useState<ProfileSubTab>(() => {
     if (typeof window === 'undefined') return 'contacts';
     const t = new URLSearchParams(window.location.search).get('profileTab');
-    if (t === 'collection' || t === 'contacts' || t === 'identity') return t;
+    if (t === 'collection' || t === 'contacts') return t;
     return 'contacts';
   });
 
@@ -104,7 +106,7 @@ export function ProfileView({
   const [copiedPostalEmail, setCopiedPostalEmail] = useState(false);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [copiedFriendAddr, setCopiedFriendAddr] = useState<string | null>(null);
-  const [showAddContact, setShowAddContact] = useState(() => contacts.length === 0);
+  const [activeModal, setActiveModal] = useState<ActiveProfileModal>(null);
   const [claimInput, setClaimInput] = useState('');
   const [claimBusy, setClaimBusy] = useState(false);
   const [claimMsg, setClaimMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
@@ -418,8 +420,6 @@ export function ProfileView({
     }
   }
 
-  const addFormVisible = contacts.length === 0 || showAddContact;
-
   return (
     <div id="profileSection" className="profile-shell">
       <div className="registry-card profile-hero-card">
@@ -451,7 +451,14 @@ export function ProfileView({
               </div>
             </div>
 
-            <div className="profile-hero-actions">
+            <div className="profile-hero-actions three-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setActiveModal('edit_profile')}
+              >
+                <span>Edit Profile</span>
+              </button>
               <button
                 type="button"
                 className="icon-btn btn-crimson"
@@ -459,7 +466,7 @@ export function ProfileView({
                 onClick={() => void handleShareAddress()}
               >
                 {copiedShareLink ? <CheckIcon className="btn-svg-ico" /> : <CopyIcon className="btn-svg-ico" />}
-                <span>{copiedShareLink ? 'Link Copied' : 'Share Address'}</span>
+                <span>{copiedShareLink ? 'Copied' : 'Share'}</span>
               </button>
               <button type="button" className="icon-btn" onClick={onOpenSettings}>
                 <SettingsIcon />
@@ -525,86 +532,27 @@ export function ProfileView({
                   </div>
                 </>
               ) : (
-                <form
-                  className="claim-handle-inline"
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const check = validateHandle(claimInput, { isGuest: false });
-                    if (!check.valid || !check.handle) {
-                      setClaimMsg({ tone: 'err', text: check.error ?? 'Invalid handle.' });
-                      return;
-                    }
-                    const ok = await confirm({
-                      title: 'Claim permanent handle?',
-                      message: `Lock "${check.postalEmail}" as your permanent address? Once claimed, it cannot be renamed.`,
-                      confirmLabel: 'Lock handle',
-                      tone: 'danger',
-                    });
-                    if (!ok) return;
-                    setClaimBusy(true);
-                    setClaimMsg(null);
-                    try {
-                      const res = await fetch('/api/users/handle', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ handle: check.handle }),
-                      });
-                      if (res.ok) {
-                        onSaveProfile({ handle: check.handle });
-                        setClaimInput('');
-                        onToast(`Permanent address ${check.postalEmail} locked`);
-                      } else if (res.status === 401) {
-                        onSaveProfile({ handle: check.handle });
-                        setClaimInput('');
-                        onToast(`Saved local address ${check.postalEmail}`);
-                      } else {
-                        const data = (await res.json()) as { error?: string };
-                        setClaimMsg({ tone: 'err', text: data.error ?? 'Could not claim handle.' });
-                      }
-                    } catch {
-                      onSaveProfile({ handle: check.handle });
-                      setClaimInput('');
-                      onToast(`Saved ${check.postalEmail}`);
-                    } finally {
-                      setClaimBusy(false);
-                    }
-                  }}
-                >
+                <>
                   <div className="profile-address-head">
-                    <label htmlFor="claimHandleInput" className="profile-address-label">
-                      Claim Postal Handle
-                    </label>
-                    <span className="profile-address-status muted">Optional</span>
+                    <span className="profile-address-label">Postal Handle</span>
+                    <span className="profile-address-status muted">Not Claimed</span>
                   </div>
-                  <div className="handle-input-row">
-                    <input
-                      id="claimHandleInput"
-                      type="text"
-                      className="panel-input"
-                      value={claimInput}
-                      onChange={(e) => {
-                        setClaimInput(e.target.value);
-                        if (claimMsg) setClaimMsg(null);
+                  <div className="profile-address-value is-hidden">
+                    name@{POSTAL_EMAIL_DOMAIN}
+                  </div>
+                  <div className="profile-address-actions">
+                    <button
+                      type="button"
+                      className="icon-btn btn-crimson compact-chip-btn"
+                      onClick={() => {
+                        setClaimMsg(null);
+                        setActiveModal('claim_handle');
                       }}
-                      placeholder="your-name"
-                      aria-invalid={claimMsg?.tone === 'err'}
-                      aria-describedby={claimMsg ? 'claimHandleFeedback' : 'claimHandleHint'}
-                      spellCheck={false}
-                    />
-                    <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
-                    <button type="submit" className="icon-btn btn-crimson" disabled={claimBusy}>
-                      <span>{claimBusy ? 'Locking...' : 'Lock Forever'}</span>
+                    >
+                      Claim Permanent Handle
                     </button>
                   </div>
-                  <div id="claimHandleHint" className="field-caption profile-address-hint">
-                    Permanent once locked — cannot be renamed.
-                  </div>
-                  {claimMsg && (
-                    <div id="claimHandleFeedback" className={`addr-resolve-pill tone-${claimMsg.tone}`} role="status">
-                      {claimMsg.text}
-                    </div>
-                  )}
-                </form>
+                </>
               )}
             </div>
           </div>
@@ -638,7 +586,7 @@ export function ProfileView({
         </div>
       </div>
 
-      <div className="profile-subtabs" role="tablist" aria-label="Profile sections">
+      <div className="profile-subtabs two-tabs" role="tablist" aria-label="Profile sections">
         <button
           id="profile-tab-contacts"
           type="button"
@@ -667,25 +615,15 @@ export function ProfileView({
             {collectedStamps.size}/{STAMPS.length}
           </span>
         </button>
-        <button
-          id="profile-tab-identity"
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'identity'}
-          aria-controls="profile-panel-identity"
-          className={`profile-subtab${subTab === 'identity' ? ' active' : ''}`}
-          onClick={() => setSubTab('identity')}
-        >
-          <span>Edit Profile</span>
-        </button>
       </div>
 
       {subTab === 'contacts' && (
         <div
+          key="contacts"
           id="profile-panel-contacts"
           role="tabpanel"
           aria-labelledby="profile-tab-contacts"
-          className="registry-card profile-panel-card"
+          className="registry-card profile-panel-card settings-tab-panel"
         >
           <div className="registry-inner">
             {contactRequests.length > 0 && onRespondContactRequest && (
@@ -738,16 +676,16 @@ export function ProfileView({
                 <span>Friends</span>
                 <span className="word-count profile-head-count">{contacts.length} connected</span>
               </div>
-              {contacts.length > 0 && (
-                <button
-                  type="button"
-                  className="icon-btn compact-chip-btn"
-                  aria-expanded={addFormVisible}
-                  onClick={() => setShowAddContact((v) => !v)}
-                >
-                  {addFormVisible ? 'Hide Form' : '+ Add Friend'}
-                </button>
-              )}
+              <button
+                type="button"
+                className="icon-btn btn-crimson compact-chip-btn"
+                onClick={() => {
+                  setNewContactError(null);
+                  setActiveModal('add_friend');
+                }}
+              >
+                + Add Friend
+              </button>
             </div>
 
             {contacts.length > 0 && (
@@ -767,8 +705,18 @@ export function ProfileView({
               <div className="profile-empty-state">
                 <div className="profile-empty-title">No friends added yet</div>
                 <p className="profile-empty-desc">
-                  Add a friend&rsquo;s PO Box or handle below, or accept a friend request from incoming mail.
+                  Add a friend&rsquo;s PO Box or handle, or accept a friend request from incoming mail.
                 </p>
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson compact-chip-btn"
+                  onClick={() => {
+                    setNewContactError(null);
+                    setActiveModal('add_friend');
+                  }}
+                >
+                  + Add Your First Friend
+                </button>
               </div>
             ) : filteredContacts.length === 0 ? (
               <div className="profile-empty-state">
@@ -847,102 +795,17 @@ export function ProfileView({
                 })}
               </div>
             )}
-
-            {addFormVisible && (
-              <form
-                className="add-contact-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const name = newContactName.trim();
-                  const addr = newContactPoBox.trim();
-                  if (!name) {
-                    setNewContactError('Enter your friend’s name.');
-                    return;
-                  }
-                  if (!addr) {
-                    setNewContactError('Enter a valid PO Box code or @1886post.org handle.');
-                    return;
-                  }
-                  setNewContactError(null);
-                  onAddContact({
-                    name,
-                    city: newContactCity,
-                    poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
-                  });
-                  setNewContactName('');
-                  setNewContactPoBox('');
-                  if (contacts.length > 0) setShowAddContact(false);
-                }}
-              >
-                <div className="section-heading profile-sub-heading">
-                  <span>Add Friend</span>
-                </div>
-                <div className="add-contact-fields">
-                  <div>
-                    <label htmlFor="addContactName" className="field-caption">
-                      Friend&rsquo;s Name
-                    </label>
-                    <input
-                      id="addContactName"
-                      className="panel-input"
-                      placeholder="e.g. Clara Rahman"
-                      value={newContactName}
-                      aria-invalid={Boolean(newContactError && !newContactName.trim())}
-                      aria-describedby={newContactError ? 'addContactError' : undefined}
-                      onChange={(e) => {
-                        setNewContactName(e.target.value);
-                        if (newContactError) setNewContactError(null);
-                      }}
-                    />
-                  </div>
-                  <div className="profile-dropdown-wrap">
-                    <span className="field-caption">City / Post Office</span>
-                    <SearchableCitySelect
-                      value={newContactCity}
-                      onChange={setNewContactCity}
-                      label="Correspondent City"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="addContactPoBox" className="field-caption">
-                      PO Box or @{POSTAL_EMAIL_DOMAIN}
-                    </label>
-                    <input
-                      id="addContactPoBox"
-                      className="panel-input"
-                      placeholder="BD-1000-8842A"
-                      value={newContactPoBox}
-                      aria-invalid={Boolean(newContactError && !newContactPoBox.trim())}
-                      aria-describedby={newContactError ? 'addContactError' : undefined}
-                      onChange={(e) => {
-                        setNewContactPoBox(e.target.value);
-                        if (newContactError) setNewContactError(null);
-                      }}
-                    />
-                  </div>
-                </div>
-                {newContactError && (
-                  <div id="addContactError" className="addr-resolve-pill tone-error" role="status">
-                    {newContactError}
-                  </div>
-                )}
-                <div className="add-contact-submit-row">
-                  <button type="submit" className="icon-btn btn-crimson">
-                    Save Friend
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
         </div>
       )}
 
       {subTab === 'collection' && (
         <div
+          key="collection"
           id="profile-panel-collection"
           role="tabpanel"
           aria-labelledby="profile-tab-collection"
-          className="album-card profile-panel-card"
+          className="album-card profile-panel-card settings-tab-panel"
         >
           <div id="albumSection">
             <div className="section-heading">
@@ -985,75 +848,272 @@ export function ProfileView({
         </div>
       )}
 
-      {subTab === 'identity' && (
-        <div
-          id="profile-panel-identity"
-          role="tabpanel"
-          aria-labelledby="profile-tab-identity"
-          className="registry-card profile-panel-card"
+      <ModalSheet
+        open={activeModal === 'add_friend'}
+        onClose={() => setActiveModal(null)}
+        title="Add Friend"
+        subtitle="Save a friend’s PO Box or handle for quick letter writing."
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="icon-btn" onClick={() => setActiveModal(null)}>
+              Cancel
+            </button>
+            <button type="submit" form="addFriendModalForm" className="icon-btn btn-crimson">
+              Save Friend
+            </button>
+          </>
+        }
+      >
+        <form
+          id="addFriendModalForm"
+          className="modal-sheet-form-stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const name = newContactName.trim();
+            const addr = newContactPoBox.trim();
+            if (!name) {
+              setNewContactError('Enter your friend’s name.');
+              return;
+            }
+            if (!addr) {
+              setNewContactError('Enter a valid PO Box code or @1886post.org handle.');
+              return;
+            }
+            setNewContactError(null);
+            onAddContact({
+              name,
+              city: newContactCity,
+              poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
+            });
+            setNewContactName('');
+            setNewContactPoBox('');
+            setActiveModal(null);
+          }}
         >
-          <form
-            id="profileEditForm"
-            className="registry-inner"
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSaveProfile({
-                name: editName.trim() || user.name,
-                homeCity: editCity,
-                bio: editBio.trim(),
+          <div>
+            <label htmlFor="addContactName" className="field-caption">
+              Friend&rsquo;s Name
+            </label>
+            <input
+              id="addContactName"
+              className="panel-input"
+              placeholder="e.g. Clara Rahman"
+              value={newContactName}
+              aria-invalid={Boolean(newContactError && !newContactName.trim())}
+              aria-describedby={newContactError ? 'addContactError' : undefined}
+              onChange={(e) => {
+                setNewContactName(e.target.value);
+                if (newContactError) setNewContactError(null);
+              }}
+            />
+          </div>
+          <div className="profile-dropdown-wrap">
+            <span className="field-caption">City / Post Office</span>
+            <SearchableCitySelect
+              value={newContactCity}
+              onChange={setNewContactCity}
+              label="Correspondent City"
+            />
+          </div>
+          <div>
+            <label htmlFor="addContactPoBox" className="field-caption">
+              PO Box or @{POSTAL_EMAIL_DOMAIN}
+            </label>
+            <input
+              id="addContactPoBox"
+              className="panel-input"
+              placeholder="BD-1000-8842A"
+              value={newContactPoBox}
+              aria-invalid={Boolean(newContactError && !newContactPoBox.trim())}
+              aria-describedby={newContactError ? 'addContactError' : undefined}
+              onChange={(e) => {
+                setNewContactPoBox(e.target.value);
+                if (newContactError) setNewContactError(null);
+              }}
+            />
+          </div>
+          {newContactError && (
+            <div id="addContactError" className="addr-resolve-pill tone-error" role="status">
+              {newContactError}
+            </div>
+          )}
+        </form>
+      </ModalSheet>
+
+      <ModalSheet
+        open={activeModal === 'claim_handle' && !user.handle}
+        onClose={() => setActiveModal(null)}
+        title="Claim Permanent Handle"
+        subtitle={`Choose a lasting @${POSTAL_EMAIL_DOMAIN} address. Once locked, it cannot be renamed.`}
+        size="sm"
+        footer={
+          <>
+            <button type="button" className="icon-btn" onClick={() => setActiveModal(null)}>
+              Cancel
+            </button>
+            <button type="submit" form="claimHandleModalForm" className="icon-btn btn-crimson" disabled={claimBusy}>
+              {claimBusy ? 'Locking...' : 'Lock Forever'}
+            </button>
+          </>
+        }
+      >
+        <form
+          id="claimHandleModalForm"
+          className="modal-sheet-form-stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const check = validateHandle(claimInput, { isGuest: false });
+            if (!check.valid || !check.handle) {
+              setClaimMsg({ tone: 'err', text: check.error ?? 'Invalid handle.' });
+              return;
+            }
+            const ok = await confirm({
+              title: 'Claim permanent handle?',
+              message: `Lock "${check.postalEmail}" as your permanent address? Once claimed, it cannot be renamed.`,
+              confirmLabel: 'Lock handle',
+              tone: 'danger',
+            });
+            if (!ok) return;
+            setClaimBusy(true);
+            setClaimMsg(null);
+            try {
+              const res = await fetch('/api/users/handle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ handle: check.handle }),
               });
-            }}
-          >
-            <div className="section-heading">
-              <span>Correspondent Identity</span>
-              <span className="word-count">{city.name}</span>
-            </div>
-            <div className="form-grid-2 profile-edit-grid">
-              <div>
-                <label className="field-caption" htmlFor="editProfileName">
-                  Display Name
-                </label>
-                <input
-                  id="editProfileName"
-                  className="panel-input"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                />
-              </div>
-              <div className="profile-dropdown-wrap">
-                <span className="field-caption">Home Post Office</span>
-                <SearchableCitySelect value={editCity} onChange={setEditCity} label="Home Post Office" />
-              </div>
-            </div>
-            <div className="auth-field">
-              <label className="field-caption" htmlFor="editProfileBio">
-                Short Bio
-              </label>
-              <textarea
-                id="editProfileBio"
+              if (res.ok) {
+                onSaveProfile({ handle: check.handle });
+                setClaimInput('');
+                setActiveModal(null);
+                onToast(`Permanent address ${check.postalEmail} locked`);
+              } else if (res.status === 401) {
+                onSaveProfile({ handle: check.handle });
+                setClaimInput('');
+                setActiveModal(null);
+                onToast(`Saved local address ${check.postalEmail}`);
+              } else {
+                const data = (await res.json()) as { error?: string };
+                setClaimMsg({ tone: 'err', text: data.error ?? 'Could not claim handle.' });
+              }
+            } catch {
+              onSaveProfile({ handle: check.handle });
+              setClaimInput('');
+              setActiveModal(null);
+              onToast(`Saved ${check.postalEmail}`);
+            } finally {
+              setClaimBusy(false);
+            }
+          }}
+        >
+          <div>
+            <label htmlFor="claimHandleInput" className="field-caption">
+              Desired Handle
+            </label>
+            <div className="handle-input-row">
+              <input
+                id="claimHandleInput"
+                type="text"
                 className="panel-input"
-                rows={2}
-                placeholder="A brief note about you (optional)"
-                value={editBio}
-                onChange={(e) => setEditBio(e.target.value)}
+                value={claimInput}
+                onChange={(e) => {
+                  setClaimInput(e.target.value);
+                  if (claimMsg) setClaimMsg(null);
+                }}
+                placeholder="your-name"
+                aria-invalid={claimMsg?.tone === 'err'}
+                aria-describedby={claimMsg ? 'claimHandleFeedback' : 'claimHandleHint'}
+                spellCheck={false}
+              />
+              <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
+            </div>
+            <div id="claimHandleHint" className="field-caption profile-address-hint">
+              Letters, numbers, dots, and hyphens only.
+            </div>
+          </div>
+          {claimMsg && (
+            <div id="claimHandleFeedback" className={`addr-resolve-pill tone-${claimMsg.tone}`} role="status">
+              {claimMsg.text}
+            </div>
+          )}
+        </form>
+      </ModalSheet>
+
+      <ModalSheet
+        open={activeModal === 'edit_profile'}
+        onClose={() => setActiveModal(null)}
+        title="Edit Profile"
+        subtitle={city.name}
+        size="md"
+        footer={
+          <>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                setActiveModal(null);
+                onOpenSettings();
+              }}
+            >
+              <SettingsIcon />
+              <span>Privacy &amp; Stationery</span>
+            </button>
+            <button type="submit" form="profileEditForm" className="icon-btn btn-crimson">
+              Save Identity
+            </button>
+          </>
+        }
+      >
+        <form
+          id="profileEditForm"
+          className="modal-sheet-form-stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSaveProfile({
+              name: editName.trim() || user.name,
+              homeCity: editCity,
+              bio: editBio.trim(),
+            });
+            setActiveModal(null);
+          }}
+        >
+          <div className="form-grid-2">
+            <div>
+              <label className="field-caption" htmlFor="editProfileName">
+                Display Name
+              </label>
+              <input
+                id="editProfileName"
+                className="panel-input"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
               />
             </div>
-            <div className="profile-readonly-field" id="profileDisplayEmail">
-              <span className="field-caption">Account Email (Private)</span>
-              <div className="profile-readonly-value">{user.email}</div>
+            <div className="profile-dropdown-wrap">
+              <span className="field-caption">Home Post Office</span>
+              <SearchableCitySelect value={editCity} onChange={setEditCity} label="Home Post Office" />
             </div>
-            <div className="profile-edit-footer">
-              <button type="submit" className="primary-dispatch-btn">
-                Save Identity
-              </button>
-              <button type="button" className="icon-btn" onClick={onOpenSettings}>
-                <SettingsIcon />
-                <span>Stationery &amp; Privacy Settings &rarr;</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          </div>
+          <div>
+            <label className="field-caption" htmlFor="editProfileBio">
+              Short Bio
+            </label>
+            <textarea
+              id="editProfileBio"
+              className="panel-input"
+              rows={2}
+              placeholder="A brief note about you (optional)"
+              value={editBio}
+              onChange={(e) => setEditBio(e.target.value)}
+            />
+          </div>
+          <div className="profile-readonly-field" id="profileDisplayEmail">
+            <span className="field-caption">Account Email (Private)</span>
+            <div className="profile-readonly-value">{user.email}</div>
+          </div>
+        </form>
+      </ModalSheet>
     </div>
   );
 }

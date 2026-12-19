@@ -1,4 +1,3 @@
-import { format1886Date } from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
 import type {
   BlockedSenderEntry,
@@ -51,7 +50,7 @@ export function defaultPrefs(): DeskPrefs {
     allowAnonymousMail: true,
     hideHandle: false,
     nameVisibility: 'ONLY_ME',
-    anonDailyCap: 15,
+    anonDailyCap: 1000,
   };
 }
 
@@ -130,10 +129,6 @@ export function saveDraft(draft: DeskDraft): void {
   writeJson(STORAGE_KEYS.draft, draft);
 }
 
-export function getEraMs(almanacOffsetMs: number): number {
-  return Date.now() + almanacOffsetMs;
-}
-
 export function formatClockTime(realMs: number): string {
   const d = new Date(realMs);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -141,13 +136,6 @@ export function formatClockTime(realMs: number): string {
 
 export function formatEraClockLabel(realMs: number): string {
   return `${formatClockTime(realMs)} · Local Postal Time`;
-}
-
-export function formatAlmanacOffsetLabel(offsetMs: number): string {
-  if (!offsetMs) return 'Synced to live postal time';
-  const hours = Math.round(offsetMs / 3600000);
-  if (hours > 0) return `Advanced +${hours}h · ${format1886Date(Date.now() + offsetMs)}`;
-  return `Rewound ${hours}h · ${format1886Date(Date.now() + offsetMs)}`;
 }
 
 export function letterBuckets(letters: LetterRecord[], eraMs: number) {

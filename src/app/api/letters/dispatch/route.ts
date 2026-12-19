@@ -401,16 +401,13 @@ export async function POST(request: NextRequest) {
 
         let withinAnonCap = true;
         if (isAnon && recipientUser.allowAnonymousMail) {
-          if (recipientUser.anonDailyCap <= 0) {
-            withinAnonCap = false;
-          } else {
-            const shield = await checkRateLimit(
-              `rl:inbox:anon_rcpt:${recipientUser.id}`,
-              recipientUser.anonDailyCap,
-              recipientUser.anonDailyCap / 86400
-            );
-            withinAnonCap = shield.allowed;
-          }
+          const DAILY_ANONYMOUS_ALLOWANCE = 1000;
+          const shield = await checkRateLimit(
+            `rl:inbox:anon_rcpt:${recipientUser.id}`,
+            DAILY_ANONYMOUS_ALLOWANCE,
+            DAILY_ANONYMOUS_ALLOWANCE / 86400
+          );
+          withinAnonCap = shield.allowed;
         }
 
         const decision = evaluateReceivingDecision({

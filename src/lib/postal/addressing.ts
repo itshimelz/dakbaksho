@@ -3,7 +3,6 @@ import type { ReceivingPolicy } from '@/types/postal';
 
 export const CROCKFORD_POBOX_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const RECALL_WINDOW_MS = 5 * 60 * 1000;
-export const PENDING_CLAIM_EXPIRY_DAYS = 30;
 
 const CITY_COUNTRY_ISO2: Record<string, string> = {
   kolkata: 'IN',

@@ -6,6 +6,7 @@ import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { TransitView } from '@/components/mail/TransitView';
 import { LetterGridView } from '@/components/mail/LetterGridView';
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
@@ -1791,7 +1792,6 @@ function PostalDeskAppInner() {
                 });
                 setActiveTab('desk');
               }}
-              onJumpDesk={() => setActiveTab('desk')}
               onOpenSettings={() => setActiveTab('settings')}
               onToast={showToast}
             />
@@ -2088,150 +2088,103 @@ function PostalDeskAppInner() {
         {toast}
       </div>
 
-      {issuedCoupon && (
-        <div
-          className="confirm-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="couponModalTitle"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIssuedCoupon(null);
-          }}
-        >
-          <div className="confirm-card coupon-modal-card">
-            <div className="confirm-inner">
-              <div className="coupon-modal-head">
-                <h2 id="couponModalTitle" className="confirm-title" style={{ marginBottom: 4 }}>
-                  Receive Replies Anonymously
-                </h2>
-                <button
-                  type="button"
-                  className="popover-close"
-                  aria-label="Close return coupon"
-                  onClick={() => setIssuedCoupon(null)}
-                >
-                  &times;
-                </button>
-              </div>
-              <p className="confirm-message" style={{ marginBottom: 14 }}>
-                No account or handle was shared with the receiver. Save this private return link to
-                check for replies anytime without ever revealing who you are.
-              </p>
-              <div className="coupon-voucher-box">
-                <span className="field-caption" style={{ marginBottom: 4 }}>
-                  Private Return Coupon Link
-                </span>
-                <div className="coupon-url-text">{issuedCoupon.url}</div>
-              </div>
-              <div className="confirm-actions" style={{ marginTop: 16 }}>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(issuedCoupon.url);
-                      showToast('Private return link copied');
-                    } catch {
-                      window.prompt('Copy your private return link:', issuedCoupon.url);
-                    }
-                  }}
-                >
-                  Copy Private Link
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn btn-crimson"
-                  onClick={() => setIssuedCoupon(null)}
-                >
-                  I Saved It
-                </button>
-              </div>
-            </div>
+      <ModalSheet
+        open={Boolean(issuedCoupon)}
+        onClose={() => setIssuedCoupon(null)}
+        title="Receive Replies Anonymously"
+        subtitle="No account or handle was shared with the receiver. Save this private return link to check for replies anytime without ever revealing who you are."
+        size="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={async () => {
+                if (!issuedCoupon) return;
+                try {
+                  await navigator.clipboard.writeText(issuedCoupon.url);
+                  showToast('Private return link copied');
+                } catch {
+                  window.prompt('Copy your private return link:', issuedCoupon.url);
+                }
+              }}
+            >
+              Copy Private Link
+            </button>
+            <button
+              type="button"
+              className="icon-btn btn-crimson"
+              onClick={() => setIssuedCoupon(null)}
+            >
+              I Saved It
+            </button>
+          </>
+        }
+      >
+        {issuedCoupon && (
+          <div className="coupon-voucher-box">
+            <span className="field-caption" style={{ marginBottom: 4 }}>
+              Private Return Coupon Link
+            </span>
+            <div className="coupon-url-text">{issuedCoupon.url}</div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
 
-      {couponView && (
-        <div
-          className="confirm-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="couponRepliesTitle"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
+      <ModalSheet
+        open={Boolean(couponView)}
+        onClose={() => {
+          setCouponView(null);
+          const url = new URL(window.location.href);
+          url.searchParams.delete('coupon');
+          window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+        }}
+        title={`Replies for ${couponView?.originalName || 'Correspondent'}`}
+        size="md"
+        footer={
+          <button
+            type="button"
+            className="icon-btn btn-crimson"
+            onClick={() => {
               setCouponView(null);
               const url = new URL(window.location.href);
               url.searchParams.delete('coupon');
               window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-            }
-          }}
-        >
-          <div className="confirm-card coupon-modal-card coupon-replies-card">
-            <div className="confirm-inner">
-              <div className="coupon-modal-head">
-                <h2 id="couponRepliesTitle" className="confirm-title" style={{ marginBottom: 4 }}>
-                  Replies for {couponView.originalName || 'Correspondent'}
-                </h2>
-                <button
-                  type="button"
-                  className="popover-close"
-                  aria-label="Close replies"
-                  onClick={() => {
-                    setCouponView(null);
-                    const url = new URL(window.location.href);
-                    url.searchParams.delete('coupon');
-                    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-                  }}
-                >
-                  &times;
-                </button>
-              </div>
-              {couponView.loading ? (
-                <p className="confirm-message">Checking the General Post Office for replies...</p>
-              ) : couponView.error ? (
-                <p className="confirm-message" style={{ color: 'var(--wax-red)' }}>
-                  {couponView.error}
-                </p>
-              ) : couponView.replies.length === 0 ? (
-                <p className="confirm-message">
-                  No replies have arrived yet. Keep this private link and check back later.
-                </p>
-              ) : (
-                <div className="coupon-replies-list">
-                  {couponView.replies.map((r) => (
-                    <div key={r.letterId} className="coupon-reply-sheet">
-                      <div className="coupon-reply-meta">
-                        From: {r.senderDisplayName} · {r.carrierMode}
-                      </div>
-                      {r.salutation && (
-                        <div className="coupon-reply-salutation">{r.salutation}</div>
-                      )}
-                      <div className="coupon-reply-body">
-                        {r.bodyText || '(Encrypted correspondence)'}
-                      </div>
-                      {r.closing && <div className="coupon-reply-closing">{r.closing}</div>}
-                    </div>
-                  ))}
+            }}
+          >
+            Close
+          </button>
+        }
+      >
+        {couponView?.loading ? (
+          <p className="confirm-message">Checking the General Post Office for replies...</p>
+        ) : couponView?.error ? (
+          <p className="confirm-message" style={{ color: 'var(--wax-red)' }}>
+            {couponView.error}
+          </p>
+        ) : !couponView || couponView.replies.length === 0 ? (
+          <p className="confirm-message">
+            No replies have arrived yet. Keep this private link and check back later.
+          </p>
+        ) : (
+          <div className="coupon-replies-list">
+            {couponView.replies.map((r) => (
+              <div key={r.letterId} className="coupon-reply-sheet">
+                <div className="coupon-reply-meta">
+                  From: {r.senderDisplayName} · {r.carrierMode}
                 </div>
-              )}
-              <div className="confirm-actions">
-                <button
-                  type="button"
-                  className="icon-btn btn-crimson"
-                  onClick={() => {
-                    setCouponView(null);
-                    const url = new URL(window.location.href);
-                    url.searchParams.delete('coupon');
-                    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-                  }}
-                >
-                  Close
-                </button>
+                {r.salutation && (
+                  <div className="coupon-reply-salutation">{r.salutation}</div>
+                )}
+                <div className="coupon-reply-body">
+                  {r.bodyText || '(Encrypted correspondence)'}
+                </div>
+                {r.closing && <div className="coupon-reply-closing">{r.closing}</div>}
               </div>
-            </div>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </ModalSheet>
     </div>
   );
 }

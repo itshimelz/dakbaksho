@@ -157,10 +157,6 @@ export function formatDurationMs(durationMs: number): string {
   return formatDurationMinutes(Math.max(1, Math.round(durationMs / 60_000)));
 }
 
-export function formatDurationHours(totalHours: number): string {
-  return formatDurationMinutes(Math.round(totalHours * 60));
-}
-
 export function formatRemainingMs(ms: number): string {
   if (ms <= 0) return 'Arrived at Post Office';
   const totalMins = Math.ceil(ms / 60000);
