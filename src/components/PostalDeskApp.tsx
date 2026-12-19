@@ -1709,12 +1709,22 @@ function PostalDeskAppInner() {
                   return 'Provide your name, email, and a password of at least 10 characters.';
                 }
                 try {
-                  const res = await signUp.email({
-                    email: data.email.trim(),
-                    password: data.password,
-                    name: data.name.trim(),
-                    homeCitySlug: data.homeCity || 'dhaka',
-                  } as Parameters<typeof signUp.email>[0]);
+                  const res = await signUp.email(
+                    {
+                      email: data.email.trim(),
+                      password: data.password,
+                      name: data.name.trim(),
+                      homeCitySlug: data.homeCity || 'dhaka',
+                    } as Parameters<typeof signUp.email>[0],
+                    {
+                      headers: {
+                        'x-postal-hp': data.honeypot ?? '',
+                        'x-postal-challenge': data.challengeToken ?? '',
+                        'x-postal-solution': data.challengeSolution ?? '',
+                        ...(data.turnstileToken ? { 'x-turnstile-token': data.turnstileToken } : {}),
+                      },
+                    }
+                  );
                   if (res.error) {
                     return res.error.message || 'Could not register PO Box.';
                   }

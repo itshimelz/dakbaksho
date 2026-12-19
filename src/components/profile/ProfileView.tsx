@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { STAMPS } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
+import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import { CheckIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -61,6 +62,10 @@ export function ProfileView({
     password: string;
     bio: string;
     homeCity: string;
+    honeypot?: string;
+    challengeToken?: string;
+    challengeSolution?: string;
+    turnstileToken?: string;
   }) => Promise<string | null>;
   onSaveProfile: (patch: Partial<DeskUser>) => void;
   onAddContact: (contact: DeskContact) => void;
@@ -80,6 +85,52 @@ export function ProfileView({
   const [signupPassword, setSignupPassword] = useState('');
   const [signupBio, setSignupBio] = useState('');
   const [signupCity, setSignupCity] = useState('dhaka');
+  const [signupHoneypot, setSignupHoneypot] = useState('');
+  const [signupChallenge, setSignupChallenge] = useState<{
+    token: string;
+    nonce: string;
+    difficulty: number;
+    solution: string | null;
+    turnstileSiteKey: string | null;
+  } | null>(null);
+  const challengeReqRef = useRef<number>(0);
+
+  const loadSignupChallenge = useCallback(async () => {
+    const reqId = ++challengeReqRef.current;
+    try {
+      const res = await fetch('/api/security/challenge?purpose=signup', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        token: string;
+        nonce: string;
+        difficulty: number;
+        turnstileSiteKey?: string | null;
+      };
+      const base = {
+        token: data.token,
+        nonce: data.nonce,
+        difficulty: data.difficulty,
+        solution: null as string | null,
+        turnstileSiteKey: data.turnstileSiteKey ?? null,
+      };
+      if (challengeReqRef.current === reqId) {
+        setSignupChallenge(base);
+      }
+      const solution = await solveBotChallenge(data.nonce, data.difficulty);
+      const solved = { ...base, solution };
+      if (challengeReqRef.current === reqId) {
+        setSignupChallenge(solved);
+      }
+      return solved;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user || authMode !== 'signup') return;
+    void loadSignupChallenge();
+  }, [user, authMode, loadSignupChallenge]);
 
   const [subTab, setSubTab] = useState<ProfileSubTab>(() => {
     if (typeof window === 'undefined') return 'contacts';
@@ -296,23 +347,32 @@ export function ProfileView({
                   });
                   return;
                 }
-                setAuthStatus({ tone: 'info', text: 'Creating your account and assigning your PO Box...' });
+                setAuthStatus({ tone: 'info', text: 'Verifying and creating your PO Box...' });
                 setAuthBusy(true);
                 try {
+                  let activeChallenge = signupChallenge;
+                  if (!activeChallenge?.token || !activeChallenge.solution) {
+                    activeChallenge = await loadSignupChallenge();
+                  }
                   const err = await onSignUp({
                     name: signupName,
                     email: signupEmail,
                     password: signupPassword,
                     bio: signupBio,
                     homeCity: signupCity,
+                    honeypot: signupHoneypot,
+                    challengeToken: activeChallenge?.token,
+                    challengeSolution: activeChallenge?.solution ?? undefined,
                   });
                   if (err) {
                     setAuthStatus({ tone: 'err', text: err });
+                    void loadSignupChallenge();
                   } else {
                     setAuthStatus({ tone: 'ok', text: 'Account created! Preparing your 1886 Postal Desk...' });
                   }
                 } catch {
                   setAuthStatus({ tone: 'err', text: 'Unable to create account right now. Please try again.' });
+                  void loadSignupChallenge();
                 } finally {
                   setAuthBusy(false);
                 }
@@ -356,9 +416,22 @@ export function ProfileView({
                 </label>
                 <textarea id="signupBio" disabled={authBusy} className="panel-input" rows={3} value={signupBio} onChange={(e) => setSignupBio(e.target.value)} />
               </div>
+              <div className="hp-field" aria-hidden="true">
+                <label htmlFor="signupWebsite">Website</label>
+                <input
+                  id="signupWebsite"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={signupHoneypot}
+                  onChange={(e) => setSignupHoneypot(e.target.value)}
+                />
+              </div>
               <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
                 {authBusy ? 'Creating Account...' : 'Register 1886 PO Box'}
               </button>
+              <p className="auth-shield-note">Protected against automated sign-ups.</p>
             </form>
           )}
         </div>

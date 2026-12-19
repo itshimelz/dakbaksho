@@ -171,6 +171,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await db.execute(sql`DELETE FROM security_rate_buckets WHERE reset_at <= NOW() - INTERVAL '1 hour'`);
+
     return NextResponse.json({
       ok: true,
       departedCount: sweepRow?.departed_count ?? 0,

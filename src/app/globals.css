@@ -10525,3 +10525,24 @@
         justify-content: center;
       }
     }
+
+    .hp-field {
+      position: absolute;
+      left: -10000px;
+      top: auto;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .auth-shield-note {
+      margin: 8px 0 0;
+      text-align: center;
+      font-family: var(--font-stamp);
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }

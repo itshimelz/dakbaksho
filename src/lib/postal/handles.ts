@@ -149,6 +149,16 @@ export const DISPOSABLE_EMAIL_DOMAINS: ReadonlySet<string> = new Set([
   'spamgourmet.com',
   'emailondeck.com',
   'tempinbox.com',
+  'guerrillamailblock.com',
+  'pokemail.net',
+  'spam4.me',
+  'grr.la',
+  'temp-mail.io',
+  'mail.tm',
+  'dropmail.me',
+  'moakt.com',
+  'disposablemail.com',
+  'tempmailo.com',
 ]);
 
 export function canonicalizeHandle(handle: string): string {

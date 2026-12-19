@@ -1,4 +1,6 @@
 import type Redis from 'ioredis';
+import { sql } from 'drizzle-orm';
+import { db } from '@/db';
 
 const LUA_TOKEN_BUCKET = `
 local data = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
@@ -45,6 +47,56 @@ async function getRedis(): Promise<Redis | null> {
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
+}
+
+export interface PersistentRateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSec: number;
+}
+
+export async function checkPersistentRateLimit(
+  bucketKey: string,
+  limit: number,
+  windowSec: number
+): Promise<PersistentRateLimitResult> {
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const safeWindowSec = Math.max(1, Math.floor(windowSec));
+  try {
+    const result = await db.execute(sql`
+      INSERT INTO security_rate_buckets (bucket_key, hit_count, reset_at)
+      VALUES (${bucketKey}, 1, NOW() + (${safeWindowSec} * INTERVAL '1 second'))
+      ON CONFLICT (bucket_key) DO UPDATE SET
+        hit_count = CASE
+          WHEN security_rate_buckets.reset_at <= NOW() THEN 1
+          ELSE security_rate_buckets.hit_count + 1
+        END,
+        reset_at = CASE
+          WHEN security_rate_buckets.reset_at <= NOW() THEN NOW() + (${safeWindowSec} * INTERVAL '1 second')
+          ELSE security_rate_buckets.reset_at
+        END
+      RETURNING hit_count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (reset_at - NOW()))))::int AS retry_after_sec
+    `);
+    const row = result.rows[0] as { hit_count?: number | string; retry_after_sec?: number | string } | undefined;
+    const hitCount = Number(row?.hit_count ?? 1);
+    const retryAfterSec = Number(row?.retry_after_sec ?? safeWindowSec);
+    if (hitCount > safeLimit) {
+      return { allowed: false, remaining: 0, retryAfterSec };
+    }
+    return { allowed: true, remaining: Math.max(0, safeLimit - hitCount), retryAfterSec };
+  } catch {
+    const fallback = await checkRateLimit(bucketKey, safeLimit, safeLimit / safeWindowSec);
+    return {
+      allowed: fallback.allowed,
+      remaining: fallback.remaining,
+      retryAfterSec: fallback.allowed ? 0 : safeWindowSec,
+    };
+  }
+}
+
+export async function consumeReplayNonce(nonce: string, ttlSec: number): Promise<boolean> {
+  const res = await checkPersistentRateLimit(`nonce:${nonce}`, 1, ttlSec);
+  return res.allowed;
 }
 
 export async function checkRateLimit(

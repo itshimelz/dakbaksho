@@ -35,7 +35,7 @@ import {
   verifySignedGuestSession,
   verifyTurnstileToken,
 } from '@/lib/security/human-verify';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit, checkRateLimit } from '@/lib/security/rate-limit';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
 
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
         }
         senderGuestSessionHash = verifiedGuest.sessionHash;
       } else {
-        const guestRl = await checkRateLimit(`rl:guest:claim:${anonFpHash}`, 1, 1 / 86400);
+        const guestRl = await checkPersistentRateLimit(`rl:guest:claim:${anonFpHash}`, 1, 86400);
         if (!guestRl.allowed) {
           return NextResponse.json(
             {
@@ -158,7 +158,7 @@ export async function POST(request: NextRequest) {
       senderPostalAddress = claimResult.postalEmail;
       provisionalExpiresAt = claimResult.expiresAt ?? null;
     } else {
-      const rl = await checkRateLimit(`rl:dispatch:anon_ip:${anonFpHash}`, 2, 2 / 900);
+      const rl = await checkPersistentRateLimit(`rl:dispatch:anon_ip:${anonFpHash}`, 2, 900);
       if (!rl.allowed) {
         return NextResponse.json(
           { error: 'Post box temporarily busy. Please wait before posting another anonymous letter.' },
