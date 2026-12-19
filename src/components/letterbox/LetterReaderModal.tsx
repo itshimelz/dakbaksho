@@ -15,6 +15,14 @@ import { CloseIcon, KeepsakeIcon, ReplyIcon } from '@/components/icons/PostalIco
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import {
+  decryptLetterPayload,
+  getCachedVaultPrivateKey,
+  setCachedVaultPrivateKey,
+  unwrapPrivateKeyWithPassphrase,
+  type EncryptedPrivateKeyBackup,
+  type PlaintextLetterContent,
+} from '@/lib/security/e2ee';
 import type { LetterRecord } from '@/types/postal';
 
 export function LetterReaderModal({
@@ -44,6 +52,17 @@ export function LetterReaderModal({
   const [requestingContact, setRequestingContact] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
+  const [decryptedContent, setDecryptedContent] = useState<PlaintextLetterContent | null>(null);
+  const [vaultPassphrase, setVaultPassphrase] = useState('');
+  const [unlockBusy, setUnlockBusy] = useState(false);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+
+  const isEncrypted =
+    letter?.encryptionVersion === 1 && Boolean(letter.encryptedPayload && letter.payloadIv);
+  const wrappedKey =
+    letter?.direction === 'incoming'
+      ? (letter.recipientWrappedKey ?? null)
+      : (letter?.senderWrappedKey ?? null);
 
   useEffect(() => {
     setPageIdx(0);
@@ -51,7 +70,55 @@ export function LetterReaderModal({
     setMoreOpen(false);
     setShowDetails(false);
     setCopiedText(false);
+    setDecryptedContent(null);
+    setVaultPassphrase('');
+    setUnlockBusy(false);
+    setUnlockError(null);
   }, [letter?.id]);
+
+  useEffect(() => {
+    if (!letter || !isEncrypted || !wrappedKey || !letter.encryptedPayload || !letter.payloadIv) {
+      return;
+    }
+    const cachedKey = getCachedVaultPrivateKey();
+    if (!cachedKey) return;
+
+    let cancelled = false;
+    void decryptLetterPayload(
+      {
+        encryptedPayload: letter.encryptedPayload,
+        payloadIv: letter.payloadIv,
+        wrappedKey,
+      },
+      cachedKey
+    )
+      .then((content) => {
+        if (!cancelled) {
+          setDecryptedContent(content);
+          setUnlockError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUnlockError('Unlocked session key could not open this letter. Enter your vault passphrase.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [letter, isEncrypted, wrappedKey]);
+
+  const effectiveLetter = useMemo(() => {
+    if (!letter) return null;
+    if (!isEncrypted || !decryptedContent) return letter;
+    return {
+      ...letter,
+      salutation: decryptedContent.salutation,
+      body: decryptedContent.body,
+      closing: decryptedContent.closing,
+    };
+  }, [letter, isEncrypted, decryptedContent]);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -65,10 +132,10 @@ export function LetterReaderModal({
   }, [moreOpen]);
 
   const pages = useMemo(() => {
-    if (!letter) return [''];
+    if (!effectiveLetter || (isEncrypted && !decryptedContent)) return [''];
     const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 110 : 120;
-    return paginateLetterText(letter.body, maxW);
-  }, [letter]);
+    return paginateLetterText(effectiveLetter.body, maxW);
+  }, [effectiveLetter, isEncrypted, decryptedContent]);
 
   useEffect(() => {
     if (!letter) return;
@@ -93,7 +160,71 @@ export function LetterReaderModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [letter, moreOpen, pageIdx, pages.length, onClose]);
 
-  if (!letter) return null;
+  if (!letter || !effectiveLetter) return null;
+
+  const isLockedEncrypted = isEncrypted && !decryptedContent;
+
+  const handleUnlockLetter = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!letter.encryptedPayload || !letter.payloadIv || !wrappedKey) {
+      setUnlockError('No decryption key copy was included for this account.');
+      return;
+    }
+    if (!vaultPassphrase) {
+      setUnlockError('Enter your vault recovery passphrase to unlock this letter.');
+      return;
+    }
+    setUnlockBusy(true);
+    setUnlockError(null);
+    try {
+      const res = await fetch('/api/users/keys', { cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as {
+        configured?: boolean;
+        encryptedPrivateKey?: string | null;
+        privateKeySalt?: string | null;
+        privateKeyIv?: string | null;
+        keyVersion?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setUnlockError(data.error || 'Unable to load your encrypted vault key right now.');
+        return;
+      }
+      if (
+        !data.configured ||
+        !data.encryptedPrivateKey ||
+        !data.privateKeySalt ||
+        !data.privateKeyIv
+      ) {
+        setUnlockError('No vault key backup was found for this account. Open Settings to configure your vault keys.');
+        return;
+      }
+      const backup: EncryptedPrivateKeyBackup = {
+        encryptedPrivateKey: data.encryptedPrivateKey,
+        privateKeySalt: data.privateKeySalt,
+        privateKeyIv: data.privateKeyIv,
+        keyVersion: data.keyVersion ?? 1,
+      };
+      const privateKey = await unwrapPrivateKeyWithPassphrase(backup, vaultPassphrase);
+      setCachedVaultPrivateKey(privateKey);
+      const plaintext = await decryptLetterPayload(
+        {
+          encryptedPayload: letter.encryptedPayload,
+          payloadIv: letter.payloadIv,
+          wrappedKey,
+        },
+        privateKey
+      );
+      setDecryptedContent(plaintext);
+      setVaultPassphrase('');
+      setUnlockError(null);
+      setPageIdx(0);
+    } catch {
+      setUnlockError('Could not unlock letter. Check your vault recovery passphrase and try again.');
+    } finally {
+      setUnlockBusy(false);
+    }
+  };
 
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
@@ -209,89 +340,139 @@ export function LetterReaderModal({
             </div>
           )}
 
-          <div
-            key={`${letter.id}-${pageIdx}`}
-            className={`letter-sheet-frame reader-sheet-frame${
-              turnDir === 'next' ? ' page-turn-next' : turnDir === 'prev' ? ' page-turn-prev' : ''
-            }`}
-          >
-            <div
-              ref={sheetRef}
-              className={`letter-sheet reader-clean-sheet ${letter.paper} ${letter.frame} ${letter.ink} ${letter.font}`}
-            >
-              <div className="reader-clean-dateline">
-                <span>
-                  {originShort}, {origin.region}
-                </span>
-                <span>{format1886Date(letter.sentAtMs)}</span>
-              </div>
-
-              {isFirst ? (
-                letter.salutation ? (
-                  <div className="reader-salutation reader-clean-salutation">{letter.salutation}</div>
-                ) : null
+          {isLockedEncrypted ? (
+            <div className="e2ee-unlock-panel">
+              <span className="e2ee-unlock-eyebrow">End-to-End Encrypted</span>
+              <h3 className="e2ee-unlock-title">Sealed with a Vault Key</h3>
+              <p className="e2ee-unlock-desc">
+                This letter is decrypted privately in your browser. Your vault recovery passphrase
+                never leaves this device.
+              </p>
+              {!wrappedKey ? (
+                <p className="e2ee-unlock-error" role="alert">
+                  No key copy was wrapped for this account when the letter was dispatched.
+                </p>
               ) : (
-                <div className="reader-running-head">
-                  <span>{letter.senderName}</span>
-                  <span>
-                    Sheet {pageIdx + 1} of {pages.length}
-                  </span>
-                </div>
-              )}
-
-              <div className="reader-body-text reader-clean-body">{pages[pageIdx]}</div>
-
-              {isLast ? (
-                <div className="reader-clean-signoff">
-                  <div className="reader-clean-seal" aria-hidden="true">
-                    <WaxSealSvg
-                      sealId={letter.seal}
-                      initials={sealInitials}
-                      size={30}
-                      color={letter.waxColor}
-                    />
-                  </div>
-                  <div className="reader-clean-signature">
-                    {letter.closing && <div className="reader-closing">{letter.closing}</div>}
-                    <div className="signature-preview">{letter.senderName}</div>
-                  </div>
-                </div>
-              ) : (
-                <div className="reader-continue-hint">Continued on Sheet {pageIdx + 2} &rarr;</div>
+                <form className="e2ee-unlock-form" onSubmit={handleUnlockLetter}>
+                  <label htmlFor="readerVaultPassphrase" className="field-caption">
+                    Vault Recovery Passphrase
+                  </label>
+                  <input
+                    id="readerVaultPassphrase"
+                    type="password"
+                    className="e2ee-unlock-input"
+                    placeholder="Enter your recovery passphrase"
+                    autoComplete="current-password"
+                    value={vaultPassphrase}
+                    onChange={(e) => setVaultPassphrase(e.target.value)}
+                    disabled={unlockBusy}
+                  />
+                  {unlockError && (
+                    <p className="e2ee-unlock-error" role="alert">
+                      {unlockError}
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    className="icon-btn btn-crimson e2ee-unlock-btn"
+                    disabled={unlockBusy}
+                  >
+                    {unlockBusy ? 'Unlocking...' : 'Unlock Letter'}
+                  </button>
+                </form>
               )}
             </div>
-          </div>
+          ) : (
+            <>
+              <div
+                key={`${effectiveLetter.id}-${pageIdx}`}
+                className={`letter-sheet-frame reader-sheet-frame${
+                  turnDir === 'next' ? ' page-turn-next' : turnDir === 'prev' ? ' page-turn-prev' : ''
+                }`}
+              >
+                <div
+                  ref={sheetRef}
+                  className={`letter-sheet reader-clean-sheet ${effectiveLetter.paper} ${effectiveLetter.frame} ${effectiveLetter.ink} ${effectiveLetter.font}`}
+                >
+                  <div className="reader-clean-dateline">
+                    <span>
+                      {originShort}, {origin.region}
+                    </span>
+                    <span>{format1886Date(effectiveLetter.sentAtMs)}</span>
+                  </div>
 
-          {pages.length > 1 && (
-            <div className="reader-pager-bar">
-              <button
-                type="button"
-                className="reader-pager-btn"
-                disabled={isFirst}
-                onClick={() => {
-                  setTurnDir('prev');
-                  setPageIdx((p) => Math.max(0, p - 1));
-                }}
-              >
-                &larr; Prev
-              </button>
-              <div className="reader-pager-status">
-                <span>
-                  {pageIdx + 1} / {pages.length}
-                </span>
+                  {isFirst ? (
+                    effectiveLetter.salutation ? (
+                      <div className="reader-salutation reader-clean-salutation">
+                        {effectiveLetter.salutation}
+                      </div>
+                    ) : null
+                  ) : (
+                    <div className="reader-running-head">
+                      <span>{effectiveLetter.senderName}</span>
+                      <span>
+                        Sheet {pageIdx + 1} of {pages.length}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="reader-body-text reader-clean-body">{pages[pageIdx]}</div>
+
+                  {isLast ? (
+                    <div className="reader-clean-signoff">
+                      <div className="reader-clean-seal" aria-hidden="true">
+                        <WaxSealSvg
+                          sealId={effectiveLetter.seal}
+                          initials={sealInitials}
+                          size={30}
+                          color={effectiveLetter.waxColor}
+                        />
+                      </div>
+                      <div className="reader-clean-signature">
+                        {effectiveLetter.closing && (
+                          <div className="reader-closing">{effectiveLetter.closing}</div>
+                        )}
+                        <div className="signature-preview">{effectiveLetter.senderName}</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="reader-continue-hint">Continued on Sheet {pageIdx + 2} &rarr;</div>
+                  )}
+                </div>
               </div>
-              <button
-                type="button"
-                className="reader-pager-btn"
-                disabled={isLast}
-                onClick={() => {
-                  setTurnDir('next');
-                  setPageIdx((p) => Math.min(pages.length - 1, p + 1));
-                }}
-              >
-                Next &rarr;
-              </button>
-            </div>
+
+              {pages.length > 1 && (
+                <div className="reader-pager-bar">
+                  <button
+                    type="button"
+                    className="reader-pager-btn"
+                    disabled={isFirst}
+                    onClick={() => {
+                      setTurnDir('prev');
+                      setPageIdx((p) => Math.max(0, p - 1));
+                    }}
+                  >
+                    &larr; Prev
+                  </button>
+                  <div className="reader-pager-status">
+                    <span>
+                      {pageIdx + 1} / {pages.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="reader-pager-btn"
+                    disabled={isLast}
+                    onClick={() => {
+                      setTurnDir('next');
+                      setPageIdx((p) => Math.min(pages.length - 1, p + 1));
+                    }}
+                  >
+                    Next &rarr;
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -343,8 +524,9 @@ export function LetterReaderModal({
                   type="button"
                   role="menuitem"
                   className="reader-more-item"
+                  disabled={isLockedEncrypted}
                   onClick={async () => {
-                    const text = `${letter.salutation}\n\n${letter.body}\n\n${letter.closing}\n${letter.senderName}`;
+                    const text = `${effectiveLetter.salutation}\n\n${effectiveLetter.body}\n\n${effectiveLetter.closing}\n${effectiveLetter.senderName}`;
                     try {
                       await navigator.clipboard.writeText(text);
                       setCopiedText(true);
@@ -361,19 +543,19 @@ export function LetterReaderModal({
                   type="button"
                   role="menuitem"
                   className="reader-more-item"
-                  disabled={exportingPng}
+                  disabled={exportingPng || isLockedEncrypted}
                   onClick={async () => {
                     setMoreOpen(false);
                     const ok = await confirm({
                       title: 'Save Letter as PNG?',
-                      message: `Download an image ("1886-letter-${letter.id}.png") of this letter?`,
+                      message: `Download an image ("1886-letter-${effectiveLetter.id}.png") of this letter?`,
                       confirmLabel: 'Save PNG',
                       tone: 'primary',
                     });
                     if (!ok) return;
                     setExportingPng(true);
                     try {
-                      await exportLetterAsPng(letter, sheetRef.current);
+                      await exportLetterAsPng(effectiveLetter, sheetRef.current);
                     } finally {
                       setExportingPng(false);
                     }

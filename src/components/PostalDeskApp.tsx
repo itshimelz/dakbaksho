@@ -136,6 +136,7 @@ import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
+import { clearCachedVaultPrivateKey } from '@/lib/security/e2ee';
 import type {
   BlockedSenderEntry,
   DeskContact,
@@ -1888,6 +1889,7 @@ function PostalDeskAppInner() {
                 });
                 if (!ok) return;
                 await signOut().catch(() => {});
+                clearCachedVaultPrivateKey();
                 setUser(null);
                 setLetters([]);
                 setNotifications([]);

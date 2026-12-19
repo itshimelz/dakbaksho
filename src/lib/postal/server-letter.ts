@@ -90,7 +90,7 @@ export function mapServerLetterToRecord(
     body:
       row.bodyText ??
       (row.encryptionVersion === 1
-        ? '(Encrypted letter — unlock with your passphrase in Settings.)'
+        ? '(Encrypted letter — unlock with your vault passphrase to read.)'
         : ''),
     closing: row.closing ?? '',
     encryptionVersion: row.encryptionVersion ?? 0,

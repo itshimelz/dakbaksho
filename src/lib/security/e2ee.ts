@@ -26,6 +26,20 @@ const NON_EXTRACTABLE_KEY = false;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
+let cachedVaultPrivateKey: CryptoKey | null = null;
+
+export function getCachedVaultPrivateKey(): CryptoKey | null {
+  return cachedVaultPrivateKey;
+}
+
+export function setCachedVaultPrivateKey(key: CryptoKey): void {
+  cachedVaultPrivateKey = key;
+}
+
+export function clearCachedVaultPrivateKey(): void {
+  cachedVaultPrivateKey = null;
+}
+
 function requireSubtle(): SubtleCrypto {
   if (typeof globalThis === 'undefined' || !globalThis.crypto?.subtle) {
     throw new Error('Web Crypto API is unavailable in this environment (HTTPS required).');
