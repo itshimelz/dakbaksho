@@ -14,7 +14,7 @@ import {
 import { letterBuckets } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
 import { format1886Date, format1886ShortDate, formatPostalDateTime } from './transit';
-import { findNearestCityByCoords } from '../constants/cities';
+import { CITIES, findNearestCityByCoords } from '../constants/cities';
 import type { LetterRecord } from '@/types/postal';
 
 test('buildCanonicalPoBoxCode generates deterministic city-based PO Box codes', () => {
@@ -350,5 +350,21 @@ test('findNearestCityByCoords resolves exact nearest post office and handles inv
   assert.equal(findNearestCityByCoords(23.711, 90.435).city.id, 'jatrabari');
   assert.equal(findNearestCityByCoords(24.844, 89.37).city.id, 'bogura');
   assert.equal(findNearestCityByCoords(51.508, -0.128).city.id, 'london');
+  assert.equal(findNearestCityByCoords(25.205, 55.271).city.id, 'dubai');
+  assert.equal(findNearestCityByCoords(43.653, -79.383).city.id, 'toronto');
+  assert.equal(findNearestCityByCoords(3.139, 101.687).city.id, 'kuala_lumpur');
+  assert.equal(findNearestCityByCoords(-37.814, 144.963).city.id, 'melbourne');
+  assert.equal(findNearestCityByCoords(45.464, 9.19).city.id, 'milan');
   assert.equal(findNearestCityByCoords(Number.NaN, 90.4).city.id, 'dhaka');
+});
+
+test('all postal cities have unique IDs and generate valid canonical PO Box codes', () => {
+  const seen = new Set<string>();
+  const entropy = new Uint8Array([1, 2, 3, 4, 5]);
+  for (const city of CITIES) {
+    assert.equal(seen.has(city.id), false, `Duplicate city id: ${city.id}`);
+    seen.add(city.id);
+    const code = buildCanonicalPoBoxCode(city.id, entropy);
+    assert.equal(isCanonicalPoBoxCode(code), true, `Invalid PO Box for ${city.id}: ${code}`);
+  }
 });
