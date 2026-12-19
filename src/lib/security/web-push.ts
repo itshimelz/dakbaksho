@@ -9,6 +9,9 @@ export interface WebPushPayload {
   body: string;
   url?: string;
   tag?: string;
+  kind?: 'dispatch' | 'arrival' | 'contact' | 'test';
+  count?: number;
+  timestamp?: number;
 }
 
 export function isWebPushConfigured(): boolean {
@@ -185,6 +188,7 @@ export async function sendWebPushNotification(
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
       TTL: '86400',
+      Urgency: 'high',
     },
     body: body as BodyInit,
   });

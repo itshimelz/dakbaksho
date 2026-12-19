@@ -13,6 +13,7 @@ import {
 } from './addressing';
 import { letterBuckets } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
+import { format1886Date, format1886ShortDate, formatPostalDateTime } from './transit';
 import type { LetterRecord } from '@/types/postal';
 
 test('buildCanonicalPoBoxCode generates deterministic city-based PO Box codes', () => {
@@ -335,4 +336,11 @@ test('mapServerLetterToRecord preserves server senderContactStatus safely', () =
     ).contactStatus,
     'none'
   );
+});
+
+test('date formatters preserve real original year and time instead of shifting to 1886', () => {
+  const sampleMs = new Date(2026, 11, 19, 14, 5, 0).getTime();
+  assert.equal(format1886Date(sampleMs), '19th December, 2026');
+  assert.equal(format1886ShortDate(sampleMs), '19 DEC 2026');
+  assert.equal(formatPostalDateTime(sampleMs), '19th December, 2026 · 14:05');
 });

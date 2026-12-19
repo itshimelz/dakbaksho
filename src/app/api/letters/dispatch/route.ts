@@ -19,7 +19,7 @@ import {
   claimProvisionalGuestHandle,
   resolveRecipientByAddress,
 } from '@/lib/postal/handle-registry';
-import { calculate1886Transit } from '@/lib/postal/transit';
+import { calculate1886Transit, formatDurationMinutes } from '@/lib/postal/transit';
 import {
   constantTimePadding,
   generateAnonReplyCoupon,
@@ -503,8 +503,8 @@ export async function POST(request: NextRequest) {
         await tx.insert(notifications).values({
           userId: recipientUser.id,
           letterId: inserted.letterId,
-          title: 'Incoming Mail On The Way',
-          message: `An incoming letter is traveling to you via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km).`,
+          title: 'Mail On The Way',
+          message: `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`,
         });
       }
       return inserted;
@@ -527,10 +527,12 @@ export async function POST(request: NextRequest) {
           subs.map(async (sub) => {
             try {
               const result = await sendWebPushNotification(sub, {
-                title: 'Mail Is On The Way',
-                body: `A new letter is on its way via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km).`,
-                url: '/',
-                tag: `postal-desk-dispatch-${created.letterId}`,
+                title: 'Mail On The Way',
+                body: `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
+                url: '/?tab=transit',
+                tag: 'postal-desk-dispatch',
+                kind: 'dispatch',
+                timestamp: Date.now(),
               });
               if (result.expired) expiredIds.push(sub.id);
             } catch {}

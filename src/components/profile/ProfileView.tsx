@@ -500,7 +500,7 @@ export function ProfileView({
                   <span aria-hidden="true">·</span>
                   <span id="profileDisplayEmail">{user.email}</span>
                   <span aria-hidden="true">·</span>
-                  <span id="profileDisplayJoined">Est. {format1886Date(user.joinedMs)}</span>
+                  <span id="profileDisplayJoined">Joined {format1886Date(user.joinedMs)}</span>
                 </div>
                 {user.bio && (
                   <p id="profileDisplayBio" className="dossier-bio profile-hero-bio">
@@ -612,7 +612,7 @@ export function ProfileView({
               <div id="postmarkAlbumStrip" className="postmark-strip">
                 {postmarkCities.map((cityId) => (
                   <span key={cityId} className="postmark-chip">
-                    {getCityById(cityId).name.split(' ')[0].toUpperCase()} · 1886
+                    {getCityById(cityId).name.split(' ')[0].toUpperCase()} · {new Date().getFullYear()}
                   </span>
                 ))}
               </div>

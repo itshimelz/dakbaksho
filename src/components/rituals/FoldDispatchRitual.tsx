@@ -4,7 +4,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getCityById } from '@/lib/constants/cities';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
-import { format1886Date, formatDurationMs, getInitials } from '@/lib/postal/transit';
+import {
+  format1886Date,
+  format1886ShortDate,
+  formatDurationMs,
+  getInitials,
+} from '@/lib/postal/transit';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import type { LetterRecord } from '@/types/postal';
@@ -315,7 +320,7 @@ export function FoldDispatchRitual({
 
                 <div className="fold-postmark-ring" aria-hidden="true">
                   <span>{origin.name.split(' ')[0].slice(0, 8).toUpperCase()}</span>
-                  <strong>1886</strong>
+                  <strong>{new Date(letter.sentAtMs).getFullYear()}</strong>
                 </div>
 
                 <div id="ritualSealGraphic" className="fold-seal-stamp">
@@ -349,7 +354,7 @@ export function FoldDispatchRitual({
       )}
 
       <div id="pillarMailboxStage" className={mailboxClass} aria-hidden="true">
-        <div className="mailbox-posted-stamp">Posted · 1886</div>
+        <div className="mailbox-posted-stamp">Posted · {format1886ShortDate(letter.sentAtMs)}</div>
         <div className="pillar-art-wrap">
           <img
             className="pillar-art-img"

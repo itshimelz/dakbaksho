@@ -142,6 +142,7 @@ export function SettingsView({
   const [pushPublicKey, setPushPublicKey] = useState<string | null>(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [pushTestBusy, setPushTestBusy] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
   const { canPrompt, isInstalled, isIos, triggerInstall } = usePwaInstall();
   const confirm = useConfirm();
@@ -257,6 +258,30 @@ export function SettingsView({
       setPushMsg('Unable to update push notification settings on this device.');
     } finally {
       setPushBusy(false);
+    }
+  }
+
+  async function handleSendTestPush() {
+    if (!pushEnabled || !user) return;
+    setPushTestBusy(true);
+    setPushMsg(null);
+    try {
+      const res = await fetch('/api/push/subscribe', { method: 'PATCH' });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        sent?: number;
+        total?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setPushMsg(data.error || 'Could not deliver test alert to this device.');
+        return;
+      }
+      setPushMsg(`Test alert sent to ${data.sent ?? 1} device(s).`);
+    } catch {
+      setPushMsg('Unable to send test alert right now.');
+    } finally {
+      setPushTestBusy(false);
     }
   }
 
@@ -460,6 +485,25 @@ export function SettingsView({
                   }}
                 />
               </label>
+
+              {pushEnabled && user && (
+                <div className="setting-action-row">
+                  <div className="setting-copy">
+                    <div className="setting-title">Test Push Alert</div>
+                    <div className="setting-desc">
+                      Send a sample notification to verify Android or desktop alert delivery.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    disabled={pushTestBusy}
+                    onClick={() => void handleSendTestPush()}
+                  >
+                    {pushTestBusy ? 'Sending...' : 'Send Test Alert'}
+                  </button>
+                </div>
+              )}
 
               <label className="setting-toggle-row">
                 <div className="setting-copy">

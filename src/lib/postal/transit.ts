@@ -1,5 +1,4 @@
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
-import { ERA_YEAR_SHIFT } from '@/lib/constants/stationery';
 import type { CarrierMode } from '@/types/postal';
 
 const MONTHS = [
@@ -35,12 +34,21 @@ export function getOrdinal(n: number): string {
 
 export function format1886Date(realMs: number): string {
   const d = new Date(realMs);
-  return `${getOrdinal(d.getDate())} ${MONTHS[d.getMonth()]}, ${d.getFullYear() - ERA_YEAR_SHIFT}`;
+  return `${getOrdinal(d.getDate())} ${MONTHS[d.getMonth()]}, ${d.getFullYear()}`;
 }
 
 export function format1886ShortDate(realMs: number): string {
   const d = new Date(realMs);
-  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear() - ERA_YEAR_SHIFT}`;
+  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function formatPostalTime(realMs: number): string {
+  const d = new Date(realMs);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export function formatPostalDateTime(realMs: number): string {
+  return `${format1886Date(realMs)} · ${formatPostalTime(realMs)}`;
 }
 
 export function getInitials(name: string): string {

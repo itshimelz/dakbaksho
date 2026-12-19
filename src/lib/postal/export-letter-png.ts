@@ -212,7 +212,7 @@ export async function exportLetterAsPng(
   const leftX = sheetX + contentPadX;
   const rightX = sheetX + sheetW - contentPadX;
 
-  const monogram = `${getInitials(letter.senderName).split('').join('. ')}. · 1886`;
+  const monogram = `${getInitials(letter.senderName).split('').join('. ')}. · ${new Date(letter.sentAtMs).getFullYear()}`;
   ctx.font = `600 15px ${displayFont}`;
   const monoW = Math.max(150, ctx.measureText(monogram).width + 36);
   const monoH = 34;

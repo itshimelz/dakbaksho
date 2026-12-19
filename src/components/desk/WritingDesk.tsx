@@ -103,7 +103,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     draft.anonymous ? activeSenderDisplay || 'A C' : draft.senderName
   )
     .split('')
-    .join('. ')}. · 1886`;
+    .join('. ')}. · ${new Date().getFullYear()}`;
   const todayLabel = useMemo(() => format1886Date(Date.now()), []);
   const arrivalLabel = useMemo(() => {
     const targetMs = Date.now() + transit.durationMs;

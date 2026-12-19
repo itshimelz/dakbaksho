@@ -92,3 +92,15 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Provide id or markAllRead.' }, { status: 400 });
   });
 }
+
+export async function DELETE(request: NextRequest) {
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    await db.delete(notifications).where(eq(notifications.userId, session.user.id));
+    return NextResponse.json({ ok: true });
+  });
+}

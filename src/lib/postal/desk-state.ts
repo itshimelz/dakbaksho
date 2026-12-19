@@ -140,11 +140,11 @@ export function formatClockTime(realMs: number): string {
 }
 
 export function formatEraClockLabel(realMs: number): string {
-  return `${formatClockTime(realMs)} · 1886 Postal Standard`;
+  return `${formatClockTime(realMs)} · Local Postal Time`;
 }
 
 export function formatAlmanacOffsetLabel(offsetMs: number): string {
-  if (!offsetMs) return 'Synced to live 1886 time';
+  if (!offsetMs) return 'Synced to live postal time';
   const hours = Math.round(offsetMs / 3600000);
   if (hours > 0) return `Advanced +${hours}h · ${format1886Date(Date.now() + offsetMs)}`;
   return `Rewound ${hours}h · ${format1886Date(Date.now() + offsetMs)}`;

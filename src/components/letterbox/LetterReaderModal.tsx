@@ -6,6 +6,7 @@ import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/station
 import {
   format1886Date,
   formatDurationMs,
+  formatPostalDateTime,
   getInitials,
   paginateLetterText,
 } from '@/lib/postal/transit';
@@ -192,11 +193,14 @@ export function LetterReaderModal({
                   </div>
                 </div>
                 <div>
-                  <span className="field-caption">Transit &amp; Arrival</span>
+                  <span className="field-caption">Posted &amp; Arrived</span>
                   <div>
-                    {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)} ·{' '}
-                    {format1886Date(letter.arrivesAtMs)}
+                    {formatPostalDateTime(letter.sentAtMs)} &rarr; {formatPostalDateTime(letter.arrivesAtMs)}
                   </div>
+                </div>
+                <div>
+                  <span className="field-caption">Transit Duration</span>
+                  <div>{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</div>
                 </div>
               </div>
               <div className="reader-details-stamp">

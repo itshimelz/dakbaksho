@@ -115,6 +115,7 @@ import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   defaultDraft,
   defaultPrefs,
+  formatClockTime,
   formatEraClockLabel,
   letterBuckets,
   loadBlockedSenders,
@@ -131,7 +132,7 @@ import {
   savePrefs,
 } from '@/lib/postal/desk-state';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
-import { format1886Date } from '@/lib/postal/transit';
+import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
 import type {
@@ -626,12 +627,32 @@ function PostalDeskAppInner() {
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisibility);
+    const onSwMessage = (event: MessageEvent) => {
+      const msg = event.data as { type?: string; payload?: { title?: string } } | null;
+      if (msg?.type !== 'POSTAL_PUSH_RECEIVED') return;
+      void syncFromServer({ force: true });
+      if (msg.payload?.title) {
+        setToast(msg.payload.title);
+      }
+      if (prefs.soundEnabled) {
+        playVintageSound('chime', true);
+      }
+    };
+    const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+    sw?.addEventListener('message', onSwMessage);
+    const pollId = window.setInterval(() => {
+      if (authSession?.user?.id && document.visibilityState === 'visible') {
+        void syncFromServer();
+      }
+    }, 60000);
     return () => {
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisibility);
+      sw?.removeEventListener('message', onSwMessage);
+      window.clearInterval(pollId);
     };
-  }, [syncFromServer]);
+  }, [syncFromServer, authSession?.user?.id, prefs.soundEnabled]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -1059,7 +1080,7 @@ function PostalDeskAppInner() {
       waxColor: user?.defaultWaxColor || d.waxColor,
     }));
     setActiveTab('transit');
-    showToast('Letter posted · 1886');
+    showToast('Letter posted');
     playVintageSound('chime', prefs.soundEnabled);
     if (letter.replyCoupon && typeof window !== 'undefined') {
       const couponUrl = `${window.location.origin}/?coupon=${encodeURIComponent(letter.replyCoupon)}`;
@@ -1242,7 +1263,7 @@ function PostalDeskAppInner() {
                             setNotifications((prev) =>
                               prev.map((x) => (x.id === n.id ? { ...x, read: true } : x))
                             );
-                            if (authSession?.user) {
+                            if (authSession?.user && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.id)) {
                               void fetch('/api/notifications', {
                                 method: 'PATCH',
                                 headers: { 'Content-Type': 'application/json' },
@@ -1262,13 +1283,18 @@ function PostalDeskAppInner() {
                             setNotifOpen(false);
                           }}
                         >
-                          <span className={`notif-kind-pill ${kind}`}>
-                            {kind === 'incoming'
-                              ? '↙ Receiving'
-                              : kind === 'outgoing'
-                                ? '↗ Sending'
-                                : '✦ Contact'}
-                          </span>
+                          <div className="notif-item-head">
+                            <span className={`notif-kind-pill ${kind}`}>
+                              {kind === 'incoming'
+                                ? '↙ Receiving'
+                                : kind === 'outgoing'
+                                  ? '↗ Sending'
+                                  : '✦ Contact'}
+                            </span>
+                            <span className="notif-item-time">
+                              {format1886ShortDate(n.createdAtMs)} · {formatClockTime(n.createdAtMs)}
+                            </span>
+                          </div>
                           <strong className="notif-item-title">{n.title}</strong>
                           <span className="notif-item-msg">{n.message}</span>
                         </button>
@@ -1751,6 +1777,9 @@ function PostalDeskAppInner() {
                 });
                 if (!ok) return;
                 setNotifications([]);
+                if (authSession?.user) {
+                  void fetch('/api/notifications', { method: 'DELETE' }).catch(() => {});
+                }
                 showToast('Notices cleared');
               }}
               onSignOut={async () => {

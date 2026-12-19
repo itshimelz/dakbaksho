@@ -14,7 +14,7 @@ import { auth } from '@/lib/auth';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
+import { isWebPushConfigured, sendWebPushNotification, type WebPushPayload } from '@/lib/security/web-push';
 
 const createRequestSchema = z.object({
   letterId: z.string().uuid(),
@@ -33,6 +33,34 @@ type ContactPeerRow = {
   handle: string | null;
   hideHandle: boolean;
 };
+
+async function sendPushToUser(userId: string, payload: WebPushPayload) {
+  if (!isWebPushConfigured()) return;
+  try {
+    const subs = await db
+      .select({
+        id: pushSubscriptions.id,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId));
+
+    const expiredIds: string[] = [];
+    await Promise.all(
+      subs.map(async (sub) => {
+        try {
+          const result = await sendWebPushNotification(sub, payload);
+          if (result.expired) expiredIds.push(sub.id);
+        } catch {}
+      })
+    );
+    if (expiredIds.length > 0) {
+      await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, expiredIds));
+    }
+  } catch {}
+}
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -219,6 +247,15 @@ export async function POST(request: NextRequest) {
           });
         });
 
+        await sendPushToUser(target.id, {
+          title: 'Contact Connected',
+          body: `${requester.name} accepted your contact request.`,
+          url: '/?tab=profile',
+          tag: 'postal-desk-contact',
+          kind: 'contact',
+          timestamp: Date.now(),
+        });
+
         return NextResponse.json({ status: 'accepted' });
       }
     }
@@ -245,36 +282,15 @@ export async function POST(request: NextRequest) {
       return [reqRow];
     });
 
-    if (created && isWebPushConfigured()) {
-      try {
-        const subs = await db
-          .select({
-            id: pushSubscriptions.id,
-            endpoint: pushSubscriptions.endpoint,
-            p256dh: pushSubscriptions.p256dh,
-            auth: pushSubscriptions.auth,
-          })
-          .from(pushSubscriptions)
-          .where(eq(pushSubscriptions.userId, targetUser.id));
-
-        const expiredIds: string[] = [];
-        await Promise.all(
-          subs.map(async (sub) => {
-            try {
-              const result = await sendWebPushNotification(sub, {
-                title: 'New Contact Request',
-                body: `${requesterName} wants to connect with you on The 1886 Postal Desk.`,
-                url: '/?tab=profile&profileTab=contacts',
-                tag: `postal-desk-contact-${created.requestId}`,
-              });
-              if (result.expired) expiredIds.push(sub.id);
-            } catch {}
-          })
-        );
-        if (expiredIds.length > 0) {
-          await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, expiredIds));
-        }
-      } catch {}
+    if (created) {
+      await sendPushToUser(targetUser.id, {
+        title: 'Contact Request',
+        body: `${requesterName} wants to exchange postal addresses.`,
+        url: '/?tab=profile',
+        tag: 'postal-desk-contact',
+        kind: 'contact',
+        timestamp: Date.now(),
+      });
     }
 
     return NextResponse.json({ status: 'pending', requestId: created.requestId }, { status: 201 });
@@ -370,6 +386,15 @@ export async function PATCH(request: NextRequest) {
         title: 'Contact Connected',
         message: `${target.name} accepted your contact request and is now in your Address Book.`,
       });
+    });
+
+    await sendPushToUser(requester.id, {
+      title: 'Contact Connected',
+      body: `${target.name} accepted your contact request.`,
+      url: '/?tab=profile',
+      tag: 'postal-desk-contact',
+      kind: 'contact',
+      timestamp: Date.now(),
     });
 
     return NextResponse.json({

@@ -9565,6 +9565,27 @@
       }
     }
 
+    .notif-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .notif-item-time {
+      font-family: var(--font-stamp);
+      font-size: 0.56rem;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .notif-item-head .notif-kind-pill {
+      margin-bottom: 0;
+    }
+
     .notif-kind-pill {
       display: inline-flex;
       align-items: center;
