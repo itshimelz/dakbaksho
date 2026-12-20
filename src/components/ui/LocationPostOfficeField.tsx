@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { InfoTip } from '@/components/ui/InfoTip';
+import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 
 export function LocationPostOfficeField({
   label,
@@ -11,6 +12,7 @@ export function LocationPostOfficeField({
   location,
   actionLabel,
   onUseDetected,
+  onManualSelect,
   compact = false,
 }: {
   label: string;
@@ -18,20 +20,26 @@ export function LocationPostOfficeField({
   location: PostalLocationState;
   actionLabel?: string;
   onUseDetected?: (city: PostalCity) => void;
+  onManualSelect?: (cityId: string) => void;
   compact?: boolean;
 }) {
+  const [pickingManual, setPickingManual] = useState(false);
   const city = getCityById(cityId);
   const isBusy = location.status === 'detecting';
+  const showManualAction = location.source !== 'gps';
+
   const badge =
     isBusy
       ? { tone: 'warn', text: 'Detecting...', shortText: 'Locating...' }
       : location.source === 'gps'
         ? { tone: 'ok', text: 'GPS Exact', shortText: 'GPS' }
-        : location.status === 'denied' || location.status === 'insecure'
-          ? { tone: 'err', text: 'Location Blocked', shortText: 'Blocked' }
-          : location.source === 'network'
-            ? { tone: 'warn', text: 'Approx. Location', shortText: 'Approx.' }
-            : { tone: 'warn', text: 'GPS Required', shortText: 'No GPS' };
+        : location.source === 'manual'
+          ? { tone: 'ok', text: 'Manual Selection', shortText: 'Manual' }
+          : location.status === 'denied' || location.status === 'insecure'
+            ? { tone: 'err', text: 'Location Blocked', shortText: 'Blocked' }
+            : location.source === 'network'
+              ? { tone: 'warn', text: 'Approx. Location', shortText: 'Approx.' }
+              : { tone: 'warn', text: 'GPS Required', shortText: 'No GPS' };
 
   const buttonText =
     actionLabel ||
@@ -51,9 +59,11 @@ export function LocationPostOfficeField({
     location.error ||
     (location.source === 'gps'
       ? 'Matched to the nearest post office using your exact GPS coordinates.'
-      : location.source === 'network'
-        ? 'Matched roughly from your network location. Allow GPS for an exact post office.'
-        : 'Automatically matched to the nearest post office from your device location.');
+      : location.source === 'manual'
+        ? 'Manually selected post office. Tap Allow GPS anytime to switch back.'
+        : location.source === 'network'
+          ? 'Matched roughly from your network location. Allow GPS for an exact post office.'
+          : 'Automatically matched to the nearest post office from your device location.');
 
   return (
     <div className={`location-po-box${compact ? ' compact' : ''}`}>
@@ -80,20 +90,53 @@ export function LocationPostOfficeField({
               : ''}
           </div>
         </div>
-        <button
-          type="button"
-          className="icon-btn location-po-btn"
-          disabled={isBusy}
-          onClick={async () => {
-            const detected = await location.requestLocation();
-            if (detected && onUseDetected) {
-              onUseDetected(detected);
-            }
-          }}
-        >
-          {buttonText}
-        </button>
+        <div className="location-po-actions">
+          {showManualAction && (
+            <button
+              type="button"
+              className="icon-btn location-po-btn"
+              onClick={() => setPickingManual((prev) => !prev)}
+            >
+              {pickingManual ? 'Done' : compact ? 'Change' : 'Pick Manually'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn location-po-btn"
+            disabled={isBusy}
+            onClick={async () => {
+              setPickingManual(false);
+              const detected = await location.requestLocation();
+              if (detected && onUseDetected) {
+                onUseDetected(detected);
+              }
+            }}
+          >
+            {buttonText}
+          </button>
+        </div>
       </div>
+      {pickingManual && (
+        <div className="location-po-manual-picker">
+          <SearchableCitySelect
+            value={cityId}
+            label={`Choose ${label}`}
+            onChange={(nextId) => {
+              location.setManualCity(nextId);
+              onManualSelect?.(nextId);
+              setPickingManual(false);
+            }}
+          />
+        </div>
+      )}
+      {compact &&
+        location.isInAppBrowser &&
+        location.source !== 'gps' &&
+        location.source !== 'manual' && (
+          <p className="location-po-hint" role="status">
+            In-app browser restricts GPS. Tap Change to pick your post office.
+          </p>
+        )}
       {!compact && location.error && (
         <p
           className="location-po-hint"

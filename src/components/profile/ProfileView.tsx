@@ -557,6 +557,7 @@ export function ProfileView({
                   label="Home Post Office (Auto-Detected)"
                   cityId={signupCity}
                   location={postalLocation}
+                  onManualSelect={(cityId) => setSignupCity(cityId)}
                 />
               </div>
               <div className="auth-field">
@@ -1349,6 +1350,7 @@ export function ProfileView({
                 location={postalLocation}
                 actionLabel="Update to Current GPS"
                 onUseDetected={(detected) => setEditCity(detected.id)}
+                onManualSelect={(cityId) => setEditCity(cityId)}
                 compact
               />
             </div>

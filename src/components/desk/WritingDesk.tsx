@@ -1527,6 +1527,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                           label="Origin Post Office"
                           cityId={draft.senderCity}
                           location={postalLocation}
+                          onManualSelect={(cityId) => onDraftChange({ senderCity: cityId })}
                           compact
                         />
                       )}

@@ -439,7 +439,11 @@ function PostalDeskAppInner() {
 
   useEffect(() => {
     if (!hydrated) return;
-    if (postalLocation.source === 'gps' || postalLocation.source === 'network') {
+    if (
+      postalLocation.source === 'gps' ||
+      postalLocation.source === 'network' ||
+      postalLocation.source === 'manual'
+    ) {
       setDraft((prev) =>
         prev.senderCity === postalLocation.city.id
           ? prev
@@ -577,7 +581,8 @@ function PostalDeskAppInner() {
               ...prev,
               senderCity:
                 postalLocationRef.current.source === 'gps' ||
-                postalLocationRef.current.source === 'network'
+                postalLocationRef.current.source === 'network' ||
+                postalLocationRef.current.source === 'manual'
                   ? postalLocationRef.current.city.id
                   : p.homeCitySlug || prev.senderCity,
             }));
