@@ -1,18 +1,24 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
-import { format1886Date, format1886ShortDate, getInitials } from '@/lib/postal/transit';
-import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
-import { StampSvg } from '@/components/postal/StampSvg';
+import { format1886Date, getInitials } from '@/lib/postal/transit';
+import { PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
 import type { LetterRecord } from '@/types/postal';
 
-type Phase = 'idle' | 'seal-broken' | 'flap-open' | 'letter-rising' | 'handoff';
+type Phase =
+  | 'idle'
+  | 'seal-broken'
+  | 'flap-open'
+  | 'letter-rising'
+  | 'letter-unfolding'
+  | 'handoff';
 
 export function UnsealRitual({
   letter,
@@ -28,9 +34,10 @@ export function UnsealRitual({
   onUnsealed: (letter: LetterRecord) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [subText, setSubText] = useState('Select the wax seal to break it and open the letter.');
+  const [subText, setSubText] = useState('Select the wax seal to break it and open the envelope.');
   const [mounted, setMounted] = useState(false);
   const timersRef = useRef<number[]>([]);
+  const patternUid = useId().replace(/:/g, '');
 
   useEffect(() => {
     setMounted(true);
@@ -39,7 +46,7 @@ export function UnsealRitual({
   useEffect(() => {
     if (!open || !letter) return;
     setPhase('idle');
-    setSubText('Select the wax seal to break it and open the letter.');
+    setSubText('Select the wax seal to break it and open the envelope.');
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       timersRef.current = [];
@@ -66,7 +73,6 @@ export function UnsealRitual({
   const dest = getCityById(letter.recipientCity);
   const originShort = origin.name.split(' (')[0];
   const destShort = dest.name.split(' (')[0];
-  const postmarkDate = format1886ShortDate(letter.arrivesAtMs);
   const theme = pickPostcardVariant(letter, 'letterbox');
   const isExpressLetter = letter.postage.toLowerCase().includes('express');
   const sealColor = letter.waxColor || '#7A1F1F';
@@ -74,28 +80,45 @@ export function UnsealRitual({
     letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
       ? 'AN'
       : getInitials(letter.senderName);
-  const stampLabel = isExpressLetter ? 'EXPRESS' : 'SEALED';
-  const stampTone = isExpressLetter ? 'crimson' : theme.stampTone;
+  const paperClass = letter.paper || 'stock-cream';
+  const inkClass = letter.ink || 'ink-sepia';
+  const fontClass = letter.font || 'font-literary';
+
+  const flapIsOpen =
+    phase === 'flap-open' ||
+    phase === 'letter-rising' ||
+    phase === 'letter-unfolding' ||
+    phase === 'handoff';
+  const letterIsRising =
+    phase === 'letter-rising' || phase === 'letter-unfolding' || phase === 'handoff';
+  const letterIsUnfolding = phase === 'letter-unfolding' || phase === 'handoff';
 
   const wrapClass = [
     'stage-envelope-wrap',
-    'postcard-card',
-    `pc-theme-${theme.id}`,
-    `pc-paper-${letter.paper}`,
-    `pc-ink-${letter.ink}`,
+    `pc-paper-${paperClass}`,
+    `pc-ink-${inkClass}`,
     phase !== 'idle' ? 'seal-broken' : '',
-    phase === 'flap-open' || phase === 'letter-rising' || phase === 'handoff' ? 'flap-open' : '',
-    phase === 'letter-rising' || phase === 'handoff' ? 'letter-rising' : '',
+    flapIsOpen ? 'flap-open' : '',
+    letterIsRising ? 'letter-rising' : '',
+    letterIsUnfolding ? 'letter-unfolding' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   const slipClass = [
     'stage-letter-slip',
-    letter.paper || 'stock-cream',
-    letter.ink || 'ink-sepia',
-    letter.font || 'font-literary',
+    paperClass,
+    inkClass,
+    fontClass,
   ].join(' ');
+
+  const closingLabel = letter.closing?.trim() || 'Yours faithfully,';
+  const senderDisplay =
+    letter.senderType === 'ANONYMOUS'
+      ? letter.senderName || 'An Anonymous Correspondent'
+      : letter.senderName || 'Correspondent';
+
+  const linerPatternId = `flap-liner-${patternUid}`;
 
   function clearTimers() {
     timersRef.current.forEach((t) => window.clearTimeout(t));
@@ -118,7 +141,7 @@ export function UnsealRitual({
         window.setTimeout(() => {
           onUnsealed(target);
           setPhase('idle');
-        }, 360)
+        }, 320)
       );
       return;
     }
@@ -130,30 +153,38 @@ export function UnsealRitual({
     timersRef.current.push(
       window.setTimeout(() => {
         setPhase('flap-open');
-        setSubText('Opening sealed flap...');
+        setSubText('Opening envelope flap...');
         playVintageSound('paper', soundEnabled);
-      }, 280)
+      }, 420)
     );
 
     timersRef.current.push(
       window.setTimeout(() => {
         setPhase('letter-rising');
-        setSubText('Drawing out your correspondence...');
-      }, 740)
+        setSubText('Drawing out your letter...');
+      }, 1100)
+    );
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setPhase('letter-unfolding');
+        setSubText('Unfolding your correspondence...');
+        playVintageSound('paper', soundEnabled);
+      }, 1780)
     );
 
     timersRef.current.push(
       window.setTimeout(() => {
         setPhase('handoff');
-      }, 1520)
+      }, 2600)
     );
 
     timersRef.current.push(
       window.setTimeout(() => {
         onUnsealed(target);
         setPhase('idle');
-        setSubText('Select the wax seal to break it and open the letter.');
-      }, 1740)
+        setSubText('Select the wax seal to break it and open the envelope.');
+      }, 2860)
     );
   }
 
@@ -171,63 +202,81 @@ export function UnsealRitual({
         }
       }}
     >
-      <div className={`unseal-stage${phase === 'handoff' ? ' is-handoff' : ''}`}>
-        <h2 id="unsealHeading" className="stage-caption">
-          {originHidden ? 'Anonymous letter' : `Letter from ${origin.name}`}
-        </h2>
-        <p id="unsealSub" className="stage-sub">
-          {subText}
-        </p>
+      <div className={`unseal-stage${phase === 'handoff' ? ' is-handoff' : ''}${phase !== 'idle' ? ' is-opening' : ''}`}>
+        <div className="unseal-stage-header">
+          <div className="unseal-stage-kicker">
+            {isExpressLetter ? 'Express Dispatch' : 'Sealed Post'}
+          </div>
+          <h2 id="unsealHeading" className="stage-caption">
+            {originHidden ? 'Anonymous letter' : `Letter from ${origin.name}`}
+          </h2>
+          <p id="unsealSub" className="stage-sub" aria-live="polite">
+            {subText}
+          </p>
+        </div>
 
-        <div id="stageEnvelopeWrap" className={wrapClass} data-pc-theme={theme.id}>
-          <div className={`stage-env-back pc-paper-${letter.paper}`} aria-hidden="true" />
+        <div id="stageEnvelopeWrap" className={wrapClass}>
+          <div className={`stage-env-back pc-paper-${paperClass}`} aria-hidden="true">
+            <div className="stage-env-liner" />
+          </div>
 
           <div id="stageLetterSlip" className={slipClass}>
-            <div
-              id="stageSlipOrigin"
-              style={{
-                fontFamily: 'var(--font-body), var(--font-bn-serif), serif',
-                fontStyle: 'italic',
-                fontSize: '0.84rem',
-                color: 'var(--ink-secondary)',
-                textAlign: 'right',
-              }}
-            >
-              {originHidden ? 'Origin hidden' : origin.name} · {format1886Date(letter.sentAtMs)}
+            <div className="slip-upper-panel">
+              <div className="slip-header-rule">
+                <span className="slip-origin-place">
+                  {originHidden ? 'Origin hidden' : originShort}
+                </span>
+                <span id="stageSlipOrigin" className="slip-origin-line">
+                  {format1886Date(letter.sentAtMs)}
+                </span>
+              </div>
+              <div id="stageSlipSalutation" className="slip-salutation">
+                {letter.salutation}
+              </div>
+              <div id="stageSlipExcerpt" className="slip-excerpt">
+                <FormattedLetterText text={letter.body} />
+              </div>
+              <div className="slip-crease-fade" aria-hidden="true" />
+              <div className="slip-crease-line" aria-hidden="true" />
             </div>
-            <div id="stageSlipSalutation" style={{ fontSize: '1rem', margin: '6px 0' }}>
-              {letter.salutation}
-            </div>
-            <div
-              id="stageSlipExcerpt"
-              style={{
-                fontSize: '0.88rem',
-                color: 'var(--ink-secondary)',
-                lineHeight: 1.45,
-                overflow: 'hidden',
-                maxHeight: '58%',
-              }}
-            >
-              {letter.body}
+
+            <div className="slip-lower-panel" aria-hidden="true">
+              <div className="slip-lower-seal">
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={28} color={sealColor} />
+              </div>
+              <div className="slip-signoff">
+                <span className="slip-closing">{closingLabel}</span>
+                <span className="slip-signature">{senderDisplay}</span>
+              </div>
             </div>
           </div>
 
           <div
-            className={`stage-env-front-card pc-paper-${letter.paper} pc-ink-${letter.ink}`}
+            className={`stage-env-pocket pc-paper-${paperClass} pc-ink-${inkClass}`}
             aria-hidden="true"
           >
             <svg
-              className="stage-env-fold-lines"
-              viewBox="0 0 440 276"
+              className="stage-env-pocket-svg"
+              viewBox="0 0 440 268"
               preserveAspectRatio="none"
-              aria-hidden="true"
             >
-              <line x1="0" y1="276" x2="220" y2="144" stroke="rgba(36, 28, 24, 0.22)" strokeWidth="1.2" />
-              <line x1="440" y1="276" x2="220" y2="144" stroke="rgba(36, 28, 24, 0.22)" strokeWidth="1.2" />
+              <polygon points="0,0 214,126 0,268" className="stage-env-wing stage-env-wing-left" />
+              <polygon points="440,0 226,126 440,268" className="stage-env-wing stage-env-wing-right" />
+              <path
+                d="M 0,268 L 194,114 Q 220,102 246,114 L 440,268 Z"
+                className="stage-env-bottom-fold"
+              />
+              <line x1="0" y1="0" x2="214" y2="126" className="stage-env-seam" />
+              <line x1="440" y1="0" x2="226" y2="126" className="stage-env-seam" />
+              <path
+                d="M 0,268 L 194,114 Q 220,102 246,114 L 440,268"
+                className="stage-env-seam stage-env-seam-pocket"
+              />
+              <rect x="0.75" y="0.75" width="438.5" height="266.5" className="stage-env-outer-stroke" />
             </svg>
 
             <div className="unseal-pc-footer">
-              <div className="unseal-pc-sender">From: {letter.senderName}</div>
+              <div className="unseal-pc-sender">{senderDisplay}</div>
               <div className="unseal-pc-route">
                 {originHidden
                   ? `Origin hidden → ${destShort}`
@@ -236,43 +285,68 @@ export function UnsealRitual({
             </div>
           </div>
 
-          <div className={`stage-env-flap pc-paper-${letter.paper}`} aria-hidden="true">
-            <svg
-              className="stage-env-flap-svg"
-              width="100%"
-              height="100%"
-              viewBox="0 0 440 152"
-              preserveAspectRatio="none"
-            >
-              <polygon
-                points="0,0 440,0 220,148"
-                className="stage-env-flap-poly"
-                stroke="rgba(36, 28, 24, 0.55)"
-                strokeWidth="1.6"
-              />
-            </svg>
-
-            <div className="stage-env-flap-content">
-              <div className="unseal-pc-top">
-                <div className="pc-brand-col">
-                  <div className="pc-header-row">
-                    <PostcardEmblem emblem={theme.emblem} />
-                    <span className="pc-header-wordmark">{theme.headerLabel}</span>
-                  </div>
-                  <span className={`pc-rubber-stamp tone-${stampTone}`}>{stampLabel}</span>
+          <div className={`stage-env-flap pc-paper-${paperClass}`} aria-hidden="true">
+            <div className="stage-env-flap-face stage-env-flap-front">
+              <svg
+                className="stage-env-flap-svg"
+                viewBox="0 0 440 132"
+                preserveAspectRatio="none"
+              >
+                <path
+                  d="M 0,0 L 440,0 L 238,118 Q 220,131 202,118 Z"
+                  className="stage-env-flap-poly"
+                />
+                <path
+                  d="M 0.75,0.75 L 439.25,0.75 L 238,118 Q 220,131 202,118 Z"
+                  className="stage-env-flap-edge"
+                />
+              </svg>
+              <div className="stage-env-flap-content">
+                <div className="unseal-flap-emblem-row">
+                  <PostcardEmblem emblem={theme.emblem} />
+                  <span className="unseal-flap-wordmark">{theme.headerLabel}</span>
                 </div>
-
-                <div className="pc-postage-col">
-                  <PostcardCancelWaves />
-                  <div className="postmark-circle pc-postmark">
-                    <span>{originHidden ? 'PRIVATE' : origin.name.split(' ')[0]}</span>
-                    <span>{postmarkDate}</span>
-                  </div>
-                  <div className="pc-stamp-slot">
-                    <StampSvg stampId={letter.stamp} size={32} />
-                  </div>
-                </div>
+                {isExpressLetter && <span className="unseal-flap-express">Express</span>}
               </div>
+            </div>
+
+            <div className="stage-env-flap-face stage-env-flap-back">
+              <svg
+                className="stage-env-flap-svg"
+                viewBox="0 0 440 132"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <pattern
+                    id={linerPatternId}
+                    width="12"
+                    height="12"
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(-45)"
+                  >
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="12"
+                      className="stage-env-flap-liner-stripe"
+                      strokeWidth="3"
+                    />
+                  </pattern>
+                </defs>
+                <path
+                  d="M 0,132 L 440,132 L 238,14 Q 220,1 202,14 Z"
+                  className="stage-env-flap-inner-poly"
+                />
+                <path
+                  d="M 10,129 L 430,129 L 235,18 Q 220,7 205,18 Z"
+                  fill={`url(#${linerPatternId})`}
+                />
+                <path
+                  d="M 0.75,131.25 L 439.25,131.25 L 238,14 Q 220,1 202,14 Z"
+                  className="stage-env-flap-edge"
+                />
+              </svg>
             </div>
           </div>
 
@@ -281,23 +355,32 @@ export function UnsealRitual({
             id="stageWaxBtn"
             className="stage-wax-btn"
             aria-label="Break wax seal and open envelope"
+            disabled={phase !== 'idle'}
             onClick={breakSeal}
           >
-            <div className="stage-wax-halves">
-              <div className="wax-half wax-half-left">
-                <WaxSealSvg sealId={letter.seal} initials={initials} size={68} color={sealColor} />
-              </div>
-              <div className="wax-half wax-half-right">
-                <WaxSealSvg sealId={letter.seal} initials={initials} size={68} color={sealColor} />
-              </div>
-            </div>
+            <span className="stage-wax-pulse" aria-hidden="true" />
+            {phase === 'idle' ? (
+              <span className="stage-wax-whole">
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={58} color={sealColor} />
+              </span>
+            ) : (
+              <span className="stage-wax-halves">
+                <span className="wax-half wax-half-left">
+                  <WaxSealSvg sealId={letter.seal} initials={initials} size={58} color={sealColor} />
+                </span>
+                <span className="wax-half wax-half-right">
+                  <WaxSealSvg sealId={letter.seal} initials={initials} size={58} color={sealColor} />
+                </span>
+              </span>
+            )}
           </button>
         </div>
 
         <button
           type="button"
           id="unsealCancelBtn"
-          className="icon-btn"
+          className="icon-btn unseal-cancel-btn"
+          disabled={phase !== 'idle'}
           onClick={() => {
             clearTimers();
             setPhase('idle');

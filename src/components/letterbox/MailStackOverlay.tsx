@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
@@ -11,6 +11,11 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { ArrowRightIcon, CloseIcon, LetterboxIcon } from '@/components/icons/PostalIcons';
 import type { LetterRecord } from '@/types/postal';
+
+type LeavingState = {
+  id: string;
+  mode: 'cycle' | 'collect';
+} | null;
 
 export function MailStackOverlay({
   open,
@@ -29,10 +34,87 @@ export function MailStackOverlay({
   onCycleNext: () => void;
   onCollectAll: () => void;
 }) {
+  const [leaving, setLeaving] = useState<LeavingState>(null);
+  const [activeDotIdx, setActiveDotIdx] = useState(0);
+  const timerRef = useRef<number | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setLeaving(null);
+      setActiveDotIdx(0);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (letters.length > 0 && activeDotIdx >= letters.length) {
+      setActiveDotIdx(0);
+    }
+  }, [letters.length, activeDotIdx]);
+
   if (!open || letters.length === 0) return null;
 
+  const isReducedMotion = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const triggerCycle = () => {
+    if (leaving || letters.length <= 1 || collectBusy) return;
+    const top = letters[0];
+    if (isReducedMotion()) {
+      setActiveDotIdx((prev) => (prev + 1) % letters.length);
+      onCycleNext();
+      return;
+    }
+    setLeaving({ id: top.id, mode: 'cycle' });
+    timerRef.current = window.setTimeout(() => {
+      setActiveDotIdx((prev) => (prev + 1) % letters.length);
+      onCycleNext();
+      setLeaving(null);
+      timerRef.current = null;
+    }, 270);
+  };
+
+  const triggerCollectOne = () => {
+    if (leaving || collectBusy) return;
+    const top = letters[0];
+    if (isReducedMotion() || letters.length === 1) {
+      onCollectOne(top);
+      return;
+    }
+    setLeaving({ id: top.id, mode: 'collect' });
+    timerRef.current = window.setTimeout(() => {
+      onCollectOne(top);
+      setLeaving(null);
+      timerRef.current = null;
+    }, 280);
+  };
+
+  const visibleCards = letters.slice(0, 4);
+
   return (
-    <div id="mailStackOverlay" className="mail-stack-overlay open" role="dialog" aria-modal="true" aria-label="Newly Arrived Letters Stack">
+    <div
+      id="mailStackOverlay"
+      className="mail-stack-overlay open"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Newly Arrived Letters Stack"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !leaving) onClose();
+      }}
+    >
       <div className="mail-stack-shell">
         <div className="mail-stack-header">
           <div className="mail-stack-counter-wrap">
@@ -47,8 +129,21 @@ export function MailStackOverlay({
           </button>
         </div>
 
-        <div className="mail-stack-deck">
-          {letters.slice(0, 4).map((letter, idx) => {
+        <div
+          className={`mail-stack-deck${leaving ? ' is-shifting' : ''}`}
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null) return;
+            const dx = (e.changedTouches[0]?.clientX ?? touchStartXRef.current) - touchStartXRef.current;
+            touchStartXRef.current = null;
+            if (Math.abs(dx) > 42 && letters.length > 1) {
+              triggerCycle();
+            }
+          }}
+        >
+          {visibleCards.map((letter, idx) => {
             const originHidden = isOriginHidden(letter);
             const origin = getCityById(letter.senderCity);
             const dest = getCityById(letter.recipientCity);
@@ -61,11 +156,25 @@ export function MailStackOverlay({
               letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
                 ? 'AN'
                 : getInitials(letter.senderName);
+
+            const isLeavingCard = leaving?.id === letter.id;
+            const effectivePos = leaving && !isLeavingCard ? Math.max(0, idx - 1) : idx;
+            const leaveClass = isLeavingCard
+              ? leaving.mode === 'cycle'
+                ? ' anim-swap-out'
+                : ' anim-to-inbox'
+              : '';
+
             return (
               <div
                 key={letter.id}
-                className={`stack-letter-card postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink} pos-${idx}`}
+                className={`stack-letter-card postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink} pos-${effectivePos}${leaveClass}`}
                 data-pc-theme={theme.id}
+                onClick={() => {
+                  if (idx > 0 && letters.length > 1) {
+                    triggerCycle();
+                  }
+                }}
               >
                 <div className="pc-top">
                   <div className="pc-brand-col">
@@ -115,18 +224,44 @@ export function MailStackOverlay({
           })}
         </div>
 
+        {letters.length > 1 && (
+          <div className="mail-stack-dots" aria-hidden="true">
+            {letters.slice(0, 6).map((_, dotIdx) => (
+              <span
+                key={dotIdx}
+                className={`stack-dot${dotIdx === activeDotIdx % Math.min(letters.length, 6) ? ' active' : ''}`}
+              />
+            ))}
+          </div>
+        )}
+
         <div className="mail-stack-controls">
-          <button type="button" className="stack-btn-primary" onClick={() => onCollectOne(letters[0])}>
+          <button
+            type="button"
+            className="stack-btn-primary"
+            disabled={Boolean(leaving) || collectBusy}
+            onClick={triggerCollectOne}
+          >
             <LetterboxIcon />
             <span>Collect to Letterbox</span>
           </button>
           {letters.length > 1 && (
             <div className="mail-stack-secondary-row">
-              <button type="button" className="stack-btn-secondary" onClick={onCycleNext}>
+              <button
+                type="button"
+                className="stack-btn-secondary"
+                disabled={Boolean(leaving) || collectBusy}
+                onClick={triggerCycle}
+              >
                 <span>Next letter</span>
                 <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
               </button>
-              <button type="button" className="stack-btn-secondary" disabled={collectBusy} onClick={onCollectAll}>
+              <button
+                type="button"
+                className="stack-btn-secondary"
+                disabled={Boolean(leaving) || collectBusy}
+                onClick={onCollectAll}
+              >
                 {collectBusy ? 'Collecting...' : `Collect all (${letters.length})`}
               </button>
             </div>
