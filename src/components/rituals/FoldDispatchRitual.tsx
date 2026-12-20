@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
+import { stripInlineFormat } from '@/lib/postal/inline-format';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
   format1886Date,
@@ -297,8 +298,10 @@ export function FoldDispatchRitual({
                     {letter.salutation}
                   </div>
                   <div id="foldLetterExcerpt" className="fold-sheet-excerpt">
-                    {letter.body.slice(0, 110)}
-                    {letter.body.length > 110 ? '…' : ''}
+                    {(() => {
+                      const plain = stripInlineFormat(letter.body);
+                      return `${plain.slice(0, 110)}${plain.length > 110 ? '…' : ''}`;
+                    })()}
                   </div>
                 </div>
 

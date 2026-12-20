@@ -1,6 +1,7 @@
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
+import { parseInlineFormat, type FormatStyle } from '@/lib/postal/inline-format';
 import {
   format1886Date,
   format1886ShortDate,
@@ -50,28 +51,70 @@ function resolveCssFont(varExpr: string, fallback: string): string {
   return computed;
 }
 
-function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const result: string[] = [];
+interface StyledToken extends FormatStyle {
+  text: string;
+}
+
+function buildCanvasFont(fontSize: number, family: string, style: FormatStyle): string {
+  const parts: string[] = [];
+  if (style.italic) parts.push('italic');
+  if (style.bold) parts.push('700');
+  parts.push(`${fontSize}px`);
+  parts.push(family);
+  return parts.join(' ');
+}
+
+function wrapFormattedLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  fontSize: number,
+  family: string
+): StyledToken[][] {
   const paragraphs = text.replace(/\r\n/g, '\n').split('\n');
+  const lines: StyledToken[][] = [];
+
   for (const para of paragraphs) {
     if (!para.trim()) {
-      result.push('');
+      lines.push([]);
       continue;
     }
-    const words = para.split(/\s+/);
-    let line = '';
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (ctx.measureText(candidate).width > maxWidth && line) {
-        result.push(line);
-        line = word;
-      } else {
-        line = candidate;
+    const segments = parseInlineFormat(para);
+    const tokens: StyledToken[] = [];
+    for (const seg of segments) {
+      const pieces = seg.text.split(/(\s+)/);
+      for (const piece of pieces) {
+        if (!piece) continue;
+        tokens.push({ ...seg, text: piece });
       }
     }
-    if (line) result.push(line);
+
+    let current: StyledToken[] = [];
+    let currentWidth = 0;
+
+    for (const tok of tokens) {
+      const isSpace = /^\s+$/.test(tok.text);
+      if (isSpace && current.length === 0) continue;
+      ctx.font = buildCanvasFont(fontSize, family, tok);
+      const w = ctx.measureText(tok.text).width;
+      if (currentWidth + w > maxWidth && current.length > 0 && !isSpace) {
+        while (current.length > 0 && /^\s+$/.test(current[current.length - 1].text)) {
+          current.pop();
+        }
+        lines.push(current);
+        current = [tok];
+        currentWidth = w;
+      } else {
+        current.push(tok);
+        currentWidth += w;
+      }
+    }
+    while (current.length > 0 && /^\s+$/.test(current[current.length - 1].text)) {
+      current.pop();
+    }
+    lines.push(current);
   }
-  return result.length > 0 ? result : [''];
+  return lines.length > 0 ? lines : [[]];
 }
 
 export async function exportLetterAsPng(
@@ -112,7 +155,7 @@ export async function exportLetterAsPng(
   const bodyFontSize = 20;
   const bodyLineHeight = 32;
   mCtx.font = `${bodyFontSize}px ${bodyFont}`;
-  const bodyLines = wrapTextLines(mCtx, letter.body, contentW);
+  const bodyLines = wrapFormattedLines(mCtx, letter.body, contentW, bodyFontSize, bodyFont);
   const bodyBlockH = Math.max(bodyLines.length * bodyLineHeight, 128);
 
   const headerTopH = 198;
@@ -361,11 +404,32 @@ export async function exportLetterAsPng(
   ctx.fillText(letter.salutation, leftX, sheetY + 182);
 
   let cursorY = sheetY + 226;
-  ctx.font = `${bodyFontSize}px ${bodyFont}`;
   ctx.fillStyle = inkHex;
   for (const line of bodyLines) {
-    if (line) {
-      ctx.fillText(line, leftX, cursorY);
+    let cursorX = leftX;
+    for (const tok of line) {
+      ctx.font = buildCanvasFont(bodyFontSize, bodyFont, tok);
+      const w = ctx.measureText(tok.text).width;
+      ctx.fillText(tok.text, cursorX, cursorY);
+      if (tok.underline || tok.strike) {
+        ctx.save();
+        ctx.strokeStyle = inkHex;
+        ctx.lineWidth = 1.25;
+        if (tok.underline) {
+          ctx.beginPath();
+          ctx.moveTo(cursorX, cursorY + bodyFontSize + 3);
+          ctx.lineTo(cursorX + w, cursorY + bodyFontSize + 3);
+          ctx.stroke();
+        }
+        if (tok.strike) {
+          ctx.beginPath();
+          ctx.moveTo(cursorX, cursorY + bodyFontSize * 0.56);
+          ctx.lineTo(cursorX + w, cursorY + bodyFontSize * 0.56);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      cursorX += w;
     }
     cursorY += bodyLineHeight;
   }

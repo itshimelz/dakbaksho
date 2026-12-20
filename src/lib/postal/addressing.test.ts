@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getFormatCommandFromKeyEvent,
+  inlineMarkupToSafeHtml,
+  parseInlineFormat,
+  stripInlineFormat,
+} from '@/lib/postal/inline-format';
+import {
   buildCanonicalPoBoxCode,
   canRecallLetter,
   evaluateReceivingDecision,
@@ -26,6 +32,7 @@ import {
   formatMonogram,
   formatPostalDateTime,
   getInitials,
+  paginateLetterText,
 } from './transit';
 import { CITIES, findNearestCityByCoords } from '../constants/cities';
 import {
@@ -754,4 +761,76 @@ test('pickRandomStationery returns valid and distinct combinations', () => {
   assert.notEqual(second.stamp, first.stamp);
   assert.notEqual(second.seal, first.seal);
   assert.notEqual(second.waxColor, first.waxColor);
+});
+
+test('inline formatting parses bold, italic, underline, strike, and nested pairs safely', () => {
+  const sample = 'Hello **bold** *italic* __under__ ~~gone~~ ***both*** and 2 * 3 = 6 or my_handle.';
+  assert.deepEqual(parseInlineFormat(sample), [
+    { text: 'Hello ' },
+    { text: 'bold', bold: true },
+    { text: ' ' },
+    { text: 'italic', italic: true },
+    { text: ' ' },
+    { text: 'under', underline: true },
+    { text: ' ' },
+    { text: 'gone', strike: true },
+    { text: ' ' },
+    { text: 'both', bold: true, italic: true },
+    { text: ' and 2 * 3 = 6 or my_handle.' },
+  ]);
+  assert.equal(
+    stripInlineFormat(sample),
+    'Hello bold italic under gone both and 2 * 3 = 6 or my_handle.'
+  );
+  assert.equal(
+    inlineMarkupToSafeHtml('<script>alert(1)</script> **ok**'),
+    '&lt;script&gt;alert(1)&lt;/script&gt; <strong>ok</strong>'
+  );
+});
+
+test('inline formatting keyboard shortcuts match Docs conventions', () => {
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: 'b', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }),
+    'bold'
+  );
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: 'i', ctrlKey: false, metaKey: true, shiftKey: false, altKey: false }),
+    'italic'
+  );
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: 'u', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }),
+    'underline'
+  );
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: 'X', ctrlKey: true, metaKey: false, shiftKey: true, altKey: false }),
+    'strikeThrough'
+  );
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: '5', ctrlKey: false, metaKey: false, shiftKey: true, altKey: true }),
+    'strikeThrough'
+  );
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: '\\', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }),
+    'removeFormat'
+  );
+  assert.equal(
+    getFormatCommandFromKeyEvent({ key: 'k', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false }),
+    null
+  );
+});
+
+test('paginateLetterText preserves continuous inline formatting across splits and blank lines', () => {
+  const input = 'Line **one two three**\n\n__four five six__';
+  const singlePage = paginateLetterText(input, 50);
+  assert.deepEqual(singlePage, ['Line **one two three**\n\n__four five six__']);
+
+  const longBold = `**${Array.from({ length: 24 }, (_, i) => `word${i}`).join(' ')}**`;
+  const splitPages = paginateLetterText(longBold, 20);
+  assert.equal(splitPages.length, 2);
+  assert.equal(parseInlineFormat(splitPages[0]).every((s) => s.bold), true);
+  assert.equal(parseInlineFormat(splitPages[1]).every((s) => s.bold), true);
+  assert.equal(
+    `${stripInlineFormat(splitPages[0])} ${stripInlineFormat(splitPages[1])}`,
+    stripInlineFormat(longBold)
+  );
 });

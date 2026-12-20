@@ -20,6 +20,7 @@ import {
   ReplyIcon,
 } from '@/components/icons/PostalIcons';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import {
@@ -433,7 +434,9 @@ export function LetterReaderModal({
                     </div>
                   )}
 
-                  <div className="reader-body-text reader-clean-body">{pages[pageIdx]}</div>
+                  <div className="reader-body-text reader-clean-body">
+                    <FormattedLetterText text={pages[pageIdx]} />
+                  </div>
 
                   {isLast ? (
                     <div className="reader-clean-signoff">

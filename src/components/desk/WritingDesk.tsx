@@ -23,6 +23,12 @@ import {
   getInitials,
   hasNonAscii,
 } from '@/lib/postal/transit';
+import {
+  domToInlineMarkup,
+  getFormatCommandFromKeyEvent,
+  inlineMarkupToSafeHtml,
+  stripInlineFormat,
+} from '@/lib/postal/inline-format';
 import { pickPostcardVariant, POSTCARD_THEMES } from '@/lib/postal/postcard-variants';
 import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import {
@@ -337,8 +343,21 @@ export const WritingDesk = React.memo(function WritingDesk({
   const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
   const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const bodyEditorRef = useRef<HTMLDivElement | null>(null);
+  const lastSyncedBodyRef = useRef<string | null>(null);
+  const lastValidBodyHtmlRef = useRef<string>('');
 
-  const wordCount = useMemo(() => countWords(draft.body), [draft.body]);
+  const wordCount = useMemo(() => countWords(stripInlineFormat(draft.body)), [draft.body]);
+
+  useEffect(() => {
+    const el = bodyEditorRef.current;
+    if (!el) return;
+    if (lastSyncedBodyRef.current === draft.body) return;
+    const html = inlineMarkupToSafeHtml(draft.body);
+    el.innerHTML = html;
+    lastSyncedBodyRef.current = draft.body;
+    lastValidBodyHtmlRef.current = html;
+  }, [draft.body]);
   const wordLimitState =
     wordCount >= MAX_LETTER_WORDS
       ? ' at-limit'
@@ -1344,10 +1363,15 @@ export const WritingDesk = React.memo(function WritingDesk({
 
               <div className="letter-body-field">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <label htmlFor="letterBody" className="field-caption" style={{ marginBottom: 0 }}>
+                  <label
+                    htmlFor="letterBody"
+                    className="field-caption"
+                    style={{ marginBottom: 0, cursor: 'text' }}
+                    onClick={() => bodyEditorRef.current?.focus()}
+                  >
                     Correspondence
                   </label>
-                  {!draft.body.trim() ? (
+                  {!stripInlineFormat(draft.body).trim() ? (
                     <button
                       type="button"
                       className="icon-btn compact-chip-btn"
@@ -1363,27 +1387,67 @@ export const WritingDesk = React.memo(function WritingDesk({
                     <button
                       type="button"
                       className="icon-btn compact-chip-btn"
-                      onClick={() => onDraftChange({ body: '' })}
+                      onClick={() => {
+                        onDraftChange({ body: '' });
+                        bodyEditorRef.current?.focus();
+                      }}
                     >
                       Clear
                     </button>
                   )}
                 </div>
-                <textarea
+                <div
                   id="letterBody"
-                  className="vintage-textarea"
-                  placeholder="Write your letter here..."
-                  value={draft.body}
+                  ref={bodyEditorRef}
+                  role="textbox"
+                  aria-multiline="true"
+                  aria-label="Correspondence"
+                  contentEditable
+                  suppressContentEditableWarning
+                  className="vintage-textarea letter-rich-editor"
+                  data-placeholder="Write your letter here..."
+                  data-empty={!stripInlineFormat(draft.body) ? 'true' : 'false'}
                   onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && draft.body.trim()) {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && stripInlineFormat(draft.body).trim()) {
                       e.preventDefault();
                       setMobilePane('dispatch');
+                      return;
+                    }
+                    const cmd = getFormatCommandFromKeyEvent(e);
+                    if (cmd) {
+                      e.preventDefault();
+                      document.execCommand(cmd, false);
+                      const el = bodyEditorRef.current;
+                      if (el) {
+                        const next = domToInlineMarkup(el);
+                        lastSyncedBodyRef.current = next;
+                        lastValidBodyHtmlRef.current = el.innerHTML;
+                        onDraftChange({ body: next });
+                      }
                     }
                   }}
-                  onChange={(e) => {
-                    if (countWords(e.target.value) <= MAX_LETTER_WORDS) {
-                      onDraftChange({ body: e.target.value });
+                  onBeforeInput={(e) => {
+                    const inputType = (e.nativeEvent as InputEvent).inputType;
+                    if (inputType === 'createLink' || inputType === 'insertImage') {
+                      e.preventDefault();
                     }
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    const plain = e.clipboardData.getData('text/plain');
+                    if (!plain) return;
+                    document.execCommand('insertText', false, plain);
+                  }}
+                  onInput={(e) => {
+                    const el = e.currentTarget;
+                    const next = domToInlineMarkup(el);
+                    if (countWords(stripInlineFormat(next)) > MAX_LETTER_WORDS) {
+                      el.innerHTML = lastValidBodyHtmlRef.current;
+                      return;
+                    }
+                    lastSyncedBodyRef.current = next;
+                    lastValidBodyHtmlRef.current = el.innerHTML;
+                    onDraftChange({ body: next });
                   }}
                 />
               </div>

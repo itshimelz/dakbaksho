@@ -1,4 +1,9 @@
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
+import {
+  parseInlineFormat,
+  segmentsToInlineMarkup,
+  type FormatSegment,
+} from '@/lib/postal/inline-format';
 import type { CarrierMode } from '@/types/postal';
 
 const MONTHS = [
@@ -235,39 +240,106 @@ export function formatLatLng(lon: number, lat: number): string {
   return `${Math.abs(lat).toFixed(2)}°${latDir}, ${Math.abs(lon).toFixed(2)}°${lonDir}`;
 }
 
-export function paginateLetterText(text: string, maxWords: number): string[] {
-  const clean = (text || '').trim();
-  if (!clean) return [''];
-  const paragraphs = clean.split(/\n+/);
-  const pages: string[] = [];
-  let curWords: string[] = [];
-  let curParts: string[] = [];
+function splitFormattedLineIntoWords(line: string): FormatSegment[][] {
+  const segments = parseInlineFormat(line);
+  const words: FormatSegment[][] = [];
+  let current: FormatSegment[] = [];
 
-  const flush = () => {
-    if (curParts.length) {
-      pages.push(curParts.join('\n\n'));
-      curParts = [];
-      curWords = [];
+  for (const seg of segments) {
+    const parts = seg.text.split(/(\s+)/);
+    for (const part of parts) {
+      if (!part) continue;
+      if (/^\s+$/.test(part)) {
+        if (current.length > 0) {
+          words.push(current);
+          current = [];
+        }
+      } else {
+        current.push({ ...seg, text: part });
+      }
     }
+  }
+  if (current.length > 0) words.push(current);
+  return words;
+}
+
+function joinFormattedWords(words: FormatSegment[][]): string {
+  const flat: FormatSegment[] = [];
+  const push = (seg: FormatSegment) => {
+    const prev = flat[flat.length - 1];
+    if (
+      prev &&
+      Boolean(prev.bold) === Boolean(seg.bold) &&
+      Boolean(prev.italic) === Boolean(seg.italic) &&
+      Boolean(prev.underline) === Boolean(seg.underline) &&
+      Boolean(prev.strike) === Boolean(seg.strike)
+    ) {
+      prev.text += seg.text;
+      return;
+    }
+    flat.push({ ...seg });
   };
 
-  for (const rawPara of paragraphs) {
-    const para = rawPara.trim();
-    if (!para) continue;
-    const words = para.split(/\s+/);
-    if (curWords.length > 0 && curWords.length + words.length > maxWords) {
+  words.forEach((word, idx) => {
+    if (idx > 0) {
+      const a = words[idx - 1][words[idx - 1].length - 1];
+      const b = word[0];
+      const space: FormatSegment = { text: ' ' };
+      if (a.bold && b.bold) space.bold = true;
+      if (a.italic && b.italic) space.italic = true;
+      if (a.underline && b.underline) space.underline = true;
+      if (a.strike && b.strike) space.strike = true;
+      push(space);
+    }
+    for (const seg of word) push(seg);
+  });
+  return segmentsToInlineMarkup(flat);
+}
+
+export function paginateLetterText(text: string, maxWords: number): string[] {
+  const clean = (text || '').replace(/\r\n/g, '\n').trim();
+  if (!clean) return [''];
+  const rawLines = clean.split('\n');
+  const pages: string[] = [];
+  let curWordCount = 0;
+  let curLines: string[] = [];
+
+  const flush = () => {
+    while (curLines.length > 0 && curLines[curLines.length - 1] === '') {
+      curLines.pop();
+    }
+    if (curLines.length > 0) {
+      pages.push(curLines.join('\n'));
+    }
+    curLines = [];
+    curWordCount = 0;
+  };
+
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (curLines.length > 0 && curLines[curLines.length - 1] !== '') {
+        curLines.push('');
+      }
+      continue;
+    }
+
+    const words = splitFormattedLineIntoWords(line);
+    if (words.length === 0) continue;
+
+    if (curWordCount > 0 && curWordCount + words.length > maxWords) {
       flush();
     }
     if (words.length <= maxWords) {
-      curParts.push(para);
-      curWords = curWords.concat(words);
+      curLines.push(joinFormattedWords(words));
+      curWordCount += words.length;
     } else {
       let idx = 0;
       while (idx < words.length) {
-        const spaceLeft = Math.max(18, maxWords - curWords.length);
+        const spaceLeft = Math.max(18, maxWords - curWordCount);
         const slice = words.slice(idx, idx + spaceLeft);
-        curParts.push(slice.join(' '));
-        curWords = curWords.concat(slice);
+        curLines.push(joinFormattedWords(slice));
+        curWordCount += slice.length;
         idx += slice.length;
         if (idx < words.length) flush();
       }
