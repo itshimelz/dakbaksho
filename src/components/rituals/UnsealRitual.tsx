@@ -28,7 +28,7 @@ export function UnsealRitual({
   onUnsealed: (letter: LetterRecord) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [subText, setSubText] = useState('Click the wax seal to crack it open and slide out the letter.');
+  const [subText, setSubText] = useState('Select the wax seal to break it and open the letter.');
   const [mounted, setMounted] = useState(false);
   const timersRef = useRef<number[]>([]);
 
@@ -39,7 +39,7 @@ export function UnsealRitual({
   useEffect(() => {
     if (!open || !letter) return;
     setPhase('idle');
-    setSubText('Click the wax seal to crack it open and slide out the letter.');
+    setSubText('Select the wax seal to break it and open the letter.');
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       timersRef.current = [];
@@ -152,7 +152,7 @@ export function UnsealRitual({
       window.setTimeout(() => {
         onUnsealed(target);
         setPhase('idle');
-        setSubText('Click the wax seal to crack it open and slide out the letter.');
+        setSubText('Select the wax seal to break it and open the letter.');
       }, 1740)
     );
   }
@@ -173,7 +173,7 @@ export function UnsealRitual({
     >
       <div className={`unseal-stage${phase === 'handoff' ? ' is-handoff' : ''}`}>
         <h2 id="unsealHeading" className="stage-caption">
-          {originHidden ? 'Anonymous Sealed Dispatch' : `Dispatch from ${origin.name}`}
+          {originHidden ? 'Anonymous letter' : `Letter from ${origin.name}`}
         </h2>
         <p id="unsealSub" className="stage-sub">
           {subText}
@@ -193,7 +193,7 @@ export function UnsealRitual({
                 textAlign: 'right',
               }}
             >
-              {originHidden ? 'Undisclosed Post Office' : origin.name} · {format1886Date(letter.sentAtMs)}
+              {originHidden ? 'Origin hidden' : origin.name} · {format1886Date(letter.sentAtMs)}
             </div>
             <div id="stageSlipSalutation" style={{ fontSize: '1rem', margin: '6px 0' }}>
               {letter.salutation}
@@ -230,7 +230,7 @@ export function UnsealRitual({
               <div className="unseal-pc-sender">From: {letter.senderName}</div>
               <div className="unseal-pc-route">
                 {originHidden
-                  ? `Undisclosed Origin → ${destShort}`
+                  ? `Origin hidden → ${destShort}`
                   : `${originShort} → ${destShort}`}
               </div>
             </div>

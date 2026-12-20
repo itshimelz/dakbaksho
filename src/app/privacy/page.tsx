@@ -40,7 +40,7 @@ export default function PrivacyPolicyPage() {
             <ul className="legal-list">
               <li>
                 <strong>Account &amp; Postal Identity</strong> — Your display name, sign-in email
-                address (plus a keyed HMAC lookup hash for mail routing), home post office city,
+                address (plus a keyed HMAC lookup hash for account routing), home post office city,
                 canonical PO Box code, and any permanent <code>@{POSTAL_EMAIL_DOMAIN}</code> handle
                 you choose to lock.
               </li>
@@ -50,8 +50,8 @@ export default function PrivacyPolicyPage() {
                 styling, and letter text (or encrypted ciphertext when E2EE is enabled).
               </li>
               <li>
-                <strong>Mailbox Preferences &amp; Address Book</strong> — Receiving rules, blocked
-                senders, saved correspondents, and stationery defaults.
+                <strong>Mailbox Preferences &amp; Contacts</strong> — Receiving rules, blocked
+                senders, Contacts, and stationery defaults.
               </li>
             </ul>
           </section>
@@ -87,13 +87,13 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section className="legal-section">
-            <h2>4. Receiving Controls, Quarantine &amp; Recall</h2>
+            <h2>4. Receiving Controls, Held Mail &amp; Recall</h2>
             <p>
               You control who can reach your mailbox in Settings (<code>Everyone</code>,{' '}
-              <code>Registered Only</code>, <code>Address Book Only</code>, or <code>Paused</code>).
-              Letters from blocked senders or disallowed categories are silently placed in
-              quarantine so you can inspect, accept, or permanently discard them without tipping off
-              abusers. Newly posted letters may be recalled within 5 minutes while queued.
+              <code>Registered only</code>, <code>Contacts only</code>, or <code>Paused</code>).
+              Letters from blocked senders or disallowed categories are silently placed in Held mail
+              so you can inspect, accept, or permanently discard them without tipping off abusers.
+              Newly posted letters may be recalled within 5 minutes while queued.
             </p>
           </section>
 
@@ -110,10 +110,12 @@ export default function PrivacyPolicyPage() {
           <section className="legal-section">
             <h2>6. Retention, Export &amp; Your Choices</h2>
             <p>
-              You can export your correspondence ledger as JSON at any time from{' '}
-              <strong>Settings → Account</strong>. Unclaimed letters sent to unregistered external
-              email addresses expire after 30 days. To request full account deletion or raise a
-              privacy inquiry, contact the postmaster at <code>privacy@{POSTAL_EMAIL_DOMAIN}</code>.
+              You can export your letters as JSON at any time from{' '}
+              <strong>Settings → Account</strong>. Mail can only be sent to existing PO Boxes and{' '}
+              <code>@{POSTAL_EMAIL_DOMAIN}</code> handles; provisional guest handles expire after{' '}
+              {PROVISIONAL_HOLD_DAYS} days if not linked to an account. To request full account
+              deletion or raise a privacy inquiry, contact the postmaster at{' '}
+              <code>privacy@{POSTAL_EMAIL_DOMAIN}</code>.
             </p>
           </section>
 

@@ -64,13 +64,25 @@ export const LetterGridView = React.memo(function LetterGridView({
         <div className="empty-ledger">
           {mode === 'letterbox' ? (
             <>
-              <h3>Letterbox Empty</h3>
-              <p>Delivered letters awaiting collection will appear here once they arrive at the post office.</p>
+              <h3>Letterbox empty</h3>
+              <p>No collected letters yet. When new mail arrives, collect it from the waiting stack to read it here.</p>
+            </>
+          ) : query.trim() ? (
+            <>
+              <h3>No Keepsakes match &ldquo;{query.trim()}&rdquo;</h3>
+              <p>Try a different name, city, or word from a letter.</p>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setQuery('')}
+              >
+                Clear search
+              </button>
             </>
           ) : (
             <>
-              <h3>No Keepsakes Match</h3>
-              <p>Open letters from your Letterbox and file them here for permanent safekeeping.</p>
+              <h3>No Keepsakes yet</h3>
+              <p>Open a letter in your Letterbox and choose Archive to move it here for safekeeping.</p>
             </>
           )}
         </div>

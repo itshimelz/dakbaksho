@@ -428,7 +428,7 @@ export async function POST(request: NextRequest) {
         if (decision.outcome === 'REJECT') {
           const message =
             decision.reason === 'SELF_SEND_FORBIDDEN'
-              ? 'You cannot send mail to your own email address, handle, or PO Box.'
+              ? 'You cannot send mail to your own handle or PO Box.'
               : 'This correspondent has paused incoming mail.';
           return NextResponse.json(
             { error: message, code: decision.reason },

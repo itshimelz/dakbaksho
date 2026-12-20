@@ -239,7 +239,7 @@ export function LetterReaderModal({
   const pMeta = PAPER_MAP[letter.paper];
   const fMeta = FRAME_MAP[letter.frame];
   const iMeta = INK_MAP[letter.ink];
-  const fnMeta = FONT_MAP[letter.font];
+  const fnMeta = FONT_MAP[letter.font] ?? FONT_MAP['font-literary'];
   const isFirst = pageIdx === 0;
   const isLast = pageIdx === pages.length - 1;
   const originShort = origin.name.split(' (')[0];
@@ -269,7 +269,7 @@ export function LetterReaderModal({
               {letter.senderName}
             </h2>
             <span className="reader-topbar-sub">
-              {originHidden ? 'Undisclosed Origin' : originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
+              {originHidden ? 'Origin hidden' : originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
             </span>
           </div>
           <div className="reader-topbar-actions">
@@ -287,14 +287,14 @@ export function LetterReaderModal({
                   }
                 }}
               >
-                {requestingContact ? 'Sending...' : '+ Request Contact'}
+                {requestingContact ? 'Sending...' : '+ Add contact'}
               </button>
             )}
             {contactState === 'pending' && (
-              <span className="reader-contact-pill pending">Request Sent</span>
+              <span className="reader-contact-pill pending">Request sent</span>
             )}
             {contactState === 'connected' && (
-              <span className="reader-contact-pill connected">Connected</span>
+              <span className="reader-contact-pill connected">Contact</span>
             )}
             <button
               type="button"
@@ -327,7 +327,7 @@ export function LetterReaderModal({
                   className="reader-details-hide-btn"
                   onClick={() => setShowDetails(false)}
                 >
-                  Hide
+                  Close details
                 </button>
               </div>
               <div className="reader-details-grid">
@@ -358,11 +358,10 @@ export function LetterReaderModal({
 
           {isLockedEncrypted ? (
             <div className="e2ee-unlock-panel">
-              <span className="e2ee-unlock-eyebrow">End-to-End Encrypted</span>
-              <h3 className="e2ee-unlock-title">Sealed with a Vault Key</h3>
+              <span className="e2ee-unlock-eyebrow">End-to-end encrypted</span>
+              <h3 className="e2ee-unlock-title">Encrypted with your vault key</h3>
               <p className="e2ee-unlock-desc">
-                This letter is decrypted privately in your browser. Your vault recovery passphrase
-                never leaves this device.
+                This letter is decrypted in your browser. Your vault passphrase never leaves this device.
               </p>
               {!wrappedKey ? (
                 <p className="e2ee-unlock-error" role="alert">
@@ -413,7 +412,7 @@ export function LetterReaderModal({
                   <div className="reader-clean-dateline">
                     <span>
                       {originHidden
-                        ? 'Undisclosed Post Office · Private Post'
+                        ? 'Origin hidden · Anonymous'
                         : `${originShort}, ${origin.region}`}
                     </span>
                     <span>{format1886Date(effectiveLetter.sentAtMs)}</span>
@@ -509,10 +508,11 @@ export function LetterReaderModal({
           <button
             type="button"
             className="icon-btn reader-bar-save"
+            aria-label={letter.archived ? 'Return to Letterbox' : 'Move to Keepsakes'}
             onClick={() => onToggleArchive(letter)}
           >
             <KeepsakeIcon />
-            <span>{letter.archived ? 'Saved' : 'Save'}</span>
+            <span>{letter.archived ? 'In Keepsakes' : 'Archive'}</span>
           </button>
 
           <div className="reader-more-wrap" ref={menuRef}>
@@ -538,7 +538,7 @@ export function LetterReaderModal({
                     setMoreOpen(false);
                   }}
                 >
-                  {showDetails ? 'Hide Postal Details' : 'Postal Details'}
+                  {showDetails ? 'Hide postal details' : 'Postal details'}
                 </button>
                 <button
                   type="button"
@@ -557,7 +557,7 @@ export function LetterReaderModal({
                     setMoreOpen(false);
                   }}
                 >
-                  {copiedText ? 'Copied!' : 'Copy Letter Text'}
+                  {copiedText ? 'Copied' : 'Copy letter text'}
                 </button>
                 <button
                   type="button"
@@ -567,9 +567,9 @@ export function LetterReaderModal({
                   onClick={async () => {
                     setMoreOpen(false);
                     const ok = await confirm({
-                      title: 'Save Letter as PNG?',
+                      title: 'Download letter as PNG?',
                       message: `Download an image ("1886-letter-${effectiveLetter.id}.png") of this letter?`,
-                      confirmLabel: 'Save PNG',
+                      confirmLabel: 'Download PNG',
                       tone: 'primary',
                     });
                     if (!ok) return;
@@ -581,7 +581,7 @@ export function LetterReaderModal({
                     }
                   }}
                 >
-                  {exportingPng ? 'Saving PNG...' : 'Save as PNG'}
+                  {exportingPng ? 'Downloading PNG...' : 'Download PNG'}
                 </button>
                 <button
                   type="button"
@@ -590,7 +590,7 @@ export function LetterReaderModal({
                   onClick={async () => {
                     setMoreOpen(false);
                     const ok = await confirm({
-                      title: 'Print Letter?',
+                      title: 'Print letter?',
                       message: `Open print dialog for this letter from "${letter.senderName}"?`,
                       confirmLabel: 'Print',
                       tone: 'primary',
@@ -599,7 +599,7 @@ export function LetterReaderModal({
                     window.print();
                   }}
                 >
-                  Print Letter
+                  Print letter
                 </button>
                 {letter.direction === 'incoming' && onBlockSender && (
                   <button
@@ -611,7 +611,7 @@ export function LetterReaderModal({
                       onBlockSender(letter);
                     }}
                   >
-                    Block Sender
+                    Block sender
                   </button>
                 )}
               </div>

@@ -278,7 +278,7 @@ export function ProfileView({
                 setShowSignupConfirmPassword(false);
               }}
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
@@ -296,7 +296,7 @@ export function ProfileView({
                 setShowSignupConfirmPassword(false);
               }}
             >
-              Register PO Box
+              Create account
             </button>
           </div>
 
@@ -320,14 +320,14 @@ export function ProfileView({
                   setAuthStatus({ tone: 'err', text: 'Enter your email and password.' });
                   return;
                 }
-                setAuthStatus({ tone: 'info', text: 'Signing in to your PO Box...' });
+                setAuthStatus({ tone: 'info', text: 'Signing in...' });
                 setAuthBusy(true);
                 try {
                   const err = await onSignIn(loginEmail, loginPassword);
                   if (err) {
                     setAuthStatus({ tone: 'err', text: err });
                   } else {
-                    setAuthStatus({ tone: 'ok', text: 'Signed in. Opening your 1886 Postal Desk...' });
+                    setAuthStatus({ tone: 'ok', text: 'Signed in. Opening your account...' });
                   }
                 } catch {
                   setAuthStatus({ tone: 'err', text: 'Unable to sign in right now. Please try again.' });
@@ -338,7 +338,7 @@ export function ProfileView({
             >
               <div className="auth-field">
                 <label className="field-caption" htmlFor="loginEmail">
-                  Registry Email
+                  Account email
                 </label>
                 <input
                   id="loginEmail"
@@ -384,7 +384,7 @@ export function ProfileView({
                 </div>
               </div>
               <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
-                {authBusy ? 'Signing In...' : 'Open My PO Box'}
+                {authBusy ? 'Signing in...' : 'Sign in'}
               </button>
             </form>
           ) : (
@@ -420,7 +420,7 @@ export function ProfileView({
                   });
                   return;
                 }
-                setAuthStatus({ tone: 'info', text: 'Verifying and creating your PO Box...' });
+                setAuthStatus({ tone: 'info', text: 'Creating your account...' });
                 setAuthBusy(true);
                 try {
                   let activeChallenge = signupChallenge;
@@ -469,7 +469,7 @@ export function ProfileView({
               </div>
               <div className="auth-field">
                 <label className="field-caption" htmlFor="signupEmail">
-                  Email
+                  Account email
                 </label>
                 <input
                   id="signupEmail"
@@ -579,7 +579,7 @@ export function ProfileView({
                 />
               </div>
               <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
-                {authBusy ? 'Creating Account...' : 'Register 1886 PO Box'}
+                {authBusy ? 'Creating account...' : 'Create account'}
               </button>
               <p className="auth-shield-note">Protected against automated sign-ups.</p>
             </form>
@@ -702,7 +702,7 @@ export function ProfileView({
             <div className="profile-address-slot">
               <div className="profile-address-head">
                 <span className="profile-address-label">PO Box</span>
-                <span className="profile-address-status active">Always Deliverable</span>
+                <span className="profile-address-status active">Always deliverable</span>
               </div>
               <div className="profile-address-value" id="profilePoBox">
                 {user.poBox}
@@ -724,9 +724,9 @@ export function ProfileView({
               {user.handle ? (
                 <>
                   <div className="profile-address-head">
-                    <span className="profile-address-label">Postal Handle</span>
+                    <span className="profile-address-label">Postal handle</span>
                     <span className={`profile-address-status${hideHandle ? ' muted' : ' active'}`}>
-                      {hideHandle ? 'Hidden · PO Box Only' : 'Visible'}
+                      {hideHandle ? 'Hidden · PO Box only' : 'Visible'}
                     </span>
                   </div>
                   <div className={`profile-address-value${hideHandle ? ' is-hidden' : ''}`}>
@@ -740,7 +740,7 @@ export function ProfileView({
                       onClick={() => void handleCopyPostalEmail()}
                     >
                       {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                      <span>{copiedPostalEmail ? 'Copied' : 'Copy Handle'}</span>
+                      <span>{copiedPostalEmail ? 'Copied' : 'Copy handle'}</span>
                     </button>
                     {onToggleHideHandle && (
                       <button
@@ -749,7 +749,7 @@ export function ProfileView({
                         aria-pressed={hideHandle}
                         onClick={() => onToggleHideHandle(!hideHandle)}
                       >
-                        {hideHandle ? 'Show Handle' : 'Hide Handle'}
+                        {hideHandle ? 'Show handle' : 'Hide handle'}
                       </button>
                     )}
                   </div>
@@ -757,8 +757,8 @@ export function ProfileView({
               ) : (
                 <>
                   <div className="profile-address-head">
-                    <span className="profile-address-label">Postal Handle</span>
-                    <span className="profile-address-status muted">Not Claimed</span>
+                    <span className="profile-address-label">Postal handle</span>
+                    <span className="profile-address-status muted">Not claimed</span>
                   </div>
                   <div className="profile-address-value is-hidden">
                     name@{POSTAL_EMAIL_DOMAIN}
@@ -772,7 +772,7 @@ export function ProfileView({
                         setActiveModal('claim_handle');
                       }}
                     >
-                      Claim Permanent Handle
+                      Claim handle
                     </button>
                   </div>
                 </>
@@ -819,7 +819,7 @@ export function ProfileView({
           className={`profile-subtab${subTab === 'contacts' ? ' active' : ''}`}
           onClick={() => setSubTab('contacts')}
         >
-          <span>Friends</span>
+          <span>Contacts</span>
           <span className={`subtab-count${contactRequests.length > 0 ? ' alert' : ''}`}>
             {contactRequests.length > 0 ? `+${contactRequests.length}` : contacts.length}
           </span>
@@ -852,7 +852,7 @@ export function ProfileView({
             {contactRequests.length > 0 && onRespondContactRequest && (
               <div className="contact-requests-box">
                 <div className="section-heading">
-                  <span>Friend Requests</span>
+                  <span>Contact requests</span>
                   <span className="word-count">{contactRequests.length} waiting</span>
                 </div>
                 <div className="friend-request-list">
@@ -897,7 +897,7 @@ export function ProfileView({
             {outgoingContactRequests.length > 0 && onCancelContactRequest && (
               <div className="contact-requests-box">
                 <div className="section-heading">
-                  <span>Sent Requests · Pending Approval</span>
+                  <span>Sent requests</span>
                   <span className="word-count">{outgoingContactRequests.length} pending</span>
                 </div>
                 <div className="friend-request-list">
@@ -934,8 +934,8 @@ export function ProfileView({
 
             <div className="section-heading profile-section-head">
               <div>
-                <span>Friends</span>
-                <span className="word-count profile-head-count">{contacts.length} connected</span>
+                <span>Contacts</span>
+                <span className="word-count profile-head-count">{contacts.length} added</span>
               </div>
               <button
                 type="button"
@@ -945,7 +945,7 @@ export function ProfileView({
                   setActiveModal('add_friend');
                 }}
               >
-                + Add Friend
+                + Add contact
               </button>
             </div>
 
@@ -954,8 +954,8 @@ export function ProfileView({
                 <input
                   type="search"
                   className="panel-input"
-                  aria-label="Search friends"
-                  placeholder="Search friends by name, city, or address..."
+                  aria-label="Search contacts"
+                  placeholder="Search contacts by name, city, or address..."
                   value={contactSearch}
                   onChange={(e) => setContactSearch(e.target.value)}
                 />
@@ -964,9 +964,9 @@ export function ProfileView({
 
             {contacts.length === 0 ? (
               <div className="profile-empty-state">
-                <div className="profile-empty-title">No friends added yet</div>
+                <div className="profile-empty-title">No contacts yet</div>
                 <p className="profile-empty-desc">
-                  Add a friend&rsquo;s PO Box or handle, or accept a friend request from incoming mail.
+                  Send a contact request using a PO Box or handle, or accept one from a notice.
                 </p>
                 <button
                   type="button"
@@ -976,13 +976,13 @@ export function ProfileView({
                     setActiveModal('add_friend');
                   }}
                 >
-                  + Add Your First Friend
+                  + Add contact
                 </button>
               </div>
             ) : filteredContacts.length === 0 ? (
               <div className="profile-empty-state">
-                <div className="profile-empty-title">No matching friends</div>
-                <p className="profile-empty-desc">No friends match &ldquo;{contactSearch.trim()}&rdquo;.</p>
+                <div className="profile-empty-title">No matching contacts</div>
+                <p className="profile-empty-desc">No contacts match &ldquo;{contactSearch.trim()}&rdquo;.</p>
                 <button
                   type="button"
                   className="icon-btn compact-chip-btn"
@@ -1114,8 +1114,8 @@ export function ProfileView({
         onClose={() => {
           if (!requestBusy) setActiveModal(null);
         }}
-        title="Send Friend Request"
-        subtitle={`Enter a correspondent's PO Box or @${POSTAL_EMAIL_DOMAIN} handle. They will receive a notification and must accept before you are added to each other's Friends list.`}
+        title="Send contact request"
+        subtitle={`Enter a PO Box or @${POSTAL_EMAIL_DOMAIN} handle. They will receive a notice and must accept before you are added to each other's Contacts.`}
         size="sm"
         footer={
           <>
@@ -1133,7 +1133,7 @@ export function ProfileView({
               className="icon-btn btn-crimson"
               disabled={requestBusy}
             >
-              {requestBusy ? 'Sending...' : 'Send Request'}
+              {requestBusy ? 'Sending...' : 'Send request'}
             </button>
           </>
         }
@@ -1197,8 +1197,8 @@ export function ProfileView({
       <ModalSheet
         open={activeModal === 'claim_handle' && !user.handle}
         onClose={() => setActiveModal(null)}
-        title="Claim Permanent Handle"
-        subtitle={`Choose a lasting @${POSTAL_EMAIL_DOMAIN} address. Once locked, it cannot be renamed.`}
+        title="Claim postal handle"
+        subtitle={`Choose a permanent @${POSTAL_EMAIL_DOMAIN} address. Once locked, it cannot be changed.`}
         size="sm"
         footer={
           <>
@@ -1206,7 +1206,7 @@ export function ProfileView({
               Cancel
             </button>
             <button type="submit" form="claimHandleModalForm" className="icon-btn btn-crimson" disabled={claimBusy}>
-              {claimBusy ? 'Locking...' : 'Lock Forever'}
+              {claimBusy ? 'Locking...' : 'Lock handle'}
             </button>
           </>
         }
@@ -1310,10 +1310,10 @@ export function ProfileView({
               }}
             >
               <SettingsIcon />
-              <span>Privacy &amp; Stationery</span>
+              <span>Settings</span>
             </button>
             <button type="submit" form="profileEditForm" className="icon-btn btn-crimson">
-              Save Identity
+              Save changes
             </button>
           </>
         }
@@ -1369,7 +1369,7 @@ export function ProfileView({
             />
           </div>
           <div className="profile-readonly-field" id="profileDisplayEmail">
-            <span className="field-caption">Account Email (Private)</span>
+            <span className="field-caption">Account email (private)</span>
             <div className="profile-readonly-value">{user.email}</div>
           </div>
         </form>

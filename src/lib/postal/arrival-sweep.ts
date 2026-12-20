@@ -52,8 +52,8 @@ export async function deliverDueLetters(options?: {
       SELECT
         a.recipient_user_id,
         a.letter_id,
-        'Mail Arrived at Your Postbox',
-        'A letter has arrived at your Postbox and is ready to collect.'
+        'Mail arrived',
+        'A letter has arrived in your waiting stack and is ready to collect.'
       FROM arrived a
       WHERE a.recipient_user_id IS NOT NULL
     ),
@@ -62,8 +62,8 @@ export async function deliverDueLetters(options?: {
       SELECT
         a.sender_user_id,
         a.letter_id,
-        'Mail Delivered to Postbox',
-        'Your letter to ' || COALESCE(NULLIF(a.recipient_display_name, ''), a.recipient_po_box_code, 'your recipient') || ' has arrived in their Postbox and is ready to collect.'
+        'Letter delivered',
+        'Your letter to ' || COALESCE(NULLIF(a.recipient_display_name, ''), a.recipient_po_box_code, 'your recipient') || ' has arrived in their waiting stack and is ready to collect.'
       FROM arrived a
       WHERE a.sender_user_id IS NOT NULL
         AND (a.recipient_user_id IS NULL OR a.sender_user_id <> a.recipient_user_id)
@@ -145,11 +145,11 @@ export async function deliverDueLetters(options?: {
       if (arrival) {
         tasks.push(
           sendWebPushNotification(sub, {
-            title: arrival.cnt === 1 ? 'Mail Arrived' : `${arrival.cnt} Letters Arrived`,
+            title: arrival.cnt === 1 ? 'Mail arrived' : `${arrival.cnt} letters arrived`,
             body:
               arrival.cnt === 1
-                ? 'A letter is waiting in your Postbox.'
-                : `${arrival.cnt} letters are waiting in your Postbox.`,
+                ? 'A letter is ready to collect in your waiting stack.'
+                : `${arrival.cnt} letters are ready to collect in your waiting stack.`,
             url: '/?tab=letterbox',
             tag: 'postal-desk-arrival',
             kind: 'arrival',
@@ -170,12 +170,12 @@ export async function deliverDueLetters(options?: {
           sendWebPushNotification(sub, {
             title:
               delivered.cnt === 1
-                ? 'Mail Delivered'
-                : `${delivered.cnt} Sent Letters Delivered`,
+                ? 'Letter delivered'
+                : `${delivered.cnt} letters delivered`,
             body:
               delivered.cnt === 1
-                ? `Your letter to ${delivered.lastRecipient} is in their Postbox and ready to collect.`
-                : `${delivered.cnt} of your letters have arrived in their Postboxes and are ready to collect.`,
+                ? `Your letter to ${delivered.lastRecipient} is ready for them to collect.`
+                : `${delivered.cnt} of your letters have arrived and are ready to collect.`,
             url: '/?tab=atlas',
             tag: 'postal-desk-delivered',
             kind: 'delivered',

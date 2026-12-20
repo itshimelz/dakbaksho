@@ -321,13 +321,13 @@ export async function POST(request: NextRequest) {
           await tx.insert(notifications).values({
             userId: target.id,
             letterId: reversePending.letterId ?? sourceLetterId,
-            title: 'Contact Connected',
-            message: `${requesterMutualLabel} accepted your contact request and is now in your Address Book.`,
+            title: 'Contact added',
+            message: `${requesterMutualLabel} accepted your contact request and is now in your Contacts.`,
           });
         });
 
         await sendPushToUser(target.id, {
-          title: 'Contact Connected',
+          title: 'Contact added',
           body: `${requesterMutualLabel} accepted your contact request.`,
           url: '/?tab=profile',
           tag: 'postal-desk-contact',
@@ -376,8 +376,8 @@ export async function POST(request: NextRequest) {
       await tx.insert(notifications).values({
         userId: targetUser.id,
         letterId: sourceLetterId,
-        title: 'Contact Request',
-        message: `${requesterPublicLabel} would like to connect and exchange postal addresses with you.`,
+        title: 'Contact request',
+        message: `${requesterPublicLabel} wants to exchange postal addresses with you.`,
       });
 
       return [reqRow];
@@ -385,7 +385,7 @@ export async function POST(request: NextRequest) {
 
     if (created) {
       await sendPushToUser(targetUser.id, {
-        title: 'Contact Request',
+        title: 'Contact request',
         body: `${requesterPublicLabel} wants to exchange postal addresses.`,
         url: '/?tab=profile',
         tag: 'postal-desk-contact',
@@ -501,13 +501,13 @@ export async function PATCH(request: NextRequest) {
       await tx.insert(notifications).values({
         userId: requester.id,
         letterId: reqRow.letterId,
-        title: 'Contact Connected',
-        message: `${targetMutualLabel} accepted your contact request and is now in your Address Book.`,
+        title: 'Contact added',
+        message: `${targetMutualLabel} accepted your contact request and is now in your Contacts.`,
       });
     });
 
     await sendPushToUser(requester.id, {
-      title: 'Contact Connected',
+      title: 'Contact added',
       body: `${targetMutualLabel} accepted your contact request.`,
       url: '/?tab=profile',
       tag: 'postal-desk-contact',

@@ -351,7 +351,7 @@ export function FoldDispatchRitual({
             <div className="ritual-route-pill">
               <span>
                 {originHidden
-                  ? `Undisclosed Origin → ${destShort}`
+                  ? `Origin hidden → ${destShort}`
                   : `${origin.name.split(' (')[0]} → ${destShort}`}
               </span>
               <span>·</span>

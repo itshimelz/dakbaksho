@@ -38,7 +38,7 @@ export function MailStackOverlay({
           <div className="mail-stack-counter-wrap">
             <span className="mail-stack-dot-live" aria-hidden="true" />
             <span className="mail-stack-counter">
-              Post Box Stack · {letters.length} {letters.length === 1 ? 'Letter Waiting' : 'Letters Waiting'}
+              Waiting stack · {letters.length} {letters.length === 1 ? 'letter' : 'letters'} ready
             </span>
           </div>
           <button type="button" className="mail-stack-close-btn" onClick={onClose}>
@@ -92,13 +92,13 @@ export function MailStackOverlay({
                 <div className="stack-card-mid">
                   <div className="stack-card-from">
                     {originHidden
-                      ? `FROM: UNDISCLOSED ORIGIN · ARRIVED ${format1886Date(letter.arrivesAtMs)}`
+                      ? `FROM: ORIGIN HIDDEN · ARRIVED ${format1886Date(letter.arrivesAtMs)}`
                       : `FROM: ${originShort} · ${origin.postCode} · ARRIVED ${format1886Date(letter.arrivesAtMs)}`}
                   </div>
                   <div className="pc-address-lines stack-pc-address">
                     <div className="stack-card-sender">{letter.senderName}</div>
                     <div className="stack-card-route">
-                      {originHidden ? `Undisclosed Origin → ${destShort}` : `${originShort} → ${destShort}`}
+                      {originHidden ? `Origin hidden → ${destShort}` : `${originShort} → ${destShort}`}
                     </div>
                   </div>
                   <div className="stack-card-excerpt">
@@ -118,16 +118,16 @@ export function MailStackOverlay({
         <div className="mail-stack-controls">
           <button type="button" className="stack-btn-primary" onClick={() => onCollectOne(letters[0])}>
             <LetterboxIcon />
-            <span>Collect to Inbox</span>
+            <span>Collect to Letterbox</span>
           </button>
           {letters.length > 1 && (
             <div className="mail-stack-secondary-row">
               <button type="button" className="stack-btn-secondary" onClick={onCycleNext}>
-                <span>Next Letter</span>
+                <span>Next letter</span>
                 <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
               </button>
               <button type="button" className="stack-btn-secondary" disabled={collectBusy} onClick={onCollectAll}>
-                {collectBusy ? 'Collecting...' : `Collect All (${letters.length})`}
+                {collectBusy ? 'Collecting...' : `Collect all (${letters.length})`}
               </button>
             </div>
           )}
