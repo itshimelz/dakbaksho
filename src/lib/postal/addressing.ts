@@ -4,7 +4,34 @@ import type { NameVisibility, ReceivingPolicy } from '@/types/postal';
 
 export const CROCKFORD_POBOX_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const RECALL_WINDOW_MS = 5 * 60 * 1000;
+export const RECALLED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const UNDISCLOSED_ORIGIN_SLUG = 'undisclosed';
+
+export function isRecalledWithinRetention(
+  letter: {
+    deliveryState?: string | null;
+    sentAtMs: number;
+    recalledAtMs?: number | null;
+  },
+  nowMs = Date.now()
+): boolean {
+  if (letter.deliveryState !== 'RECALLED') return false;
+  const baseMs = letter.recalledAtMs ?? letter.sentAtMs;
+  return baseMs + RECALLED_RETENTION_MS > nowMs;
+}
+
+export function formatRecalledRemaining(
+  sentAtMs: number,
+  recalledAtMs?: number | null,
+  nowMs = Date.now()
+): string {
+  const expiresAtMs = (recalledAtMs ?? sentAtMs) + RECALLED_RETENTION_MS;
+  const remMs = Math.max(0, expiresAtMs - nowMs);
+  const days = Math.floor(remMs / (24 * 60 * 60 * 1000));
+  if (days >= 1) return `Removes in ${days}d`;
+  const hours = Math.max(1, Math.ceil(remMs / (60 * 60 * 1000)));
+  return `Removes in ${hours}h`;
+}
 
 export function isOriginHidden(letter: {
   senderType?: string | null;

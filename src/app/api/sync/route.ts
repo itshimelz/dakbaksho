@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import {
   clientLetterColumns,
@@ -11,7 +11,11 @@ import {
   users,
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { resolveVisibleCorrespondentName, sanitizeLetterForClient } from '@/lib/postal/addressing';
+import {
+  RECALLED_RETENTION_MS,
+  resolveVisibleCorrespondentName,
+  sanitizeLetterForClient,
+} from '@/lib/postal/addressing';
 import { deliverDueLetters } from '@/lib/postal/arrival-sweep';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -52,6 +56,18 @@ export async function GET(request: NextRequest) {
 
     await deliverDueLetters({ userId, limit: 20 }).catch(() => undefined);
 
+    const recalledCutoff = new Date(Date.now() - RECALLED_RETENTION_MS);
+    await db
+      .delete(letters)
+      .where(
+        and(
+          eq(letters.senderUserId, userId),
+          eq(letters.deliveryState, 'RECALLED'),
+          lt(letters.sentAt, recalledCutoff)
+        )
+      )
+      .catch(() => undefined);
+
     const letterRows = await db
       .select({
         ...clientLetterColumns,
@@ -59,7 +75,15 @@ export async function GET(request: NextRequest) {
         canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
       })
       .from(letters)
-      .where(or(eq(letters.recipientUserId, userId), eq(letters.senderUserId, userId)))
+      .where(
+        or(
+          and(eq(letters.recipientUserId, userId), ne(letters.deliveryState, 'RECALLED')),
+          and(
+            eq(letters.senderUserId, userId),
+            or(ne(letters.deliveryState, 'RECALLED'), sql`${letters.sentAt} >= ${recalledCutoff}`)
+          )
+        )
+      )
       .orderBy(desc(letters.sentAt))
       .limit(120);
 

@@ -4,17 +4,20 @@ import {
   buildCanonicalPoBoxCode,
   canRecallLetter,
   evaluateReceivingDecision,
+  formatRecalledRemaining,
   isAcceptedPoBoxCode,
   isCanonicalPoBoxCode,
   isOriginHidden,
+  isRecalledWithinRetention,
   isValidEmailAddress,
   normalizePoBoxCode,
+  RECALLED_RETENTION_MS,
   RECALL_WINDOW_MS,
   resolveVisibleCorrespondentName,
   sanitizeLetterForClient,
   UNDISCLOSED_ORIGIN_SLUG,
 } from './addressing';
-import { letterBuckets } from './desk-state';
+import { letterBuckets, pruneExpiredRecalled } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
 import {
   calculate1886Transit,
@@ -25,7 +28,11 @@ import {
   getInitials,
 } from './transit';
 import { CITIES, findNearestCityByCoords } from '../constants/cities';
-import { PAPER_MAP } from '../constants/stationery';
+import {
+  isSameStationeryTheme,
+  PAPER_MAP,
+  pickRandomStationery,
+} from '../constants/stationery';
 import { stationerySpecSchema } from '../security/validation';
 import { pickPostcardVariant } from './postcard-variants';
 import type { LetterRecord } from '@/types/postal';
@@ -660,4 +667,91 @@ test('stock-aged Old Vintage Paper is registered and accepted by validation sche
     waxColor: '#7A1F1F',
   });
   assert.equal(parsed.success, true);
+
+  assert.ok(PAPER_MAP['stock-lined']);
+  assert.equal(PAPER_MAP['stock-lined'].label, 'Lined Paper');
+  const linedParsed = stationerySpecSchema.safeParse({
+    paper: 'stock-lined',
+    frame: 'frame-classic',
+    ink: 'ink-sepia',
+    font: 'font-literary',
+    stamp: 'bengal',
+    seal: 'rose',
+    waxColor: '#7A1F1F',
+  });
+  assert.equal(linedParsed.success, true);
+});
+
+test('recalled letters are kept for 7 days then pruned automatically', () => {
+  const now = 1_700_000_000_000;
+  const freshRecalled = {
+    deliveryState: 'RECALLED',
+    sentAtMs: now - 2 * 24 * 60 * 60 * 1000,
+  };
+  const expiredRecalled = {
+    deliveryState: 'RECALLED',
+    sentAtMs: now - RECALLED_RETENTION_MS - 1000,
+  };
+  assert.equal(isRecalledWithinRetention(freshRecalled, now), true);
+  assert.equal(isRecalledWithinRetention(expiredRecalled, now), false);
+  assert.equal(formatRecalledRemaining(freshRecalled.sentAtMs, null, now), 'Removes in 5d');
+  assert.equal(formatRecalledRemaining(now - (RECALLED_RETENTION_MS - 3 * 60 * 60 * 1000), null, now), 'Removes in 3h');
+
+  const base: LetterRecord = {
+    id: 'r-base',
+    direction: 'outgoing',
+    senderType: 'USER',
+    senderName: 'Sender',
+    senderCity: 'dhaka',
+    recipientName: 'Recipient',
+    recipientCity: 'bogura',
+    salutation: 'Dear,',
+    body: 'Body',
+    closing: 'Yours,',
+    paper: 'stock-cream',
+    frame: 'frame-classic',
+    ink: 'ink-sepia',
+    font: 'font-literary',
+    stamp: 'bengal',
+    seal: 'rose',
+    waxColor: '#7A1F1F',
+    sentAtMs: now - 1000,
+    arrivesAtMs: now + 60_000,
+    distanceKm: 100,
+    leagues: 20,
+    carrier: 'Horse Mail Coach',
+    totalHours: 2,
+    postage: '1 Anna',
+    opened: false,
+    archived: false,
+    collected: false,
+    version: 1,
+  };
+
+  const list: LetterRecord[] = [
+    { ...base, id: 'fresh-out', deliveryState: 'RECALLED', sentAtMs: freshRecalled.sentAtMs },
+    { ...base, id: 'expired-out', deliveryState: 'RECALLED', sentAtMs: expiredRecalled.sentAtMs },
+    { ...base, id: 'incoming-recalled', direction: 'incoming', deliveryState: 'RECALLED', sentAtMs: freshRecalled.sentAtMs },
+    { ...base, id: 'active-out', deliveryState: 'QUEUED' },
+  ];
+
+  const buckets = letterBuckets(list, now);
+  assert.deepEqual(buckets.recalled.map((l) => l.id), ['fresh-out']);
+  assert.deepEqual(buckets.inTransit.map((l) => l.id), ['active-out']);
+
+  const pruned = pruneExpiredRecalled(list, now);
+  assert.deepEqual(pruned.map((l) => l.id), ['fresh-out', 'incoming-recalled', 'active-out']);
+});
+
+test('pickRandomStationery returns valid and distinct combinations', () => {
+  const first = pickRandomStationery();
+  const second = pickRandomStationery(first);
+  assert.equal(isSameStationeryTheme(first, second), false);
+  assert.notEqual(second.paper, first.paper);
+  assert.notEqual(second.frame, first.frame);
+  assert.notEqual(second.ink, first.ink);
+  assert.notEqual(second.font, first.font);
+  assert.notEqual(second.stamp, first.stamp);
+  assert.notEqual(second.seal, first.seal);
+  assert.notEqual(second.waxColor, first.waxColor);
 });

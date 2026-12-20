@@ -2,7 +2,11 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
-import { canRecallLetter, isOriginHidden } from '@/lib/postal/addressing';
+import {
+  canRecallLetter,
+  formatRecalledRemaining,
+  isOriginHidden,
+} from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import {
   format1886ShortDate,
@@ -16,7 +20,7 @@ import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/Postcar
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 
-export type EnvelopeCardMode = 'transit' | 'letterbox' | 'keepsakes';
+export type EnvelopeCardMode = 'transit' | 'recalled' | 'letterbox' | 'keepsakes';
 
 export const EnvelopeCard = React.memo(function EnvelopeCard({
   letter,
@@ -37,7 +41,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
   const waxCol = letter.waxColor || '#7A1F1F';
-  const clickable = mode !== 'transit';
+  const clickable = mode === 'letterbox' || mode === 'keepsakes';
   const isOpened = mode === 'keepsakes' || (mode === 'letterbox' && !!letter.opened);
   const isIncoming = letter.direction === 'incoming';
   const initials =
@@ -45,22 +49,26 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
       ? 'AN'
       : getInitials(letter.senderName);
   const postmarkDate =
-    mode === 'transit' ? format1886ShortDate(letter.sentAtMs) : format1886ShortDate(letter.arrivesAtMs);
+    mode === 'transit' || mode === 'recalled'
+      ? format1886ShortDate(letter.sentAtMs)
+      : format1886ShortDate(letter.arrivesAtMs);
 
-  const theme = pickPostcardVariant(letter, mode);
+  const theme = pickPostcardVariant(letter, mode === 'recalled' ? 'transit' : mode);
   const isExpressLetter = letter.postage.toLowerCase().includes('express');
   const rubberText =
-    mode === 'keepsakes'
-      ? 'KEEPSAKE'
-      : mode === 'transit'
-        ? isExpressLetter
-          ? 'EXPRESS'
-          : 'IN TRANSIT'
-        : isExpressLetter
-          ? 'EXPRESS'
-          : isOpened
-            ? theme.rubberStamp
-            : 'SEALED';
+    mode === 'recalled'
+      ? 'RECALLED'
+      : mode === 'keepsakes'
+        ? 'KEEPSAKE'
+        : mode === 'transit'
+          ? isExpressLetter
+            ? 'EXPRESS'
+            : 'IN TRANSIT'
+          : isExpressLetter
+            ? 'EXPRESS'
+            : isOpened
+              ? theme.rubberStamp
+              : 'SEALED';
 
   const primaryName = isIncoming
     ? `From: ${letter.senderName}`
@@ -82,7 +90,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
+      className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'recalled' ? ' env-recalled' : mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -106,7 +114,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             <span className="pc-header-wordmark">{theme.headerLabel}</span>
           </div>
           <span
-            className={`pc-rubber-stamp tone-${theme.stampTone}${
+            className={`pc-rubber-stamp tone-${mode === 'recalled' ? 'crimson' : theme.stampTone}${
               rubberText === 'APPROVED' ? ' is-round' : ''
             }`}
           >
@@ -129,6 +137,11 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
       <div className={`pc-body${theme.showDivider ? ' has-divider' : ''}`}>
         <div className="pc-left-meta">
           <div className="env-badge-row pc-badge-row">
+            {mode === 'recalled' && (
+              <span className="env-dir-pill recalled">
+                <span>Recalled</span>
+              </span>
+            )}
             {mode === 'transit' && (
               <span className={`env-dir-pill ${isIncoming ? 'incoming' : 'outgoing'}`}>
                 {isIncoming ? (
@@ -148,7 +161,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           </div>
           <div className="pc-mini-origin">
             {originHidden
-              ? 'Origin Hidden · Private Post'
+              ? 'Origin hidden · Anonymous'
               : `${origin.name.split(' (')[0]} · ${origin.postCode}`}
           </div>
         </div>
@@ -157,7 +170,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           <h3 className="envelope-address pc-address-title">{primaryName}</h3>
           <div className="envelope-route pc-route-line">
             {originHidden
-              ? `Undisclosed Origin → ${dest.name.split(' (')[0]}`
+              ? `Origin hidden → ${dest.name.split(' (')[0]}`
               : `${origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${letter.distanceKm.toLocaleString()} km`}
           </div>
         </div>
@@ -196,18 +209,26 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           ) : (
             <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
           )}
+          {mode === 'recalled' && (
+            <span className="seal-status-text">Recalled before transit</span>
+          )}
           {mode === 'transit' && (
             <span className="seal-status-text">
               {recallable ? 'Queued · Recallable' : 'Wax Seal Locked'}
             </span>
           )}
-          {mode === 'letterbox' && (
+          {mode === 'recalled' && (
+          <span className="env-footer-meta">
+            {formatRecalledRemaining(letter.sentAtMs, letter.recalledAtMs, eraMs)}
+          </span>
+        )}
+        {mode === 'letterbox' && (
             <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
-              {isOpened ? 'Unsealed · Read Again' : 'Break Seal & Open'}
+              {isOpened ? 'Opened · Read again' : 'Break seal & open'}
             </span>
           )}
           {mode === 'keepsakes' && (
-            <span className="seal-status-text unsealed">Saved Keepsake</span>
+            <span className="seal-status-text unsealed">In Keepsakes</span>
           )}
         </div>
 
@@ -234,10 +255,15 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
                   onTrack?.(letter.id);
                 }}
               >
-                Track on Map
+                Track on Route Atlas
               </button>
             )}
           </div>
+        )}
+        {mode === 'recalled' && (
+          <span className="env-footer-meta">
+            {formatRecalledRemaining(letter.sentAtMs, letter.recalledAtMs, eraMs)}
+          </span>
         )}
         {mode === 'letterbox' && (
           <span className="env-footer-meta">{formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}</span>

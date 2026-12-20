@@ -2,10 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import type { LetterRecord } from '@/types/postal';
+import { isRecalledWithinRetention } from '@/lib/postal/addressing';
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from '@/components/icons/PostalIcons';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
+import { InfoTip } from '@/components/ui/InfoTip';
 
-type TransitFilter = 'all' | 'incoming' | 'outgoing';
+type TransitFilter = 'all' | 'incoming' | 'outgoing' | 'recalled';
 
 export const TransitView = React.memo(function TransitView({
   letters,
@@ -36,6 +38,19 @@ export const TransitView = React.memo(function TransitView({
     [letters, eraMs]
   );
 
+  const recalled = useMemo(
+    () =>
+      letters
+        .filter(
+          (l) =>
+            l.direction === 'outgoing' &&
+            l.deliveryState === 'RECALLED' &&
+            isRecalledWithinRetention(l, eraMs)
+        )
+        .sort((a, b) => (b.recalledAtMs ?? b.sentAtMs) - (a.recalledAtMs ?? a.sentAtMs)),
+    [letters, eraMs]
+  );
+
   const incoming = useMemo(
     () => inTransit.filter((l) => l.direction === 'incoming'),
     [inTransit]
@@ -45,23 +60,31 @@ export const TransitView = React.memo(function TransitView({
     [inTransit]
   );
 
-  const visibleList = filter === 'incoming' ? incoming : filter === 'outgoing' ? outgoing : inTransit;
+  const hasAny = inTransit.length > 0 || recalled.length > 0;
+  const visibleList =
+    filter === 'incoming'
+      ? incoming
+      : filter === 'outgoing'
+        ? outgoing
+        : filter === 'recalled'
+          ? recalled
+          : inTransit;
 
   return (
     <>
-      {inTransit.length === 0 ? (
+      {!hasAny ? (
         <div className="empty-ledger">
-          <h3>No Dispatches Currently on the Road</h3>
+          <h3>No dispatches in transit</h3>
           <p>
-            Every posted letter has reached its destination post office. Compose a new letter from the Writing Desk.
+            Every posted letter has reached its destination. Write a new letter from the Writing Desk.
           </p>
           <button type="button" className="icon-btn" onClick={onJumpDesk}>
-            Return to Writing Desk
+            Go to Writing Desk
           </button>
         </div>
       ) : (
         <div className="transit-view-wrap">
-          <div className="transit-filter-bar" role="tablist" aria-label="Filter in-transit mail">
+          <div className="transit-filter-bar" role="tablist" aria-label="Filter transit mail">
             <button
               type="button"
               role="tab"
@@ -94,56 +117,134 @@ export const TransitView = React.memo(function TransitView({
               <span>Sending</span>
               <span className="transit-filter-count">{outgoing.length}</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === 'recalled'}
+              className={`transit-filter-pill recalled${filter === 'recalled' ? ' active' : ''}`}
+              onClick={() => setFilter('recalled')}
+            >
+              <span>Recalled</span>
+              <span className="transit-filter-count">{recalled.length}</span>
+            </button>
           </div>
 
-          {filter === 'all' && incoming.length > 0 && outgoing.length > 0 ? (
+          {filter === 'all' ? (
             <div className="transit-grouped-lists">
-              <div className="transit-group-block">
-                <div className="transit-group-heading incoming">
-                  <span className="env-dir-dot" aria-hidden="true" />
-                  <span>Receiving · On The Way To You ({incoming.length})</span>
+              {incoming.length > 0 && (
+                <div className="transit-group-block">
+                  <div className="transit-group-heading incoming">
+                    <span className="env-dir-dot" aria-hidden="true" />
+                    <span>Receiving · On the way to you ({incoming.length})</span>
+                  </div>
+                  <div className={`envelope-grid${incoming.length === 1 ? ' single-item' : ''}`}>
+                    {incoming.map((l) => (
+                      <EnvelopeCard
+                        key={l.id}
+                        letter={l}
+                        mode="transit"
+                        eraMs={eraMs}
+                        onTrack={onTrack}
+                        onRecall={onRecall}
+                      />
+                    ))}
+                  </div>
                 </div>
-                <div className={`envelope-grid${incoming.length === 1 ? ' single-item' : ''}`}>
-                  {incoming.map((l) => (
-                    <EnvelopeCard
-                      key={l.id}
-                      letter={l}
-                      mode="transit"
-                      eraMs={eraMs}
-                      onTrack={onTrack}
-                      onRecall={onRecall}
-                    />
-                  ))}
-                </div>
-              </div>
+              )}
 
-              <div className="transit-group-block">
-                <div className="transit-group-heading outgoing">
-                  <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                  <span>Sending · Dispatched By You ({outgoing.length})</span>
+              {outgoing.length > 0 && (
+                <div className="transit-group-block">
+                  <div className="transit-group-heading outgoing">
+                    <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
+                    <span className="field-caption-inline">
+                      <span>Sending · Dispatched by you ({outgoing.length})</span>
+                      <InfoTip
+                        align="left"
+                        label="About recalling sent mail"
+                        text="Queued letters can be recalled within 5 minutes of sending before they leave the post office."
+                      />
+                    </span>
+                  </div>
+                  <div className={`envelope-grid${outgoing.length === 1 ? ' single-item' : ''}`}>
+                    {outgoing.map((l) => (
+                      <EnvelopeCard
+                        key={l.id}
+                        letter={l}
+                        mode="transit"
+                        eraMs={eraMs}
+                        onTrack={onTrack}
+                        onRecall={onRecall}
+                      />
+                    ))}
+                  </div>
                 </div>
-                <div className={`envelope-grid${outgoing.length === 1 ? ' single-item' : ''}`}>
-                  {outgoing.map((l) => (
-                    <EnvelopeCard
-                      key={l.id}
-                      letter={l}
-                      mode="transit"
-                      eraMs={eraMs}
-                      onTrack={onTrack}
-                      onRecall={onRecall}
-                    />
-                  ))}
+              )}
+
+              {recalled.length > 0 && (
+                <div className="transit-group-block">
+                  <div className="transit-group-heading recalled">
+                    <span className="field-caption-inline">
+                      <span>Recalled ({recalled.length})</span>
+                      <InfoTip
+                        align="left"
+                        label="About recalled letters"
+                        text="Recalled letters stay here for 7 days, then are removed automatically."
+                      />
+                    </span>
+                  </div>
+                  <div className={`envelope-grid${recalled.length === 1 ? ' single-item' : ''}`}>
+                    {recalled.map((l) => (
+                      <EnvelopeCard
+                        key={l.id}
+                        letter={l}
+                        mode="recalled"
+                        eraMs={eraMs}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : filter === 'recalled' ? (
+            recalled.length === 0 ? (
+              <div className="empty-ledger">
+                <h3>No recalled letters</h3>
+                <p>Letters recalled within 5 minutes of sending stay here for 7 days, then are removed automatically.</p>
+              </div>
+            ) : (
+              <div className="transit-grouped-lists">
+                <div className="transit-group-block">
+                  <div className="transit-group-heading recalled">
+                    <span className="field-caption-inline">
+                      <span>Recalled ({recalled.length})</span>
+                      <InfoTip
+                        align="left"
+                        label="About recalled letters"
+                        text="Recalled letters stay here for 7 days, then are removed automatically."
+                      />
+                    </span>
+                  </div>
+                  <div className={`envelope-grid${recalled.length === 1 ? ' single-item' : ''}`}>
+                    {recalled.map((l) => (
+                      <EnvelopeCard
+                        key={l.id}
+                        letter={l}
+                        mode="recalled"
+                        eraMs={eraMs}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            )
           ) : visibleList.length === 0 ? (
             <div className="empty-ledger">
               <h3>
-                {filter === 'incoming' ? 'No Incoming Mail On The Way' : 'No Outgoing Dispatches'}
+                {filter === 'incoming' ? 'No incoming mail on the way' : 'No outgoing dispatches'}
               </h3>
               <p>
                 {filter === 'incoming'
-                  ? 'No letters are currently traveling toward your Postbox.'
+                  ? 'No letters are currently traveling toward your Letterbox.'
                   : 'You have no outgoing letters currently in transit.'}
               </p>
             </div>

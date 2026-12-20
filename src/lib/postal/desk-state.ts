@@ -1,4 +1,6 @@
-import type { LetterRecord } from '@/types/postal';
+import { pickRandomStationery, type StationeryTheme } from '@/lib/constants/stationery';
+import { isRecalledWithinRetention } from '@/lib/postal/addressing';
+import type { LetterFontId, LetterRecord } from '@/types/postal';
 import type {
   BlockedSenderEntry,
   DeskContact,
@@ -18,7 +20,38 @@ export const STORAGE_KEYS = {
   blocked: 'vintage_post_1886_blocked_v1',
 } as const;
 
-export function defaultDraft(user?: DeskUser | null, prefs?: DeskPrefs | null): DeskDraft {
+function normalizeLegacyFont(font?: string): LetterFontId | undefined {
+  if (!font) return undefined;
+  return font === 'font-bn-hand' ? 'font-bn-calligraphy' : (font as LetterFontId);
+}
+
+export function resolveSavedDefaultStationery(
+  user?: DeskUser | null,
+  prefs?: DeskPrefs | null
+): StationeryTheme {
+  return {
+    paper: user?.defaultPaper || prefs?.defaultPaper || 'stock-cream',
+    frame: user?.defaultFrame || prefs?.defaultFrame || 'frame-classic',
+    ink: user?.defaultInk || prefs?.defaultInk || 'ink-sepia',
+    font:
+      normalizeLegacyFont(user?.defaultFont) ||
+      normalizeLegacyFont(prefs?.defaultFont) ||
+      'font-literary',
+    stamp: user?.defaultStamp || prefs?.defaultStamp || 'bengal',
+    seal: user?.defaultSeal || prefs?.defaultSeal || 'rose',
+    waxColor: user?.defaultWaxColor || prefs?.defaultWaxColor || '#7A1F1F',
+  };
+}
+
+export function defaultDraft(
+  user?: DeskUser | null,
+  prefs?: DeskPrefs | null,
+  options?: { randomStyle?: boolean; excludeStyle?: Partial<StationeryTheme> }
+): DeskDraft {
+  const style =
+    options?.randomStyle === false
+      ? resolveSavedDefaultStationery(user, prefs)
+      : pickRandomStationery(options?.excludeStyle);
   return {
     senderName: prefs?.nameVisibility === 'EVERYONE' ? (user?.name || '') : '',
     senderCity: user?.homeCity || 'dhaka',
@@ -29,13 +62,7 @@ export function defaultDraft(user?: DeskUser | null, prefs?: DeskPrefs | null): 
     salutation: '',
     body: '',
     closing: '',
-    paper: user?.defaultPaper || 'stock-cream',
-    frame: 'frame-classic',
-    ink: user?.defaultInk || 'ink-sepia',
-    font: user?.defaultFont || 'font-literary',
-    stamp: 'bengal',
-    seal: user?.defaultSeal || 'rose',
-    waxColor: user?.defaultWaxColor || '#7A1F1F',
+    ...style,
     replyToId: null,
   };
 }
@@ -73,13 +100,19 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
+export function pruneExpiredRecalled(letters: LetterRecord[], nowMs = Date.now()): LetterRecord[] {
+  return letters.filter(
+    (l) => l.deliveryState !== 'RECALLED' || isRecalledWithinRetention(l, nowMs)
+  );
+}
+
 export function loadPersistedState(): DeskPersistedState {
   const saved = readJson<DeskPersistedState | null>(STORAGE_KEYS.state, null);
   if (!saved) {
     return { letters: [], almanacOffsetMs: 0, currentUserId: null };
   }
   return {
-    letters: Array.isArray(saved.letters) ? saved.letters : [],
+    letters: Array.isArray(saved.letters) ? pruneExpiredRecalled(saved.letters) : [],
     almanacOffsetMs: saved.almanacOffsetMs || 0,
     currentUserId: saved.currentUserId ?? null,
   };
@@ -121,9 +154,12 @@ export function saveNotifications(notifs: DeskNotification[]): void {
   writeJson(STORAGE_KEYS.notifs, notifs);
 }
 
-export function loadDraft(user?: DeskUser | null): DeskDraft {
-  const base = defaultDraft(user);
-  const merged = { ...base, ...readJson<Partial<DeskDraft>>(STORAGE_KEYS.draft, {}) };
+export function loadDraft(user?: DeskUser | null, prefs?: DeskPrefs | null): DeskDraft {
+  const base = defaultDraft(user, prefs, { randomStyle: true });
+  const saved = readJson<Partial<DeskDraft> | null>(STORAGE_KEYS.draft, null);
+  if (!saved) return base;
+  const merged = { ...base, ...saved };
+  merged.font = normalizeLegacyFont(merged.font) || base.font;
   if (!merged.replyToId && !merged.recipientIdentifier?.trim()) {
     merged.recipientCity = '';
   }
@@ -147,6 +183,14 @@ export function letterBuckets(letters: LetterRecord[], eraMs: number) {
   const active = letters.filter(
     (l) => !l.quarantined && l.deliveryState !== 'RECALLED' && l.deliveryState !== 'QUARANTINED'
   );
+  const recalled = letters
+    .filter(
+      (l) =>
+        l.direction === 'outgoing' &&
+        l.deliveryState === 'RECALLED' &&
+        isRecalledWithinRetention(l, eraMs)
+    )
+    .sort((a, b) => (b.recalledAtMs ?? b.sentAtMs) - (a.recalledAtMs ?? a.sentAtMs));
   const quarantined = letters.filter(
     (l) => l.direction === 'incoming' && (l.quarantined || l.deliveryState === 'QUARANTINED')
   );
@@ -154,5 +198,5 @@ export function letterBuckets(letters: LetterRecord[], eraMs: number) {
   const inTransit = active.filter((l) => l.arrivesAtMs > eraMs);
   const inbox = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected);
   const keepsakes = active.filter((l) => l.direction === 'incoming' && l.archived);
-  return { uncollected, inTransit, inbox, keepsakes, quarantined };
+  return { uncollected, inTransit, inbox, keepsakes, quarantined, recalled };
 }
