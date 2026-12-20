@@ -32,6 +32,17 @@ export const stationerySpecSchema = z.object({
   stamp: z.enum(['bengal', 'packet', 'rail', 'imperial']),
   seal: z.enum(['rose', 'compass', 'owl', 'anchor', 'monogram']),
   waxColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
+  postcardVariant: z
+    .enum([
+      'express-ribbon',
+      'airmail-frame',
+      'kraft-post',
+      'archival-cream',
+      'sky-airmail',
+      'ribbon-slate',
+      'ivory-post',
+    ])
+    .optional(),
 });
 
 const base64Regex = /^[A-Za-z0-9+/]+=*$/;

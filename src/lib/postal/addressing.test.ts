@@ -6,11 +6,13 @@ import {
   evaluateReceivingDecision,
   isAcceptedPoBoxCode,
   isCanonicalPoBoxCode,
+  isOriginHidden,
   isValidEmailAddress,
   normalizePoBoxCode,
   RECALL_WINDOW_MS,
   resolveVisibleCorrespondentName,
   sanitizeLetterForClient,
+  UNDISCLOSED_ORIGIN_SLUG,
 } from './addressing';
 import { letterBuckets } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
@@ -198,6 +200,10 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
     senderType: 'ANONYMOUS',
     senderUserId: 'usr_secret',
     senderPostalAddress: 'secret@1886post.org',
+    senderCitySlug: 'jatrabari',
+    originGpoId: 'gpo-1234',
+    distanceKm: 166,
+    leagues: 34,
     senderDisplayName: '   ',
     senderGuestSessionHash: 'guest-hash',
     senderAnonFpHash: 'fp-hash',
@@ -205,6 +211,10 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
 
   assert.equal(clean.senderUserId, null);
   assert.equal(clean.senderPostalAddress, null);
+  assert.equal(clean.senderCitySlug, UNDISCLOSED_ORIGIN_SLUG);
+  assert.equal(clean.originGpoId, null);
+  assert.equal(clean.distanceKm, 0);
+  assert.equal(clean.leagues, 0);
   assert.equal(clean.senderDisplayName, 'An Anonymous Correspondent');
   assert.equal('senderGuestSessionHash' in clean, false);
   assert.equal('senderAnonFpHash' in clean, false);
@@ -214,11 +224,42 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
     senderType: 'ANONYMOUS',
     senderUserId: 'usr_secret',
     senderPostalAddress: 'secret@1886post.org',
+    senderCitySlug: 'dhaka',
+    originGpoId: 'gpo-5678',
+    distanceKm: 220,
+    leagues: 45,
     senderDisplayName: 'A Midnight Reader',
   });
   assert.equal(withAlias.senderUserId, null);
   assert.equal(withAlias.senderPostalAddress, null);
+  assert.equal(withAlias.senderCitySlug, UNDISCLOSED_ORIGIN_SLUG);
+  assert.equal(withAlias.originGpoId, null);
+  assert.equal(withAlias.distanceKm, 0);
+  assert.equal(withAlias.leagues, 0);
   assert.equal(withAlias.senderDisplayName, 'A Midnight Reader');
+
+  const regular = sanitizeLetterForClient({
+    letterId: 'reg-1',
+    senderType: 'USER',
+    senderUserId: 'usr_1',
+    senderCitySlug: 'dhaka',
+    distanceKm: 166,
+    leagues: 34,
+    senderDisplayName: 'Arundhati Sen',
+  });
+  assert.equal(regular.senderCitySlug, 'dhaka');
+  assert.equal(regular.distanceKm, 166);
+  assert.equal(regular.leagues, 34);
+});
+
+test('isOriginHidden detects anonymous sender type and undisclosed origin slug', () => {
+  assert.equal(isOriginHidden({ senderType: 'ANONYMOUS', senderCity: 'dhaka' }), true);
+  assert.equal(isOriginHidden({ senderType: 'USER', senderCity: UNDISCLOSED_ORIGIN_SLUG }), true);
+  assert.equal(
+    isOriginHidden({ senderType: 'USER', senderCitySlug: UNDISCLOSED_ORIGIN_SLUG }),
+    true
+  );
+  assert.equal(isOriginHidden({ senderType: 'USER', senderCity: 'dhaka' }), false);
 });
 
 test('letterBuckets keeps outgoing letters out of incoming-only buckets', () => {
@@ -495,6 +536,41 @@ test('pickPostcardVariant never shows EXPRESS mark unless express is enabled', (
   );
   assert.equal(byPostage.id, 'express-ribbon');
   assert.equal(byPostage.rubberStamp, 'EXPRESS');
+});
+
+test('pickPostcardVariant preserves saved postcardVariant across surfaces without leaking express', () => {
+  const contexts = ['transit', 'stack', 'letterbox', 'keepsakes'] as const;
+  for (const ctx of contexts) {
+    const picked = pickPostcardVariant(
+      {
+        id: 'saved-variant-1',
+        direction: ctx === 'transit' ? 'outgoing' : 'incoming',
+        senderType: 'USER',
+        carrier: 'Horse Mail Coach',
+        distanceKm: 166,
+        postage: '1 Anna',
+        postcardVariant: 'sky-airmail',
+      },
+      ctx
+    );
+    assert.equal(picked.id, 'sky-airmail');
+  }
+
+  const nonExpressBlocked = pickPostcardVariant(
+    {
+      id: 'saved-express-guard',
+      direction: 'incoming',
+      senderType: 'USER',
+      carrier: 'Horse Mail Coach',
+      distanceKm: 166,
+      postage: '1 Anna',
+      express: false,
+      postcardVariant: 'express-ribbon',
+    },
+    'letterbox'
+  );
+  assert.notEqual(nonExpressBlocked.id, 'express-ribbon');
+  assert.notEqual(nonExpressBlocked.rubberStamp, 'EXPRESS');
 });
 
 test('resolveVisibleCorrespondentName respects visibility and mutual contact status', () => {

@@ -1,13 +1,6 @@
-import type { LetterRecord } from '@/types/postal';
+import type { LetterRecord, PostcardVariantId } from '@/types/postal';
 
-export type PostcardVariantId =
-  | 'express-ribbon'
-  | 'airmail-frame'
-  | 'kraft-post'
-  | 'archival-cream'
-  | 'sky-airmail'
-  | 'ribbon-slate'
-  | 'ivory-post';
+export type { PostcardVariantId };
 
 export type PostcardSurfaceContext = 'transit' | 'letterbox' | 'keepsakes' | 'stack';
 
@@ -139,6 +132,7 @@ export function pickPostcardVariant(
   letter: Pick<LetterRecord, 'id' | 'direction' | 'senderType' | 'carrier' | 'distanceKm'> & {
     postage?: string;
     express?: boolean;
+    postcardVariant?: PostcardVariantId;
   },
   context: PostcardSurfaceContext
 ): PostcardThemeMeta {
@@ -146,6 +140,13 @@ export function pickPostcardVariant(
     Boolean(letter.express) || Boolean(letter.postage?.toLowerCase().includes('express'));
   if (isExpress) {
     return POSTCARD_THEMES['express-ribbon'];
+  }
+  if (
+    letter.postcardVariant &&
+    letter.postcardVariant !== 'express-ribbon' &&
+    POSTCARD_THEMES[letter.postcardVariant]
+  ) {
+    return POSTCARD_THEMES[letter.postcardVariant];
   }
   let pool: readonly PostcardVariantId[];
   if (letter.carrier === 'Ocean Mail Steamer' || letter.distanceKm >= 1500) {

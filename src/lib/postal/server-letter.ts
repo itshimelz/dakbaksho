@@ -7,6 +7,7 @@ import type {
   LetterFontId,
   LetterRecord,
   PaperStockId,
+  PostcardVariantId,
   SealEmblemId,
   StampId,
 } from '@/types/postal';
@@ -49,6 +50,7 @@ export interface ServerLetterRow {
     stamp?: string;
     seal?: string;
     waxColor?: string;
+    postcardVariant?: string;
   } | null;
   deliveryState: string;
   version: number;
@@ -105,6 +107,7 @@ export function mapServerLetterToRecord(
     stamp: (spec.stamp as StampId) || 'bengal',
     seal: (spec.seal as SealEmblemId) || 'rose',
     waxColor: spec.waxColor || '#7A1F1F',
+    postcardVariant: spec.postcardVariant as PostcardVariantId | undefined,
     sentAtMs: toMs(row.sentAt, now),
     arrivesAtMs: toMs(row.arrivesAt, now),
     distanceKm: Number(row.distanceKm) || 0,

@@ -70,6 +70,15 @@ export type ActiveTab =
   | 'profile'
   | 'settings';
 
+export type PostcardVariantId =
+  | 'express-ribbon'
+  | 'airmail-frame'
+  | 'kraft-post'
+  | 'archival-cream'
+  | 'sky-airmail'
+  | 'ribbon-slate'
+  | 'ivory-post';
+
 export interface StationerySpec {
   paper: PaperStockId;
   frame: FrameStyleId;
@@ -78,6 +87,7 @@ export interface StationerySpec {
   stamp: StampId;
   seal: SealEmblemId;
   waxColor: string;
+  postcardVariant?: PostcardVariantId;
 }
 
 export interface LetterRecord {
@@ -106,6 +116,7 @@ export interface LetterRecord {
   stamp: StampId;
   seal: SealEmblemId;
   waxColor: string;
+  postcardVariant?: PostcardVariantId;
   sentAtMs: number;
   arrivesAtMs: number;
   distanceKm: number;
