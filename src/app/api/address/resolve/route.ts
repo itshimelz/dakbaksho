@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
         {
           valid: true,
           addressType: parsed.kind,
-          canonicalCode: resolved.user.poBoxCode,
+          canonicalCode: parsed.kind === 'po_box' ? resolved.user.poBoxCode : null,
           postalEmail:
             isHandleLookup && !resolved.user.hideHandle ? (resolved.postalAddress ?? null) : null,
           displayName,

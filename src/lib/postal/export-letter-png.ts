@@ -1,4 +1,5 @@
 import { getCityById } from '@/lib/constants/cities';
+import { isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   format1886Date,
@@ -81,6 +82,7 @@ export async function exportLetterAsPng(
     await document.fonts.ready;
   }
 
+  const originHidden = isOriginHidden(letter);
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
   const pMeta = PAPER_MAP[letter.paper];
@@ -254,7 +256,11 @@ export async function exportLetterAsPng(
   ctx.textAlign = 'right';
   ctx.font = `italic 16px ${displayFont}`;
   ctx.fillStyle = '#534438';
-  ctx.fillText(`${origin.name}, ${origin.region}`, rightX, sheetY + 96);
+  ctx.fillText(
+    originHidden ? 'Undisclosed Post Office' : `${origin.name}, ${origin.region}`,
+    rightX,
+    sheetY + 96
+  );
 
   ctx.font = `13px ${stampFont}`;
   ctx.fillStyle = '#756455';
@@ -320,7 +326,11 @@ export async function exportLetterAsPng(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#534438';
   ctx.font = `700 9px ${stampFont}`;
-  ctx.fillText(origin.name.split(' (')[0].slice(0, 9).toUpperCase(), pmCenterX, pmCenterY - 8);
+  ctx.fillText(
+    originHidden ? 'PRIVATE' : origin.name.split(' (')[0].slice(0, 9).toUpperCase(),
+    pmCenterX,
+    pmCenterY - 8
+  );
   ctx.font = `8px ${stampFont}`;
   ctx.fillText(format1886ShortDate(letter.sentAtMs), pmCenterX, pmCenterY + 7);
   markX += 70;
@@ -350,7 +360,13 @@ export async function exportLetterAsPng(
   ctx.font = `12px ${stampFont}`;
   ctx.fillStyle = '#756455';
   ctx.textAlign = 'left';
-  ctx.fillText(`Carrier: ${letter.carrier} (${letter.distanceKm.toLocaleString()} km)`, leftX, footerRuleY + 12);
+  ctx.fillText(
+    originHidden
+      ? `Carrier: ${letter.carrier} (Origin Hidden)`
+      : `Carrier: ${letter.carrier} (${letter.distanceKm.toLocaleString()} km)`,
+    leftX,
+    footerRuleY + 12
+  );
 
   ctx.textAlign = 'right';
   ctx.fillText(

@@ -13,7 +13,11 @@ import {
 } from '@/db/schema';
 import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 import { auth } from '@/lib/auth';
-import { evaluateReceivingDecision, RECALL_WINDOW_MS } from '@/lib/postal/addressing';
+import {
+  evaluateReceivingDecision,
+  RECALL_WINDOW_MS,
+  UNDISCLOSED_ORIGIN_SLUG,
+} from '@/lib/postal/addressing';
 import { formatPostalEmail, parsePostalAddress, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
 import {
   claimProvisionalGuestHandle,
@@ -479,7 +483,7 @@ export async function POST(request: NextRequest) {
               senderPostalAddress ||
               senderPoBoxCode ||
               (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
-          senderCitySlug: input.senderCity,
+          senderCitySlug: isAnon ? UNDISCLOSED_ORIGIN_SLUG : input.senderCity,
           senderAnonFpHash: anonFpHash,
           anonReplyTokenHash,
           recipientUserId: recipientUser?.id ?? null,
@@ -495,8 +499,8 @@ export async function POST(request: NextRequest) {
             recipientPoBoxCode ||
             'Correspondent',
           recipientCitySlug: effectiveRecipientCity,
-          distanceKm: transit.distanceKm,
-          leagues: transit.leagues,
+          distanceKm: isAnon ? 0 : transit.distanceKm,
+          leagues: isAnon ? 0 : transit.leagues,
           carrierMode: transit.carrier,
           totalHours: transit.totalHours,
           postageTariff: transit.postage,
@@ -542,10 +546,16 @@ export async function POST(request: NextRequest) {
         await tx.insert(notifications).values({
           userId: recipientUser.id,
           letterId: inserted.letterId,
-          title: useExpress ? 'Express Mail On The Way' : 'Mail On The Way',
+          title: useExpress
+            ? 'Express Mail On The Way'
+            : isAnon
+              ? 'Anonymous Mail On The Way'
+              : 'Mail On The Way',
           message: useExpress
             ? `Express · ${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`
-            : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`,
+            : isAnon
+              ? `${transit.carrier} · Origin Hidden · ETA ${formatDurationMinutes(transit.totalMinutes)}.`
+              : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`,
         });
       }
       return inserted;
@@ -568,10 +578,16 @@ export async function POST(request: NextRequest) {
           subs.map(async (sub) => {
             try {
               const result = await sendWebPushNotification(sub, {
-                title: useExpress ? 'Express Mail On The Way' : 'Mail On The Way',
+                title: useExpress
+                  ? 'Express Mail On The Way'
+                  : isAnon
+                    ? 'Anonymous Mail On The Way'
+                    : 'Mail On The Way',
                 body: useExpress
                   ? `Express · ${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`
-                  : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
+                  : isAnon
+                    ? `${transit.carrier} · Origin Hidden · ETA ${formatDurationMinutes(transit.totalMinutes)}`
+                    : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
                 url: '/?tab=transit',
                 tag: 'postal-desk-dispatch',
                 kind: 'dispatch',

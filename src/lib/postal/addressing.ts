@@ -4,6 +4,19 @@ import type { NameVisibility, ReceivingPolicy } from '@/types/postal';
 
 export const CROCKFORD_POBOX_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const RECALL_WINDOW_MS = 5 * 60 * 1000;
+export const UNDISCLOSED_ORIGIN_SLUG = 'undisclosed';
+
+export function isOriginHidden(letter: {
+  senderType?: string | null;
+  senderCity?: string | null;
+  senderCitySlug?: string | null;
+}): boolean {
+  return (
+    letter.senderType === 'ANONYMOUS' ||
+    letter.senderCity === UNDISCLOSED_ORIGIN_SLUG ||
+    letter.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG
+  );
+}
 
 const CITY_COUNTRY_ISO2: Record<string, string> = {
   kolkata: 'IN',
@@ -256,6 +269,10 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
   if (clean.senderType === 'ANONYMOUS') {
     clean.senderUserId = null;
     clean.senderPostalAddress = null;
+    clean.senderCitySlug = UNDISCLOSED_ORIGIN_SLUG;
+    clean.originGpoId = null;
+    clean.distanceKm = 0;
+    clean.leagues = 0;
     const rawName = typeof clean.senderDisplayName === 'string' ? clean.senderDisplayName.trim() : '';
     clean.senderDisplayName = rawName || 'An Anonymous Correspondent';
   }
