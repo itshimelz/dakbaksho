@@ -13107,12 +13107,25 @@
       transform: scale(0.985);
     }
 
+    #unsealModal.unseal-modal-backdrop .stage-caption {
+      font-size: clamp(1.18rem, 4.2vw, 1.4rem);
+      font-weight: 400;
+      margin: 0 0 4px;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-sub {
+      max-width: 340px;
+      margin: 0 auto;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+
     #unsealModal.unseal-modal-backdrop .stage-envelope-wrap {
       position: relative;
       width: min(100%, 440px);
       height: auto;
       aspect-ratio: 440 / 276;
-      margin: clamp(56px, 11vh, 96px) auto 22px;
+      margin: clamp(44px, 8vh, 72px) auto 20px;
       perspective: 1100px;
       overflow: visible;
       border-radius: 2px;
@@ -13148,13 +13161,24 @@
       padding: 14px 16px;
       text-align: left;
       z-index: 2;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px) scale(0.96);
       will-change: transform, opacity;
-      transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+      transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.flap-open .stage-letter-slip {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(-6%) scale(0.99);
     }
 
     #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.letter-rising .stage-letter-slip {
-      transform: translateY(-48%) scale(1.03);
-      z-index: 4;
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(-54%) scale(1.02);
+      z-index: 2;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-front-card {
@@ -13164,9 +13188,26 @@
       pointer-events: none;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-end;
       border: 1.5px solid var(--ink-primary);
       overflow: hidden;
+      background-color: #F5EFE0;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-cream {
+      background-color: #F5EFE0;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-parchment {
+      background-color: #ECE0C6;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-foreign {
+      background-color: #F3F0E9;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-botanical {
+      background-color: #EFF0E4;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-fold-lines {
@@ -13197,7 +13238,7 @@
       gap: 2px;
       padding: 8px 13px 11px;
       text-align: left;
-      background: rgba(246, 239, 224, 0.45);
+      background: rgba(246, 239, 224, 0.72);
       border-top: 1px dashed rgba(36, 28, 24, 0.24);
     }
 
@@ -13228,6 +13269,7 @@
       height: 55%;
       transform-origin: top center;
       transform: rotateX(0deg);
+      transform-style: preserve-3d;
       will-change: transform;
       transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 5;
@@ -13235,20 +13277,37 @@
       pointer-events: none;
     }
 
+    #unsealModal.unseal-modal-backdrop .stage-env-flap-svg {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-flap-content {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      pointer-events: none;
+    }
+
     #unsealModal.unseal-modal-backdrop .stage-env-flap-poly {
-      fill: rgba(232, 220, 194, 0.92);
+      fill: #EFE6D2;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-parchment .stage-env-flap-poly {
-      fill: rgba(226, 212, 182, 0.92);
+      fill: #E6D7B9;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-foreign .stage-env-flap-poly {
-      fill: rgba(234, 230, 220, 0.92);
+      fill: #ECE7DC;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-botanical .stage-env-flap-poly {
-      fill: rgba(228, 231, 216, 0.92);
+      fill: #E7E9DA;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.flap-open .stage-env-flap {
@@ -13259,7 +13318,7 @@
     #unsealModal.unseal-modal-backdrop .stage-wax-btn {
       position: absolute;
       left: 50%;
-      top: 52%;
+      top: 54%;
       transform: translate(-50%, -50%);
       z-index: 6;
       background: transparent;
@@ -13293,7 +13352,7 @@
     }
 
     body.gaslamp-mode #unsealModal.unseal-modal-backdrop .unseal-pc-footer {
-      background: rgba(24, 19, 15, 0.56);
+      background: rgba(24, 19, 15, 0.72);
       border-top-color: rgba(240, 230, 210, 0.2);
     }
 
@@ -13305,13 +13364,42 @@
       color: rgba(240, 230, 210, 0.78);
     }
 
-    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back {
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back,
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card,
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-cream {
       background-color: #2B231B;
     }
 
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-parchment,
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-parchment {
+      background-color: #281F17;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-foreign,
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-foreign {
+      background-color: #27241E;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-botanical,
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-botanical {
+      background-color: #242820;
+    }
+
     body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap-poly {
-      fill: rgba(46, 37, 29, 0.94);
+      fill: #332920;
       stroke: rgba(240, 230, 210, 0.32);
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-parchment .stage-env-flap-poly {
+      fill: #30251C;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-foreign .stage-env-flap-poly {
+      fill: #2F2B24;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-botanical .stage-env-flap-poly {
+      fill: #2C3127;
     }
 
     @media (max-width: 480px) {
@@ -13340,5 +13428,19 @@
       #unsealModal.unseal-modal-backdrop .pc-stamp-slot svg {
         width: 26px;
         height: 26px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      #unsealModal.unseal-modal-backdrop .stage-wax-btn {
+        transform: translate(-50%, -50%) scale(0.88);
+      }
+
+      #unsealModal.unseal-modal-backdrop .stage-wax-btn:hover {
+        transform: translate(-50%, -50%) scale(0.94);
+      }
+
+      #unsealModal.unseal-modal-backdrop .stage-wax-btn:active {
+        transform: translate(-50%, -50%) scale(0.84);
       }
     }

@@ -212,7 +212,10 @@ export function UnsealRitual({
             </div>
           </div>
 
-          <div className="stage-env-front-card" aria-hidden="true">
+          <div
+            className={`stage-env-front-card pc-paper-${letter.paper} pc-ink-${letter.ink}`}
+            aria-hidden="true"
+          >
             <svg
               className="stage-env-fold-lines"
               viewBox="0 0 440 276"
@@ -222,27 +225,6 @@ export function UnsealRitual({
               <line x1="0" y1="276" x2="220" y2="144" stroke="rgba(36, 28, 24, 0.22)" strokeWidth="1.2" />
               <line x1="440" y1="276" x2="220" y2="144" stroke="rgba(36, 28, 24, 0.22)" strokeWidth="1.2" />
             </svg>
-
-            <div className="unseal-pc-top">
-              <div className="pc-brand-col">
-                <div className="pc-header-row">
-                  <PostcardEmblem emblem={theme.emblem} />
-                  <span className="pc-header-wordmark">{theme.headerLabel}</span>
-                </div>
-                <span className={`pc-rubber-stamp tone-${stampTone}`}>{stampLabel}</span>
-              </div>
-
-              <div className="pc-postage-col">
-                <PostcardCancelWaves />
-                <div className="postmark-circle pc-postmark">
-                  <span>{originHidden ? 'PRIVATE' : origin.name.split(' ')[0]}</span>
-                  <span>{postmarkDate}</span>
-                </div>
-                <div className="pc-stamp-slot">
-                  <StampSvg stampId={letter.stamp} size={32} />
-                </div>
-              </div>
-            </div>
 
             <div className="unseal-pc-footer">
               <div className="unseal-pc-sender">From: {letter.senderName}</div>
@@ -255,7 +237,13 @@ export function UnsealRitual({
           </div>
 
           <div className={`stage-env-flap pc-paper-${letter.paper}`} aria-hidden="true">
-            <svg width="100%" height="100%" viewBox="0 0 440 152" preserveAspectRatio="none">
+            <svg
+              className="stage-env-flap-svg"
+              width="100%"
+              height="100%"
+              viewBox="0 0 440 152"
+              preserveAspectRatio="none"
+            >
               <polygon
                 points="0,0 440,0 220,148"
                 className="stage-env-flap-poly"
@@ -263,6 +251,29 @@ export function UnsealRitual({
                 strokeWidth="1.6"
               />
             </svg>
+
+            <div className="stage-env-flap-content">
+              <div className="unseal-pc-top">
+                <div className="pc-brand-col">
+                  <div className="pc-header-row">
+                    <PostcardEmblem emblem={theme.emblem} />
+                    <span className="pc-header-wordmark">{theme.headerLabel}</span>
+                  </div>
+                  <span className={`pc-rubber-stamp tone-${stampTone}`}>{stampLabel}</span>
+                </div>
+
+                <div className="pc-postage-col">
+                  <PostcardCancelWaves />
+                  <div className="postmark-circle pc-postmark">
+                    <span>{originHidden ? 'PRIVATE' : origin.name.split(' ')[0]}</span>
+                    <span>{postmarkDate}</span>
+                  </div>
+                  <div className="pc-stamp-slot">
+                    <StampSvg stampId={letter.stamp} size={32} />
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <button
