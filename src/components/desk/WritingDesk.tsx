@@ -339,6 +339,12 @@ export const WritingDesk = React.memo(function WritingDesk({
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const wordCount = useMemo(() => countWords(draft.body), [draft.body]);
+  const wordLimitState =
+    wordCount >= MAX_LETTER_WORDS
+      ? ' at-limit'
+      : wordCount >= Math.floor(MAX_LETTER_WORDS * 0.9)
+        ? ' near-limit'
+        : '';
   const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
   const canUseExpress =
     isMutualContact && !draft.anonymous && !isCouponReply && Boolean(draft.recipientCity);
@@ -1410,28 +1416,35 @@ export const WritingDesk = React.memo(function WritingDesk({
                     decoding="async"
                     aria-hidden="true"
                   />
-                  <div className="word-limit-wrap">
-                    <div id="wordCountDisplay" className="word-count">
-                      {wordCount} / {MAX_LETTER_WORDS} words
-                      {wordCount > 0 ? ` · ~${Math.max(1, Math.ceil(wordCount / 180))} min read` : ''}
-                    </div>
-                    <div className="word-limit-bar" aria-hidden="true">
-                      <div
-                        id="wordLimitFill"
-                        className="word-limit-fill"
-                        style={{ transform: `scaleX(${Math.min(1, wordCount / MAX_LETTER_WORDS)})` }}
-                      />
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="desk-sheet-statusbar">
-            <span id="draftStatusPill" className="draft-pill">
-              {draftPill}
-            </span>
+            <div className="desk-status-meta">
+              <span id="draftStatusPill" className="draft-pill">
+                {draftPill}
+              </span>
+              <span className="desk-status-sep" aria-hidden="true">·</span>
+              <div className="word-limit-wrap desk-status-words">
+                <div id="wordCountDisplay" className={`word-count${wordLimitState}`}>
+                  {wordCount} / {MAX_LETTER_WORDS} words
+                  {wordCount > 0 && (
+                    <span className="word-read-time">
+                      {` · ~${Math.max(1, Math.ceil(wordCount / 180))} min read`}
+                    </span>
+                  )}
+                </div>
+                <div className="word-limit-bar" aria-hidden="true">
+                  <div
+                    id="wordLimitFill"
+                    className={`word-limit-fill${wordLimitState}`}
+                    style={{ transform: `scaleX(${Math.min(1, wordCount / MAX_LETTER_WORDS)})` }}
+                  />
+                </div>
+              </div>
+            </div>
             {savedDefaultTheme && (
               <div className="desk-status-actions">
                 <button
