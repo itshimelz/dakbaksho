@@ -139,6 +139,11 @@ import {
   savePrefs,
 } from '@/lib/postal/desk-state';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
+import {
+  isDevTestLetter,
+  mergeDevTestLetters,
+  stripDevTestLetters,
+} from '@/lib/postal/dev-fixtures';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
@@ -240,7 +245,7 @@ function PostalDeskAppInner() {
 
   useEffect(() => {
     const state = loadPersistedState();
-    setLetters(state.letters);
+    setLetters(mergeDevTestLetters(state.letters));
     setAlmanacOffsetMs(state.almanacOffsetMs);
     setContacts(loadContacts());
     setBlockedSenders(loadBlockedSenders());
@@ -459,7 +464,11 @@ function PostalDeskAppInner() {
 
   useEffect(() => {
     if (!hydrated) return;
-    savePersistedState({ letters, almanacOffsetMs, currentUserId: user?.id ?? null });
+    savePersistedState({
+      letters: stripDevTestLetters(letters),
+      almanacOffsetMs,
+      currentUserId: user?.id ?? null,
+    });
   }, [hydrated, letters, almanacOffsetMs, user?.id]);
 
   useEffect(() => {
@@ -620,9 +629,15 @@ function PostalDeskAppInner() {
           }
 
           if (Array.isArray(data.letters) && mutationEpochRef.current === startEpoch) {
-            setLetters(
-              pruneExpiredRecalled(data.letters.map((row) => mapServerLetterToRecord(row, uid)))
+            const serverLetters = pruneExpiredRecalled(
+              data.letters.map((row) => mapServerLetterToRecord(row, uid))
             );
+            setLetters((prev) => {
+              const preservedDev = prev.filter((l) => isDevTestLetter(l.id));
+              return preservedDev.length > 0
+                ? [...serverLetters, ...preservedDev]
+                : mergeDevTestLetters(serverLetters);
+            });
           }
           if (Array.isArray(data.notifications)) {
             setNotifications(data.notifications);
@@ -831,7 +846,8 @@ function PostalDeskAppInner() {
       )
     );
     try {
-      if (authSession?.user) {
+      const hasRealUncollected = buckets.uncollected.some((l) => !isDevTestLetter(l.id));
+      if (authSession?.user && hasRealUncollected) {
         const res = await fetch('/api/letters/collect-all', { method: 'POST' });
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -1063,11 +1079,13 @@ function PostalDeskAppInner() {
           x.id === letter.id ? { ...x, deliveryState: 'RECALLED', recalledAtMs } : x
         )
       );
-      void fetch(`/api/letters/${encodeURIComponent(letter.id)}/recall`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: letter.version }),
-      }).catch(() => {});
+      if (!isDevTestLetter(letter.id)) {
+        void fetch(`/api/letters/${encodeURIComponent(letter.id)}/recall`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version: letter.version }),
+        }).catch(() => {});
+      }
       showToast('Letter recalled. Kept in Recalled for 7 days.');
     },
     [confirm, showToast]
@@ -1093,11 +1111,13 @@ function PostalDeskAppInner() {
       setBlockedSenders((prev) => [entry, ...prev]);
       setLetters((prev) => prev.filter((x) => x.id !== letter.id));
       setReaderLetter(null);
-      void fetch('/api/users/block', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ letterId: letter.id }),
-      }).catch(() => {});
+      if (!isDevTestLetter(letter.id)) {
+        void fetch('/api/users/block', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ letterId: letter.id }),
+        }).catch(() => {});
+      }
       showToast(`Blocked ${letter.senderName}`);
     },
     [confirm, showToast]
@@ -1207,11 +1227,13 @@ function PostalDeskAppInner() {
         }
         showToast(blockSender ? 'Letter discarded and sender blocked' : 'Held letter discarded');
       }
-      void fetch(`/api/letters/${encodeURIComponent(letter.id)}/quarantine`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, blockSender, version: letter.version }),
-      }).catch(() => {});
+      if (!isDevTestLetter(letter.id)) {
+        void fetch(`/api/letters/${encodeURIComponent(letter.id)}/quarantine`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, blockSender, version: letter.version }),
+        }).catch(() => {});
+      }
     },
     [confirm, showToast]
   );
@@ -1280,7 +1302,7 @@ function PostalDeskAppInner() {
       setUnsealLetter(null);
       setReaderLetter({ ...letter, opened: true, deliveryState: 'OPENED' });
       playVintageSound('paper', prefs.soundEnabled);
-      if (authSession?.user) {
+      if (authSession?.user && !isDevTestLetter(letter.id)) {
         void fetch(`/api/letters/${encodeURIComponent(letter.id)}/unseal`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2101,7 +2123,7 @@ function PostalDeskAppInner() {
           if (remaining <= 0) setStackOpen(false);
           playVintageSound('paper', prefs.soundEnabled);
           showToast('Letter collected into Letterbox');
-          if (authSession?.user?.id) {
+          if (authSession?.user?.id && !isDevTestLetter(ltr.id)) {
             const uid = authSession.user.id;
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/collect`, {
               method: 'POST',
@@ -2226,7 +2248,7 @@ function PostalDeskAppInner() {
           );
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Moved to Keepsakes');
-          if (authSession?.user?.id) {
+          if (authSession?.user?.id && !isDevTestLetter(ltr.id)) {
             const uid = authSession.user.id;
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/archive`, {
               method: 'PATCH',
