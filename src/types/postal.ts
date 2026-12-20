@@ -2,7 +2,8 @@ export type PaperStockId =
   | 'stock-cream'
   | 'stock-parchment'
   | 'stock-foreign'
-  | 'stock-botanical';
+  | 'stock-botanical'
+  | 'stock-aged';
 
 export type FrameStyleId =
   | 'frame-classic'

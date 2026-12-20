@@ -134,6 +134,70 @@ export async function exportLetterAsPng(
   ctx.fillStyle = paperBg;
   ctx.fillRect(0, 0, outerW, outerH);
 
+  const isAgedPaper = letter.paper === 'stock-aged';
+  if (isAgedPaper) {
+    ctx.save();
+    const vignette = ctx.createRadialGradient(
+      outerW * 0.5,
+      outerH * 0.48,
+      Math.min(outerW, outerH) * 0.14,
+      outerW * 0.5,
+      outerH * 0.5,
+      Math.max(outerW, outerH) * 0.72
+    );
+    vignette.addColorStop(0, 'rgba(248, 236, 206, 0.28)');
+    vignette.addColorStop(0.62, 'rgba(208, 172, 116, 0.10)');
+    vignette.addColorStop(1, 'rgba(116, 74, 30, 0.34)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, outerW, outerH);
+
+    const patches: [number, number, number, string][] = [
+      [0.14, 0.16, 0.24, 'rgba(148, 100, 44, 0.16)'],
+      [0.86, 0.18, 0.22, 'rgba(122, 78, 34, 0.14)'],
+      [0.82, 0.84, 0.26, 'rgba(154, 104, 46, 0.17)'],
+      [0.16, 0.86, 0.24, 'rgba(128, 82, 36, 0.15)'],
+      [0.36, 0.58, 0.2, 'rgba(176, 128, 68, 0.12)'],
+      [0.7, 0.44, 0.18, 'rgba(144, 96, 42, 0.1)'],
+    ];
+    for (const [px, py, pr, color] of patches) {
+      const rx = outerW * px;
+      const ry = outerH * py;
+      const rad = Math.max(outerW, outerH) * pr;
+      const grad = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, 'rgba(148, 100, 44, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, outerW, outerH);
+    }
+
+    for (const ratio of [0.34, 0.68]) {
+      const fy = sheetY + sheetH * ratio;
+      ctx.fillStyle = 'rgba(104, 68, 30, 0.16)';
+      ctx.fillRect(sheetX, fy, sheetW, 1);
+      ctx.fillStyle = 'rgba(255, 244, 218, 0.22)';
+      ctx.fillRect(sheetX, fy + 1, sheetW, 1);
+    }
+
+    let seed = 18860519;
+    const nextRand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const speckCount = Math.min(2600, Math.floor((outerW * outerH) / 280));
+    for (let i = 0; i < speckCount; i += 1) {
+      const sx = Math.floor(nextRand() * outerW);
+      const sy = Math.floor(nextRand() * outerH);
+      const sw = nextRand() > 0.85 ? 2 : 1;
+      const sh = nextRand() > 0.9 ? 2 : 1;
+      ctx.fillStyle =
+        nextRand() > 0.35
+          ? `rgba(108, 68, 28, ${(0.03 + nextRand() * 0.06).toFixed(3)})`
+          : `rgba(255, 246, 224, ${(0.03 + nextRand() * 0.05).toFixed(3)})`;
+      ctx.fillRect(sx, sy, sw, sh);
+    }
+    ctx.restore();
+  }
+
   if (letter.frame === 'frame-classic') {
     ctx.strokeStyle = '#534438';
     ctx.lineWidth = 1.5;
@@ -163,7 +227,7 @@ export async function exportLetterAsPng(
   }
 
   ctx.save();
-  ctx.strokeStyle = 'rgba(155, 134, 102, 0.22)';
+  ctx.strokeStyle = isAgedPaper ? 'rgba(116, 78, 38, 0.12)' : 'rgba(155, 134, 102, 0.22)';
   ctx.lineWidth = 1;
   for (let y = sheetY + 42; y < sheetY + sheetH - 20; y += bodyLineHeight) {
     ctx.beginPath();
@@ -275,6 +339,11 @@ export async function exportLetterAsPng(
   ctx.stroke();
   ctx.restore();
 
+  ctx.save();
+  if (isAgedPaper && !isGaslamp) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.92;
+  }
   ctx.textAlign = 'left';
   ctx.font = `italic 21px ${displayFont}`;
   ctx.fillStyle = inkHex;
@@ -289,6 +358,7 @@ export async function exportLetterAsPng(
     }
     cursorY += bodyLineHeight;
   }
+  ctx.restore();
 
   const signoffTop = Math.max(cursorY + 12, sheetY + sheetH - signoffH - postscriptH);
   ctx.save();
@@ -339,6 +409,11 @@ export async function exportLetterAsPng(
     ctx.drawImage(penImg, markX, marksY - 2, 74, 54);
   }
 
+  ctx.save();
+  if (isAgedPaper && !isGaslamp) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.92;
+  }
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#534438';
@@ -348,6 +423,7 @@ export async function exportLetterAsPng(
   ctx.fillStyle = inkHex;
   ctx.font = `600 28px ${handFont}`;
   ctx.fillText(letter.senderName, rightX, marksY + 24);
+  ctx.restore();
 
   const footerRuleY = sheetY + sheetH - 46;
   ctx.strokeStyle = '#CBB99C';

@@ -14,6 +14,7 @@ export const PAPERS: readonly { id: PaperStockId; label: string; bgHex: string; 
   { id: 'stock-parchment', label: 'Aged Parchment', bgHex: '#ECE0C6', gaslampHex: '#DBC7A2' },
   { id: 'stock-foreign', label: 'Foreign Post', bgHex: '#F3F0E9', gaslampHex: '#E2D5BC' },
   { id: 'stock-botanical', label: 'Botanical', bgHex: '#EFF0E4', gaslampHex: '#DDD2B6' },
+  { id: 'stock-aged', label: 'Old Vintage Paper', bgHex: '#DFC89E', gaslampHex: '#CBB082' },
 ];
 
 export const FRAMES: readonly { id: FrameStyleId; label: string }[] = [

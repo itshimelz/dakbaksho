@@ -25,6 +25,8 @@ import {
   getInitials,
 } from './transit';
 import { CITIES, findNearestCityByCoords } from '../constants/cities';
+import { PAPER_MAP } from '../constants/stationery';
+import { stationerySpecSchema } from '../security/validation';
 import { pickPostcardVariant } from './postcard-variants';
 import type { LetterRecord } from '@/types/postal';
 
@@ -640,4 +642,22 @@ test('getInitials and formatMonogram keep Bengali vowel signs and conjuncts inta
 
   assert.equal(getInitials(''), 'ER');
   assert.equal(formatMonogram(''), 'E. R.');
+});
+
+test('stock-aged Old Vintage Paper is registered and accepted by validation schema', () => {
+  assert.ok(PAPER_MAP['stock-aged']);
+  assert.equal(PAPER_MAP['stock-aged'].label, 'Old Vintage Paper');
+  assert.equal(PAPER_MAP['stock-aged'].bgHex, '#DFC89E');
+  assert.equal(PAPER_MAP['stock-aged'].gaslampHex, '#CBB082');
+
+  const parsed = stationerySpecSchema.safeParse({
+    paper: 'stock-aged',
+    frame: 'frame-classic',
+    ink: 'ink-sepia',
+    font: 'font-literary',
+    stamp: 'bengal',
+    seal: 'rose',
+    waxColor: '#7A1F1F',
+  });
+  assert.equal(parsed.success, true);
 });

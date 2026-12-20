@@ -645,6 +645,38 @@
     .letter-sheet.stock-parchment { background-color: #ECE0C6; }
     .letter-sheet.stock-foreign { background-color: #F3F0E9; }
     .letter-sheet.stock-botanical { background-color: #EFF0E4; }
+    .letter-sheet.stock-aged {
+      background-color: #DFC89E;
+      isolation: isolate;
+      border-color: rgba(104, 68, 32, 0.58);
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E"),
+        linear-gradient(to bottom, transparent 0%, transparent calc(34% - 1px), rgba(104, 68, 30, 0.14) calc(34% - 1px), rgba(104, 68, 30, 0.14) 34%, rgba(255, 244, 218, 0.2) 34%, rgba(255, 244, 218, 0.2) calc(34% + 1px), transparent calc(34% + 1px), transparent calc(68% - 1px), rgba(104, 68, 30, 0.14) calc(68% - 1px), rgba(104, 68, 30, 0.14) 68%, rgba(255, 244, 218, 0.2) 68%, rgba(255, 244, 218, 0.2) calc(68% + 1px), transparent calc(68% + 1px)),
+        radial-gradient(ellipse 36% 28% at 14% 16%, rgba(148, 100, 44, 0.16) 0%, transparent 72%),
+        radial-gradient(ellipse 32% 24% at 86% 18%, rgba(122, 78, 34, 0.14) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 82% 84%, rgba(176, 128, 68, 0.18) 0%, transparent 74%),
+        radial-gradient(ellipse 34% 26% at 18% 86%, rgba(122, 78, 34, 0.14) 0%, transparent 72%),
+        radial-gradient(ellipse at 50% 48%, rgba(248, 236, 206, 0.28) 0%, rgba(212, 178, 124, 0.12) 60%, rgba(118, 76, 32, 0.34) 100%);
+      box-shadow: inset 0 0 42px rgba(108, 68, 28, 0.34), inset 0 0 12px rgba(78, 46, 18, 0.24), 0 10px 28px rgba(20, 14, 8, 0.24);
+    }
+    .letter-sheet.stock-aged .letter-crease {
+      border-top-color: rgba(104, 68, 30, 0.26);
+    }
+    .letter-sheet.stock-aged .vintage-textarea,
+    .letter-sheet.stock-aged .salutation-input,
+    .letter-sheet.stock-aged .closing-input,
+    .letter-sheet.stock-aged .signature-input,
+    .letter-sheet.stock-aged .reader-body-text,
+    .letter-sheet.stock-aged .reader-clean-salutation,
+    .letter-sheet.stock-aged .reader-clean-closing,
+    .letter-sheet.stock-aged .reader-clean-signature,
+    .letter-sheet.stock-aged .reader-clean-dateline,
+    .letter-sheet.stock-aged .letter-dateline,
+    .letter-sheet.stock-aged .letterhead-crest {
+      mix-blend-mode: multiply;
+      opacity: 0.92;
+      text-shadow: 0 0.5px 0 rgba(255, 244, 218, 0.32), 0 0 0.45px currentColor;
+    }
 
     /* Decorative Border Styles */
     .letter-sheet.frame-classic {
@@ -2909,6 +2941,10 @@
     body.gaslamp-mode .letter-sheet.stock-parchment { background-color: #DBC7A2; }
     body.gaslamp-mode .letter-sheet.stock-foreign { background-color: #E2D5BC; }
     body.gaslamp-mode .letter-sheet.stock-botanical { background-color: #DDD2B6; }
+    body.gaslamp-mode .letter-sheet.stock-aged {
+      background-color: #CBB082;
+      box-shadow: inset 0 0 46px rgba(74, 44, 16, 0.44), inset 0 0 14px rgba(56, 32, 12, 0.3), 0 12px 30px rgba(8, 5, 2, 0.45);
+    }
     body.gaslamp-mode .atlas-stage { background-color: #D2C09E; }
 
     /* Address Book Popover List */
@@ -5755,10 +5791,19 @@
     .real-envelope.stock-botanical, .stack-letter-card.stock-botanical, .stage-letter-slip.stock-botanical, .fold-letter-sheet.stock-botanical {
       background-color: #EFF0E4;
     }
+    .real-envelope.stock-aged, .stack-letter-card.stock-aged, .stage-letter-slip.stock-aged, .fold-letter-sheet.stock-aged {
+      background-color: #DFC89E;
+      background-image:
+        radial-gradient(ellipse 40% 34% at 18% 20%, rgba(148, 100, 44, 0.14) 0%, transparent 72%),
+        radial-gradient(ellipse 38% 32% at 84% 82%, rgba(122, 78, 34, 0.16) 0%, transparent 72%),
+        radial-gradient(ellipse at 50% 48%, rgba(248, 236, 206, 0.24) 0%, rgba(212, 178, 124, 0.1) 60%, rgba(118, 76, 32, 0.3) 100%);
+      box-shadow: inset 0 0 24px rgba(108, 68, 28, 0.28), inset 0 0 6px rgba(78, 46, 18, 0.18);
+    }
     body.gaslamp-mode .real-envelope.stock-cream, body.gaslamp-mode .stack-letter-card.stock-cream { background-color: #E6D6B7; }
     body.gaslamp-mode .real-envelope.stock-parchment, body.gaslamp-mode .stack-letter-card.stock-parchment { background-color: #DBC7A2; }
     body.gaslamp-mode .real-envelope.stock-foreign, body.gaslamp-mode .stack-letter-card.stock-foreign { background-color: #E2D5BC; }
     body.gaslamp-mode .real-envelope.stock-botanical, body.gaslamp-mode .stack-letter-card.stock-botanical { background-color: #DDD2B6; }
+    body.gaslamp-mode .real-envelope.stock-aged, body.gaslamp-mode .stack-letter-card.stock-aged { background-color: #CBB082; }
 
     /* Reader Modal: No Internal Scrollbar, Single-Row Toolbar & Page-Turn Sheet */
     #readerModal {
@@ -12985,6 +13030,25 @@
       background-color: #EFF0E4;
     }
 
+    .postcard-card.pc-paper-stock-aged {
+      background-color: #DFC89E;
+      isolation: isolate;
+      background-image:
+        radial-gradient(ellipse 38% 30% at 15% 18%, rgba(148, 100, 44, 0.16) 0%, transparent 72%),
+        radial-gradient(ellipse 36% 28% at 86% 84%, rgba(122, 78, 34, 0.15) 0%, transparent 74%),
+        radial-gradient(ellipse at 50% 48%, rgba(248, 236, 206, 0.24) 0%, rgba(212, 178, 124, 0.1) 60%, rgba(118, 76, 32, 0.32) 100%);
+      box-shadow: inset 0 0 26px rgba(108, 68, 28, 0.3), inset 0 0 7px rgba(78, 46, 18, 0.2);
+    }
+
+    .postcard-card.pc-paper-stock-aged .pc-address-title,
+    .postcard-card.pc-paper-stock-aged .pc-header-wordmark,
+    .postcard-card.pc-paper-stock-aged .pc-rubber-stamp,
+    .postcard-card.pc-paper-stock-aged .postmark-circle,
+    .postcard-card.pc-paper-stock-aged .desk-pc-sender-name,
+    .postcard-card.pc-paper-stock-aged .stack-card-sender {
+      mix-blend-mode: multiply;
+    }
+
     body.gaslamp-mode .postcard-card.pc-paper-stock-cream {
       background-color: #2B231B;
     }
@@ -12999,6 +13063,21 @@
 
     body.gaslamp-mode .postcard-card.pc-paper-stock-botanical {
       background-color: #242820;
+    }
+
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged {
+      background-color: #322618;
+      background-image: radial-gradient(ellipse at 50% 48%, rgba(76, 56, 34, 0.28) 0%, rgba(36, 26, 16, 0.12) 65%, rgba(12, 8, 4, 0.42) 100%);
+      box-shadow: inset 0 0 24px rgba(10, 6, 3, 0.48);
+    }
+
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged .pc-address-title,
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged .pc-header-wordmark,
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged .pc-rubber-stamp,
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged .postmark-circle,
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged .desk-pc-sender-name,
+    body.gaslamp-mode .postcard-card.pc-paper-stock-aged .stack-card-sender {
+      mix-blend-mode: normal;
     }
 
     .postcard-card.pc-ink-ink-sepia .pc-address-title,
@@ -13151,6 +13230,10 @@
       background-color: #EFF0E4;
     }
 
+    #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-aged {
+      background-color: #D8BE90;
+    }
+
     #unsealModal.unseal-modal-backdrop .stage-letter-slip {
       position: absolute;
       top: 8%;
@@ -13208,6 +13291,15 @@
 
     #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-botanical {
       background-color: #EFF0E4;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-aged {
+      background-color: #DFC89E;
+      background-image:
+        radial-gradient(ellipse 38% 30% at 15% 18%, rgba(148, 100, 44, 0.16) 0%, transparent 72%),
+        radial-gradient(ellipse 36% 28% at 86% 84%, rgba(122, 78, 34, 0.15) 0%, transparent 74%),
+        radial-gradient(ellipse at 50% 48%, rgba(248, 236, 206, 0.24) 0%, rgba(212, 178, 124, 0.1) 60%, rgba(118, 76, 32, 0.32) 100%);
+      box-shadow: inset 0 0 26px rgba(108, 68, 28, 0.3), inset 0 0 7px rgba(78, 46, 18, 0.2);
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-fold-lines {
@@ -13310,6 +13402,10 @@
       fill: #E7E9DA;
     }
 
+    #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-aged .stage-env-flap-poly {
+      fill: #D5BA8C;
+    }
+
     #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.flap-open .stage-env-flap {
       transform: rotateX(176deg);
       z-index: 1;
@@ -13385,6 +13481,13 @@
       background-color: #242820;
     }
 
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-aged,
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-aged {
+      background-color: #322618;
+      background-image: radial-gradient(ellipse at 50% 48%, rgba(76, 56, 34, 0.28) 0%, rgba(36, 26, 16, 0.12) 65%, rgba(12, 8, 4, 0.42) 100%);
+      box-shadow: inset 0 0 24px rgba(10, 6, 3, 0.48);
+    }
+
     body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap-poly {
       fill: #332920;
       stroke: rgba(240, 230, 210, 0.32);
@@ -13400,6 +13503,10 @@
 
     body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-botanical .stage-env-flap-poly {
       fill: #2C3127;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-aged .stage-env-flap-poly {
+      fill: #3B2D1D;
     }
 
     @media (max-width: 480px) {
