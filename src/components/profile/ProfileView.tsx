@@ -809,6 +809,21 @@ export function ProfileView({
         </div>
       </div>
 
+      {subTab !== 'contacts' && contactRequests.length > 0 && (
+        <div className="contact-req-banner" role="status">
+          <span>
+            {contactRequests.length} incoming contact {contactRequests.length === 1 ? 'request' : 'requests'} waiting
+          </span>
+          <button
+            type="button"
+            className="icon-btn btn-crimson compact-chip-btn"
+            onClick={() => setSubTab('contacts')}
+          >
+            Review requests
+          </button>
+        </div>
+      )}
+
       <div className="profile-subtabs two-tabs" role="tablist" aria-label="Profile sections">
         <button
           id="profile-tab-contacts"
@@ -820,9 +835,12 @@ export function ProfileView({
           onClick={() => setSubTab('contacts')}
         >
           <span>Contacts</span>
-          <span className={`subtab-count${contactRequests.length > 0 ? ' alert' : ''}`}>
-            {contactRequests.length > 0 ? `+${contactRequests.length}` : contacts.length}
-          </span>
+          <span className="subtab-count">{contacts.length}</span>
+          {contactRequests.length > 0 && (
+            <span className="subtab-count alert" aria-label={`${contactRequests.length} pending requests`}>
+              +{contactRequests.length}
+            </span>
+          )}
         </button>
         <button
           id="profile-tab-collection"
@@ -849,104 +867,117 @@ export function ProfileView({
           className="registry-card profile-panel-card settings-tab-panel"
         >
           <div className="registry-inner">
-            {contactRequests.length > 0 && onRespondContactRequest && (
-              <div className="contact-requests-box">
-                <div className="section-heading">
+            <div className="contact-requests-box">
+              <div className="section-heading profile-section-head">
+                <div>
                   <span>Contact requests</span>
-                  <span className="word-count">{contactRequests.length} waiting</span>
+                  <span className="word-count profile-head-count">
+                    {contactRequests.length > 0 || outgoingContactRequests.length > 0
+                      ? `${contactRequests.length} incoming · ${outgoingContactRequests.length} sent`
+                      : 'None pending'}
+                  </span>
                 </div>
-                <div className="friend-request-list">
-                  {contactRequests.map((req) => (
-                    <div key={req.requestId} className="friend-request-card">
-                      <div
-                        className={`friend-avatar tone-${getFriendAvatarTone(`${req.requesterName}-${req.requesterAddress}`)}`}
-                        aria-hidden="true"
-                      >
-                        {getInitials(req.requesterName)}
-                      </div>
-                      <div className="friend-card-info">
-                        <div className="friend-name">{req.requesterName}</div>
-                        <div className="friend-meta">
-                          <span>{getCityById(req.requesterCity).name}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="contact-row-pobox">{req.requesterAddress}</span>
-                        </div>
-                      </div>
-                      <div className="contact-row-actions">
-                        <button
-                          type="button"
-                          className="icon-btn btn-crimson compact-chip-btn"
-                          onClick={() => void onRespondContactRequest(req.requestId, 'accept')}
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn compact-chip-btn"
-                          onClick={() => void onRespondContactRequest(req.requestId, 'decline')}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson compact-chip-btn"
+                  onClick={() => {
+                    setNewContactError(null);
+                    setActiveModal('add_friend');
+                  }}
+                >
+                  Send request
+                </button>
               </div>
-            )}
 
-            {outgoingContactRequests.length > 0 && onCancelContactRequest && (
-              <div className="contact-requests-box">
-                <div className="section-heading">
-                  <span>Sent requests</span>
-                  <span className="word-count">{outgoingContactRequests.length} pending</span>
-                </div>
+              {contactRequests.length === 0 && outgoingContactRequests.length === 0 ? (
+                <p className="profile-requests-empty">
+                  Incoming and sent requests appear here. People are added to Contacts below only after both sides approve.
+                </p>
+              ) : (
                 <div className="friend-request-list">
-                  {outgoingContactRequests.map((req) => (
-                    <div key={req.requestId} className="friend-request-card">
-                      <div
-                        className={`friend-avatar tone-${getFriendAvatarTone(`${req.targetName}-${req.targetAddress}`)}`}
-                        aria-hidden="true"
-                      >
-                        {getInitials(req.targetName)}
-                      </div>
-                      <div className="friend-card-info">
-                        <div className="friend-name">{req.targetName}</div>
-                        <div className="friend-meta">
-                          <span>{getCityById(req.targetCity).name}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="contact-row-pobox">{req.targetAddress}</span>
+                  {onRespondContactRequest &&
+                    contactRequests.map((req) => (
+                      <div key={req.requestId} className="friend-request-card">
+                        <div
+                          className={`friend-avatar tone-${getFriendAvatarTone(`${req.requesterName}-${req.requesterAddress}`)}`}
+                          aria-hidden="true"
+                        >
+                          {getInitials(req.requesterName)}
+                        </div>
+                        <div className="friend-card-info">
+                          <div className="friend-name-row">
+                            <span className="friend-name">{req.requesterName}</span>
+                            <span className="req-direction-tag incoming">Incoming</span>
+                          </div>
+                          <div className="friend-meta">
+                            <span>{getCityById(req.requesterCity).name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="contact-row-pobox">
+                              {req.requesterAddress.includes('@') ? 'Handle' : 'PO Box'}: {req.requesterAddress}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="contact-row-actions">
+                          <button
+                            type="button"
+                            className="icon-btn btn-crimson compact-chip-btn"
+                            onClick={() => void onRespondContactRequest(req.requestId, 'accept')}
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn compact-chip-btn"
+                            onClick={() => void onRespondContactRequest(req.requestId, 'decline')}
+                          >
+                            Decline
+                          </button>
                         </div>
                       </div>
-                      <div className="contact-row-actions">
-                        <button
-                          type="button"
-                          className="icon-btn compact-chip-btn"
-                          onClick={() => void onCancelContactRequest(req.requestId)}
+                    ))}
+
+                  {onCancelContactRequest &&
+                    outgoingContactRequests.map((req) => (
+                      <div key={req.requestId} className="friend-request-card">
+                        <div
+                          className={`friend-avatar tone-${getFriendAvatarTone(`${req.targetName}-${req.targetAddress}`)}`}
+                          aria-hidden="true"
                         >
-                          Cancel
-                        </button>
+                          {getInitials(req.targetName)}
+                        </div>
+                        <div className="friend-card-info">
+                          <div className="friend-name-row">
+                            <span className="friend-name">{req.targetName}</span>
+                            <span className="req-direction-tag outgoing">Sent · Pending</span>
+                          </div>
+                          <div className="friend-meta">
+                            <span>{getCityById(req.targetCity).name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="contact-row-pobox">
+                              {req.targetAddress.includes('@') ? 'Handle' : 'PO Box'}: {req.targetAddress}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="contact-row-actions">
+                          <button
+                            type="button"
+                            className="icon-btn compact-chip-btn"
+                            onClick={() => void onCancelContactRequest(req.requestId)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             <div className="section-heading profile-section-head">
               <div>
                 <span>Contacts</span>
-                <span className="word-count profile-head-count">{contacts.length} added</span>
+                <span className="word-count profile-head-count">{contacts.length} mutual</span>
               </div>
-              <button
-                type="button"
-                className="icon-btn btn-crimson compact-chip-btn"
-                onClick={() => {
-                  setNewContactError(null);
-                  setActiveModal('add_friend');
-                }}
-              >
-                + Add contact
-              </button>
             </div>
 
             {contacts.length > 0 && (
@@ -1033,7 +1064,11 @@ export function ProfileView({
                             aria-label={`Copy ${c.name}'s postal address`}
                             onClick={() => void handleCopyFriendAddress(c.poBox)}
                           >
-                            <span className="friend-addr-text">{isCopied ? 'Copied!' : c.poBox}</span>
+                            <span className="friend-addr-text">
+                              {isCopied
+                                ? 'Copied!'
+                                : `${c.poBox.includes('@') ? 'Handle' : 'PO Box'}: ${c.poBox}`}
+                            </span>
                             {isCopied ? (
                               <CheckIcon className="pobox-copy-ico" />
                             ) : (

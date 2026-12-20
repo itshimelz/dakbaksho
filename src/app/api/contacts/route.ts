@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Direct contact adding is disabled. Send a friend request and wait for approval.',
+          'Direct contact adding is disabled. Send a contact request and wait for approval.',
       },
       { status: 403 }
     );

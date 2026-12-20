@@ -1578,6 +1578,15 @@ function PostalDeskAppInner() {
                         <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                       </svg>
                       <span id="profileNavLabel">{user?.name || 'Sign in or register'}</span>
+                      {incomingContactRequests.length > 0 && (
+                        <span
+                          className="subtab-count alert"
+                          style={{ marginInlineStart: 'auto' }}
+                          aria-label={`${incomingContactRequests.length} incoming contact requests`}
+                        >
+                          {incomingContactRequests.length}
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
