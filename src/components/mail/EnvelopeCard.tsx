@@ -77,7 +77,8 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const destShort = dest.name.split(' (')[0];
   const postmarkCity = originHidden
     ? 'PRIVATE'
-    : originShort.split(' ')[0].slice(0, 9);
+    : originShort.split(' ')[0].slice(0, 8);
+  const postmarkShortDate = postmarkDate.replace(/\s+(\d{4})$/, '');
 
   const progress = computeTransitProgress(letter.sentAtMs, letter.arrivesAtMs, eraMs);
   const pct = progress.percent;
@@ -111,6 +112,54 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
       data-opened={isOpened ? 'true' : 'false'}
       data-pc-theme={theme.id}
     >
+      {(mode === 'letterbox' || mode === 'keepsakes') && (
+        <svg
+          className={`env-fold-backdrop${isOpened ? ' is-opened' : ' is-sealed'}`}
+          viewBox="0 0 440 240"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <polygon points="0,0 156,96 0,240" className="env-backdrop-wing" />
+          <polygon points="440,0 284,96 440,240" className="env-backdrop-wing" />
+          <path
+            d="M 0,240 L 180,152 Q 220,136 260,152 L 440,240 Z"
+            className="env-backdrop-bottom"
+          />
+          <line x1="0" y1="0" x2="156" y2="96" className="env-backdrop-seam" />
+          <line x1="440" y1="0" x2="284" y2="96" className="env-backdrop-seam" />
+          <path
+            d="M 0,240 L 180,152 Q 220,136 260,152 L 440,240"
+            className="env-backdrop-seam"
+          />
+          {!isOpened ? (
+            <>
+              <path
+                d="M 0,0 L 440,0 L 236,78 Q 220,88 204,78 Z"
+                className="env-backdrop-flap"
+              />
+              <path
+                d="M 0,0 L 204,78 Q 220,88 236,78 L 440,0"
+                className="env-backdrop-flap-edge"
+              />
+            </>
+          ) : (
+            <>
+              <path
+                d="M 0,0 L 440,0 L 440,22 L 414,29 L 388,19 L 358,31 L 328,20 L 296,33 L 266,22 L 238,35 L 214,21 L 184,34 L 156,22 L 126,31 L 94,19 L 64,30 L 32,21 L 0,28 Z"
+                className="env-backdrop-rip-liner"
+              />
+              <path
+                d="M 0,28 L 32,21 L 64,30 L 94,19 L 126,31 L 156,22 L 184,34 L 214,21 L 238,35 L 266,22 L 296,33 L 328,20 L 358,31 L 388,19 L 414,29 L 440,22"
+                className="env-backdrop-rip-edge"
+              />
+              <path
+                d="M 0,29 L 32,22 L 64,31 L 94,20 L 126,32 L 156,23 L 184,35 L 214,22 L 238,36 L 266,23 L 296,34 L 328,21 L 358,32 L 388,20 L 414,30 L 440,23"
+                className="env-backdrop-rip-highlight"
+              />
+            </>
+          )}
+        </svg>
+      )}
       <div className="pc-top">
         <div className="pc-brand-col">
           <div className="pc-header-row">
@@ -130,7 +179,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           <PostcardCancelWaves />
           <div className="postmark-circle pc-postmark">
             <span>{postmarkCity}</span>
-            <span>{postmarkDate}</span>
+            <span>{postmarkShortDate}</span>
           </div>
           <div className="pc-stamp-slot">
             <StampSvg stampId={letter.stamp} size={34} />
@@ -144,7 +193,6 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             <span className="env-person-label">{directionLabel}</span>
             {mode === 'transit' && (
               <span className={`env-meta-inline ${isIncoming ? 'is-incoming' : 'is-outgoing'}`}>
-                <span className="env-meta-sep" aria-hidden="true">·</span>
                 {isIncoming ? (
                   <span className="env-dir-dot" aria-hidden="true" />
                 ) : (
@@ -244,12 +292,13 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
               <button
                 type="button"
                 className="env-track-btn"
+                aria-label="Track on Route Atlas"
                 onClick={(e) => {
                   e.stopPropagation();
                   onTrack?.(letter.id);
                 }}
               >
-                Track on Route Atlas
+                Track
               </button>
             )}
           </div>
