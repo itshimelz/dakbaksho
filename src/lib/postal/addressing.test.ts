@@ -27,10 +27,12 @@ import { letterBuckets, pruneExpiredRecalled } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
 import {
   calculate1886Transit,
+  computeTransitProgress,
   format1886Date,
   format1886ShortDate,
   formatMonogram,
   formatPostalDateTime,
+  formatRemainingMs,
   getInitials,
   paginateLetterText,
 } from './transit';
@@ -833,4 +835,37 @@ test('paginateLetterText preserves continuous inline formatting across splits an
     `${stripInlineFormat(splitPages[0])} ${stripInlineFormat(splitPages[1])}`,
     stripInlineFormat(longBold)
   );
+});
+
+test('computeTransitProgress stays synced with remaining time across boundaries', () => {
+  const sentAt = 1_000_000;
+  const duration = 20 * 60_000;
+  const arrivesAt = sentAt + duration;
+
+  const start = computeTransitProgress(sentAt, arrivesAt, sentAt);
+  assert.equal(start.percent, 0);
+  assert.equal(start.ratio, 0);
+  assert.equal(start.arrived, false);
+  assert.equal(formatRemainingMs(start.remainingMs), '20m remaining');
+
+  const half = computeTransitProgress(sentAt, arrivesAt, sentAt + duration / 2);
+  assert.equal(half.percent, 50);
+  assert.equal(half.ratio, 0.5);
+  assert.equal(formatRemainingMs(half.remainingMs), '10m remaining');
+
+  const almost = computeTransitProgress(sentAt, arrivesAt, arrivesAt - 5_000);
+  assert.equal(almost.percent, 99);
+  assert.equal(almost.arrived, false);
+  assert.equal(formatRemainingMs(almost.remainingMs), '1m remaining');
+
+  const arrived = computeTransitProgress(sentAt, arrivesAt, arrivesAt);
+  assert.equal(arrived.percent, 100);
+  assert.equal(arrived.ratio, 1);
+  assert.equal(arrived.arrived, true);
+  assert.equal(formatRemainingMs(arrived.remainingMs), 'Arrived at Post Office');
+
+  const skewed = computeTransitProgress(sentAt, arrivesAt, sentAt - 60_000);
+  assert.equal(skewed.percent, 0);
+  assert.equal(skewed.ratio, 0);
+  assert.equal(skewed.arrived, false);
 });

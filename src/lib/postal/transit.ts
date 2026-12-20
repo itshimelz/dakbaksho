@@ -223,6 +223,45 @@ export function formatDurationMs(durationMs: number): string {
   return formatDurationMinutes(Math.max(1, Math.round(durationMs / 60_000)));
 }
 
+export interface TransitProgress {
+  totalMs: number;
+  elapsedMs: number;
+  remainingMs: number;
+  ratio: number;
+  percent: number;
+  arrived: boolean;
+}
+
+export function computeTransitProgress(
+  sentAtMs: number,
+  arrivesAtMs: number,
+  nowMs: number
+): TransitProgress {
+  const totalMs = Math.max(1, arrivesAtMs - sentAtMs);
+  const remainingMs = Math.max(0, arrivesAtMs - nowMs);
+  if (nowMs >= arrivesAtMs) {
+    return {
+      totalMs,
+      elapsedMs: totalMs,
+      remainingMs: 0,
+      ratio: 1,
+      percent: 100,
+      arrived: true,
+    };
+  }
+  const elapsedMs = Math.max(0, Math.min(totalMs, nowMs - sentAtMs));
+  const ratio = elapsedMs / totalMs;
+  const percent = Math.min(99, Math.max(0, Math.floor(ratio * 100)));
+  return {
+    totalMs,
+    elapsedMs,
+    remainingMs,
+    ratio,
+    percent,
+    arrived: false,
+  };
+}
+
 export function formatRemainingMs(ms: number): string {
   if (ms <= 0) return 'Arrived at Post Office';
   const totalMins = Math.ceil(ms / 60000);

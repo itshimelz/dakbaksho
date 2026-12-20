@@ -11,7 +11,13 @@ import {
 } from 'd3-geo';
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
-import { formatDurationMinutes, formatLatLng, haversineKm } from '@/lib/postal/transit';
+import {
+  computeTransitProgress,
+  formatDurationMinutes,
+  formatDurationMs,
+  formatLatLng,
+  haversineKm,
+} from '@/lib/postal/transit';
 import {
   ATLAS_ZOOM_LIMITS,
   buildHistoricalTransitLog,
@@ -945,7 +951,15 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
     const syncDomTelemetry = (t: number, projScale: number, centerLat: number) => {
       const s = stateRef.current;
-      const pct = Math.round(clamp(t, 0, 1) * 100);
+      const clampedT = clamp(t, 0, 1);
+      const pct =
+        s.live && s.activeLetter
+          ? computeTransitProgress(
+              s.activeLetter.sentAtMs,
+              s.activeLetter.arrivesAtMs,
+              s.eraMs ?? Date.now()
+            ).percent
+          : Math.round(clampedT * 100);
       const cam = cameraRef.current;
 
       const bar = computeScalebar(projScale, centerLat, s.dim, 88);
@@ -971,7 +985,12 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           coordsDomRef.current.textContent = formatLatLng(lon, lat);
         }
         if (progressDomRef.current) {
-          const suffix = s.endpoints.totalHours ? ` · ${formatDurationMinutes(s.endpoints.totalMinutes)}` : '';
+          const durationLabel = s.activeLetter
+            ? formatDurationMs(s.activeLetter.arrivesAtMs - s.activeLetter.sentAtMs)
+            : s.endpoints.totalHours
+              ? formatDurationMinutes(s.endpoints.totalMinutes)
+              : '';
+          const suffix = durationLabel ? ` · ${durationLabel}` : '';
           progressDomRef.current.textContent = `${pct}%${suffix}`;
         }
         if (scrubberDomRef.current) {
@@ -981,7 +1000,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           scrubberPctDomRef.current.textContent = `${pct}%`;
         }
 
-        const stage = pct >= 98 ? 3 : pct >= 62 ? 2 : pct >= 25 ? 1 : 0;
+        const stage = pct >= 100 ? 3 : pct >= 62 ? 2 : pct >= 25 ? 1 : 0;
         if (lastMilestoneRef.current !== stage) {
           lastMilestoneRef.current = stage;
           setMilestoneStage(stage);
@@ -1061,12 +1080,11 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         needsNextFrame = true;
       } else if (s.live && s.activeLetter) {
         const clockMs = s.eraMs ?? Date.now();
-        t = clamp(
-          (clockMs - s.activeLetter.sentAtMs) /
-            Math.max(1, s.activeLetter.arrivesAtMs - s.activeLetter.sentAtMs),
-          0,
-          1
-        );
+        t = computeTransitProgress(
+          s.activeLetter.sentAtMs,
+          s.activeLetter.arrivesAtMs,
+          clockMs
+        ).ratio;
         progressRef.current = t;
         pulseRef.current = (pulseRef.current + dt * 0.7) % 1;
         needsNextFrame = true;
@@ -1142,12 +1160,11 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         const clockMs = s.eraMs ?? Date.now();
         for (const item of s.inTransitItems) {
           if (!s.isAllInTransit && s.activeLetter?.id === item.letter.id) continue;
-          const lt = clamp(
-            (clockMs - item.letter.sentAtMs) /
-              Math.max(1, item.letter.arrivesAtMs - item.letter.sentAtMs),
-            0,
-            1
-          );
+          const lt = computeTransitProgress(
+            item.letter.sentAtMs,
+            item.letter.arrivesAtMs,
+            clockMs
+          ).ratio;
           const pts = item.sampledPts;
           const activeCount = Math.floor(lt * (pts.length - 1));
 
@@ -1882,14 +1899,11 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           </button>
           {inTransitItems.map((item) => {
             const now = eraMs ?? Date.now();
-            const pct = Math.round(
-              clamp(
-                (now - item.letter.sentAtMs) /
-                  Math.max(1, item.letter.arrivesAtMs - item.letter.sentAtMs),
-                0,
-                1
-              ) * 100
-            );
+            const pct = computeTransitProgress(
+              item.letter.sentAtMs,
+              item.letter.arrivesAtMs,
+              now
+            ).percent;
             const active = routeId === item.letter.id;
             return (
               <button
