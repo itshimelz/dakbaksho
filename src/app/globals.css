@@ -1094,17 +1094,18 @@
     }
 
     .desk-env-to {
-      font-family: var(--font-hand);
-      font-size: 1.5rem;
-      font-weight: 600;
-      line-height: 1.15;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.25rem;
+      font-weight: 400;
+      font-style: normal;
+      line-height: 1.25;
       color: var(--ink-primary);
     }
 
     .desk-env-city {
-      font-family: var(--font-display);
+      font-family: var(--font-body), var(--font-bn-serif), serif;
       font-size: 0.96rem;
-      font-weight: 700;
+      font-weight: 400;
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--ink-secondary);
@@ -1823,7 +1824,10 @@
     }
 
     .real-envelope.env-letterbox.sealed {
+      filter: none;
+      opacity: 1;
       border-top: 3px solid var(--wax-red);
+      border-color: rgba(36, 28, 24, 0.42);
     }
 
     .real-envelope.env-keepsake {
@@ -1916,11 +1920,12 @@
     }
 
     .envelope-address {
-      font-family: var(--font-hand);
-      font-size: 1.65rem;
-      font-weight: 600;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.24rem;
+      font-weight: 400;
+      font-style: normal;
       margin: 0;
-      line-height: 1.15;
+      line-height: 1.28;
       color: var(--ink-primary);
     }
 
@@ -2010,11 +2015,6 @@
     .real-envelope.opened .env-footer-strip {
       background-color: var(--parchment-alt);
       border-top: 1px dotted var(--rule-dark);
-    }
-
-    .real-envelope.opened .envelope-mode-badge {
-      background-color: var(--parchment-alt);
-      border-style: dotted;
     }
 
     .env-card-wax-halves {
@@ -4887,17 +4887,18 @@
     }
 
     .stack-card-sender {
-      font-family: var(--font-hand);
-      font-size: 1.7rem;
-      font-weight: 600;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.3rem;
+      font-weight: 400;
+      font-style: normal;
       color: var(--ink-primary);
-      line-height: 1.12;
+      line-height: 1.25;
     }
 
     .stack-card-route {
-      font-family: var(--font-display);
+      font-family: var(--font-body), var(--font-bn-serif), serif;
       font-size: 0.86rem;
-      font-weight: 700;
+      font-weight: 400;
       letter-spacing: 0.07em;
       text-transform: uppercase;
       color: var(--ink-secondary);
@@ -11573,11 +11574,14 @@
     }
 
     .pc-address-title {
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-weight: 400;
+      font-style: normal;
       text-align: left;
       margin: 0;
       padding-bottom: 4px;
       border-bottom: 1px dashed rgba(36, 28, 24, 0.28);
-      line-height: 1.2;
+      line-height: 1.25;
       overflow-wrap: anywhere;
     }
 
@@ -11750,16 +11754,19 @@
     }
 
     .desk-pc-sender-name {
-      font-family: var(--font-display), var(--font-bn-serif), serif;
-      font-size: 0.78rem;
-      font-weight: 700;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 0.82rem;
+      font-weight: 400;
+      font-style: normal;
       color: var(--ink-primary);
-      line-height: 1.22;
+      line-height: 1.3;
       overflow-wrap: anywhere;
     }
 
     .desk-pc-sender-name.is-indic {
-      font-family: var(--font-bn-serif), var(--font-display), serif;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-weight: 400;
+      font-style: normal;
     }
 
     .desk-postcard-preview .pc-mini-origin {
@@ -11767,13 +11774,19 @@
     }
 
     .desk-pc-to {
-      font-size: 1.12rem;
-      line-height: 1.18;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.06rem;
+      font-weight: 400;
+      font-style: normal;
+      line-height: 1.3;
     }
 
     .desk-pc-to.is-indic {
-      font-family: var(--font-bn-hand), var(--font-bn-serif), var(--font-hand), serif;
-      font-size: 1.02rem;
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.06rem;
+      font-weight: 400;
+      font-style: normal;
+      line-height: 1.3;
     }
 
     .desk-pc-city {
@@ -12885,4 +12898,447 @@
     .auth-password-toggle:focus-visible {
       color: var(--wax-red);
       outline: none;
+    }
+
+    .anon-origin-sealed-box {
+      padding: 9px 11px;
+      border: 1px dashed rgba(122, 31, 31, 0.42);
+      border-radius: 3px;
+      background: rgba(122, 31, 31, 0.045);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .anon-origin-sealed-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .anon-origin-sealed-tag {
+      font-family: var(--font-stamp), monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--wax-red);
+      border: 1px solid rgba(122, 31, 31, 0.45);
+      border-radius: 2px;
+      padding: 1px 6px;
+      line-height: 1.3;
+    }
+
+    .anon-origin-sealed-title {
+      font-family: var(--font-display), serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .anon-origin-sealed-desc {
+      margin: 0;
+      font-size: 0.72rem;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    .btn-ico-sm {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .btn-ico-xs {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+
+    .dispatch-back-btn,
+    .mobile-next-dispatch-btn,
+    .reader-pager-btn,
+    .ritual-skip-btn,
+    .stack-btn-secondary,
+    .mail-stack-close-btn,
+    .notif-kind-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .postcard-card.pc-paper-stock-cream {
+      background-color: #F5EFE0;
+    }
+
+    .postcard-card.pc-paper-stock-parchment {
+      background-color: #ECE0C6;
+    }
+
+    .postcard-card.pc-paper-stock-foreign {
+      background-color: #F3F0E9;
+    }
+
+    .postcard-card.pc-paper-stock-botanical {
+      background-color: #EFF0E4;
+    }
+
+    body.gaslamp-mode .postcard-card.pc-paper-stock-cream {
+      background-color: #2B231B;
+    }
+
+    body.gaslamp-mode .postcard-card.pc-paper-stock-parchment {
+      background-color: #281F17;
+    }
+
+    body.gaslamp-mode .postcard-card.pc-paper-stock-foreign {
+      background-color: #27241E;
+    }
+
+    body.gaslamp-mode .postcard-card.pc-paper-stock-botanical {
+      background-color: #242820;
+    }
+
+    .postcard-card.pc-ink-ink-sepia .pc-address-title,
+    .postcard-card.pc-ink-ink-sepia .desk-pc-sender-name,
+    .postcard-card.pc-ink-ink-sepia .stack-card-sender {
+      color: #2B1F17;
+    }
+
+    .postcard-card.pc-ink-ink-indigo .pc-address-title,
+    .postcard-card.pc-ink-ink-indigo .desk-pc-sender-name,
+    .postcard-card.pc-ink-ink-indigo .stack-card-sender {
+      color: #1C2B42;
+    }
+
+    .postcard-card.pc-ink-ink-pine .pc-address-title,
+    .postcard-card.pc-ink-ink-pine .desk-pc-sender-name,
+    .postcard-card.pc-ink-ink-pine .stack-card-sender {
+      color: #1F3B2C;
+    }
+
+    .postcard-card.pc-ink-ink-charcoal .pc-address-title,
+    .postcard-card.pc-ink-ink-charcoal .desk-pc-sender-name,
+    .postcard-card.pc-ink-ink-charcoal .stack-card-sender {
+      color: #222222;
+    }
+
+    body.gaslamp-mode .postcard-card.pc-ink-ink-sepia .pc-address-title,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-sepia .desk-pc-sender-name,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-sepia .stack-card-sender,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-indigo .pc-address-title,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-indigo .desk-pc-sender-name,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-indigo .stack-card-sender,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-pine .pc-address-title,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-pine .desk-pc-sender-name,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-pine .stack-card-sender,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-charcoal .pc-address-title,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-charcoal .desk-pc-sender-name,
+    body.gaslamp-mode .postcard-card.pc-ink-ink-charcoal .stack-card-sender {
+      color: #F0E6D2;
+    }
+
+    .real-envelope.env-letterbox.opened {
+      filter: saturate(0.38) contrast(0.92) brightness(0.93);
+      opacity: 0.82;
+      border-color: rgba(36, 28, 24, 0.2);
+      transition: filter 0.18s ease, opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .real-envelope.env-letterbox.opened.clickable:hover {
+      filter: saturate(0.75) contrast(0.97) brightness(0.98);
+      opacity: 0.96;
+    }
+
+    body.gaslamp-mode .real-envelope.env-letterbox.opened {
+      filter: saturate(0.38) brightness(0.84);
+      opacity: 0.78;
+    }
+
+    body.gaslamp-mode .real-envelope.env-letterbox.opened.clickable:hover {
+      filter: saturate(0.75) brightness(0.95);
+      opacity: 0.94;
+    }
+
+    @keyframes unsealStageIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    #unsealModal.unseal-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 20px 16px !important;
+      background: rgba(8, 6, 4, 0.88) !important;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 320 !important;
+      overflow-y: auto;
+    }
+
+    #unsealModal.unseal-modal-backdrop .unseal-stage {
+      width: 100% !important;
+      max-width: 480px !important;
+      max-height: none !important;
+      overflow: visible !important;
+      margin: auto !important;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      padding: 12px 8px 16px !important;
+      text-align: center;
+      animation: unsealStageIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #unsealModal.unseal-modal-backdrop .unseal-stage.is-handoff {
+      opacity: 0;
+      transform: scale(0.985);
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-envelope-wrap {
+      position: relative;
+      width: min(100%, 440px);
+      height: auto;
+      aspect-ratio: 440 / 276;
+      margin: clamp(56px, 11vh, 96px) auto 22px;
+      perspective: 1100px;
+      overflow: visible;
+      border-radius: 2px;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-back {
+      position: absolute;
+      inset: 0;
+      border: 1.5px solid var(--ink-primary);
+      z-index: 1;
+      background-color: #F5EFE0;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-parchment {
+      background-color: #ECE0C6;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-foreign {
+      background-color: #F3F0E9;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-botanical {
+      background-color: #EFF0E4;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-letter-slip {
+      position: absolute;
+      top: 8%;
+      left: 6%;
+      right: 6%;
+      height: 82%;
+      border: 1.5px solid var(--ink-primary);
+      padding: 14px 16px;
+      text-align: left;
+      z-index: 2;
+      will-change: transform, opacity;
+      transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.letter-rising .stage-letter-slip {
+      transform: translateY(-48%) scale(1.03);
+      z-index: 4;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-front-card {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1.5px solid var(--ink-primary);
+      overflow: hidden;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-fold-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #unsealModal.unseal-modal-backdrop .unseal-pc-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 11px 13px 4px;
+    }
+
+    #unsealModal.unseal-modal-backdrop .unseal-pc-footer {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 13px 11px;
+      text-align: left;
+      background: rgba(246, 239, 224, 0.45);
+      border-top: 1px dashed rgba(36, 28, 24, 0.24);
+    }
+
+    #unsealModal.unseal-modal-backdrop .unseal-pc-sender {
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.02rem;
+      font-weight: 400;
+      font-style: normal;
+      color: var(--ink-primary);
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    #unsealModal.unseal-modal-backdrop .unseal-pc-route {
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 0.78rem;
+      font-weight: 400;
+      letter-spacing: 0.03em;
+      color: var(--ink-secondary);
+      line-height: 1.25;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 55%;
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      will-change: transform;
+      transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 5;
+      backface-visibility: visible;
+      pointer-events: none;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-flap-poly {
+      fill: rgba(232, 220, 194, 0.92);
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-parchment .stage-env-flap-poly {
+      fill: rgba(226, 212, 182, 0.92);
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-foreign .stage-env-flap-poly {
+      fill: rgba(234, 230, 220, 0.92);
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-botanical .stage-env-flap-poly {
+      fill: rgba(228, 231, 216, 0.92);
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.flap-open .stage-env-flap {
+      transform: rotateX(176deg);
+      z-index: 1;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-wax-btn {
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      will-change: transform, opacity;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-wax-btn:hover {
+      transform: translate(-50%, -50%) scale(1.07);
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-wax-btn:active {
+      transform: translate(-50%, -50%) scale(0.95);
+    }
+
+    #unsealModal.unseal-modal-backdrop .wax-half {
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.seal-broken .wax-half-left {
+      transform: translate(-22px, 8px) rotate(-20deg);
+      opacity: 0;
+    }
+
+    #unsealModal.unseal-modal-backdrop .stage-envelope-wrap.seal-broken .wax-half-right {
+      transform: translate(22px, 8px) rotate(20deg);
+      opacity: 0;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .unseal-pc-footer {
+      background: rgba(24, 19, 15, 0.56);
+      border-top-color: rgba(240, 230, 210, 0.2);
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .unseal-pc-sender {
+      color: #F0E6D2;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .unseal-pc-route {
+      color: rgba(240, 230, 210, 0.78);
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back {
+      background-color: #2B231B;
+    }
+
+    body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-flap-poly {
+      fill: rgba(46, 37, 29, 0.94);
+      stroke: rgba(240, 230, 210, 0.32);
+    }
+
+    @media (max-width: 480px) {
+      #unsealModal.unseal-modal-backdrop .unseal-pc-top {
+        padding: 8px 9px 2px;
+      }
+
+      #unsealModal.unseal-modal-backdrop .unseal-pc-footer {
+        padding: 6px 9px 8px;
+      }
+
+      #unsealModal.unseal-modal-backdrop .unseal-pc-sender {
+        font-size: 0.92rem;
+      }
+
+      #unsealModal.unseal-modal-backdrop .unseal-pc-route {
+        font-size: 0.7rem;
+      }
+
+      #unsealModal.unseal-modal-backdrop .pc-postmark {
+        width: 30px;
+        height: 30px;
+        font-size: 0.34rem;
+      }
+
+      #unsealModal.unseal-modal-backdrop .pc-stamp-slot svg {
+        width: 26px;
+        height: 26px;
+      }
     }
