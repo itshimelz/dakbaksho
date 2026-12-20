@@ -70,8 +70,8 @@ export const POSTCARD_THEMES: Record<PostcardVariantId, PostcardThemeMeta> = {
   'ribbon-slate': {
     id: 'ribbon-slate',
     headerLabel: 'AIR MAIL',
-    rubberStamp: 'EXPRESS',
-    stampTone: 'crimson',
+    rubberStamp: 'AIR POST',
+    stampTone: 'slate',
     stripeMode: 'left',
     emblem: 'wings',
     showDivider: false,
@@ -88,7 +88,6 @@ export const POSTCARD_THEMES: Record<PostcardVariantId, PostcardThemeMeta> = {
 };
 
 const ALL_VARIANT_IDS: readonly PostcardVariantId[] = [
-  'express-ribbon',
   'airmail-frame',
   'kraft-post',
   'archival-cream',
@@ -101,7 +100,6 @@ const INTERNATIONAL_POOL: readonly PostcardVariantId[] = [
   'airmail-frame',
   'sky-airmail',
   'ribbon-slate',
-  'express-ribbon',
 ];
 
 const KEEPSAKES_POOL: readonly PostcardVariantId[] = [
@@ -111,7 +109,6 @@ const KEEPSAKES_POOL: readonly PostcardVariantId[] = [
 ];
 
 const TRANSIT_OUTGOING_POOL: readonly PostcardVariantId[] = [
-  'express-ribbon',
   'ribbon-slate',
   'airmail-frame',
   'kraft-post',
@@ -120,7 +117,6 @@ const TRANSIT_OUTGOING_POOL: readonly PostcardVariantId[] = [
 const TRANSIT_INCOMING_POOL: readonly PostcardVariantId[] = [
   'sky-airmail',
   'archival-cream',
-  'express-ribbon',
   'ivory-post',
 ];
 
@@ -140,9 +136,17 @@ function fnv1aHash(input: string): number {
 }
 
 export function pickPostcardVariant(
-  letter: Pick<LetterRecord, 'id' | 'direction' | 'senderType' | 'carrier' | 'distanceKm'>,
+  letter: Pick<LetterRecord, 'id' | 'direction' | 'senderType' | 'carrier' | 'distanceKm'> & {
+    postage?: string;
+    express?: boolean;
+  },
   context: PostcardSurfaceContext
 ): PostcardThemeMeta {
+  const isExpress =
+    Boolean(letter.express) || Boolean(letter.postage?.toLowerCase().includes('express'));
+  if (isExpress) {
+    return POSTCARD_THEMES['express-ribbon'];
+  }
   let pool: readonly PostcardVariantId[];
   if (letter.carrier === 'Ocean Mail Steamer' || letter.distanceKm >= 1500) {
     pool = INTERNATIONAL_POOL;

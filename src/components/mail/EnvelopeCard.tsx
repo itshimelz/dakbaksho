@@ -51,12 +51,14 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
     mode === 'keepsakes'
       ? 'KEEPSAKE'
       : mode === 'transit'
-        ? isExpressLetter || theme.rubberStamp === 'EXPRESS'
+        ? isExpressLetter
           ? 'EXPRESS'
           : 'IN TRANSIT'
-        : isOpened
-          ? theme.rubberStamp
-          : 'SEALED';
+        : isExpressLetter
+          ? 'EXPRESS'
+          : isOpened
+            ? theme.rubberStamp
+            : 'SEALED';
 
   const primaryName = isIncoming
     ? `From: ${letter.senderName}`
@@ -103,7 +105,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           </div>
           <span
             className={`pc-rubber-stamp tone-${theme.stampTone}${
-              theme.rubberStamp === 'APPROVED' && mode !== 'transit' ? ' is-round' : ''
+              rubberText === 'APPROVED' ? ' is-round' : ''
             }`}
           >
             {rubberText}
