@@ -3,15 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import {
-  FONT_MAP,
   FRAMES,
   INKS,
-  INK_MAP,
+  isSameStationeryTheme,
   MAX_LETTER_WORDS,
-  PAPER_MAP,
   PAPERS,
   SEALS,
   STAMPS,
+  type StationeryTheme,
   WAX_COLORS,
 } from '@/lib/constants/stationery';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
@@ -100,28 +99,28 @@ function formatResolvedAddressStatus(
   anonymous: boolean
 ): { tone: 'ok' | 'warn'; label: string } {
   if (data.receivingPolicy === 'PAUSED') {
-    return { tone: 'warn', label: 'Recipient Mailbox Paused' };
+    return { tone: 'warn', label: 'Recipient paused incoming mail' };
   }
   if (anonymous && data.acceptsAnonymous === false) {
     return {
       tone: 'warn',
-      label: 'Verified · Recipient Holds Anonymous Mail',
+      label: 'Verified · Anonymous mail goes to Held mail',
     };
   }
   if (data.provisional) {
     return {
       tone: 'ok',
-      label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
+      label: `Verified @${POSTAL_EMAIL_DOMAIN} (guest hold)`,
     };
   }
   const prefix = isPostalEmail
     ? data.displayName
-      ? `Verified Handle · ${data.displayName}`
+      ? `Verified handle · ${data.displayName}`
       : `Verified @${POSTAL_EMAIL_DOMAIN}`
-    : 'Verified PO Box · Identity Private';
+    : 'Verified PO Box · Name private';
   return {
     tone: 'ok',
-    label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
+    label: data.hasPublicKey ? `${prefix} · Encrypted` : prefix,
   };
 }
 
@@ -278,6 +277,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPoBox = null,
   userName = null,
   hideHandle = false,
+  savedDefaultTheme,
   postalLocation,
   onPreviewAtlas,
   onRequestDispatch,
@@ -296,6 +296,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPoBox?: string | null;
   userName?: string | null;
   hideHandle?: boolean;
+  savedDefaultTheme?: StationeryTheme;
   postalLocation: PostalLocationState;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
@@ -356,7 +357,9 @@ export const WritingDesk = React.memo(function WritingDesk({
   const transit = useExpress && expressPreview ? expressPreview : standardTransit;
   const origin = getCityById(draft.senderCity);
   const dest = draft.recipientCity ? getCityById(draft.recipientCity) : null;
-  const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label} · ${FONT_MAP[draft.font]?.label || 'Literary Serif'}`;
+  const isUsingDefaultTheme = Boolean(
+    savedDefaultTheme && isSameStationeryTheme(draft, savedDefaultTheme)
+  );
   const publicSenderAddress =
     userPostalEmail && !hideHandle ? userPostalEmail : userPoBox || '';
   const activeSenderDisplay = draft.anonymous
@@ -392,7 +395,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   const previewRubberLabel = useExpress
     ? 'EXPRESS'
     : draft.anonymous
-      ? 'PRIVATE POST'
+      ? 'ANONYMOUS'
       : previewTheme.rubberStamp;
   const previewSenderText = draft.anonymous
     ? activeSenderDisplay || 'Anonymous Dispatch'
@@ -515,7 +518,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       if (currentDraft.expressDelivery) onDraftChangeRef.current({ expressDelivery: false });
       setAddressStatus({
         tone: 'err',
-        label: 'You cannot send mail to your own email, handle, or PO Box.',
+        label: 'You cannot send mail to your own handle or PO Box.',
       });
       return;
     }
@@ -763,7 +766,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         return;
       }
       if (isSelfRecipient) {
-        setDispatchError('You cannot send mail to your own email address, handle, or PO Box.');
+        setDispatchError('You cannot send mail to your own handle or PO Box.');
         return;
       }
       const parsedIdent = parsePostalAddress(ident);
@@ -1042,7 +1045,7 @@ export const WritingDesk = React.memo(function WritingDesk({
 
   return (
     <main id="view-desk" className="view-panel active" style={{ display: 'contents' }}>
-      <div id="deskMobileSubtabs" className="desk-mobile-subtabs" role="tablist" aria-label="Desk Sections">
+      <div id="deskMobileSubtabs" className="desk-mobile-subtabs" role="tablist" aria-label="Compose steps">
         <button
           type="button"
           className={`desk-subtab${mobilePane === 'write' ? ' active' : ''}`}
@@ -1051,7 +1054,7 @@ export const WritingDesk = React.memo(function WritingDesk({
           aria-selected={mobilePane === 'write'}
           onClick={() => setMobilePane('write')}
         >
-          <span>1. Write Letter</span>
+          <span>1. Write letter</span>
         </button>
         <button
           type="button"
@@ -1061,7 +1064,7 @@ export const WritingDesk = React.memo(function WritingDesk({
           aria-selected={mobilePane === 'dispatch'}
           onClick={() => setMobilePane('dispatch')}
         >
-          <span>2. Dispatch Room</span>
+          <span>2. Address &amp; dispatch</span>
         </button>
       </div>
 
@@ -1086,68 +1089,81 @@ export const WritingDesk = React.memo(function WritingDesk({
                   aria-expanded={openPopover === 'stationery'}
                   onClick={() => setOpenPopover(openPopover === 'stationery' ? null : 'stationery')}
                 >
-                  <span>Stationery &amp; Ink</span>
+                  <span>Stationery &amp; ink</span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
                 <Popover
                   open={openPopover === 'stationery'}
                   onClose={() => setOpenPopover(null)}
-                  title="Stationery & Script"
+                  title="Stationery & script"
                   triggerRef={stationeryTriggerRef}
                 >
-                  <div className="popover-section">
-                    <span className="field-caption">Paper Stock</span>
-                    <div className="swatch-row">
-                      {PAPERS.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          className={`choice-chip${draft.paper === p.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ paper: p.id })}
-                        >
-                          {p.label}
-                        </button>
-                      ))}
+                  <div className="style-popover-stack">
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Paper stock</span>
+                      <div className="style-swatch-grid">
+                        {PAPERS.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={`choice-chip style-chip-preview${draft.paper === p.id ? ' active' : ''}`}
+                            aria-pressed={draft.paper === p.id}
+                            onClick={() => pickStyle({ paper: p.id })}
+                          >
+                            <span className={`mini-paper-swatch preview-${p.id}`} aria-hidden="true" />
+                            <span className="style-chip-label">{p.label}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <div className="popover-section">
-                    <span className="field-caption">Border Style</span>
-                    <div className="swatch-row">
-                      {FRAMES.map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          className={`choice-chip${draft.frame === f.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ frame: f.id })}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Border style</span>
+                      <div className="style-swatch-grid">
+                        {FRAMES.map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            className={`choice-chip style-chip-preview${draft.frame === f.id ? ' active' : ''}`}
+                            aria-pressed={draft.frame === f.id}
+                            onClick={() => pickStyle({ frame: f.id })}
+                          >
+                            <span className={`mini-frame-swatch preview-${f.id}`} aria-hidden="true" />
+                            <span className="style-chip-label">{f.label}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <div className="popover-section">
-                    <span className="field-caption">Fountain Ink</span>
-                    <div className="swatch-row">
-                      {INKS.map((i) => (
-                        <button
-                          key={i.id}
-                          type="button"
-                          className={`choice-chip${draft.ink === i.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ ink: i.id })}
-                        >
-                          <span className="color-dot" style={{ backgroundColor: i.hex }} />
-                          {i.label}
-                        </button>
-                      ))}
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Fountain ink</span>
+                      <div className="style-swatch-grid">
+                        {INKS.map((i) => (
+                          <button
+                            key={i.id}
+                            type="button"
+                            className={`choice-chip style-chip-preview${draft.ink === i.id ? ' active' : ''}`}
+                            aria-pressed={draft.ink === i.id}
+                            onClick={() => pickStyle({ ink: i.id })}
+                          >
+                            <span
+                              className="mini-ink-swatch"
+                              style={{ backgroundColor: i.hex }}
+                              aria-hidden="true"
+                            >
+                              Aa
+                            </span>
+                            <span className="style-chip-label">{i.label}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <div className="popover-section">
-                    <span className="field-caption">Letter Script (English &amp; বাংলা)</span>
-                    <FontPicker
-                      compact
-                      value={draft.font}
-                      onChange={(font) => pickStyle({ font })}
-                    />
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Letter script (English &amp; বাংলা)</span>
+                      <FontPicker
+                        compact
+                        value={draft.font}
+                        onChange={(font) => pickStyle({ font })}
+                      />
+                    </div>
                   </div>
                 </Popover>
               </div>
@@ -1160,72 +1176,99 @@ export const WritingDesk = React.memo(function WritingDesk({
                   aria-expanded={openPopover === 'stamp'}
                   onClick={() => setOpenPopover(openPopover === 'stamp' ? null : 'stamp')}
                 >
-                  <span>Stamp &amp; Wax Seal</span>
+                  <span>Stamp &amp; wax seal</span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
                 <Popover
                   open={openPopover === 'stamp'}
                   onClose={() => setOpenPopover(null)}
-                  title="Postage & Wax Seal"
+                  title="Stamp & wax seal"
                   triggerRef={stampTriggerRef}
                 >
-                  <div className="popover-section">
-                    <span className="field-caption">1880s Engraved Stamp</span>
-                    <div className="stamp-grid">
-                      {STAMPS.map((s) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          className={`stamp-btn${draft.stamp === s.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ stamp: s.id }, 'stamp')}
-                        >
-                          <StampSvg stampId={s.id} size={32} />
-                          <span className="stamp-caption">{s.label}</span>
-                        </button>
-                      ))}
+                  <div className="style-popover-stack">
+                    <div className="style-live-strip" aria-label="Selected stamp and wax seal preview">
+                      <span className="style-live-label">Preview</span>
+                      <div className="style-live-marks">
+                        <StampSvg stampId={draft.stamp} size={32} />
+                        <WaxSealSvg
+                          sealId={draft.seal}
+                          initials={
+                            draft.anonymous
+                              ? activeSenderDisplay
+                                ? getInitials(activeSenderDisplay)
+                                : 'AN'
+                              : getInitials(draft.senderName || 'G')
+                          }
+                          size={30}
+                          color={draft.waxColor}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="popover-section">
-                    <span className="field-caption">Wax Seal Emblem</span>
-                    <div className="seal-grid">
-                      {SEALS.map((se) => (
-                        <button
-                          key={se.id}
-                          type="button"
-                          className={`seal-btn${draft.seal === se.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ seal: se.id }, 'stamp')}
-                        >
-                          <WaxSealSvg
-                            sealId={se.id}
-                            initials={
-                              draft.anonymous
-                                ? activeSenderDisplay
-                                  ? getInitials(activeSenderDisplay)
-                                  : 'AN'
-                                : getInitials(draft.senderName || 'G')
-                            }
-                            size={28}
-                            color={draft.waxColor}
-                          />
-                          <span className="stamp-caption">{se.label}</span>
-                        </button>
-                      ))}
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Stamp</span>
+                      <div className="stamp-grid">
+                        {STAMPS.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            className={`stamp-btn${draft.stamp === s.id ? ' active' : ''}`}
+                            aria-pressed={draft.stamp === s.id}
+                            onClick={() => pickStyle({ stamp: s.id }, 'stamp')}
+                          >
+                            <StampSvg stampId={s.id} size={32} />
+                            <span className="stamp-caption">{s.label}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <div className="popover-section">
-                    <span className="field-caption">Sealing Wax Color</span>
-                    <div className="swatch-row">
-                      {WAX_COLORS.map((w) => (
-                        <button
-                          key={w.id}
-                          type="button"
-                          className={`choice-chip${draft.waxColor === w.id ? ' active' : ''}`}
-                          onClick={() => pickStyle({ waxColor: w.id }, 'stamp')}
-                        >
-                          <span className="color-dot" style={{ backgroundColor: w.id }} />
-                          {w.label}
-                        </button>
-                      ))}
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Wax seal emblem</span>
+                      <div className="seal-grid">
+                        {SEALS.map((se) => (
+                          <button
+                            key={se.id}
+                            type="button"
+                            className={`seal-btn${draft.seal === se.id ? ' active' : ''}`}
+                            aria-pressed={draft.seal === se.id}
+                            onClick={() => pickStyle({ seal: se.id }, 'stamp')}
+                          >
+                            <WaxSealSvg
+                              sealId={se.id}
+                              initials={
+                                draft.anonymous
+                                  ? activeSenderDisplay
+                                    ? getInitials(activeSenderDisplay)
+                                    : 'AN'
+                                  : getInitials(draft.senderName || 'G')
+                              }
+                              size={28}
+                              color={draft.waxColor}
+                            />
+                            <span className="stamp-caption">{se.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="popover-section style-group-box">
+                      <span className="field-caption">Sealing wax color</span>
+                      <div className="style-swatch-grid">
+                        {WAX_COLORS.map((w) => (
+                          <button
+                            key={w.id}
+                            type="button"
+                            className={`choice-chip style-chip-preview${draft.waxColor === w.id ? ' active' : ''}`}
+                            aria-pressed={draft.waxColor === w.id}
+                            onClick={() => pickStyle({ waxColor: w.id }, 'stamp')}
+                          >
+                            <span
+                              className="mini-wax-swatch"
+                              style={{ backgroundColor: w.id }}
+                              aria-hidden="true"
+                            />
+                            <span className="style-chip-label">{w.label}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </Popover>
@@ -1271,7 +1314,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               <div className="letter-dateline">
                 <span id="sheetOriginPreview" className="sheet-origin-label">
                   {draft.anonymous
-                    ? 'Undisclosed Post Office · Private Post'
+                    ? 'Origin hidden · Anonymous'
                     : `${origin.name}, ${origin.region}`}
                 </span>
                 <span id="sheetDatePreview" className="sheet-date-label">
@@ -1293,7 +1336,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 />
               </div>
 
-              <div>
+              <div className="letter-body-field">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <label htmlFor="letterBody" className="field-caption" style={{ marginBottom: 0 }}>
                     Correspondence
@@ -1308,7 +1351,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         })
                       }
                     >
-                      Starter Note
+                      Starter note
                     </button>
                   ) : (
                     <button
@@ -1323,7 +1366,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <textarea
                   id="letterBody"
                   className="vintage-textarea"
-                  placeholder="Write by candlelight. Press Ctrl+Enter to proceed to Dispatch..."
+                  placeholder="Write your letter here..."
                   value={draft.body}
                   onKeyDown={(e) => {
                     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && draft.body.trim()) {
@@ -1389,9 +1432,25 @@ export const WritingDesk = React.memo(function WritingDesk({
             <span id="draftStatusPill" className="draft-pill">
               {draftPill}
             </span>
-            <div id="activeStyleSummary" className="desk-style-summary">
-              {styleSummary}
-            </div>
+            {savedDefaultTheme && (
+              <div className="desk-status-actions">
+                <button
+                  type="button"
+                  id="useDefaultThemeBtn"
+                  className={`desk-default-chip${isUsingDefaultTheme ? ' is-default' : ''}`}
+                  aria-pressed={isUsingDefaultTheme}
+                  disabled={isUsingDefaultTheme}
+                  onClick={() => pickStyle(savedDefaultTheme, 'paper')}
+                >
+                  {isUsingDefaultTheme ? 'Default style' : 'Use default'}
+                </button>
+                <InfoTip
+                  align="right"
+                  label="About stationery styles"
+                  text="Each new letter starts with a random stationery style. Select Use default to apply your saved style from Settings → Stationery."
+                />
+              </div>
+            )}
           </div>
 
           <button
@@ -1400,7 +1459,7 @@ export const WritingDesk = React.memo(function WritingDesk({
             className="mobile-next-dispatch-btn"
             onClick={() => setMobilePane('dispatch')}
           >
-            <span>Continue to Dispatch Room</span>
+            <span>Continue to dispatch</span>
             <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
           </button>
         </section>
@@ -1412,7 +1471,7 @@ export const WritingDesk = React.memo(function WritingDesk({
             <div className="postcard-header">
               <div className="postcard-title-group">
                 <span className="postcard-kicker">Universal Postal Union · 1886</span>
-                <h2 className="postcard-heading">Post Card</h2>
+                <h2 className="postcard-heading">Envelope &amp; dispatch</h2>
               </div>
               <svg className="desk-env-postmark postcard-cancel-art" viewBox="0 0 74 46" fill="none" aria-hidden="true">
                 <circle cx="22" cy="23" r="19" stroke="currentColor" strokeWidth="1.2" />
@@ -1437,7 +1496,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   fontWeight="700"
                   fill="currentColor"
                 >
-                  1886
+                  {new Date().getFullYear()}
                 </text>
                 <path
                   d="M41 13Q49 10 56 13T72 13M42 19Q50 16 57 19T73 19M42 25Q50 22 57 25T73 25M41 31Q49 28 56 31T72 31"
@@ -1460,7 +1519,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       checked={draft.anonymous}
                       onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
                     />
-                    <span>Send Anonymously</span>
+                    <span>Send anonymously</span>
                   </label>
                   <InfoTip
                     align="left"
@@ -1468,7 +1527,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     text={
                       isSignedIn
                         ? `Hides your name, @${POSTAL_EMAIL_DOMAIN} handle, and PO Box. Replies still arrive privately in your Letterbox.`
-                        : 'Hides your name and details. After posting, you will receive a private link to check for replies.'
+                        : 'Hides your name and origin. After posting, you will receive a private link to check for replies.'
                     }
                   />
                 </div>
@@ -1513,13 +1572,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                         <div className="anon-origin-sealed-box" role="status">
                           <div className="anon-origin-sealed-head">
                             <span className="field-caption" style={{ margin: 0 }}>
-                              Origin Post Office
+                              Origin post office
                             </span>
-                            <span className="anon-origin-sealed-tag">Sealed</span>
+                            <span className="anon-origin-sealed-tag">Hidden</span>
                           </div>
-                          <div className="anon-origin-sealed-title">Undisclosed Post Office</div>
+                          <div className="anon-origin-sealed-title">Origin hidden</div>
                           <p className="anon-origin-sealed-desc">
-                            Hidden from recipient &amp; postcard. Used only to estimate transit time.
+                            Hidden from the recipient and envelope. Used only to estimate transit time.
                           </p>
                         </div>
                       ) : (
@@ -1533,9 +1592,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                       )}
                     </div>
                   </div>
-                  {isSignedIn && userPostalEmail && !draft.anonymous && (
+                  {isSignedIn && publicSenderAddress && !draft.anonymous && (
                     <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8 }}>
-                      From: {userPostalEmail}
+                      From: {publicSenderAddress}
                     </div>
                   )}
                   {!isSignedIn && !draft.anonymous && (
@@ -1553,7 +1612,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         <>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                             <label htmlFor="guestHandleInput" className="field-caption" style={{ marginBottom: 0 }}>
-                              Reply Handle (7-Day Hold)
+                              Guest handle (7-day hold)
                             </label>
                             <button
                               type="button"
@@ -1564,7 +1623,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                                 onDraftChange({ guestHandle: '' });
                               }}
                             >
-                              Hide
+                              Remove
                             </button>
                           </div>
                           <div className="handle-input-row" style={{ marginTop: 4 }}>
@@ -1619,7 +1678,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   {canUseExpress && expressPreview && standardTransit && (
                     <label className={`express-toggle-row${useExpress ? ' active' : ''}`}>
                       <div className="express-toggle-copy">
-                        <span className="express-toggle-title">Express Delivery · Mutual Contact</span>
+                        <span className="express-toggle-title">Express delivery · Contacts only</span>
                         <span className="express-toggle-desc">
                           Arrives in {formatDurationMinutes(expressPreview.totalMinutes)} instead of{' '}
                           {formatDurationMinutes(standardTransit.totalMinutes)}
@@ -1636,10 +1695,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div className="dispatch-route-strip" aria-label="Route Summary">
                     <div className="dispatch-route-node">
                       <span id="routeStripFromCity" className="dispatch-route-city">
-                        {draft.anonymous ? 'Private Post' : origin.name.split(' (')[0]}
+                        {draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]}
                       </span>
                       <span id="routeStripFromCode" className="dispatch-route-code">
-                        {draft.anonymous ? 'SEALED' : origin.postCode}
+                        {draft.anonymous ? 'HIDDEN' : origin.postCode}
                       </span>
                     </div>
                     <div className="dispatch-route-mid" aria-hidden="true">
@@ -1700,8 +1759,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                     onClick={onPreviewAtlas}
                   >
                     {draft.anonymous
-                      ? 'Route Atlas Hidden for Anonymous Mail'
-                      : 'Preview Route on Atlas'}
+                      ? 'Route Atlas unavailable for anonymous mail'
+                      : 'Preview on Route Atlas'}
                   </button>
                 </div>
               </div>
@@ -1718,7 +1777,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       aria-expanded={openPopover === 'address'}
                       onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
                     >
-                      <span>Address Book</span>
+                      <span>Contacts</span>
                       <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                     </button>
                     <Popover
@@ -1727,7 +1786,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         setOpenPopover(null);
                         setAddressBookQuery('');
                       }}
-                      title="1886 Address Book"
+                      title="Contacts"
                       align="right"
                       triggerRef={addressTriggerRef}
                     >
@@ -1735,7 +1794,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         <input
                           type="search"
                           className="panel-input ab-search-input"
-                          aria-label="Filter address book"
+                          aria-label="Search contacts"
                           placeholder="Search name, city, or PO Box..."
                           value={addressBookQuery}
                           onChange={(e) => setAddressBookQuery(e.target.value)}
@@ -1744,7 +1803,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       <div id="addressBookList" className="address-book-list">
                         {contacts.length === 0 ? (
                           <div className="ab-empty">
-                            No saved correspondents yet. Enter a recipient address below to save one.
+                            No contacts yet. Enter a recipient address below and send a contact request.
                           </div>
                         ) : filteredContacts.length === 0 ? (
                           <div className="ab-empty">
@@ -1805,12 +1864,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                           isMutualContact ||
                           isPendingOut;
                         const btnLabel = !isSignedIn
-                          ? 'Sign in to Send Request'
+                          ? 'Sign in to add contacts'
                           : isMutualContact
-                            ? 'Already Connected'
+                            ? 'Already a contact'
                             : isPendingOut
-                              ? 'Request Pending'
-                              : '+ Send Friend Request';
+                              ? 'Request pending'
+                              : '+ Send contact request';
                         return (
                           <button
                             type="button"
@@ -1820,11 +1879,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                             disabled={btnDisabled}
                             title={
                               isMutualContact
-                                ? 'Already mutually connected'
+                                ? 'Already in your Contacts'
                                 : isPendingOut
-                                  ? 'Friend request waiting for approval'
+                                  ? 'Contact request waiting for approval'
                                   : isValidAddr
-                                    ? 'Send a friend request to this address'
+                                    ? 'Send a contact request to this address'
                                     : 'Enter a valid PO Box code or @1886post.org handle first'
                             }
                             onClick={() => {
@@ -1947,15 +2006,15 @@ export const WritingDesk = React.memo(function WritingDesk({
             <div className="dispatch-preview-col">
               <div className="dispatch-preview-wrap">
                 <div className="dispatch-preview-caption">
-                  <span>Live Preview</span>
+                  <span>Live envelope preview</span>
                   <span className={`dispatch-preview-badge${useExpress ? ' is-express' : ''}`}>
-                    {useExpress ? 'Express' : draft.anonymous ? 'Anonymous · Sealed' : previewTheme.headerLabel}
+                    {useExpress ? 'Express' : draft.anonymous ? 'Anonymous · Origin hidden' : previewTheme.headerLabel}
                   </span>
                 </div>
 
                 <article
                   className={`desk-postcard-preview postcard-card pc-theme-${previewTheme.id} pc-paper-${draft.paper} pc-ink-${draft.ink}`}
-                  aria-label="Live Postcard Preview"
+                  aria-label="Live envelope preview"
                   data-pc-theme={previewTheme.id}
                 >
                   <div className="pc-top">
@@ -2002,7 +2061,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                           {previewSenderText}
                         </span>
                         <span id="previewReturnCity" className="pc-mini-origin">
-                          {draft.anonymous ? 'Origin Hidden · Private Post' : origin.name}
+                          {draft.anonymous ? 'Origin hidden' : origin.name}
                         </span>
                       </div>
                     </div>
@@ -2049,7 +2108,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 ) : (
                   <div className="dispatch-ready-line">
                     {dest && transit
-                      ? `${draft.anonymous ? 'Private Post' : origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
+                      ? `${draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
                       : 'Enter a verified recipient address to post'}
                   </div>
                 )}
@@ -2063,7 +2122,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     void handleDispatch();
                   }}
                 >
-                  {submitting ? 'Sealing & Posting...' : 'Fold, Seal & Dispatch'}
+                  {submitting ? 'Sealing & posting...' : 'Fold, seal & dispatch'}
                 </button>
                 <button
                   type="button"
@@ -2071,7 +2130,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClick={() => setMobilePane('write')}
                 >
                   <ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>Back to Letter</span>
+                  <span>Back to letter</span>
                 </button>
               </div>
             </div>

@@ -42,7 +42,7 @@ export const AtlasIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
 );
 
 export const SettingsIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
-  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+  <svg className={`${className} ico-gear`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <circle cx="10" cy="10" r="2.8" stroke="currentColor" strokeWidth="1.5" />
     <path
       d="M10 2.6V4.6M10 15.4V17.4M2.6 10H4.6M15.4 10H17.4M4.8 4.8L6.2 6.2M13.8 13.8L15.2 15.2M15.2 4.8L13.8 6.2M6.2 13.8L4.8 15.2"
@@ -61,7 +61,7 @@ export const CopyIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
 );
 
 export const CheckIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
-  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+  <svg className={`${className} ico-check`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M4.2 10.4L8.1 14.3L16 6.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -87,13 +87,13 @@ export const CloseIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
 );
 
 export const ArrowLeftIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
-  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+  <svg className={`${className} ico-arrow-left`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M15.5 10H4.5M9.5 5L4.5 10L9.5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
 export const ArrowRightIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
-  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+  <svg className={`${className} ico-arrow-right`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M4.5 10H15.5M10.5 5L15.5 10L10.5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -111,7 +111,7 @@ export const ArrowDownLeftIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
 );
 
 export const ChevronDownIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
-  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+  <svg className={`${className} ico-chevron`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M5.5 7.5L10 12.2L14.5 7.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );

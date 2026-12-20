@@ -5,16 +5,19 @@ import Link from 'next/link';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
-import { INKS, PAPERS, SEALS, WAX_COLORS } from '@/lib/constants/stationery';
+import { FRAMES, INKS, PAPERS, SEALS, STAMPS, WAX_COLORS } from '@/lib/constants/stationery';
 import { getCityById } from '@/lib/constants/cities';
 import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
 import { format1886ShortDate, getInitials } from '@/lib/postal/transit';
 import { exportPublicKeyJwk, generateIdentityKeyPair, wrapPrivateKeyWithPassphrase } from '@/lib/security/e2ee';
 import { ShieldLockIcon } from '@/components/icons/PostalIcons';
 import { FontPicker } from '@/components/ui/FontPicker';
+import { InfoTip } from '@/components/ui/InfoTip';
+import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import type { BlockedSenderEntry, DeskPrefs, DeskUser } from '@/types/desk';
 import type {
+  FrameStyleId,
   InkColorId,
   LetterFontId,
   LetterRecord,
@@ -22,6 +25,7 @@ import type {
   PaperStockId,
   ReceivingPolicy,
   SealEmblemId,
+  StampId,
 } from '@/types/postal';
 
 type SettingsSection = 'desk' | 'stationery' | 'security' | 'account';
@@ -33,13 +37,13 @@ const NAME_VISIBILITY_OPTIONS: ReadonlyArray<{
 }> = [
   {
     id: 'ONLY_ME',
-    label: 'Only Me (Default)',
+    label: 'Only me (default)',
     hint: 'Never reveal your account name during address or handle lookups.',
   },
   {
     id: 'CONTACTS',
-    label: 'Contacts Only',
-    hint: 'Reveal your account name only to accepted contacts in your Address Book.',
+    label: 'Contacts only',
+    hint: 'Reveal your account name only to accepted contacts in your Contacts list.',
   },
   {
     id: 'EVERYONE',
@@ -53,10 +57,10 @@ const RECEIVING_POLICIES: ReadonlyArray<{
   label: string;
   hint: string;
 }> = [
-  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered and anonymous dispatches.' },
-  { id: 'REGISTERED_ONLY', label: 'Registered Only', hint: 'Holds anonymous mail in quarantine.' },
-  { id: 'CONTACTS_ONLY', label: 'Address Book Only', hint: 'Holds strangers and anonymous mail.' },
-  { id: 'PAUSED', label: 'Paused', hint: 'Temporarily stops new incoming letters.' },
+  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered mail. Anonymous mail follows the toggle below.' },
+  { id: 'REGISTERED_ONLY', label: 'Registered only', hint: 'Sends anonymous mail to Held mail.' },
+  { id: 'CONTACTS_ONLY', label: 'Contacts only', hint: 'Sends mail from non-contacts and anonymous senders to Held mail.' },
+  { id: 'PAUSED', label: 'Paused', hint: 'Stops new mail from registered senders. Anonymous mail goes to Held mail.' },
 ];
 
 export function SettingsView({
@@ -85,8 +89,10 @@ export function SettingsView({
   onUpdatePrefs: (patch: Partial<DeskPrefs>) => void;
   onSaveDefaults: (patch: {
     defaultPaper: PaperStockId;
+    defaultFrame: FrameStyleId;
     defaultInk: InkColorId;
     defaultFont: LetterFontId;
+    defaultStamp: StampId;
     defaultSeal: SealEmblemId;
     defaultWaxColor: string;
   }) => void;
@@ -124,11 +130,27 @@ export function SettingsView({
     }
   }, [section]);
 
-  const [defPaper, setDefPaper] = useState<PaperStockId>(user?.defaultPaper || 'stock-cream');
-  const [defInk, setDefInk] = useState<InkColorId>(user?.defaultInk || 'ink-sepia');
-  const [defFont, setDefFont] = useState<LetterFontId>(user?.defaultFont || 'font-literary');
-  const [defSeal, setDefSeal] = useState<SealEmblemId>(user?.defaultSeal || 'rose');
-  const [defWax, setDefWax] = useState(user?.defaultWaxColor || '#7A1F1F');
+  const [defPaper, setDefPaper] = useState<PaperStockId>(
+    user?.defaultPaper || prefs.defaultPaper || 'stock-cream'
+  );
+  const [defFrame, setDefFrame] = useState<FrameStyleId>(
+    user?.defaultFrame || prefs.defaultFrame || 'frame-classic'
+  );
+  const [defInk, setDefInk] = useState<InkColorId>(
+    user?.defaultInk || prefs.defaultInk || 'ink-sepia'
+  );
+  const [defFont, setDefFont] = useState<LetterFontId>(
+    user?.defaultFont || prefs.defaultFont || 'font-literary'
+  );
+  const [defStamp, setDefStamp] = useState<StampId>(
+    user?.defaultStamp || prefs.defaultStamp || 'bengal'
+  );
+  const [defSeal, setDefSeal] = useState<SealEmblemId>(
+    user?.defaultSeal || prefs.defaultSeal || 'rose'
+  );
+  const [defWax, setDefWax] = useState(
+    user?.defaultWaxColor || prefs.defaultWaxColor || '#7A1F1F'
+  );
 
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
@@ -287,13 +309,29 @@ export function SettingsView({
   }
 
   React.useEffect(() => {
-    if (!user) return;
-    setDefPaper(user.defaultPaper || 'stock-cream');
-    setDefInk(user.defaultInk || 'ink-sepia');
-    setDefFont(user.defaultFont || 'font-literary');
-    setDefSeal(user.defaultSeal || 'rose');
-    setDefWax(user.defaultWaxColor || '#7A1F1F');
-  }, [user]);
+    setDefPaper(user?.defaultPaper || prefs.defaultPaper || 'stock-cream');
+    setDefFrame(user?.defaultFrame || prefs.defaultFrame || 'frame-classic');
+    setDefInk(user?.defaultInk || prefs.defaultInk || 'ink-sepia');
+    setDefFont(user?.defaultFont || prefs.defaultFont || 'font-literary');
+    setDefStamp(user?.defaultStamp || prefs.defaultStamp || 'bengal');
+    setDefSeal(user?.defaultSeal || prefs.defaultSeal || 'rose');
+    setDefWax(user?.defaultWaxColor || prefs.defaultWaxColor || '#7A1F1F');
+  }, [
+    user?.defaultPaper,
+    user?.defaultFrame,
+    user?.defaultInk,
+    user?.defaultFont,
+    user?.defaultStamp,
+    user?.defaultSeal,
+    user?.defaultWaxColor,
+    prefs.defaultPaper,
+    prefs.defaultFrame,
+    prefs.defaultInk,
+    prefs.defaultFont,
+    prefs.defaultStamp,
+    prefs.defaultSeal,
+    prefs.defaultWaxColor,
+  ]);
 
   async function handleSetupEncryptionKey(e: React.FormEvent) {
     e.preventDefault();
@@ -396,7 +434,7 @@ export function SettingsView({
           className={`profile-subtab${section === 'desk' ? ' active' : ''}`}
           onClick={() => setSection('desk')}
         >
-          <span>Display &amp; Alerts</span>
+          <span>Display &amp; notices</span>
         </button>
         <button
           id="settings-tab-stationery"
@@ -447,7 +485,7 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Display &amp; Atmosphere</span>
+                <span>Display &amp; atmosphere</span>
               </div>
 
               <div className="settings-list">
@@ -496,13 +534,13 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Notifications &amp; Alerts</span>
+                <span>Push notifications</span>
               </div>
 
               <div className="settings-list">
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Postbox Push Alerts (Mobile &amp; Android)</div>
+                    <div className="setting-title">Push notifications</div>
                     <div className="setting-desc">
                       {!pushSupported
                         ? 'Web Push is not supported in this browser.'
@@ -514,7 +552,7 @@ export function SettingsView({
                               ? 'Unable to check push status right now. Refresh to try again.'
                               : !pushConfigured
                                 ? 'Push notifications are temporarily unavailable on the server.'
-                                : 'Receive background notifications on Android and desktop when letters arrive at your Postbox.'}
+                                : 'Receive notifications on Android and desktop when letters arrive in your waiting stack.'}
                       {pushMsg ? ` ${pushMsg}` : ''}
                     </div>
                   </div>
@@ -532,9 +570,9 @@ export function SettingsView({
                 {pushEnabled && user && (
                   <div className="setting-action-row">
                     <div className="setting-copy">
-                      <div className="setting-title">Test Push Alert</div>
+                      <div className="setting-title">Test notification</div>
                       <div className="setting-desc">
-                        Send a sample notification to verify Android or desktop alert delivery.
+                        Send a sample notification to verify Android or desktop delivery.
                       </div>
                     </div>
                     <button
@@ -543,7 +581,7 @@ export function SettingsView({
                       disabled={pushTestBusy}
                       onClick={() => void handleSendTestPush()}
                     >
-                      {pushTestBusy ? 'Sending...' : 'Send Test Alert'}
+                      {pushTestBusy ? 'Sending...' : 'Send test notification'}
                     </button>
                   </div>
                 )}
@@ -568,50 +606,68 @@ export function SettingsView({
               e.preventDefault();
               onSaveDefaults({
                 defaultPaper: defPaper,
+                defaultFrame: defFrame,
                 defaultInk: defInk,
                 defaultFont: defFont,
+                defaultStamp: defStamp,
                 defaultSeal: defSeal,
                 defaultWaxColor: defWax,
               });
             }}
           >
             <div className="section-heading">
-              <span>Default Stationery &amp; Script</span>
+              <span className="field-caption-inline">
+                <span>Default stationery &amp; script</span>
+                <InfoTip
+                  align="left"
+                  label="About default stationery"
+                  text="Each new letter starts with a random stationery style. Select Use default on the Writing Desk to apply these saved defaults."
+                />
+              </span>
             </div>
 
             <div className="auth-field">
-              <span className="field-caption">Default Letter Script (English &amp; বাংলা)</span>
+              <span className="field-caption">Default letter script (English &amp; বাংলা)</span>
               <FontPicker value={defFont} onChange={setDefFont} />
             </div>
 
             <div className="form-grid-2" style={{ marginBottom: 12 }}>
               <div>
-                <span className="field-caption">Default Paper Stock</span>
-                <div className="swatch-row">
+                <span className="field-caption">Default paper stock</span>
+                <div className="style-swatch-grid">
                   {PAPERS.map((p) => (
                     <button
                       key={p.id}
                       type="button"
-                      className={`choice-chip${defPaper === p.id ? ' active' : ''}`}
+                      className={`choice-chip style-chip-preview${defPaper === p.id ? ' active' : ''}`}
+                      aria-pressed={defPaper === p.id}
                       onClick={() => setDefPaper(p.id)}
                     >
-                      {p.label}
+                      <span className={`mini-paper-swatch preview-${p.id}`} aria-hidden="true" />
+                      <span className="style-chip-label">{p.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <span className="field-caption">Default Fountain Ink</span>
-                <div className="swatch-row">
+                <span className="field-caption">Default fountain ink</span>
+                <div className="style-swatch-grid">
                   {INKS.map((i) => (
                     <button
                       key={i.id}
                       type="button"
-                      className={`choice-chip${defInk === i.id ? ' active' : ''}`}
+                      className={`choice-chip style-chip-preview${defInk === i.id ? ' active' : ''}`}
+                      aria-pressed={defInk === i.id}
                       onClick={() => setDefInk(i.id)}
                     >
-                      <span className="color-dot" style={{ backgroundColor: i.hex }} />
-                      {i.label}
+                      <span
+                        className="mini-ink-swatch"
+                        style={{ backgroundColor: i.hex }}
+                        aria-hidden="true"
+                      >
+                        Aa
+                      </span>
+                      <span className="style-chip-label">{i.label}</span>
                     </button>
                   ))}
                 </div>
@@ -619,7 +675,42 @@ export function SettingsView({
             </div>
 
             <div className="auth-field">
-              <span className="field-caption">Default Wax Seal Emblem</span>
+              <span className="field-caption">Default border style</span>
+              <div className="style-swatch-grid">
+                {FRAMES.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={`choice-chip style-chip-preview${defFrame === f.id ? ' active' : ''}`}
+                    aria-pressed={defFrame === f.id}
+                    onClick={() => setDefFrame(f.id)}
+                  >
+                    <span className={`mini-frame-swatch preview-${f.id}`} aria-hidden="true" />
+                    <span className="style-chip-label">{f.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="auth-field">
+              <span className="field-caption">Default stamp</span>
+              <div className="stamp-grid">
+                {STAMPS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`stamp-btn${defStamp === s.id ? ' active' : ''}`}
+                    onClick={() => setDefStamp(s.id)}
+                  >
+                    <StampSvg stampId={s.id} size={32} />
+                    <span className="stamp-caption">{s.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="auth-field">
+              <span className="field-caption">Default wax seal emblem</span>
               <div className="seal-grid">
                 {SEALS.map((s) => (
                   <button
@@ -641,24 +732,29 @@ export function SettingsView({
             </div>
 
             <div className="auth-field">
-              <span className="field-caption">Default Sealing Wax Color</span>
-              <div className="swatch-row">
+              <span className="field-caption">Default sealing wax color</span>
+              <div className="style-swatch-grid">
                 {WAX_COLORS.map((w) => (
                   <button
                     key={w.id}
                     type="button"
-                    className={`choice-chip${defWax === w.id ? ' active' : ''}`}
+                    className={`choice-chip style-chip-preview${defWax === w.id ? ' active' : ''}`}
+                    aria-pressed={defWax === w.id}
                     onClick={() => setDefWax(w.id)}
                   >
-                    <span className="color-dot" style={{ backgroundColor: w.id }} />
-                    {w.label}
+                    <span
+                      className="mini-wax-swatch"
+                      style={{ backgroundColor: w.id }}
+                      aria-hidden="true"
+                    />
+                    <span className="style-chip-label">{w.label}</span>
                   </button>
                 ))}
               </div>
             </div>
 
             <button type="submit" className="primary-dispatch-btn">
-              Save Stationery Defaults
+              Save default style
             </button>
           </form>
         </div>
@@ -676,11 +772,11 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Identity &amp; Visibility</span>
+                <span>Identity &amp; visibility</span>
               </div>
 
               <div className="auth-field" style={{ marginBottom: 14 }}>
-                <span className="field-caption">Who Can See Your Account Name</span>
+                <span className="field-caption">Who can see your account name</span>
                 <div className="policy-grid policy-grid-3">
                   {NAME_VISIBILITY_OPTIONS.map((opt) => (
                     <button
@@ -700,9 +796,9 @@ export function SettingsView({
               <div className="settings-list">
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Hide Handle (PO Box Only)</div>
+                    <div className="setting-title">Hide handle (PO Box only)</div>
                     <div className="setting-desc">
-                      Keep your PO Box visible while hiding your @1886post.org handle from lookup and handle-addressed mail.
+                      Keep your PO Box visible while hiding your @1886post.org handle from lookups and handle-addressed mail.
                     </div>
                   </div>
                   <input
@@ -719,11 +815,11 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Receiving &amp; Anonymous Mail</span>
+                <span>Receiving &amp; anonymous mail</span>
               </div>
 
               <div className="auth-field" style={{ marginBottom: 14 }}>
-                <span className="field-caption">Who May Dispatch Mail to Your PO Box</span>
+                <span className="field-caption">Who can send mail to your PO Box</span>
                 <div className="policy-grid">
                   {RECEIVING_POLICIES.map((pol) => (
                     <button
@@ -743,23 +839,26 @@ export function SettingsView({
               <div className="settings-list">
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Accept Anonymous Mail</div>
+                    <div className="setting-title">Accept anonymous mail</div>
                     <div className="setting-desc">
-                      When disabled, anonymous dispatches are silently routed to Held Mail.
+                      {prefs.receivingPolicy === 'EVERYONE'
+                        ? 'When off, anonymous letters are placed in Held mail.'
+                        : 'Disabled because your rule above does not accept anonymous mail. Anonymous letters go to Held mail.'}
                     </div>
                   </div>
                   <input
                     type="checkbox"
                     className="vintage-switch"
-                    checked={prefs.allowAnonymousMail}
+                    checked={prefs.receivingPolicy === 'EVERYONE' && prefs.allowAnonymousMail}
+                    disabled={prefs.receivingPolicy !== 'EVERYONE'}
                     onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
                   />
                 </label>
 
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Default Anonymous Dispatch</div>
-                    <div className="setting-desc">Hide your sender name by default on newly composed letters.</div>
+                    <div className="setting-title">Default to anonymous</div>
+                    <div className="setting-desc">Hide your name, handle, and origin by default on new letters.</div>
                   </div>
                   <input
                     type="checkbox"
@@ -770,7 +869,7 @@ export function SettingsView({
                 </label>
 
                 <div className="setting-info-note" role="note">
-                  <strong>Anonymous allowance:</strong> Each account can receive up to{' '}
+                  <strong>Anonymous limit:</strong> Each account can receive up to{' '}
                   <strong>1,000 anonymous letters per day</strong>.
                 </div>
               </div>
@@ -780,7 +879,7 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Safety &amp; Encryption</span>
+                <span>Held mail &amp; encryption</span>
                 <span className="e2ee-badge">
                   <ShieldLockIcon className="pobox-copy-ico" />
                   <span>RSA-2048 · AES-GCM</span>
@@ -789,7 +888,7 @@ export function SettingsView({
 
               <div className="vault-box" style={{ marginBottom: 14 }}>
               <div className="setting-title" style={{ marginBottom: 4 }}>
-                Held / Quarantined Mail ({quarantinedLetters.length})
+                Held mail ({quarantinedLetters.length})
               </div>
               {quarantinedLetters.length === 0 ? (
                 <p className="setting-desc" style={{ margin: 0 }}>
@@ -818,14 +917,14 @@ export function SettingsView({
                           className="icon-btn"
                           onClick={() => onQuarantineDecision(ltr, 'reject', false)}
                         >
-                          Burn
+                          Discard
                         </button>
                         <button
                           type="button"
                           className="icon-btn reader-block-btn"
                           onClick={() => onQuarantineDecision(ltr, 'reject', true)}
                         >
-                          Burn &amp; Block
+                          Discard &amp; block
                         </button>
                       </div>
                     </div>
@@ -836,7 +935,7 @@ export function SettingsView({
 
             <div className="vault-box" style={{ marginBottom: 14 }}>
               <div className="section-heading" style={{ marginBottom: 6 }}>
-                <span>Blocked Senders ({blockedSenders.length})</span>
+                <span>Blocked senders ({blockedSenders.length})</span>
                 <button
                   type="button"
                   className="icon-btn reader-block-btn compact-chip-btn"
@@ -846,7 +945,7 @@ export function SettingsView({
                 </button>
               </div>
               <p className="setting-desc" style={{ marginBottom: blockedSenders.length > 0 ? 8 : 0 }}>
-                Blocked correspondents and anonymous fingerprints are silently quarantined and cannot probe your status.
+                Mail from blocked senders is placed in Held mail without notifying the sender.
               </p>
               {blockedSenders.length > 0 && (
                 <div className="blocked-list">
@@ -873,9 +972,9 @@ export function SettingsView({
 
             <div className="setting-action-row vault-box">
               <div className="setting-copy">
-                <div className="setting-title">PO Box Encryption Vault</div>
+                <div className="setting-title">PO Box encryption vault</div>
                 <div className="setting-desc">
-                  Generate or rotate your personal RSA-OAEP keypair wrapped with your passphrase for sealed PO Box letters.
+                  Generate or rotate your RSA-OAEP keypair protected by your passphrase for encrypted PO Box letters.
                 </div>
               </div>
               <button
@@ -887,7 +986,7 @@ export function SettingsView({
                 }}
               >
                 <ShieldLockIcon />
-                <span>Manage Vault Keys</span>
+                <span>Manage vault keys</span>
               </button>
             </div>
 
@@ -895,7 +994,7 @@ export function SettingsView({
               open={activeModal === 'block_pobox'}
               onClose={() => setActiveModal(null)}
               title="Block PO Box"
-              subtitle="Future mail from this PO Box will be silently quarantined."
+              subtitle="Future mail from this PO Box will be placed in Held mail."
               size="sm"
               footer={
                 <>
@@ -1001,19 +1100,19 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Account &amp; App</span>
+                <span>Account &amp; app</span>
               </div>
 
               <div className="settings-list">
                 <div className="setting-action-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Correspondent PO Box</div>
+                    <div className="setting-title">Account &amp; PO Box</div>
                     <div className="setting-desc">
                       {user ? `${user.name} · ${user.poBox} (${user.email})` : 'Not signed in'}
                     </div>
                   </div>
                   <button type="button" className="icon-btn" onClick={onOpenProfile}>
-                    Open Profile
+                    Open profile
                   </button>
                 </div>
 
@@ -1058,13 +1157,14 @@ export function SettingsView({
 
                 <div className="setting-action-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Dispatch Notices</div>
+                    <div className="setting-title">Notices</div>
                     <div className="setting-desc">
-                      {unreadCount > 0 ? `${unreadCount} unread notice(s).` : 'All notices are read.'}
+                      {unreadCount > 0 ? `${unreadCount} unread notice${unreadCount === 1 ? '' : 's'}.` : 'All notices are read.'}{' '}
+                      Contact requests stay until accepted or declined.
                     </div>
                   </div>
                   <button type="button" className="icon-btn" onClick={onClearNotifications}>
-                    Clear Notices
+                    Clear notices
                   </button>
                 </div>
               </div>
@@ -1099,7 +1199,7 @@ export function SettingsView({
                   <div className="setting-action-row">
                     <div className="setting-copy">
                       <div className="setting-title">Session</div>
-                      <div className="setting-desc">Sign out or switch to another PO Box account.</div>
+                      <div className="setting-desc">Sign out or switch to another account.</div>
                     </div>
                     <button
                       type="button"
@@ -1107,7 +1207,7 @@ export function SettingsView({
                       className="icon-btn reader-block-btn"
                       onClick={onSignOut}
                     >
-                      Sign Out
+                      Sign out
                     </button>
                   </div>
                 )}

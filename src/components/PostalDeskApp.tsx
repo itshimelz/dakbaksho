@@ -129,6 +129,8 @@ import {
   loadNotifications,
   loadPersistedState,
   loadPrefs,
+  pruneExpiredRecalled,
+  resolveSavedDefaultStationery,
   saveBlockedSenders,
   saveContacts,
   saveDraft,
@@ -197,7 +199,9 @@ function PostalDeskAppInner() {
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
   const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
   const [blockedSenders, setBlockedSenders] = useState<BlockedSenderEntry[]>([]);
-  const [draft, setDraft] = useState<DeskDraft>(defaultDraft());
+  const [draft, setDraft] = useState<DeskDraft>(() =>
+    defaultDraft(null, null, { randomStyle: false })
+  );
   const [eraTick, setEraTick] = useState(Date.now());
 
   const [stackOpen, setStackOpen] = useState(false);
@@ -241,7 +245,8 @@ function PostalDeskAppInner() {
     setContacts(loadContacts());
     setBlockedSenders(loadBlockedSenders());
     setNotifications(loadNotifications());
-    setPrefs(loadPrefs());
+    const loadedPrefs = loadPrefs();
+    setPrefs(loadedPrefs);
     try {
       const rawSeen = window.localStorage.getItem('postal_desk_seen_transit_banner_v1');
       if (rawSeen) {
@@ -251,7 +256,7 @@ function PostalDeskAppInner() {
         }
       }
     } catch {}
-    const initialDraft = loadDraft(null);
+    const initialDraft = loadDraft(null, loadedPrefs);
     const params = new URLSearchParams(window.location.search);
     const toParam = params.get('to')?.trim();
     const couponParam = params.get('coupon')?.trim();
@@ -418,9 +423,9 @@ function PostalDeskAppInner() {
           }
 
           const shouldCreate = await confirm({
-            title: 'Reserve Your @1886post.org Address',
-            message: `You currently hold "${data.postalEmail}" on a 7-day guest hold (expires ${expiryLabel}). Create an account now to permanently reserve this handle before it expires.`,
-            confirmLabel: 'Create Account',
+            title: 'Reserve your @1886post.org handle',
+            message: `You have a 7-day guest hold on "${data.postalEmail}" (expires ${expiryLabel}). Create an account to lock this handle permanently before it expires.`,
+            confirmLabel: 'Create account',
             cancelLabel: 'Later',
             tone: 'primary',
           });
@@ -538,6 +543,7 @@ function PostalDeskAppInner() {
               nameVisibility?: DeskPrefs['nameVisibility'];
               anonDailyCap?: number;
               defaultPaper?: DeskUser['defaultPaper'];
+              defaultFrame?: DeskUser['defaultFrame'];
               defaultInk?: DeskUser['defaultInk'];
               defaultFont?: DeskUser['defaultFont'];
             } | null;
@@ -564,6 +570,7 @@ function PostalDeskAppInner() {
                     handle: p.handle ?? prev.handle,
                     homeCity: p.homeCitySlug || prev.homeCity,
                     defaultPaper: p.defaultPaper || prev.defaultPaper,
+                    defaultFrame: p.defaultFrame || prev.defaultFrame,
                     defaultInk: p.defaultInk || prev.defaultInk,
                     defaultFont: p.defaultFont || prev.defaultFont,
                   }
@@ -576,6 +583,10 @@ function PostalDeskAppInner() {
               hideHandle: p.hideHandle ?? prev.hideHandle,
               nameVisibility: p.nameVisibility ?? prev.nameVisibility,
               anonDailyCap: p.anonDailyCap ?? prev.anonDailyCap,
+              defaultPaper: p.defaultPaper ?? prev.defaultPaper,
+              defaultFrame: p.defaultFrame ?? prev.defaultFrame,
+              defaultInk: p.defaultInk ?? prev.defaultInk,
+              defaultFont: p.defaultFont ?? prev.defaultFont,
             }));
             setDraft((prev) => ({
               ...prev,
@@ -609,7 +620,9 @@ function PostalDeskAppInner() {
           }
 
           if (Array.isArray(data.letters) && mutationEpochRef.current === startEpoch) {
-            setLetters(data.letters.map((row) => mapServerLetterToRecord(row, uid)));
+            setLetters(
+              pruneExpiredRecalled(data.letters.map((row) => mapServerLetterToRecord(row, uid)))
+            );
           }
           if (Array.isArray(data.notifications)) {
             setNotifications(data.notifications);
@@ -714,6 +727,11 @@ function PostalDeskAppInner() {
       window.clearInterval(pollId);
     };
   }, [syncFromServer, authSession?.user?.id, prefs.soundEnabled]);
+
+  const savedDefaultTheme = useMemo(
+    () => resolveSavedDefaultStationery(user, prefs),
+    [user, prefs]
+  );
 
   const nowEra = eraTick + almanacOffsetMs;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
@@ -853,8 +871,8 @@ function PostalDeskAppInner() {
         return 'Enter a PO Box code or @1886post.org handle first.';
       }
       if (!authSession?.user) {
-        showToast('Sign in to send a friend request');
-        return 'Sign in to send a friend request.';
+        showToast('Sign in to send a contact request');
+        return 'Sign in to send a contact request.';
       }
       try {
         const res = await fetch('/api/contacts/requests', {
@@ -867,25 +885,25 @@ function PostalDeskAppInner() {
           error?: string;
         };
         if (!res.ok) {
-          const msg = data.error || 'Could not send friend request.';
+          const msg = data.error || 'Could not send contact request.';
           showToast(msg);
           return msg;
         }
         if (data.status === 'already_connected') {
-          showToast('Already connected in your Friends list');
+          showToast('Already in your Contacts');
           void syncFromServer({ force: true });
           return null;
         }
         if (data.status === 'accepted') {
-          showToast('Connected! Added to each other’s Friends list.');
+          showToast('Added to each other’s Contacts.');
           void syncFromServer({ force: true });
           return null;
         }
-        showToast('Friend request sent — awaiting approval');
+        showToast('Contact request sent');
         void syncFromServer({ force: true });
         return null;
       } catch {
-        const msg = 'Unable to send friend request right now.';
+        const msg = 'Unable to send contact request right now.';
         showToast(msg);
         return msg;
       }
@@ -907,7 +925,7 @@ function PostalDeskAppInner() {
           return;
         }
         setOutgoingContactRequests((prev) => prev.filter((r) => r.requestId !== requestId));
-        showToast('Friend request cancelled');
+        showToast('Contact request cancelled');
         void syncFromServer({ force: true });
       } catch {
         showToast('Unable to cancel request right now');
@@ -934,17 +952,17 @@ function PostalDeskAppInner() {
           return;
         }
         if (data.status === 'already_connected') {
-          showToast('Already connected in your Address Book');
+          showToast('Already in your Contacts');
           void syncFromServer({ force: true });
           return;
         }
         if (data.status === 'accepted') {
-          showToast('Connected! Added to your Address Book.');
+          showToast('Added to each other’s Contacts.');
           void syncFromServer({ force: true });
           return;
         }
         setPendingContactLetterIds((prev) => (prev.includes(letter.id) ? prev : [...prev, letter.id]));
-        showToast('Contact request sent to sender');
+        showToast('Contact request sent');
       } catch {
         showToast('Unable to send contact request right now');
       }
@@ -1038,10 +1056,11 @@ function PostalDeskAppInner() {
         tone: 'danger',
       });
       if (!ok) return;
+      const recalledAtMs = Date.now();
       mutationEpochRef.current += 1;
       setLetters((prev) =>
         prev.map((x) =>
-          x.id === letter.id ? { ...x, deliveryState: 'RECALLED' } : x
+          x.id === letter.id ? { ...x, deliveryState: 'RECALLED', recalledAtMs } : x
         )
       );
       void fetch(`/api/letters/${encodeURIComponent(letter.id)}/recall`, {
@@ -1049,7 +1068,7 @@ function PostalDeskAppInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ version: letter.version }),
       }).catch(() => {});
-      showToast('Letter recalled before leaving the post office');
+      showToast('Letter recalled. Kept in Recalled for 7 days.');
     },
     [confirm, showToast]
   );
@@ -1057,9 +1076,9 @@ function PostalDeskAppInner() {
   const handleBlockSender = useCallback(
     async (letter: LetterRecord) => {
       const ok = await confirm({
-        title: 'Block Sender?',
-        message: `Block "${letter.senderName}"? Future letters from this sender will be quarantined or rejected, and this letter will be removed.`,
-        confirmLabel: 'Block Sender',
+        title: 'Block sender?',
+        message: `Block "${letter.senderName}"? Future letters from this sender will go to Held mail, and this letter will be removed.`,
+        confirmLabel: 'Block sender',
         tone: 'danger',
       });
       if (!ok) return;
@@ -1141,22 +1160,22 @@ function PostalDeskAppInner() {
       const ok = await confirm(
         action === 'accept'
           ? {
-              title: 'Accept Quarantined Letter?',
-              message: `Release the letter from "${letter.senderName}" into your postbox?`,
-              confirmLabel: 'Accept Letter',
+              title: 'Accept held letter?',
+              message: `Move the letter from "${letter.senderName}" to your waiting stack?`,
+              confirmLabel: 'Accept letter',
               tone: 'primary',
             }
           : blockSender
             ? {
-                title: 'Burn Letter & Block Sender?',
-                message: `Permanently burn this quarantined letter and block "${letter.senderName}" from sending future mail?`,
-                confirmLabel: 'Burn & Block',
+                title: 'Discard letter and block sender?',
+                message: `Permanently discard this letter and block "${letter.senderName}" from sending future mail?`,
+                confirmLabel: 'Discard & block',
                 tone: 'danger',
               }
             : {
-                title: 'Burn Quarantined Letter?',
-                message: `Permanently burn this quarantined letter from "${letter.senderName}"? This cannot be undone.`,
-                confirmLabel: 'Burn Letter',
+                title: 'Discard held letter?',
+                message: `Permanently discard this letter from "${letter.senderName}"? This cannot be undone.`,
+                confirmLabel: 'Discard letter',
                 tone: 'danger',
               }
       );
@@ -1170,7 +1189,7 @@ function PostalDeskAppInner() {
               : x
           )
         );
-        showToast('Letter released into your postbox');
+        showToast('Letter moved to your waiting stack');
       } else {
         setLetters((prev) => prev.filter((x) => x.id !== letter.id));
         if (blockSender) {
@@ -1180,13 +1199,13 @@ function PostalDeskAppInner() {
               label: letter.senderName,
               poBoxCode: null,
               isAnonymous: letter.senderType === 'ANONYMOUS',
-              reason: 'Rejected from quarantine',
+              reason: 'Discarded from held mail',
               createdAtMs: Date.now(),
             },
             ...prev,
           ]);
         }
-        showToast(blockSender ? 'Letter burned and sender blocked' : 'Quarantined letter burned');
+        showToast(blockSender ? 'Letter discarded and sender blocked' : 'Held letter discarded');
       }
       void fetch(`/api/letters/${encodeURIComponent(letter.id)}/quarantine`, {
         method: 'POST',
@@ -1215,11 +1234,20 @@ function PostalDeskAppInner() {
       ...prev,
     ]);
     setDraft((d) => ({
-      ...defaultDraft(user, prefs),
+      ...defaultDraft(user, prefs, {
+        randomStyle: true,
+        excludeStyle: {
+          paper: letter.paper,
+          frame: letter.frame,
+          ink: letter.ink,
+          font: letter.font,
+          stamp: letter.stamp,
+          seal: letter.seal,
+          waxColor: letter.waxColor,
+        },
+      }),
       senderName: d.senderName,
       senderCity: d.senderCity,
-      seal: user?.defaultSeal || d.seal,
-      waxColor: user?.defaultWaxColor || d.waxColor,
     }));
     setActiveTab('transit');
     showToast('Letter posted');
@@ -1228,7 +1256,7 @@ function PostalDeskAppInner() {
       const couponUrl = `${window.location.origin}/?coupon=${encodeURIComponent(letter.replyCoupon)}`;
       setIssuedCoupon({ token: letter.replyCoupon, url: couponUrl });
     }
-  }, [user, prefs.soundEnabled, showToast]);
+  }, [user, prefs, showToast]);
 
   const openLetterFlow = useCallback(
     (id: string) => {
@@ -1328,7 +1356,7 @@ function PostalDeskAppInner() {
                   type="button"
                   id="notifNavBtn"
                   className={`icon-btn${notifOpen ? ' open' : ''}`}
-                  aria-label="Postal Dispatch Notices"
+                  aria-label="Notices"
                   aria-expanded={notifOpen}
                   aria-haspopup="dialog"
                   onMouseEnter={prewarmAtlas}
@@ -1352,7 +1380,7 @@ function PostalDeskAppInner() {
                 <Popover
                   open={notifOpen}
                   onClose={() => setNotifOpen(false)}
-                  title="Postal Dispatch Notices"
+                  title="Notices"
                   align="right"
                   triggerRef={notifTriggerRef}
                 >
@@ -1361,10 +1389,10 @@ function PostalDeskAppInner() {
                       <div className="notif-requests-group">
                         {incomingContactRequests.map((req) => (
                           <div key={req.requestId} className="notif-item unread notif-request-card">
-                            <span className="notif-kind-pill contact">&#10022; Contact Request</span>
+                            <span className="notif-kind-pill contact">&#10022; Contact request</span>
                             <strong className="notif-item-title">{req.requesterName}</strong>
                             <span className="notif-item-msg">
-                              {req.requesterAddress} · Wants to connect and exchange postal addresses.
+                              {req.requesterAddress} wants to exchange postal addresses.
                             </span>
                             <div className="notif-request-actions">
                               <button
@@ -1463,7 +1491,7 @@ function PostalDeskAppInner() {
                       );
                     })}
                   </div>
-                  {notifications.length > 0 && (
+                  {notifications.some((n) => !n.read) && (
                     <div className="notif-footer">
                       <button
                         type="button"
@@ -1481,7 +1509,7 @@ function PostalDeskAppInner() {
                           }
                         }}
                       >
-                        Mark All Read
+                        Mark all read
                       </button>
                     </div>
                   )}
@@ -1493,7 +1521,7 @@ function PostalDeskAppInner() {
                   type="button"
                   id="deskMenuBtn"
                   className={`icon-btn${menuOpen ? ' open' : ''}`}
-                  aria-label="Desk Menu"
+                  aria-label="Menu"
                   aria-expanded={menuOpen}
                   aria-haspopup="dialog"
                   onClick={() => {
@@ -1508,11 +1536,11 @@ function PostalDeskAppInner() {
                 <Popover
                   open={menuOpen}
                   onClose={() => setMenuOpen(false)}
-                  title="Postal Desk Menu"
+                  title="Menu"
                   align="right"
                   triggerRef={menuTriggerRef}
                 >
-                  <div className="desk-menu-list" role="menu" aria-label="Postal Desk Menu">
+                  <div className="desk-menu-list" role="menu" aria-label="Menu">
                     <button
                       type="button"
                       id="profileNavBtn"
@@ -1527,7 +1555,7 @@ function PostalDeskAppInner() {
                         <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
                         <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                       </svg>
-                      <span id="profileNavLabel">{user?.name || 'Sign In / Account'}</span>
+                      <span id="profileNavLabel">{user?.name || 'Sign in or register'}</span>
                     </button>
                     <button
                       type="button"
@@ -1540,7 +1568,7 @@ function PostalDeskAppInner() {
                       }}
                     >
                       <SettingsIcon />
-                      <span id="settingsNavLabel">Desk Settings</span>
+                      <span id="settingsNavLabel">Settings</span>
                     </button>
                     <div className="desk-menu-divider" />
                     <button
@@ -1587,8 +1615,8 @@ function PostalDeskAppInner() {
         {showIncomingAlert && (
           <div id="incomingAlertBanner" className="incoming-alert-banner visible" role="status">
             <div className="incoming-alert-text">
-              <span className="incoming-alert-tag">Mail On The Way</span>
-              <span id="incomingAlertMsg">A letter is currently in transit to you.</span>
+              <span className="incoming-alert-tag">Mail on the way</span>
+              <span id="incomingAlertMsg">A letter is in transit to you.</span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
               <button
@@ -1600,7 +1628,7 @@ function PostalDeskAppInner() {
                   setActiveTab('transit');
                 }}
               >
-                Track Progress
+                Track progress
               </button>
               <button
                 type="button"
@@ -1613,12 +1641,12 @@ function PostalDeskAppInner() {
                   setActiveTab('atlas');
                 }}
               >
-                2D/3D Map
+                View on Route Atlas
               </button>
               <button
                 type="button"
                 className="popover-close"
-                aria-label="Dismiss notification"
+                aria-label="Dismiss banner"
                 onClick={() => dismissIncomingTransitBanner(unseenIncomingTransitIds)}
               >
                 <CloseIcon className="btn-svg-ico btn-ico-xs" />
@@ -1627,10 +1655,10 @@ function PostalDeskAppInner() {
           </div>
         )}
 
-        <nav className="nav-bar" aria-label="Postal Desk Sections">
+        <nav className="nav-bar" aria-label="Primary navigation">
           <button type="button" className={`nav-tab${activeTab === 'desk' ? ' active' : ''}`} onClick={() => setActiveTab('desk')}>
             <QuillIcon className="nav-tab-ico" />
-            <span className="nav-tab-label" data-short="Desk">Writing Desk</span>
+            <span className="nav-tab-label" data-short="Write">Writing Desk</span>
           </button>
           <button type="button" className={`nav-tab${activeTab === 'transit' ? ' active' : ''}`} onClick={() => setActiveTab('transit')}>
             <ClockIcon className="nav-tab-ico" />
@@ -1639,7 +1667,7 @@ function PostalDeskAppInner() {
           </button>
           <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
             <LetterboxIcon className="nav-tab-ico" />
-            <span className="nav-tab-label" data-short="Inbox">Letterbox</span>
+            <span className="nav-tab-label" data-short="Letterbox">Letterbox</span>
             {buckets.inbox.length + buckets.uncollected.length > 0 && (
               <span id="badgeLetterbox" className="tab-badge alert">
                 {buckets.inbox.length + buckets.uncollected.length}
@@ -1648,7 +1676,7 @@ function PostalDeskAppInner() {
           </button>
           <button type="button" className={`nav-tab${activeTab === 'keepsakes' ? ' active' : ''}`} onClick={() => setActiveTab('keepsakes')}>
             <KeepsakeIcon className="nav-tab-ico" />
-            <span className="nav-tab-label" data-short="Saved">Keepsakes</span>
+            <span className="nav-tab-label" data-short="Keepsakes">Keepsakes</span>
             {buckets.keepsakes.length > 0 && <span id="badgeKeepsakes" className="tab-badge">{buckets.keepsakes.length}</span>}
           </button>
           <button
@@ -1680,6 +1708,7 @@ function PostalDeskAppInner() {
             userPoBox={user?.poBox ?? null}
             userName={user?.name ?? null}
             hideHandle={prefs.hideHandle}
+            savedDefaultTheme={savedDefaultTheme}
             postalLocation={postalLocation}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
@@ -1708,12 +1737,14 @@ function PostalDeskAppInner() {
                 <div className="incoming-alert-text">
                   <span className="incoming-alert-tag">Arrived</span>
                   <span>
-                    {buckets.uncollected.length} new letter{buckets.uncollected.length === 1 ? '' : 's'} arrived at your Postbox.
+                    {buckets.uncollected.length === 1
+                      ? '1 new letter is ready to collect from the waiting stack.'
+                      : `${buckets.uncollected.length} new letters are ready to collect from the waiting stack.`}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                   <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setStackOpen(true)}>
-                    Open Postbox Stack
+                    Open waiting stack
                   </button>
                   <button
                     type="button"
@@ -1722,7 +1753,7 @@ function PostalDeskAppInner() {
                     disabled={collectBusy}
                     onClick={() => void handleCollectAll()}
                   >
-                    {collectBusy ? 'Collecting...' : 'Collect All'}
+                    {collectBusy ? 'Collecting...' : 'Collect all'}
                   </button>
                 </div>
               </div>
@@ -1781,8 +1812,8 @@ function PostalDeskAppInner() {
                 }
                 showToast(
                   nextHidden
-                    ? 'Handle hidden — PO Box only mode enabled'
-                    : 'Handle visible — both PO Box and @1886post.org enabled'
+                    ? 'Handle hidden. Only your PO Box can receive mail.'
+                    : 'Handle visible. Both your PO Box and @1886post.org can receive mail.'
                 );
               }}
               onSignIn={async (email, password) => {
@@ -1832,10 +1863,10 @@ function PostalDeskAppInner() {
                     }
                   );
                   if (res.error) {
-                    return res.error.message || 'Could not register PO Box.';
+                    return res.error.message || 'Could not create account.';
                   }
                   await refetchSession();
-                  showToast('PO Box registered and signed in');
+                  showToast('Account created and signed in');
                   return null;
                 } catch {
                   return 'Unable to reach the server. Please check your connection and try again.';
@@ -1881,9 +1912,9 @@ function PostalDeskAppInner() {
               }}
               onDeleteContact={async (c) => {
                 const ok = await confirm({
-                  title: 'Remove Correspondent?',
-                  message: `Delete "${c.name}" (${c.poBox}) from your address book?`,
-                  confirmLabel: 'Delete Contact',
+                  title: 'Remove contact?',
+                  message: `Remove "${c.name}" (${c.poBox}) from your Contacts?`,
+                  confirmLabel: 'Remove contact',
                   tone: 'danger',
                 });
                 if (!ok) return;
@@ -1897,7 +1928,7 @@ function PostalDeskAppInner() {
                     .then(() => syncFromServer({ force: true }))
                     .catch(() => {});
                 }
-                showToast('Correspondent removed');
+                showToast('Contact removed');
               }}
               onComposeToContact={(c) => {
                 patchDraft({
@@ -1922,7 +1953,7 @@ function PostalDeskAppInner() {
               letters={letters}
               quarantinedLetters={buckets.quarantined}
               blockedSenders={blockedSenders}
-              unreadCount={unreadNotifs}
+              unreadCount={notifications.filter((n) => !n.read).length}
               onUpdatePrefs={(patch) => {
                 setPrefs((prev) => {
                   const next = { ...prev, ...patch };
@@ -1954,12 +1985,22 @@ function PostalDeskAppInner() {
               onQuarantineDecision={handleQuarantineDecision}
               onSaveDefaults={async (patch) => {
                 const ok = await confirm({
-                  title: 'Save Stationery Defaults?',
-                  message: 'Save these paper, ink, font, and wax seal settings as your new defaults?',
-                  confirmLabel: 'Save Defaults',
+                  title: 'Save default style?',
+                  message: 'Save this paper, border, ink, script, stamp, and wax seal as your default stationery style?',
+                  confirmLabel: 'Save defaults',
                   tone: 'primary',
                 });
                 if (!ok) return;
+                setPrefs((prev) => ({
+                  ...prev,
+                  defaultPaper: patch.defaultPaper,
+                  defaultFrame: patch.defaultFrame,
+                  defaultInk: patch.defaultInk,
+                  defaultFont: patch.defaultFont,
+                  defaultStamp: patch.defaultStamp,
+                  defaultSeal: patch.defaultSeal,
+                  defaultWaxColor: patch.defaultWaxColor,
+                }));
                 if (user) {
                   setUser((prev) => (prev ? { ...prev, ...patch } : prev));
                   void fetch('/api/users/preferences', {
@@ -1967,6 +2008,7 @@ function PostalDeskAppInner() {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       defaultPaper: patch.defaultPaper,
+                      defaultFrame: patch.defaultFrame,
                       defaultInk: patch.defaultInk,
                       defaultFont: patch.defaultFont,
                     }),
@@ -1974,12 +2016,14 @@ function PostalDeskAppInner() {
                 }
                 patchDraft({
                   paper: patch.defaultPaper,
+                  frame: patch.defaultFrame,
                   ink: patch.defaultInk,
                   font: patch.defaultFont,
+                  stamp: patch.defaultStamp,
                   seal: patch.defaultSeal,
                   waxColor: patch.defaultWaxColor,
                 });
-                showToast('Stationery defaults saved');
+                showToast('Default style saved');
               }}
               onClearNotifications={async () => {
                 const ok = await confirm({
@@ -1997,9 +2041,9 @@ function PostalDeskAppInner() {
               }}
               onSignOut={async () => {
                 const ok = await confirm({
-                  title: 'Sign Out?',
-                  message: 'Sign out of your 1886 Postal Desk session?',
-                  confirmLabel: 'Sign Out',
+                  title: 'Sign out?',
+                  message: 'Sign out of your account on this device?',
+                  confirmLabel: 'Sign out',
                   tone: 'danger',
                 });
                 if (!ok) return;
@@ -2029,11 +2073,11 @@ function PostalDeskAppInner() {
           type="button"
           id="arrivalMailboxBtn"
           className="arrival-mailbox-btn visible"
-          aria-label="Collect newly arrived letters from the Red Post Box"
+          aria-label="Collect newly arrived letters from the waiting stack"
           onClick={() => setStackOpen(true)}
         >
           <span id="arrivalMailboxBadge" className="arrival-mailbox-badge">
-            {buckets.uncollected.length} New · Collect
+            {buckets.uncollected.length} new · Collect
           </span>
           <img
             className="arrival-pillar-art"
@@ -2160,11 +2204,11 @@ function PostalDeskAppInner() {
         }}
         onToggleArchive={async (ltr) => {
           const ok = await confirm({
-            title: ltr.archived ? 'Return to Letterbox?' : 'File in Keepsakes?',
+            title: ltr.archived ? 'Return to Letterbox?' : 'Move to Keepsakes?',
             message: ltr.archived
-              ? 'Move this letter back from Keepsakes to your active Letterbox?'
-              : 'Save this letter into your permanent Keepsake Archive?',
-            confirmLabel: ltr.archived ? 'Return to Letterbox' : 'Save to Keepsakes',
+              ? 'Move this letter from Keepsakes back to your Letterbox?'
+              : 'Move this letter from your Letterbox to Keepsakes for safekeeping?',
+            confirmLabel: ltr.archived ? 'Return to Letterbox' : 'Move to Keepsakes',
             tone: 'primary',
           });
           if (!ok) return;
@@ -2181,7 +2225,7 @@ function PostalDeskAppInner() {
             )
           );
           setReaderLetter(null);
-          showToast(ltr.archived ? 'Returned to Letterbox' : 'Filed in Keepsakes');
+          showToast(ltr.archived ? 'Returned to Letterbox' : 'Moved to Keepsakes');
           if (authSession?.user?.id) {
             const uid = authSession.user.id;
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/archive`, {
@@ -2209,8 +2253,8 @@ function PostalDeskAppInner() {
       <ModalSheet
         open={Boolean(issuedCoupon)}
         onClose={() => setIssuedCoupon(null)}
-        title="Receive Replies Anonymously"
-        subtitle="No account or handle was shared with the receiver. Save this private return link to check for replies anytime without ever revealing who you are."
+        title="Private reply link"
+        subtitle="No account or handle was shared with the recipient. Save this link to check for replies without revealing who you are."
         size="sm"
         footer={
           <>
@@ -2221,20 +2265,20 @@ function PostalDeskAppInner() {
                 if (!issuedCoupon) return;
                 try {
                   await navigator.clipboard.writeText(issuedCoupon.url);
-                  showToast('Private return link copied');
+                  showToast('Private reply link copied');
                 } catch {
-                  window.prompt('Copy your private return link:', issuedCoupon.url);
+                  window.prompt('Copy your private reply link:', issuedCoupon.url);
                 }
               }}
             >
-              Copy Private Link
+              Copy link
             </button>
             <button
               type="button"
               className="icon-btn btn-crimson"
               onClick={() => setIssuedCoupon(null)}
             >
-              I Saved It
+              Done
             </button>
           </>
         }
@@ -2242,7 +2286,7 @@ function PostalDeskAppInner() {
         {issuedCoupon && (
           <div className="coupon-voucher-box">
             <span className="field-caption" style={{ marginBottom: 4 }}>
-              Private Return Coupon Link
+              Private reply link
             </span>
             <div className="coupon-url-text">{issuedCoupon.url}</div>
           </div>
@@ -2257,7 +2301,7 @@ function PostalDeskAppInner() {
           url.searchParams.delete('coupon');
           window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
         }}
-        title={`Replies for ${couponView?.originalName || 'Correspondent'}`}
+        title={`Replies to ${couponView?.originalName || 'your letter'}`}
         size="md"
         footer={
           <button
