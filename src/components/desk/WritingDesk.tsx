@@ -45,6 +45,208 @@ import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
+interface ResolvedAddressData {
+  displayName?: string | null;
+  destinationCitySlug?: string;
+  acceptsAnonymous?: boolean;
+  receivingPolicy?: string;
+  hasPublicKey?: boolean;
+  provisional?: boolean;
+  isMutualContact?: boolean;
+}
+
+interface AddressCacheEntry {
+  status: 'ok' | 'not_found';
+  data?: ResolvedAddressData;
+  verifiedAtMs: number;
+}
+
+interface GuestHandleCacheEntry {
+  available: boolean;
+  reason?: string;
+  postalEmail?: string;
+  checkedAtMs: number;
+}
+
+const ADDRESS_CACHE_TTL_MS = 5 * 60 * 1000;
+const PRE_DISPATCH_FRESH_WINDOW_MS = 10 * 1000;
+const GUEST_HANDLE_CACHE_TTL_MS = 2 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 50;
+
+const addressVerifyCache = new Map<string, AddressCacheEntry>();
+const guestHandleCache = new Map<string, GuestHandleCacheEntry>();
+
+function setBoundedCache<T>(cache: Map<string, T>, key: string, value: T): void {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) {
+      cache.delete(oldestKey);
+    }
+  }
+  cache.set(key, value);
+}
+
+function formatResolvedAddressStatus(
+  data: ResolvedAddressData,
+  isPostalEmail: boolean,
+  anonymous: boolean
+): { tone: 'ok' | 'warn'; label: string } {
+  if (data.receivingPolicy === 'PAUSED') {
+    return { tone: 'warn', label: 'Recipient Mailbox Paused' };
+  }
+  if (anonymous && data.acceptsAnonymous === false) {
+    return {
+      tone: 'warn',
+      label: 'Verified · Recipient Holds Anonymous Mail',
+    };
+  }
+  if (data.provisional) {
+    return {
+      tone: 'ok',
+      label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
+    };
+  }
+  const prefix = isPostalEmail
+    ? data.displayName
+      ? `Verified Handle · ${data.displayName}`
+      : `Verified @${POSTAL_EMAIL_DOMAIN}`
+    : 'Verified PO Box · Identity Private';
+  return {
+    tone: 'ok',
+    label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
+  };
+}
+
+async function fetchAddressResolution(
+  lookupValue: string,
+  options: { forceFresh?: boolean; signal?: AbortSignal } = {}
+): Promise<{
+  ok: boolean;
+  status: number;
+  data?: ResolvedAddressData;
+  verifiedAtMs: number;
+  fromCache: boolean;
+  aborted?: boolean;
+}> {
+  if (!options.forceFresh) {
+    const cached = addressVerifyCache.get(lookupValue);
+    if (cached && Date.now() - cached.verifiedAtMs < ADDRESS_CACHE_TTL_MS) {
+      return {
+        ok: cached.status === 'ok',
+        status: cached.status === 'ok' ? 200 : 404,
+        data: cached.data,
+        verifiedAtMs: cached.verifiedAtMs,
+        fromCache: true,
+      };
+    }
+  }
+
+  for (let attempt = 0; attempt <= 1; attempt++) {
+    try {
+      const res = await fetch(
+        `/api/address/resolve?address=${encodeURIComponent(lookupValue)}`,
+        {
+          signal: options.signal,
+          cache: options.forceFresh ? 'no-store' : 'default',
+        }
+      );
+      const nowMs = Date.now();
+      if (res.ok) {
+        const data = (await res.json()) as ResolvedAddressData;
+        setBoundedCache(addressVerifyCache, lookupValue, {
+          status: 'ok',
+          data,
+          verifiedAtMs: nowMs,
+        });
+        return {
+          ok: true,
+          status: 200,
+          data,
+          verifiedAtMs: nowMs,
+          fromCache: false,
+        };
+      }
+      if (res.status === 404) {
+        setBoundedCache(addressVerifyCache, lookupValue, {
+          status: 'not_found',
+          verifiedAtMs: nowMs,
+        });
+        return {
+          ok: false,
+          status: 404,
+          verifiedAtMs: nowMs,
+          fromCache: false,
+        };
+      }
+      if (res.status === 429) {
+        return {
+          ok: false,
+          status: 429,
+          verifiedAtMs: nowMs,
+          fromCache: false,
+        };
+      }
+      if (res.status >= 500 && attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 800));
+        if (options.signal?.aborted) {
+          return {
+            ok: false,
+            status: 0,
+            verifiedAtMs: Date.now(),
+            fromCache: false,
+            aborted: true,
+          };
+        }
+        continue;
+      }
+      return {
+        ok: false,
+        status: res.status,
+        verifiedAtMs: nowMs,
+        fromCache: false,
+      };
+    } catch {
+      if (options.signal?.aborted) {
+        return {
+          ok: false,
+          status: 0,
+          verifiedAtMs: Date.now(),
+          fromCache: false,
+          aborted: true,
+        };
+      }
+      if (attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 800));
+        if (options.signal?.aborted) {
+          return {
+            ok: false,
+            status: 0,
+            verifiedAtMs: Date.now(),
+            fromCache: false,
+            aborted: true,
+          };
+        }
+        continue;
+      }
+      return {
+        ok: false,
+        status: 0,
+        verifiedAtMs: Date.now(),
+        fromCache: false,
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    status: 0,
+    verifiedAtMs: Date.now(),
+    fromCache: false,
+  };
+}
+
 const CONTACT_AVATAR_TONES = ['crimson', 'pine', 'indigo', 'ochre'] as const;
 
 function getContactAvatarTone(seed: string): (typeof CONTACT_AVATAR_TONES)[number] {
@@ -59,7 +261,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   draft,
   onDraftChange,
   contacts,
-  onSaveContact,
+  onRequestContactByAddress,
+  outgoingPendingAddresses = [],
   soundEnabled,
   replyLabel,
   onClearReply,
@@ -67,6 +270,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPostalEmail = null,
   userEmail = null,
   userPoBox = null,
+  userName = null,
+  hideHandle = false,
   postalLocation,
   onPreviewAtlas,
   onRequestDispatch,
@@ -74,7 +279,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   draft: DeskDraft;
   onDraftChange: (patch: Partial<DeskDraft>) => void;
   contacts: DeskContact[];
-  onSaveContact: (contact: DeskContact) => void;
+  onRequestContactByAddress: (address: string) => Promise<string | null> | void;
+  outgoingPendingAddresses?: string[];
   soundEnabled: boolean;
   replyLabel: string | null;
   onClearReply: () => void;
@@ -82,6 +288,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPostalEmail?: string | null;
   userEmail?: string | null;
   userPoBox?: string | null;
+  userName?: string | null;
+  hideHandle?: boolean;
   postalLocation: PostalLocationState;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
@@ -104,7 +312,21 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [honeypot, setHoneypot] = useState('');
   const [isMutualContact, setIsMutualContact] = useState(false);
   const [addressBookQuery, setAddressBookQuery] = useState('');
+  const [verifiedAddress, setVerifiedAddress] = useState<{
+    lookupValue: string;
+    isPostalEmail: boolean;
+    data: ResolvedAddressData;
+    verifiedAtMs: number;
+  } | null>(null);
   const formLoadedAtRef = useRef<number>(Date.now());
+  const autoFilledRecipientNameRef = useRef<string | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+  const verifiedAddressRef = useRef(verifiedAddress);
+  verifiedAddressRef.current = verifiedAddress;
+  const lastRetryNonceRef = useRef<number>(0);
   const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
   const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
   const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -129,11 +351,13 @@ export const WritingDesk = React.memo(function WritingDesk({
   const origin = getCityById(draft.senderCity);
   const dest = draft.recipientCity ? getCityById(draft.recipientCity) : null;
   const styleSummary = `${PAPER_MAP[draft.paper].label} · ${INK_MAP[draft.ink].label} · ${FONT_MAP[draft.font]?.label || 'Literary Serif'}`;
+  const publicSenderAddress =
+    userPostalEmail && !hideHandle ? userPostalEmail : userPoBox || '';
   const activeSenderDisplay = draft.anonymous
     ? (draft.anonymousAlias?.trim() || '')
-    : draft.senderName;
+    : draft.senderName.trim() || publicSenderAddress;
   const monogramLabel = formatMonogram(
-    draft.anonymous ? activeSenderDisplay || 'A C' : draft.senderName
+    draft.anonymous ? activeSenderDisplay || 'A C' : activeSenderDisplay || 'C'
   );
   const monogramIsIndic = hasNonAscii(monogramLabel);
   const monogram = `${monogramLabel} · ${new Date().getFullYear()}`;
@@ -146,6 +370,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         senderType: draft.anonymous ? 'ANONYMOUS' : 'USER',
         carrier: transit?.carrier ?? 'Horse Mail Coach',
         distanceKm: transit?.distanceKm ?? 0,
+        express: useExpress,
       },
       'transit'
     );
@@ -165,13 +390,13 @@ export const WritingDesk = React.memo(function WritingDesk({
       : previewTheme.rubberStamp;
   const previewSenderText = draft.anonymous
     ? activeSenderDisplay || 'Anonymous Dispatch'
-    : draft.senderName || 'Correspondent';
+    : activeSenderDisplay || 'Correspondent';
   const previewShortDate = useMemo(() => format1886ShortDate(Date.now()), []);
   const previewSealInitials = draft.anonymous
     ? activeSenderDisplay
       ? getInitials(activeSenderDisplay)
       : 'AN'
-    : getInitials(draft.senderName || 'G');
+    : getInitials(activeSenderDisplay || 'G');
   const filteredContacts = useMemo(() => {
     const q = addressBookQuery.trim().toLowerCase();
     if (!q) return contacts;
@@ -216,22 +441,72 @@ export const WritingDesk = React.memo(function WritingDesk({
     return false;
   }, [draft.recipientIdentifier, userEmail, userPostalEmail, userPoBox]);
 
+  const applyResolvedAddress = (
+    lookupValue: string,
+    isPostalEmail: boolean,
+    data: ResolvedAddressData,
+    verifiedAtMs: number
+  ) => {
+    const currentDraft = draftRef.current;
+    const nextVerified = { lookupValue, isPostalEmail, data, verifiedAtMs };
+    verifiedAddressRef.current = nextVerified;
+    setVerifiedAddress(nextVerified);
+
+    const mutual = Boolean(data.isMutualContact);
+    setIsMutualContact(mutual);
+
+    const draftPatch: Partial<DeskDraft> = {};
+    if (!mutual && currentDraft.expressDelivery) {
+      draftPatch.expressDelivery = false;
+    }
+    if (data.destinationCitySlug && data.destinationCitySlug !== currentDraft.recipientCity) {
+      draftPatch.recipientCity = data.destinationCitySlug;
+    }
+    if (isPostalEmail && data.displayName) {
+      const currentName = currentDraft.recipientName.trim();
+      if (!currentName || currentName === autoFilledRecipientNameRef.current) {
+        if (data.displayName !== currentDraft.recipientName) {
+          draftPatch.recipientName = data.displayName;
+        }
+        autoFilledRecipientNameRef.current = data.displayName;
+      }
+    } else if (
+      autoFilledRecipientNameRef.current &&
+      currentDraft.recipientName.trim() === autoFilledRecipientNameRef.current
+    ) {
+      draftPatch.recipientName = '';
+      autoFilledRecipientNameRef.current = null;
+    }
+    if (Object.keys(draftPatch).length > 0) {
+      onDraftChangeRef.current(draftPatch);
+    }
+    setAddressStatus(formatResolvedAddressStatus(data, isPostalEmail, currentDraft.anonymous));
+  };
+
   useEffect(() => {
+    const currentDraft = draftRef.current;
     const raw = draft.recipientIdentifier.trim();
+    const isForceRetry = verifyNonce !== lastRetryNonceRef.current;
+    lastRetryNonceRef.current = verifyNonce;
+
     if (!raw) {
+      verifiedAddressRef.current = null;
+      setVerifiedAddress(null);
       setIsMutualContact(false);
       setAddressStatus({ tone: 'idle', label: '' });
-      if (!draft.replyToId && !draft.replyViaCoupon && draft.recipientCity) {
-        onDraftChange({ recipientCity: '', expressDelivery: false });
-      } else if (draft.expressDelivery) {
-        onDraftChange({ expressDelivery: false });
+      if (!currentDraft.replyToId && !currentDraft.replyViaCoupon && currentDraft.recipientCity) {
+        onDraftChangeRef.current({ recipientCity: '', expressDelivery: false });
+      } else if (currentDraft.expressDelivery) {
+        onDraftChangeRef.current({ expressDelivery: false });
       }
       return;
     }
 
     if (isSelfRecipient) {
+      verifiedAddressRef.current = null;
+      setVerifiedAddress(null);
       setIsMutualContact(false);
-      if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
+      if (currentDraft.expressDelivery) onDraftChangeRef.current({ expressDelivery: false });
       setAddressStatus({
         tone: 'err',
         label: 'You cannot send mail to your own email, handle, or PO Box.',
@@ -241,8 +516,10 @@ export const WritingDesk = React.memo(function WritingDesk({
 
     const parsed = parsePostalAddress(raw);
     if (parsed.kind === 'external_email') {
+      verifiedAddressRef.current = null;
+      setVerifiedAddress(null);
       setIsMutualContact(false);
-      if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
+      if (currentDraft.expressDelivery) onDraftChangeRef.current({ expressDelivery: false });
       setAddressStatus({
         tone: 'warn',
         label: `Enter a verified PO Box or @${POSTAL_EMAIL_DOMAIN} handle.`,
@@ -250,8 +527,10 @@ export const WritingDesk = React.memo(function WritingDesk({
       return;
     }
     if (parsed.kind === 'invalid') {
+      verifiedAddressRef.current = null;
+      setVerifiedAddress(null);
       setIsMutualContact(false);
-      if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
+      if (currentDraft.expressDelivery) onDraftChangeRef.current({ expressDelivery: false });
       setAddressStatus({
         tone: 'warn',
         label: parsed.error,
@@ -262,136 +541,96 @@ export const WritingDesk = React.memo(function WritingDesk({
     const lookupValue = parsed.kind === 'postal_email' ? parsed.address : parsed.code;
     const isPostalEmail = parsed.kind === 'postal_email';
 
+    if (!isForceRetry && verifiedAddressRef.current?.lookupValue === lookupValue) {
+      return;
+    }
+
+    if (!isForceRetry) {
+      const cached = addressVerifyCache.get(lookupValue);
+      if (cached && Date.now() - cached.verifiedAtMs < ADDRESS_CACHE_TTL_MS) {
+        if (cached.status === 'ok' && cached.data) {
+          applyResolvedAddress(lookupValue, isPostalEmail, cached.data, cached.verifiedAtMs);
+        } else {
+          verifiedAddressRef.current = null;
+          setVerifiedAddress(null);
+          setIsMutualContact(false);
+          if (draftRef.current.expressDelivery) {
+            onDraftChangeRef.current({ expressDelivery: false });
+          }
+          setAddressStatus({
+            tone: 'err',
+            label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
+          });
+        }
+        return;
+      }
+    }
+
+    if (verifiedAddressRef.current && verifiedAddressRef.current.lookupValue !== lookupValue) {
+      verifiedAddressRef.current = null;
+      setVerifiedAddress(null);
+      setIsMutualContact(false);
+    }
+
     const controller = new AbortController();
     setAddressStatus({
       tone: 'checking',
       label: isPostalEmail ? `Verifying @${POSTAL_EMAIL_DOMAIN}...` : 'Verifying PO Box...',
     });
     const timer = window.setTimeout(async () => {
-      const retryDelaysMs = [450, 1000, 2000];
-      for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
-        try {
-          const res = await fetch(
-            `/api/address/resolve?address=${encodeURIComponent(lookupValue)}`,
-            { signal: controller.signal }
-          );
-          if (res.ok) {
-            const data = (await res.json()) as {
-              displayName?: string | null;
-              destinationCitySlug?: string;
-              acceptsAnonymous?: boolean;
-              receivingPolicy?: string;
-              hasPublicKey?: boolean;
-              provisional?: boolean;
-              isMutualContact?: boolean;
-            };
-            const mutual = Boolean(data.isMutualContact);
-            setIsMutualContact(mutual);
-            const draftPatch: Partial<DeskDraft> = {};
-            if (!mutual && draft.expressDelivery) {
-              draftPatch.expressDelivery = false;
-            }
-            if (data.destinationCitySlug && data.destinationCitySlug !== draft.recipientCity) {
-              draftPatch.recipientCity = data.destinationCitySlug;
-            }
-            if (isPostalEmail && data.displayName && data.displayName !== draft.recipientName) {
-              draftPatch.recipientName = data.displayName;
-            }
-            if (Object.keys(draftPatch).length > 0) {
-              onDraftChange(draftPatch);
-            }
-            if (data.receivingPolicy === 'PAUSED') {
-              setAddressStatus({ tone: 'warn', label: 'Recipient Mailbox Paused' });
-            } else if (draft.anonymous && data.acceptsAnonymous === false) {
-              setAddressStatus({
-                tone: 'warn',
-                label: 'Verified · Recipient Holds Anonymous Mail',
-              });
-            } else if (data.provisional) {
-              setAddressStatus({
-                tone: 'ok',
-                label: `Verified @${POSTAL_EMAIL_DOMAIN} (Guest Hold)`,
-              });
-            } else {
-              const prefix = isPostalEmail
-                ? data.displayName
-                  ? `Verified Handle · ${data.displayName}`
-                  : `Verified @${POSTAL_EMAIL_DOMAIN}`
-                : 'Verified PO Box · Identity Private';
-              setAddressStatus({
-                tone: 'ok',
-                label: data.hasPublicKey ? `${prefix} · E2EE Ready` : prefix,
-              });
-            }
-            return;
-          }
-          if (res.status === 404) {
-            setIsMutualContact(false);
-            if (draft.expressDelivery) onDraftChange({ expressDelivery: false });
-            setAddressStatus({
-              tone: 'err',
-              label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
-            });
-            return;
-          }
-          if (res.status === 429) {
-            if (attempt < retryDelaysMs.length) {
-              const retryAfterSec = Number(res.headers.get('retry-after'));
-              const waitMs =
-                Number.isFinite(retryAfterSec) && retryAfterSec > 0
-                  ? Math.min(retryAfterSec * 1000, 4000)
-                  : retryDelaysMs[attempt];
-              setAddressStatus({ tone: 'checking', label: 'Rate limited — retrying shortly...' });
-              await new Promise((r) => window.setTimeout(r, waitMs));
-              if (controller.signal.aborted) return;
-              continue;
-            }
-            setAddressStatus({
-              tone: 'err',
-              label: 'Too many checks right now. Please wait a few seconds and retry.',
-            });
-            return;
-          }
-          if (res.status >= 500 && attempt < retryDelaysMs.length) {
-            setAddressStatus({ tone: 'checking', label: 'Retrying verification...' });
-            await new Promise((r) => window.setTimeout(r, retryDelaysMs[attempt]));
-            if (controller.signal.aborted) return;
-            continue;
-          }
-        } catch {
-          if (controller.signal.aborted) return;
-          if (attempt < retryDelaysMs.length) {
-            setAddressStatus({ tone: 'checking', label: 'Retrying verification...' });
-            await new Promise((r) => window.setTimeout(r, retryDelaysMs[attempt]));
-            if (controller.signal.aborted) return;
-            continue;
-          }
-        }
-      }
+      const result = await fetchAddressResolution(lookupValue, {
+        forceFresh: isForceRetry,
+        signal: controller.signal,
+      });
+      if (result.aborted || controller.signal.aborted) return;
 
+      if (result.ok && result.data) {
+        applyResolvedAddress(lookupValue, isPostalEmail, result.data, result.verifiedAtMs);
+        return;
+      }
+      if (result.status === 404) {
+        verifiedAddressRef.current = null;
+        setVerifiedAddress(null);
+        setIsMutualContact(false);
+        if (draftRef.current.expressDelivery) {
+          onDraftChangeRef.current({ expressDelivery: false });
+        }
+        setAddressStatus({
+          tone: 'err',
+          label: isPostalEmail ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found` : 'PO Box Not Found',
+        });
+        return;
+      }
+      if (result.status === 429) {
+        setAddressStatus({
+          tone: 'err',
+          label: 'Too many checks right now. Please wait a few seconds and retry.',
+        });
+        return;
+      }
       setIsMutualContact(false);
       setAddressStatus({
         tone: 'err',
         label: 'Unable to verify recipient address right now.',
       });
-    }, 320);
+    }, 450);
 
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [
-    draft.recipientIdentifier,
-    draft.anonymous,
-    draft.recipientCity,
-    draft.expressDelivery,
-    draft.replyToId,
-    draft.replyViaCoupon,
-    isSelfRecipient,
-    verifyNonce,
-    contacts,
-    onDraftChange,
-  ]);
+  }, [draft.recipientIdentifier, isSelfRecipient, verifyNonce]);
+
+  useEffect(() => {
+    if (!verifiedAddress) return;
+    setAddressStatus(
+      formatResolvedAddressStatus(
+        verifiedAddress.data,
+        verifiedAddress.isPostalEmail,
+        draft.anonymous
+      )
+    );
+  }, [draft.anonymous, verifiedAddress]);
 
   useEffect(() => {
     if (isSignedIn || draft.anonymous) {
@@ -404,8 +643,25 @@ export const WritingDesk = React.memo(function WritingDesk({
       return;
     }
     const localCheck = validateHandle(raw, { isGuest: true });
-    if (!localCheck.valid) {
+    if (!localCheck.valid || !localCheck.handle) {
       setGuestHandleStatus({ tone: 'err', label: localCheck.error ?? 'Invalid handle.' });
+      return;
+    }
+
+    const handleKey = localCheck.handle;
+    const cached = guestHandleCache.get(handleKey);
+    if (cached && Date.now() - cached.checkedAtMs < GUEST_HANDLE_CACHE_TTL_MS) {
+      setGuestHandleStatus(
+        cached.available
+          ? {
+              tone: 'ok',
+              label: `${cached.postalEmail ?? formatPostalEmail(handleKey)} available (7-day guest hold)`,
+            }
+          : {
+              tone: 'err',
+              label: cached.reason ?? 'Address unavailable.',
+            }
+      );
       return;
     }
 
@@ -414,15 +670,26 @@ export const WritingDesk = React.memo(function WritingDesk({
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/handles/check?handle=${encodeURIComponent(localCheck.handle!)}&guest=1`,
+          `/api/handles/check?handle=${encodeURIComponent(handleKey)}&guest=1`,
           { signal: controller.signal }
         );
         if (res.ok) {
-          const data = (await res.json()) as { available?: boolean; reason?: string; postalEmail?: string };
-          if (data.available) {
+          const data = (await res.json()) as {
+            available?: boolean;
+            reason?: string;
+            postalEmail?: string;
+          };
+          const available = Boolean(data.available);
+          setBoundedCache(guestHandleCache, handleKey, {
+            available,
+            reason: data.reason,
+            postalEmail: data.postalEmail,
+            checkedAtMs: Date.now(),
+          });
+          if (available) {
             setGuestHandleStatus({
               tone: 'ok',
-              label: `${data.postalEmail ?? formatPostalEmail(localCheck.handle!)} available (7-day guest hold)`,
+              label: `${data.postalEmail ?? formatPostalEmail(handleKey)} available (7-day guest hold)`,
             });
           } else {
             setGuestHandleStatus({
@@ -439,7 +706,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         tone: 'ok',
         label: `${localCheck.postalEmail} ready to claim on dispatch`,
       });
-    }, 320);
+    }, 450);
 
     return () => {
       window.clearTimeout(timer);
@@ -480,6 +747,9 @@ export const WritingDesk = React.memo(function WritingDesk({
       }
     }
 
+    let resolvedRecipientCity = draft.recipientCity || draft.senderCity;
+    let resolvedUseExpress = useExpress;
+
     if (!isCouponReply) {
       const ident = draft.recipientIdentifier.trim();
       if (!ident) {
@@ -491,26 +761,92 @@ export const WritingDesk = React.memo(function WritingDesk({
         return;
       }
       const parsedIdent = parsePostalAddress(ident);
+      if (parsedIdent.kind === 'external_email') {
+        setDispatchError(`Enter a verified PO Box or @${POSTAL_EMAIL_DOMAIN} handle.`);
+        return;
+      }
       if (parsedIdent.kind === 'invalid') {
         setDispatchError(parsedIdent.error);
         return;
       }
-      if (addressStatus.tone === 'checking') {
-        setDispatchError('Still verifying recipient address. Please try again in a moment.');
-        return;
+
+      const lookupValue =
+        parsedIdent.kind === 'postal_email' ? parsedIdent.address : parsedIdent.code;
+      const isPostalEmail = parsedIdent.kind === 'postal_email';
+      const currentVerified = verifiedAddressRef.current;
+      const isRecentlyVerified =
+        currentVerified?.lookupValue === lookupValue &&
+        Date.now() - currentVerified.verifiedAtMs < PRE_DISPATCH_FRESH_WINDOW_MS;
+
+      setSubmitting(true);
+      if (!isRecentlyVerified) {
+        setAddressStatus({
+          tone: 'checking',
+          label: 'Confirming recipient address...',
+        });
+        const fresh = await fetchAddressResolution(lookupValue, { forceFresh: true });
+        if (fresh.status === 404) {
+          verifiedAddressRef.current = null;
+          setVerifiedAddress(null);
+          setIsMutualContact(false);
+          if (draftRef.current.expressDelivery) {
+            onDraftChangeRef.current({ expressDelivery: false });
+          }
+          const notFoundMsg = isPostalEmail
+            ? `@${POSTAL_EMAIL_DOMAIN} Address Not Found`
+            : 'PO Box Not Found';
+          setAddressStatus({ tone: 'err', label: notFoundMsg });
+          setDispatchError(notFoundMsg);
+          setSubmitting(false);
+          return;
+        }
+        if (!fresh.ok || !fresh.data) {
+          const errMsg =
+            fresh.status === 429
+              ? 'Too many checks right now. Please wait a few seconds and retry.'
+              : 'Unable to confirm recipient address right now. Please retry.';
+          setAddressStatus({ tone: 'err', label: errMsg });
+          setDispatchError(errMsg);
+          setSubmitting(false);
+          return;
+        }
+
+        applyResolvedAddress(lookupValue, isPostalEmail, fresh.data, fresh.verifiedAtMs);
+        if (fresh.data.receivingPolicy === 'PAUSED') {
+          setDispatchError('This correspondent has paused incoming mail.');
+          setSubmitting(false);
+          return;
+        }
+        resolvedRecipientCity =
+          fresh.data.destinationCitySlug || draft.recipientCity || draft.senderCity;
+        if (draft.expressDelivery && !fresh.data.isMutualContact) {
+          resolvedUseExpress = false;
+          onDraftChangeRef.current({ expressDelivery: false });
+        }
+      } else if (currentVerified) {
+        if (currentVerified.data.receivingPolicy === 'PAUSED') {
+          setDispatchError('This correspondent has paused incoming mail.');
+          setSubmitting(false);
+          return;
+        }
+        resolvedRecipientCity =
+          currentVerified.data.destinationCitySlug || draft.recipientCity || draft.senderCity;
+        if (draft.expressDelivery && !currentVerified.data.isMutualContact) {
+          resolvedUseExpress = false;
+        }
       }
-      if (addressStatus.tone === 'err') {
-        setDispatchError(addressStatus.label || 'Recipient PO Box or handle does not exist yet.');
-        return;
-      }
+    } else {
+      setSubmitting(true);
     }
 
-    setSubmitting(true);
     const effectiveSenderName = draft.anonymous
       ? (draft.anonymousAlias?.trim() || 'An Anonymous Correspondent')
       : draft.senderName.trim() ||
-        (guestHandleTrimmed ? formatPostalEmail(guestHandleTrimmed) : '') ||
-        'A Guest Correspondent';
+        (userPostalEmail && !hideHandle ? userPostalEmail : '') ||
+        (isSignedIn
+          ? userPoBox || 'A Correspondent'
+          : (guestHandleTrimmed ? formatPostalEmail(guestHandleTrimmed) : '') ||
+            'A Guest Correspondent');
     const effectiveRecipientName =
       draft.recipientName.trim() ||
       draft.recipientIdentifier.trim() ||
@@ -519,8 +855,10 @@ export const WritingDesk = React.memo(function WritingDesk({
     const effectiveClosing = draft.closing.trim() || 'Yours faithfully,';
     const clientDispatchId = crypto.randomUUID();
     const now = Date.now();
-    const effectiveRecipientCity = draft.recipientCity || draft.senderCity;
-    const effectiveTransit = transit ?? calculate1886Transit(draft.senderCity, effectiveRecipientCity);
+    const effectiveRecipientCity = resolvedRecipientCity;
+    const effectiveTransit = calculate1886Transit(draft.senderCity, effectiveRecipientCity, {
+      express: resolvedUseExpress,
+    });
     const letter: LetterRecord = {
       id: clientDispatchId,
       direction: 'outgoing',
@@ -571,9 +909,9 @@ export const WritingDesk = React.memo(function WritingDesk({
         recipientIdentifier: isCouponReply ? undefined : ident || undefined,
         replyToLetterId: draft.replyToId ?? null,
         replyViaCoupon: isCouponReply,
-        expressDelivery: useExpress,
+        expressDelivery: resolvedUseExpress,
         recipientName: effectiveRecipientName,
-        recipientCity: draft.recipientCity,
+        recipientCity: effectiveRecipientCity,
         stationery: {
           paper: draft.paper,
           frame: draft.frame,
@@ -992,7 +1330,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div id="signaturePreview" className="signature-preview">
                     {draft.anonymous
                       ? activeSenderDisplay || 'An Anonymous Correspondent'
-                      : draft.senderName}
+                      : activeSenderDisplay || 'Correspondent'}
                   </div>
                 </div>
                 <div className="signoff-left-group">
@@ -1114,11 +1452,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div className="postcard-sender-fields">
                     <div>
                       <label htmlFor="senderName" className="field-caption">
-                        {draft.anonymous ? 'Pen Name (Optional)' : 'Your Name'}
+                        {draft.anonymous ? 'Pen Name (Optional)' : 'Your Name (Optional)'}
                       </label>
                       <input
                         id="senderName"
                         type="text"
+                        autoComplete="off"
                         className="postcard-line-input"
                         value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
                         onChange={(e) =>
@@ -1126,8 +1465,22 @@ export const WritingDesk = React.memo(function WritingDesk({
                             ? onDraftChange({ anonymousAlias: e.target.value })
                             : onDraftChange({ senderName: e.target.value })
                         }
-                        placeholder={draft.anonymous ? 'Optional alias' : 'Your name'}
+                        placeholder={
+                          draft.anonymous
+                            ? 'Optional alias'
+                            : 'Leave blank to keep name private'
+                        }
                       />
+                      {isSignedIn && !draft.anonymous && !draft.senderName.trim() && userName && (
+                        <button
+                          type="button"
+                          className="icon-btn compact-chip-btn"
+                          style={{ marginTop: 6 }}
+                          onClick={() => onDraftChange({ senderName: userName })}
+                        >
+                          Use account name
+                        </button>
+                      )}
                     </div>
                     <div>
                       <LocationPostOfficeField
@@ -1390,29 +1743,54 @@ export const WritingDesk = React.memo(function WritingDesk({
                           })
                         )}
                       </div>
-                      <button
-                        type="button"
-                        id="saveCurrentContactBtn"
-                        className="icon-btn"
-                        style={{ width: '100%', justifyContent: 'center' }}
-                        disabled={!draft.recipientIdentifier.trim()}
-                        title={
-                          draft.recipientIdentifier.trim()
-                            ? 'Save current recipient to your Address Book'
-                            : 'Enter a PO Box code or @1886post.org handle first'
-                        }
-                        onClick={() => {
-                          const addr = draft.recipientIdentifier.trim();
-                          if (!addr) return;
-                          onSaveContact({
-                            name: draft.recipientName.trim() || 'Correspondent',
-                            city: draft.recipientCity || draft.senderCity,
-                            poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
-                          });
-                        }}
-                      >
-                        + Save Current Recipient
-                      </button>
+                      {(() => {
+                        const rawIdent = draft.recipientIdentifier.trim();
+                        const parsedIdent = rawIdent ? parsePostalAddress(rawIdent) : null;
+                        const isValidAddr =
+                          parsedIdent?.kind === 'po_box' || parsedIdent?.kind === 'postal_email';
+                        const normAddr = rawIdent.toLowerCase();
+                        const isPendingOut = outgoingPendingAddresses.some(
+                          (addr) => addr.trim().toLowerCase() === normAddr
+                        );
+                        const btnDisabled =
+                          !isSignedIn ||
+                          !isValidAddr ||
+                          isSelfRecipient ||
+                          isMutualContact ||
+                          isPendingOut;
+                        const btnLabel = !isSignedIn
+                          ? 'Sign in to Send Request'
+                          : isMutualContact
+                            ? 'Already Connected'
+                            : isPendingOut
+                              ? 'Request Pending'
+                              : '+ Send Friend Request';
+                        return (
+                          <button
+                            type="button"
+                            id="saveCurrentContactBtn"
+                            className="icon-btn"
+                            style={{ width: '100%', justifyContent: 'center' }}
+                            disabled={btnDisabled}
+                            title={
+                              isMutualContact
+                                ? 'Already mutually connected'
+                                : isPendingOut
+                                  ? 'Friend request waiting for approval'
+                                  : isValidAddr
+                                    ? 'Send a friend request to this address'
+                                    : 'Enter a valid PO Box code or @1886post.org handle first'
+                            }
+                            onClick={() => {
+                              if (btnDisabled) return;
+                              void onRequestContactByAddress(rawIdent);
+                              setOpenPopover(null);
+                            }}
+                          >
+                            {btnLabel}
+                          </button>
+                        );
+                      })()}
                     </Popover>
                   </div>
                 </div>
@@ -1425,9 +1803,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                     <input
                       id="recipientName"
                       type="text"
+                      autoComplete="off"
                       className="postcard-line-input"
                       value={draft.recipientName}
-                      onChange={(e) => onDraftChange({ recipientName: e.target.value })}
+                      onChange={(e) => {
+                        autoFilledRecipientNameRef.current = null;
+                        onDraftChange({ recipientName: e.target.value });
+                      }}
                       placeholder="Recipient name (optional)"
                     />
                   </div>
@@ -1479,6 +1861,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                         <input
                           id="recipientIdentifier"
                           type="text"
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           className="postcard-line-input"
                           placeholder={`BD-1000-8842A or name@${POSTAL_EMAIL_DOMAIN}`}
                           value={draft.recipientIdentifier}

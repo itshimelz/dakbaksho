@@ -3,22 +3,44 @@ import { db } from '@/db';
 import { contacts, users } from '@/db/schema';
 import { formatPostalEmail } from '@/lib/postal/handles';
 
-export async function areMutualContacts(userAId: string, userBId: string): Promise<boolean> {
+export async function areMutualContacts(
+  userAId: string,
+  userBId: string,
+  preloadedPeer?: { id: string; poBoxCode: string; handle: string | null }
+): Promise<boolean> {
   if (!userAId || !userBId || userAId === userBId) return false;
 
-  const rows = await db
-    .select({
-      id: users.id,
-      poBoxCode: users.poBoxCode,
-      handle: users.handle,
-    })
-    .from(users)
-    .where(inArray(users.id, [userAId, userBId]))
-    .limit(2);
+  let userA: { id: string; poBoxCode: string; handle: string | null } | undefined;
+  let userB: { id: string; poBoxCode: string; handle: string | null } | undefined;
 
-  if (rows.length < 2) return false;
-  const userA = rows.find((r) => r.id === userAId);
-  const userB = rows.find((r) => r.id === userBId);
+  if (preloadedPeer && preloadedPeer.id === userBId) {
+    userB = preloadedPeer;
+    const [row] = await db
+      .select({
+        id: users.id,
+        poBoxCode: users.poBoxCode,
+        handle: users.handle,
+      })
+      .from(users)
+      .where(eq(users.id, userAId))
+      .limit(1);
+    userA = row;
+  } else {
+    const rows = await db
+      .select({
+        id: users.id,
+        poBoxCode: users.poBoxCode,
+        handle: users.handle,
+      })
+      .from(users)
+      .where(inArray(users.id, [userAId, userBId]))
+      .limit(2);
+
+    if (rows.length < 2) return false;
+    userA = rows.find((r) => r.id === userAId);
+    userB = rows.find((r) => r.id === userBId);
+  }
+
   if (!userA || !userB) return false;
 
   const emailA = userA.handle ? formatPostalEmail(userA.handle) : null;

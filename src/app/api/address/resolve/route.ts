@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, or } from 'drizzle-orm';
-import { db, withDbSession } from '@/db';
-import { contacts, users } from '@/db/schema';
+import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
-import { formatPostalEmail, parsePostalAddress } from '@/lib/postal/handles';
+import { parsePostalAddress } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
@@ -50,7 +48,7 @@ export async function GET(request: NextRequest) {
       const session = await auth.api.getSession({ headers: request.headers });
       const isMutualContact =
         session?.user && session.user.id !== resolved.user.id
-          ? await areMutualContacts(session.user.id, resolved.user.id)
+          ? await areMutualContacts(session.user.id, resolved.user.id, resolved.user)
           : false;
       let displayName: string | null = null;
 
@@ -58,33 +56,8 @@ export async function GET(request: NextRequest) {
         if (visibility === 'EVERYONE') {
           displayName = resolved.user.name;
         } else if (visibility === 'CONTACTS' && session?.user) {
-          if (session.user.id === resolved.user.id) {
+          if (session.user.id === resolved.user.id || isMutualContact) {
             displayName = resolved.user.name;
-          } else if (isMutualContact) {
-            displayName = resolved.user.name;
-          } else {
-            const [viewer] = await db
-              .select({ poBoxCode: users.poBoxCode, handle: users.handle })
-              .from(users)
-              .where(eq(users.id, session.user.id))
-              .limit(1);
-            if (viewer) {
-              const viewerEmail = viewer.handle ? formatPostalEmail(viewer.handle) : null;
-              const matchCond = viewerEmail
-                ? or(
-                    eq(contacts.poBoxCode, viewer.poBoxCode),
-                    eq(contacts.postalAddress, viewerEmail)
-                  )
-                : eq(contacts.poBoxCode, viewer.poBoxCode);
-              const [isConnected] = await db
-                .select({ contactId: contacts.contactId })
-                .from(contacts)
-                .where(and(eq(contacts.userId, resolved.user.id), matchCond))
-                .limit(1);
-              if (isConnected) {
-                displayName = resolved.user.name;
-              }
-            }
           }
         }
       }
@@ -108,7 +81,7 @@ export async function GET(request: NextRequest) {
         },
         {
           headers: {
-            'Cache-Control': 'private, no-store',
+            'Cache-Control': 'private, max-age=15',
           },
         }
       );
