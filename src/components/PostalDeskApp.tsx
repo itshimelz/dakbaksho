@@ -214,6 +214,7 @@ function PostalDeskAppInner() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectBusy, setCollectBusy] = useState(false);
   const [seenTransitIds, setSeenTransitIds] = useState<string[]>([]);
+  const [dismissedStackIds, setDismissedStackIds] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const lastSyncMsRef = useRef(0);
@@ -258,6 +259,13 @@ function PostalDeskAppInner() {
         const parsed = JSON.parse(rawSeen) as unknown;
         if (Array.isArray(parsed)) {
           setSeenTransitIds(parsed.filter((id): id is string => typeof id === 'string'));
+        }
+      }
+      const rawDismissedStack = window.localStorage.getItem('postal_desk_dismissed_stack_banner_v1');
+      if (rawDismissedStack) {
+        const parsed = JSON.parse(rawDismissedStack) as unknown;
+        if (Array.isArray(parsed)) {
+          setDismissedStackIds(parsed.filter((id): id is string => typeof id === 'string'));
         }
       }
     } catch {}
@@ -751,6 +759,21 @@ function PostalDeskAppInner() {
   const nowEra = eraTick + almanacOffsetMs;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
   const stackVisible = stackOpen && buckets.uncollected.length > 0;
+  const dismissedStackSet = useMemo(() => new Set(dismissedStackIds), [dismissedStackIds]);
+  const showStackBanner = useMemo(
+    () => buckets.uncollected.some((l) => !dismissedStackSet.has(l.id)),
+    [buckets.uncollected, dismissedStackSet]
+  );
+
+  const dismissStackBanner = useCallback(() => {
+    setDismissedStackIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...buckets.uncollected.map((l) => l.id)]));
+      try {
+        window.localStorage.setItem('postal_desk_dismissed_stack_banner_v1', JSON.stringify(merged));
+      } catch {}
+      return merged;
+    });
+  }, [buckets.uncollected]);
 
   useEffect(() => {
     if (stackOpen && buckets.uncollected.length === 0) {
@@ -1405,6 +1428,7 @@ function PostalDeskAppInner() {
                   title="Notices"
                   align="right"
                   triggerRef={notifTriggerRef}
+                  alwaysPopover
                 >
                   <div id="notifList" className="notif-list">
                     {incomingContactRequests.length > 0 && (
@@ -1763,30 +1787,43 @@ function PostalDeskAppInner() {
 
         {activeTab === 'letterbox' && (
           <section id="view-letterbox" className="view-panel active" aria-label="Delivered Letterbox">
-            {buckets.uncollected.length > 0 && (
-              <div className="incoming-alert-banner visible" role="status" style={{ marginBottom: 12 }}>
-                <div className="incoming-alert-text">
-                  <span className="incoming-alert-tag">Arrived</span>
-                  <span>
-                    {buckets.uncollected.length === 1
-                      ? '1 new letter is ready to collect from the waiting stack.'
-                      : `${buckets.uncollected.length} new letters are ready to collect from the waiting stack.`}
-                  </span>
+            {showStackBanner && (
+              <div className="incoming-alert-banner stack-alert-banner visible" role="status">
+                <div className="stack-alert-main">
+                  <div className="incoming-alert-text">
+                    <span className="incoming-alert-tag">Arrived</span>
+                    <span>
+                      {buckets.uncollected.length === 1
+                        ? '1 new letter ready to collect.'
+                        : `${buckets.uncollected.length} new letters ready to collect.`}
+                    </span>
+                  </div>
+                  <div className="stack-alert-actions">
+                    <button
+                      type="button"
+                      className="icon-btn stack-alert-btn"
+                      onClick={() => setStackOpen(true)}
+                    >
+                      Open stack
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn btn-crimson stack-alert-btn"
+                      disabled={collectBusy}
+                      onClick={() => void handleCollectAll()}
+                    >
+                      {collectBusy ? 'Collecting...' : 'Collect all'}
+                    </button>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-                  <button type="button" className="icon-btn" style={{ padding: '6px 10px' }} onClick={() => setStackOpen(true)}>
-                    Open waiting stack
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn btn-crimson"
-                    style={{ padding: '6px 10px' }}
-                    disabled={collectBusy}
-                    onClick={() => void handleCollectAll()}
-                  >
-                    {collectBusy ? 'Collecting...' : 'Collect all'}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="stack-alert-dismiss"
+                  aria-label="Dismiss arrived mail notice"
+                  onClick={dismissStackBanner}
+                >
+                  <CloseIcon className="btn-svg-ico btn-ico-xs" />
+                </button>
               </div>
             )}
             <LetterGridView

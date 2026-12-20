@@ -11,10 +11,20 @@ interface PopoverProps {
   children: React.ReactNode;
   align?: 'left' | 'right';
   triggerRef?: React.RefObject<HTMLElement | null>;
+  alwaysPopover?: boolean;
 }
 
-export function Popover({ open, onClose, title, children, align = 'left', triggerRef }: PopoverProps) {
+export function Popover({
+  open,
+  onClose,
+  title,
+  children,
+  align = 'left',
+  triggerRef,
+  alwaysPopover = false,
+}: PopoverProps) {
   const isMobile = useIsMobile();
+  const useSheet = isMobile && !alwaysPopover;
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -31,7 +41,7 @@ export function Popover({ open, onClose, title, children, align = 'left', trigge
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
-    const addedScrollLock = isMobile && !document.body.classList.contains('modal-scroll-lock');
+    const addedScrollLock = useSheet && !document.body.classList.contains('modal-scroll-lock');
     if (addedScrollLock) {
       document.body.classList.add('modal-scroll-lock');
     }
@@ -42,10 +52,10 @@ export function Popover({ open, onClose, title, children, align = 'left', trigge
         document.body.classList.remove('modal-scroll-lock');
       }
     };
-  }, [open, onClose, triggerRef, isMobile]);
+  }, [open, onClose, triggerRef, useSheet]);
 
   useLayoutEffect(() => {
-    if (!open || isMobile) return;
+    if (!open || useSheet) return;
     const panel = panelRef.current;
     const trigger = triggerRef?.current;
     if (!panel || !trigger) return;
@@ -67,17 +77,17 @@ export function Popover({ open, onClose, title, children, align = 'left', trigge
       window.removeEventListener('resize', positionArrow);
       window.removeEventListener('scroll', positionArrow, true);
     };
-  }, [open, isMobile, triggerRef, align]);
+  }, [open, useSheet, triggerRef, align]);
 
   if (!open) return null;
 
   const panel = (
     <div
       ref={panelRef}
-      className={`popover-panel open${isMobile ? ' mobile-fixed' : ''}`}
+      className={`popover-panel open${useSheet ? ' mobile-fixed' : alwaysPopover ? ' always-popover' : ''}`}
       role="dialog"
       aria-label={title}
-      style={align === 'right' && !isMobile ? { left: 'auto', right: 0 } : undefined}
+      style={align === 'right' && !useSheet ? { left: 'auto', right: 0 } : undefined}
     >
       <div className="popover-header">
         <span className="popover-title">{title}</span>
@@ -89,7 +99,7 @@ export function Popover({ open, onClose, title, children, align = 'left', trigge
     </div>
   );
 
-  if (isMobile && typeof document !== 'undefined') {
+  if (useSheet && typeof document !== 'undefined') {
     return createPortal(
       <>
         <div className="mobile-sheet-backdrop visible" onClick={onClose} />
