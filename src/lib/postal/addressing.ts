@@ -1,5 +1,6 @@
 import { getCityById } from '@/lib/constants/cities';
-import type { ReceivingPolicy } from '@/types/postal';
+import { formatPostalEmail } from '@/lib/postal/handles';
+import type { NameVisibility, ReceivingPolicy } from '@/types/postal';
 
 export const CROCKFORD_POBOX_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const RECALL_WINDOW_MS = 5 * 60 * 1000;
@@ -259,4 +260,24 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
     clean.senderDisplayName = rawName || 'An Anonymous Correspondent';
   }
   return clean as Omit<T, 'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
+}
+
+export function resolveVisibleCorrespondentName(input: {
+  name: string;
+  nameVisibility?: NameVisibility | null;
+  poBoxCode: string;
+  handle?: string | null;
+  hideHandle?: boolean | null;
+  isMutualContact: boolean;
+}): string {
+  const visibility = input.nameVisibility ?? 'ONLY_ME';
+  if (visibility === 'EVERYONE') {
+    return input.name;
+  }
+  if (visibility === 'CONTACTS' && input.isMutualContact) {
+    return input.name;
+  }
+  const publicHandle =
+    input.handle && !input.hideHandle ? formatPostalEmail(input.handle) : null;
+  return publicHandle || input.poBoxCode || 'Correspondent';
 }

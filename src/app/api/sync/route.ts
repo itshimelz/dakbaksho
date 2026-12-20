@@ -11,7 +11,7 @@ import {
   users,
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { resolveVisibleCorrespondentName, sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { deliverDueLetters } from '@/lib/postal/arrival-sweep';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -112,6 +112,7 @@ export async function GET(request: NextRequest) {
         letterId: contactRequests.letterId,
         createdAt: contactRequests.createdAt,
         requesterName: users.name,
+        requesterNameVisibility: users.nameVisibility,
         requesterCity: users.homeCitySlug,
         requesterPoBox: users.poBoxCode,
         requesterHandle: users.handle,
@@ -125,11 +126,21 @@ export async function GET(request: NextRequest) {
 
     const outgoingContactReqs = await db
       .select({
+        requestId: contactRequests.requestId,
         letterId: contactRequests.letterId,
         targetUserId: contactRequests.targetUserId,
+        createdAt: contactRequests.createdAt,
+        targetName: users.name,
+        targetNameVisibility: users.nameVisibility,
+        targetCity: users.homeCitySlug,
+        targetPoBox: users.poBoxCode,
+        targetHandle: users.handle,
+        targetHideHandle: users.hideHandle,
       })
       .from(contactRequests)
+      .innerJoin(users, eq(contactRequests.targetUserId, users.id))
       .where(and(eq(contactRequests.requesterUserId, userId), eq(contactRequests.status, 'PENDING')))
+      .orderBy(desc(contactRequests.createdAt))
       .limit(100);
 
     const incomingSenderIds = Array.from(
@@ -239,12 +250,37 @@ export async function GET(request: NextRequest) {
           incoming: incomingContactReqs.map((r) => ({
             requestId: r.requestId,
             letterId: r.letterId ?? null,
-            requesterName: r.requesterName,
+            requesterName: resolveVisibleCorrespondentName({
+              name: r.requesterName,
+              nameVisibility: r.requesterNameVisibility,
+              poBoxCode: r.requesterPoBox,
+              handle: r.requesterHandle,
+              hideHandle: r.requesterHideHandle,
+              isMutualContact: false,
+            }),
             requesterCity: r.requesterCity,
             requesterAddress:
               r.requesterHandle && !r.requesterHideHandle
                 ? formatPostalEmail(r.requesterHandle)
                 : r.requesterPoBox,
+            createdAtMs: r.createdAt.getTime(),
+          })),
+          outgoing: outgoingContactReqs.map((r) => ({
+            requestId: r.requestId,
+            letterId: r.letterId ?? null,
+            targetName: resolveVisibleCorrespondentName({
+              name: r.targetName,
+              nameVisibility: r.targetNameVisibility,
+              poBoxCode: r.targetPoBox,
+              handle: r.targetHandle,
+              hideHandle: r.targetHideHandle,
+              isMutualContact: false,
+            }),
+            targetCity: r.targetCity,
+            targetAddress:
+              r.targetHandle && !r.targetHideHandle
+                ? formatPostalEmail(r.targetHandle)
+                : r.targetPoBox,
             createdAtMs: r.createdAt.getTime(),
           })),
           outgoingLetterIds: outgoingContactReqs

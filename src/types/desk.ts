@@ -23,6 +23,15 @@ export interface DeskContactRequest {
   createdAtMs: number;
 }
 
+export interface DeskOutgoingContactRequest {
+  requestId: string;
+  letterId: string | null;
+  targetName: string;
+  targetCity: string;
+  targetAddress: string;
+  createdAtMs: number;
+}
+
 export interface BlockedSenderEntry {
   id: string;
   label: string;

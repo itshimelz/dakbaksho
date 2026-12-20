@@ -7,14 +7,18 @@ import { format1886Date, getInitials } from '@/lib/postal/transit';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
 import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import { CheckIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
-import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
 import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import type { DeskContact, DeskContactRequest, DeskUser } from '@/types/desk';
+import type {
+  DeskContact,
+  DeskContactRequest,
+  DeskOutgoingContactRequest,
+  DeskUser,
+} from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
 type ProfileSubTab = 'collection' | 'contacts';
@@ -38,14 +42,16 @@ export function ProfileView({
   letters,
   contacts,
   contactRequests = [],
+  outgoingContactRequests = [],
   onRespondContactRequest,
+  onSendContactRequestByAddress,
+  onCancelContactRequest,
   hideHandle = false,
   postalLocation,
   onToggleHideHandle,
   onSignIn,
   onSignUp,
   onSaveProfile,
-  onAddContact,
   onDeleteContact,
   onComposeToContact,
   onOpenSettings,
@@ -55,7 +61,10 @@ export function ProfileView({
   letters: LetterRecord[];
   contacts: DeskContact[];
   contactRequests?: DeskContactRequest[];
+  outgoingContactRequests?: DeskOutgoingContactRequest[];
   onRespondContactRequest?: (requestId: string, action: 'accept' | 'decline') => Promise<void> | void;
+  onSendContactRequestByAddress?: (address: string) => Promise<string | null>;
+  onCancelContactRequest?: (requestId: string) => Promise<void> | void;
   hideHandle?: boolean;
   postalLocation: PostalLocationState;
   onToggleHideHandle?: (nextHidden: boolean) => void;
@@ -72,7 +81,6 @@ export function ProfileView({
     turnstileToken?: string;
   }) => Promise<string | null>;
   onSaveProfile: (patch: Partial<DeskUser>) => void;
-  onAddContact: (contact: DeskContact) => void;
   onDeleteContact: (contact: DeskContact) => void;
   onComposeToContact: (contact: DeskContact) => void;
   onOpenSettings: () => void;
@@ -84,9 +92,13 @@ export function ProfileView({
   const [authStatus, setAuthStatus] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [showSignupConfirmPassword, setShowSignupConfirmPassword] = useState(false);
   const [signupBio, setSignupBio] = useState('');
   const [signupCity, setSignupCity] = useState(postalLocation.city.id);
 
@@ -100,6 +112,8 @@ export function ProfileView({
     difficulty: number;
     solution: string | null;
     turnstileSiteKey: string | null;
+    issuedAtMs: number;
+    expiresAtMs: number;
   } | null>(null);
   const challengeReqRef = useRef<number>(0);
 
@@ -108,18 +122,26 @@ export function ProfileView({
     try {
       const res = await fetch('/api/security/challenge?purpose=signup', { cache: 'no-store' });
       if (!res.ok) return null;
+      const issuedAtMs = Date.now();
       const data = (await res.json()) as {
         token: string;
         nonce: string;
         difficulty: number;
+        expiresAt?: number;
         turnstileSiteKey?: string | null;
       };
+      const expiresAtMs =
+        typeof data.expiresAt === 'number' && Number.isFinite(data.expiresAt)
+          ? data.expiresAt
+          : issuedAtMs + 9 * 60 * 1000;
       const base = {
         token: data.token,
         nonce: data.nonce,
         difficulty: data.difficulty,
         solution: null as string | null,
         turnstileSiteKey: data.turnstileSiteKey ?? null,
+        issuedAtMs,
+        expiresAtMs,
       };
       if (challengeReqRef.current === reqId) {
         setSignupChallenge(base);
@@ -175,9 +197,8 @@ export function ProfileView({
   const [editBio, setEditBio] = useState(user?.bio || '');
 
   const [contactSearch, setContactSearch] = useState('');
-  const [newContactName, setNewContactName] = useState('');
-  const [newContactCity, setNewContactCity] = useState('dhaka');
-  const [newContactPoBox, setNewContactPoBox] = useState('');
+  const [requestAddress, setRequestAddress] = useState('');
+  const [requestBusy, setRequestBusy] = useState(false);
   const [newContactError, setNewContactError] = useState<string | null>(null);
 
   React.useEffect(() => {
@@ -252,6 +273,9 @@ export function ProfileView({
               onClick={() => {
                 setAuthMode('login');
                 setAuthStatus(null);
+                setShowLoginPassword(false);
+                setShowSignupPassword(false);
+                setShowSignupConfirmPassword(false);
               }}
             >
               Sign In
@@ -267,6 +291,9 @@ export function ProfileView({
               onClick={() => {
                 setAuthMode('signup');
                 setAuthStatus(null);
+                setShowLoginPassword(false);
+                setShowSignupPassword(false);
+                setShowSignupConfirmPassword(false);
               }}
             >
               Register PO Box
@@ -317,6 +344,9 @@ export function ProfileView({
                   id="loginEmail"
                   type="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   disabled={authBusy}
                   className="panel-input"
@@ -328,16 +358,30 @@ export function ProfileView({
                 <label className="field-caption" htmlFor="loginPassword">
                   Password
                 </label>
-                <input
-                  id="loginPassword"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  disabled={authBusy}
-                  className="panel-input"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                />
+                <div className="auth-password-wrap">
+                  <input
+                    id="loginPassword"
+                    type={showLoginPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    required
+                    disabled={authBusy}
+                    className="panel-input"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showLoginPassword}
+                    onClick={() => setShowLoginPassword((prev) => !prev)}
+                  >
+                    {showLoginPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
               </div>
               <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
                 {authBusy ? 'Signing In...' : 'Open My PO Box'}
@@ -348,10 +392,31 @@ export function ProfileView({
               id="signupForm"
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!signupName.trim() || !signupEmail.trim() || signupPassword.length < 10) {
+                if (!signupName.trim() || !signupEmail.trim()) {
                   setAuthStatus({
                     tone: 'err',
-                    text: 'Provide your full name, email, and a password of at least 10 characters.',
+                    text: 'Provide your full name and email address.',
+                  });
+                  return;
+                }
+                if (signupPassword.length < 10) {
+                  setAuthStatus({
+                    tone: 'err',
+                    text: 'Password must be at least 10 characters.',
+                  });
+                  return;
+                }
+                if (signupPassword.length > 128) {
+                  setAuthStatus({
+                    tone: 'err',
+                    text: 'Password must be 128 characters or fewer.',
+                  });
+                  return;
+                }
+                if (signupPassword !== signupConfirmPassword) {
+                  setAuthStatus({
+                    tone: 'err',
+                    text: 'Passwords do not match. Please re-enter the same password in both fields.',
                   });
                   return;
                 }
@@ -359,8 +424,18 @@ export function ProfileView({
                 setAuthBusy(true);
                 try {
                   let activeChallenge = signupChallenge;
-                  if (!activeChallenge?.token || !activeChallenge.solution) {
+                  if (
+                    !activeChallenge?.token ||
+                    !activeChallenge.solution ||
+                    Date.now() > activeChallenge.expiresAtMs
+                  ) {
                     activeChallenge = await loadSignupChallenge();
+                  }
+                  if (activeChallenge) {
+                    const elapsedMs = Date.now() - activeChallenge.issuedAtMs;
+                    if (elapsedMs < 1600) {
+                      await new Promise((resolve) => window.setTimeout(resolve, 1600 - elapsedMs));
+                    }
                   }
                   const err = await onSignUp({
                     name: signupName,
@@ -396,23 +471,86 @@ export function ProfileView({
                 <label className="field-caption" htmlFor="signupEmail">
                   Email
                 </label>
-                <input id="signupEmail" type="email" required disabled={authBusy} autoComplete="email" className="panel-input" value={signupEmail} onChange={(e) => setSignupEmail(e.target.value)} />
+                <input
+                  id="signupEmail"
+                  type="email"
+                  required
+                  disabled={authBusy}
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="panel-input"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                />
               </div>
               <div className="auth-field">
                 <label className="field-caption" htmlFor="signupPassword">
-                  Password (min 10 characters)
+                  Password (10–128 characters)
                 </label>
-                <input
-                  id="signupPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={10}
-                  required
-                  disabled={authBusy}
-                  className="panel-input"
-                  value={signupPassword}
-                  onChange={(e) => setSignupPassword(e.target.value)}
-                />
+                <div className="auth-password-wrap">
+                  <input
+                    id="signupPassword"
+                    type={showSignupPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    minLength={10}
+                    maxLength={128}
+                    required
+                    disabled={authBusy}
+                    className="panel-input"
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showSignupPassword}
+                    onClick={() => setShowSignupPassword((prev) => !prev)}
+                  >
+                    {showSignupPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </div>
+              <div className="auth-field">
+                <label className="field-caption" htmlFor="signupConfirmPassword">
+                  Confirm Password
+                </label>
+                <div className="auth-password-wrap">
+                  <input
+                    id="signupConfirmPassword"
+                    type={showSignupConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    minLength={10}
+                    maxLength={128}
+                    required
+                    disabled={authBusy}
+                    className="panel-input"
+                    value={signupConfirmPassword}
+                    onChange={(e) => setSignupConfirmPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="auth-password-toggle"
+                    aria-label={showSignupConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-pressed={showSignupConfirmPassword}
+                    onClick={() => setShowSignupConfirmPassword((prev) => !prev)}
+                  >
+                    {showSignupConfirmPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+                {signupConfirmPassword.length > 0 && signupPassword !== signupConfirmPassword && (
+                  <div className="addr-resolve-pill tone-err" role="status" style={{ marginTop: 6 }}>
+                    Passwords do not match.
+                  </div>
+                )}
               </div>
               <div className="auth-field">
                 <LocationPostOfficeField
@@ -428,13 +566,13 @@ export function ProfileView({
                 <textarea id="signupBio" disabled={authBusy} className="panel-input" rows={3} value={signupBio} onChange={(e) => setSignupBio(e.target.value)} />
               </div>
               <div className="hp-field" aria-hidden="true">
-                <label htmlFor="signupWebsite">Website</label>
+                <label htmlFor="signupWebsite">Reference</label>
                 <input
                   id="signupWebsite"
-                  name="website"
+                  name="postal_hp_ref"
                   type="text"
                   tabIndex={-1}
-                  autoComplete="off"
+                  autoComplete="one-time-code"
                   value={signupHoneypot}
                   onChange={(e) => setSignupHoneypot(e.target.value)}
                 />
@@ -755,6 +893,44 @@ export function ProfileView({
               </div>
             )}
 
+            {outgoingContactRequests.length > 0 && onCancelContactRequest && (
+              <div className="contact-requests-box">
+                <div className="section-heading">
+                  <span>Sent Requests · Pending Approval</span>
+                  <span className="word-count">{outgoingContactRequests.length} pending</span>
+                </div>
+                <div className="friend-request-list">
+                  {outgoingContactRequests.map((req) => (
+                    <div key={req.requestId} className="friend-request-card">
+                      <div
+                        className={`friend-avatar tone-${getFriendAvatarTone(`${req.targetName}-${req.targetAddress}`)}`}
+                        aria-hidden="true"
+                      >
+                        {getInitials(req.targetName)}
+                      </div>
+                      <div className="friend-card-info">
+                        <div className="friend-name">{req.targetName}</div>
+                        <div className="friend-meta">
+                          <span>{getCityById(req.targetCity).name}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="contact-row-pobox">{req.targetAddress}</span>
+                        </div>
+                      </div>
+                      <div className="contact-row-actions">
+                        <button
+                          type="button"
+                          className="icon-btn compact-chip-btn"
+                          onClick={() => void onCancelContactRequest(req.requestId)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="section-heading profile-section-head">
               <div>
                 <span>Friends</span>
@@ -934,17 +1110,29 @@ export function ProfileView({
 
       <ModalSheet
         open={activeModal === 'add_friend'}
-        onClose={() => setActiveModal(null)}
-        title="Add Friend"
-        subtitle="Save a friend’s PO Box or handle for quick letter writing."
+        onClose={() => {
+          if (!requestBusy) setActiveModal(null);
+        }}
+        title="Send Friend Request"
+        subtitle={`Enter a correspondent's PO Box or @${POSTAL_EMAIL_DOMAIN} handle. They will receive a notification and must accept before you are added to each other's Friends list.`}
         size="sm"
         footer={
           <>
-            <button type="button" className="icon-btn" onClick={() => setActiveModal(null)}>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={requestBusy}
+              onClick={() => setActiveModal(null)}
+            >
               Cancel
             </button>
-            <button type="submit" form="addFriendModalForm" className="icon-btn btn-crimson">
-              Save Friend
+            <button
+              type="submit"
+              form="addFriendModalForm"
+              className="icon-btn btn-crimson"
+              disabled={requestBusy}
+            >
+              {requestBusy ? 'Sending...' : 'Send Request'}
             </button>
           </>
         }
@@ -952,54 +1140,29 @@ export function ProfileView({
         <form
           id="addFriendModalForm"
           className="modal-sheet-form-stack"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const name = newContactName.trim();
-            const addr = newContactPoBox.trim();
-            if (!name) {
-              setNewContactError('Enter your friend’s name.');
-              return;
-            }
+            const addr = requestAddress.trim();
             if (!addr) {
-              setNewContactError('Enter a valid PO Box code or @1886post.org handle.');
+              setNewContactError(`Enter a valid PO Box code or @${POSTAL_EMAIL_DOMAIN} handle.`);
               return;
             }
+            if (!onSendContactRequestByAddress) return;
             setNewContactError(null);
-            onAddContact({
-              name,
-              city: newContactCity,
-              poBox: addr.includes('@') ? addr.toLowerCase() : addr.toUpperCase(),
-            });
-            setNewContactName('');
-            setNewContactPoBox('');
-            setActiveModal(null);
+            setRequestBusy(true);
+            try {
+              const err = await onSendContactRequestByAddress(addr);
+              if (err) {
+                setNewContactError(err);
+                return;
+              }
+              setRequestAddress('');
+              setActiveModal(null);
+            } finally {
+              setRequestBusy(false);
+            }
           }}
         >
-          <div>
-            <label htmlFor="addContactName" className="field-caption">
-              Friend&rsquo;s Name
-            </label>
-            <input
-              id="addContactName"
-              className="panel-input"
-              placeholder="e.g. Clara Rahman"
-              value={newContactName}
-              aria-invalid={Boolean(newContactError && !newContactName.trim())}
-              aria-describedby={newContactError ? 'addContactError' : undefined}
-              onChange={(e) => {
-                setNewContactName(e.target.value);
-                if (newContactError) setNewContactError(null);
-              }}
-            />
-          </div>
-          <div className="profile-dropdown-wrap">
-            <span className="field-caption">City / Post Office</span>
-            <SearchableCitySelect
-              value={newContactCity}
-              onChange={setNewContactCity}
-              label="Correspondent City"
-            />
-          </div>
           <div>
             <label htmlFor="addContactPoBox" className="field-caption">
               PO Box or @{POSTAL_EMAIL_DOMAIN}
@@ -1007,18 +1170,23 @@ export function ProfileView({
             <input
               id="addContactPoBox"
               className="panel-input"
-              placeholder="BD-1000-8842A"
-              value={newContactPoBox}
-              aria-invalid={Boolean(newContactError && !newContactPoBox.trim())}
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              disabled={requestBusy}
+              placeholder={`BD-1000-8842A or name@${POSTAL_EMAIL_DOMAIN}`}
+              value={requestAddress}
+              aria-invalid={Boolean(newContactError)}
               aria-describedby={newContactError ? 'addContactError' : undefined}
               onChange={(e) => {
-                setNewContactPoBox(e.target.value);
+                setRequestAddress(e.target.value);
                 if (newContactError) setNewContactError(null);
               }}
             />
           </div>
           {newContactError && (
-            <div id="addContactError" className="addr-resolve-pill tone-error" role="status">
+            <div id="addContactError" className="addr-resolve-pill tone-err" role="alert">
               {newContactError}
             </div>
           )}

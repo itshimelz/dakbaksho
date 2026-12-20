@@ -20,7 +20,7 @@ export const STORAGE_KEYS = {
 
 export function defaultDraft(user?: DeskUser | null, prefs?: DeskPrefs | null): DeskDraft {
   return {
-    senderName: user?.name || '',
+    senderName: prefs?.nameVisibility === 'EVERYONE' ? (user?.name || '') : '',
     senderCity: user?.homeCity || 'dhaka',
     recipientName: '',
     recipientCity: '',

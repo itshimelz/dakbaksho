@@ -1,18 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { contacts, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { formatPostalEmail, parsePostalAddress } from '@/lib/postal/handles';
+import { formatPostalEmail } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-
-const createContactSchema = z.object({
-  name: z.string().trim().min(1).max(80),
-  city: z.string().trim().min(2).max(48),
-  poBox: z.string().trim().min(2).max(160),
-});
 
 const deleteContactSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -58,130 +52,113 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const rl = await checkRateLimit(`rl:contacts:write:${session.user.id}`, 30, 30 / 300);
-  if (!rl.allowed) {
-    return NextResponse.json({ error: 'Too many contact updates.' }, { status: 429 });
-  }
-
-  const rawBody = await readJsonBody(request);
-  if (!rawBody.ok) {
-    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
-  }
-
-  const parsed = createContactSchema.safeParse(rawBody.data);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid contact details.' }, { status: 400 });
-  }
-
-  const { name, city, poBox } = parsed.data;
-  const parsedAddr = parsePostalAddress(poBox);
-  if (parsedAddr.kind !== 'po_box' && parsedAddr.kind !== 'postal_email') {
-    return NextResponse.json(
-      { error: 'Enter a valid PO Box code or @1886post.org address.' },
-      { status: 400 }
-    );
-  }
-
-  const poBoxCode = parsedAddr.kind === 'po_box' ? parsedAddr.code : null;
-  const postalAddress = parsedAddr.kind === 'postal_email' ? parsedAddr.address : null;
-
-  const [selfRow] = await db
-    .select({ poBoxCode: users.poBoxCode, handle: users.handle })
-    .from(users)
-    .where(eq(users.id, session.user.id))
-    .limit(1);
-
-  if (selfRow) {
-    const selfEmail = selfRow.handle ? formatPostalEmail(selfRow.handle).toLowerCase() : null;
-    if (
-      (poBoxCode && selfRow.poBoxCode?.toUpperCase() === poBoxCode) ||
-      (postalAddress && selfEmail === postalAddress)
-    ) {
-      return NextResponse.json(
-        { error: 'You cannot add your own postal address as a contact.' },
-        { status: 400 }
-      );
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-  }
-
-  const matchCond = poBoxCode
-    ? eq(contacts.poBoxCode, poBoxCode)
-    : eq(contacts.postalAddress, postalAddress!);
-
-  const existing = await db
-    .select({ contactId: contacts.contactId })
-    .from(contacts)
-    .where(and(eq(contacts.userId, session.user.id), matchCond))
-    .limit(1);
-
-  if (existing[0]) {
-    await db
-      .update(contacts)
-      .set({ name, citySlug: city, poBoxCode, postalAddress })
-      .where(eq(contacts.contactId, existing[0].contactId));
-  } else {
-    await db.insert(contacts).values({
-      userId: session.user.id,
-      name,
-      citySlug: city,
-      poBoxCode,
-      postalAddress,
-    });
-  }
-
-    return NextResponse.json({
-      ok: true,
-      contact: {
-        name,
-        city,
-        poBox: postalAddress || poBoxCode || poBox,
+    return NextResponse.json(
+      {
+        error:
+          'Direct contact adding is disabled. Send a friend request and wait for approval.',
       },
-    });
+      { status: 403 }
+    );
   });
 }
 
 export async function DELETE(request: NextRequest) {
   return withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-  const rawBody = await readJsonBody(request);
-  if (!rawBody.ok) {
-    return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
-  }
+    const rawBody = await readJsonBody(request);
+    if (!rawBody.ok) {
+      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+    }
 
-  const parsed = deleteContactSchema.safeParse(rawBody.data);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid contact.' }, { status: 400 });
-  }
+    const parsed = deleteContactSchema.safeParse(rawBody.data);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid contact.' }, { status: 400 });
+    }
 
-  const { name, city, poBox } = parsed.data;
-  const trimmedAddr = poBox?.trim() ?? '';
+    const { name, city, poBox } = parsed.data;
+    const trimmedAddr = poBox?.trim() ?? '';
 
-  if (trimmedAddr) {
-    const addrCond = trimmedAddr.includes('@')
-      ? eq(contacts.postalAddress, trimmedAddr.toLowerCase())
-      : eq(contacts.poBoxCode, trimmedAddr.toUpperCase());
-    await db
-      .delete(contacts)
-      .where(and(eq(contacts.userId, session.user.id), addrCond));
-  } else {
-    await db
-      .delete(contacts)
-      .where(
-        and(
-          eq(contacts.userId, session.user.id),
-          eq(contacts.name, name),
-          eq(contacts.citySlug, city)
+    const [selfRow] = await db
+      .select({ poBoxCode: users.poBoxCode, handle: users.handle })
+      .from(users)
+      .where(eq(users.id, session.user.id))
+      .limit(1);
+
+    let deletedPeerPoBox: string | null = null;
+    let deletedPeerPostal: string | null = null;
+
+    if (trimmedAddr) {
+      const addrCond = trimmedAddr.includes('@')
+        ? eq(contacts.postalAddress, trimmedAddr.toLowerCase())
+        : eq(contacts.poBoxCode, trimmedAddr.toUpperCase());
+      const deleted = await db
+        .delete(contacts)
+        .where(and(eq(contacts.userId, session.user.id), addrCond))
+        .returning({ poBoxCode: contacts.poBoxCode, postalAddress: contacts.postalAddress });
+      if (deleted[0]) {
+        deletedPeerPoBox = deleted[0].poBoxCode;
+        deletedPeerPostal = deleted[0].postalAddress;
+      } else if (trimmedAddr.includes('@')) {
+        deletedPeerPostal = trimmedAddr.toLowerCase();
+      } else {
+        deletedPeerPoBox = trimmedAddr.toUpperCase();
+      }
+    } else {
+      const deleted = await db
+        .delete(contacts)
+        .where(
+          and(
+            eq(contacts.userId, session.user.id),
+            eq(contacts.name, name),
+            eq(contacts.citySlug, city)
+          )
         )
-      );
-  }
+        .returning({ poBoxCode: contacts.poBoxCode, postalAddress: contacts.postalAddress });
+      if (deleted[0]) {
+        deletedPeerPoBox = deleted[0].poBoxCode;
+        deletedPeerPostal = deleted[0].postalAddress;
+      }
+    }
+
+    if (selfRow && (deletedPeerPoBox || deletedPeerPostal)) {
+      const peerConds = [];
+      if (deletedPeerPoBox) {
+        peerConds.push(eq(users.poBoxCode, deletedPeerPoBox));
+      }
+      if (deletedPeerPostal) {
+        const localHandle = deletedPeerPostal.split('@')[0];
+        if (localHandle) {
+          peerConds.push(eq(users.handle, localHandle));
+        }
+      }
+      if (peerConds.length > 0) {
+        const [peerUser] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(peerConds.length === 1 ? peerConds[0] : or(...peerConds))
+          .limit(1);
+
+        if (peerUser && peerUser.id !== session.user.id) {
+          const selfEmail = selfRow.handle ? formatPostalEmail(selfRow.handle).toLowerCase() : null;
+          const selfMatch = selfEmail
+            ? or(
+                eq(contacts.poBoxCode, selfRow.poBoxCode),
+                eq(contacts.postalAddress, selfEmail)
+              )
+            : eq(contacts.poBoxCode, selfRow.poBoxCode);
+          await db
+            .delete(contacts)
+            .where(and(eq(contacts.userId, peerUser.id), selfMatch));
+        }
+      }
+    }
 
     return NextResponse.json({ ok: true });
   });

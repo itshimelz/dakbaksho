@@ -8,21 +8,30 @@ import {
   letters,
   notifications,
   pushSubscriptions,
+  userBlockedSenders,
   users,
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { formatPostalEmail } from '@/lib/postal/handles';
+import { resolveVisibleCorrespondentName } from '@/lib/postal/addressing';
+import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
+import { formatPostalEmail, parsePostalAddress } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { isWebPushConfigured, sendWebPushNotification, type WebPushPayload } from '@/lib/security/web-push';
+import type { NameVisibility } from '@/types/postal';
 
-const createRequestSchema = z.object({
-  letterId: z.string().uuid(),
-});
+const createRequestSchema = z.union([
+  z.object({ letterId: z.string().uuid() }),
+  z.object({ address: z.string().trim().min(2).max(160) }),
+]);
 
 const respondRequestSchema = z.object({
   requestId: z.string().uuid(),
   action: z.enum(['accept', 'decline']),
+});
+
+const cancelRequestSchema = z.object({
+  requestId: z.string().uuid(),
 });
 
 type ContactPeerRow = {
@@ -32,6 +41,7 @@ type ContactPeerRow = {
   poBoxCode: string;
   handle: string | null;
   hideHandle: boolean;
+  nameVisibility: NameVisibility;
 };
 
 async function sendPushToUser(userId: string, payload: WebPushPayload) {
@@ -71,6 +81,14 @@ async function upsertMutualContacts(
 ) {
   const upsertOne = async (ownerId: string, peer: ContactPeerRow) => {
     const peerPostal = peer.handle && !peer.hideHandle ? formatPostalEmail(peer.handle) : null;
+    const peerLabel = resolveVisibleCorrespondentName({
+      name: peer.name,
+      nameVisibility: peer.nameVisibility,
+      poBoxCode: peer.poBoxCode,
+      handle: peer.handle,
+      hideHandle: peer.hideHandle,
+      isMutualContact: true,
+    });
     const cond = peerPostal
       ? or(eq(contacts.poBoxCode, peer.poBoxCode), eq(contacts.postalAddress, peerPostal))
       : eq(contacts.poBoxCode, peer.poBoxCode);
@@ -83,7 +101,7 @@ async function upsertMutualContacts(
       await tx
         .update(contacts)
         .set({
-          name: peer.name,
+          name: peerLabel,
           citySlug: peer.homeCitySlug,
           poBoxCode: peer.poBoxCode,
           postalAddress: peerPostal,
@@ -92,7 +110,7 @@ async function upsertMutualContacts(
     } else {
       await tx.insert(contacts).values({
         userId: ownerId,
-        name: peer.name,
+        name: peerLabel,
         citySlug: peer.homeCitySlug,
         poBoxCode: peer.poBoxCode,
         postalAddress: peerPostal,
@@ -123,38 +141,90 @@ export async function POST(request: NextRequest) {
 
     const parsed = createRequestSchema.safeParse(rawBody.data);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Valid letterId is required.' }, { status: 400 });
-    }
-
-    const [letter] = await db
-      .select({
-        letterId: letters.letterId,
-        senderType: letters.senderType,
-        senderUserId: letters.senderUserId,
-        recipientUserId: letters.recipientUserId,
-      })
-      .from(letters)
-      .where(
-        and(
-          eq(letters.letterId, parsed.data.letterId),
-          eq(letters.recipientUserId, session.user.id)
-        )
-      )
-      .limit(1);
-
-    if (!letter) {
-      return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
-    }
-
-    if (letter.senderType !== 'USER' || !letter.senderUserId) {
       return NextResponse.json(
-        { error: 'Anonymous senders cannot receive contact requests.' },
+        { error: 'Provide a valid letterId or postal address.' },
         { status: 400 }
       );
     }
 
-    if (letter.senderUserId === session.user.id) {
-      return NextResponse.json({ error: 'Cannot send a contact request to yourself.' }, { status: 400 });
+    let targetUserId: string;
+    let sourceLetterId: string | null = null;
+
+    if ('letterId' in parsed.data) {
+      const [letter] = await db
+        .select({
+          letterId: letters.letterId,
+          senderType: letters.senderType,
+          senderUserId: letters.senderUserId,
+          recipientUserId: letters.recipientUserId,
+        })
+        .from(letters)
+        .where(
+          and(
+            eq(letters.letterId, parsed.data.letterId),
+            eq(letters.recipientUserId, session.user.id)
+          )
+        )
+        .limit(1);
+
+      if (!letter) {
+        return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
+      }
+
+      if (letter.senderType !== 'USER' || !letter.senderUserId) {
+        return NextResponse.json(
+          { error: 'Anonymous senders cannot receive contact requests.' },
+          { status: 400 }
+        );
+      }
+
+      if (letter.senderUserId === session.user.id) {
+        return NextResponse.json({ error: 'Cannot send a contact request to yourself.' }, { status: 400 });
+      }
+
+      targetUserId = letter.senderUserId;
+      sourceLetterId = letter.letterId;
+    } else {
+      const parsedAddr = parsePostalAddress(parsed.data.address);
+      if (parsedAddr.kind !== 'po_box' && parsedAddr.kind !== 'postal_email') {
+        return NextResponse.json(
+          { error: 'Enter a valid PO Box code or @1886post.org address.' },
+          { status: 400 }
+        );
+      }
+      const resolved = await resolveRecipientByAddress(parsed.data.address);
+      if (
+        !resolved?.user ||
+        resolved.user.status !== 'ACTIVE' ||
+        (parsedAddr.kind === 'postal_email' && resolved.user.hideHandle)
+      ) {
+        return NextResponse.json({ error: 'Correspondent address not found.' }, { status: 404 });
+      }
+      if (resolved.user.id === session.user.id) {
+        return NextResponse.json(
+          { error: 'You cannot send a contact request to yourself.' },
+          { status: 400 }
+        );
+      }
+      targetUserId = resolved.user.id;
+    }
+
+    const [blockedByTarget] = await db
+      .select({ id: userBlockedSenders.id })
+      .from(userBlockedSenders)
+      .where(
+        and(
+          eq(userBlockedSenders.userId, targetUserId),
+          eq(userBlockedSenders.blockedUserId, session.user.id)
+        )
+      )
+      .limit(1);
+
+    if (blockedByTarget) {
+      return NextResponse.json(
+        { error: 'Unable to send a contact request to this address.' },
+        { status: 403 }
+      );
     }
 
     const [targetUser] = await db
@@ -164,7 +234,7 @@ export async function POST(request: NextRequest) {
         handle: users.handle,
       })
       .from(users)
-      .where(eq(users.id, letter.senderUserId))
+      .where(eq(users.id, targetUserId))
       .limit(1);
 
     if (!targetUser) {
@@ -223,6 +293,7 @@ export async function POST(request: NextRequest) {
           poBoxCode: users.poBoxCode,
           handle: users.handle,
           hideHandle: users.hideHandle,
+          nameVisibility: users.nameVisibility,
         })
         .from(users)
         .where(inArray(users.id, [session.user.id, targetUser.id]));
@@ -230,6 +301,14 @@ export async function POST(request: NextRequest) {
       const requester = pairUsers.find((u) => u.id === session.user.id);
       const target = pairUsers.find((u) => u.id === targetUser.id);
       if (requester && target) {
+        const requesterMutualLabel = resolveVisibleCorrespondentName({
+          name: requester.name,
+          nameVisibility: requester.nameVisibility,
+          poBoxCode: requester.poBoxCode,
+          handle: requester.handle,
+          hideHandle: requester.hideHandle,
+          isMutualContact: true,
+        });
         const now = new Date();
         await db.transaction(async (tx) => {
           await tx
@@ -241,15 +320,15 @@ export async function POST(request: NextRequest) {
 
           await tx.insert(notifications).values({
             userId: target.id,
-            letterId: reversePending.letterId ?? letter.letterId,
+            letterId: reversePending.letterId ?? sourceLetterId,
             title: 'Contact Connected',
-            message: `${requester.name} accepted your contact request and is now in your Address Book.`,
+            message: `${requesterMutualLabel} accepted your contact request and is now in your Address Book.`,
           });
         });
 
         await sendPushToUser(target.id, {
           title: 'Contact Connected',
-          body: `${requester.name} accepted your contact request.`,
+          body: `${requesterMutualLabel} accepted your contact request.`,
           url: '/?tab=profile',
           tag: 'postal-desk-contact',
           kind: 'contact',
@@ -260,23 +339,45 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const requesterName = session.user.name || 'A Correspondent';
+    const [requesterRow] = await db
+      .select({
+        name: users.name,
+        poBoxCode: users.poBoxCode,
+        handle: users.handle,
+        hideHandle: users.hideHandle,
+        nameVisibility: users.nameVisibility,
+      })
+      .from(users)
+      .where(eq(users.id, session.user.id))
+      .limit(1);
+
+    const requesterPublicLabel = requesterRow
+      ? resolveVisibleCorrespondentName({
+          name: requesterRow.name,
+          nameVisibility: requesterRow.nameVisibility,
+          poBoxCode: requesterRow.poBoxCode,
+          handle: requesterRow.handle,
+          hideHandle: requesterRow.hideHandle,
+          isMutualContact: false,
+        })
+      : 'A Correspondent';
+
     const [created] = await db.transaction(async (tx) => {
       const [reqRow] = await tx
         .insert(contactRequests)
         .values({
           requesterUserId: session.user.id,
           targetUserId: targetUser.id,
-          letterId: letter.letterId,
+          letterId: sourceLetterId,
           status: 'PENDING',
         })
         .returning({ requestId: contactRequests.requestId });
 
       await tx.insert(notifications).values({
         userId: targetUser.id,
-        letterId: letter.letterId,
+        letterId: sourceLetterId,
         title: 'Contact Request',
-        message: `${requesterName} would like to connect and exchange postal addresses with you.`,
+        message: `${requesterPublicLabel} would like to connect and exchange postal addresses with you.`,
       });
 
       return [reqRow];
@@ -285,7 +386,7 @@ export async function POST(request: NextRequest) {
     if (created) {
       await sendPushToUser(targetUser.id, {
         title: 'Contact Request',
-        body: `${requesterName} wants to exchange postal addresses.`,
+        body: `${requesterPublicLabel} wants to exchange postal addresses.`,
         url: '/?tab=profile',
         tag: 'postal-desk-contact',
         kind: 'contact',
@@ -349,6 +450,7 @@ export async function PATCH(request: NextRequest) {
         poBoxCode: users.poBoxCode,
         handle: users.handle,
         hideHandle: users.hideHandle,
+        nameVisibility: users.nameVisibility,
       })
       .from(users)
       .where(inArray(users.id, [reqRow.requesterUserId, reqRow.targetUserId]));
@@ -362,6 +464,22 @@ export async function PATCH(request: NextRequest) {
 
     const requesterPostal =
       requester.handle && !requester.hideHandle ? formatPostalEmail(requester.handle) : null;
+    const requesterMutualLabel = resolveVisibleCorrespondentName({
+      name: requester.name,
+      nameVisibility: requester.nameVisibility,
+      poBoxCode: requester.poBoxCode,
+      handle: requester.handle,
+      hideHandle: requester.hideHandle,
+      isMutualContact: true,
+    });
+    const targetMutualLabel = resolveVisibleCorrespondentName({
+      name: target.name,
+      nameVisibility: target.nameVisibility,
+      poBoxCode: target.poBoxCode,
+      handle: target.handle,
+      hideHandle: target.hideHandle,
+      isMutualContact: true,
+    });
 
     await db.transaction(async (tx) => {
       await tx
@@ -384,13 +502,13 @@ export async function PATCH(request: NextRequest) {
         userId: requester.id,
         letterId: reqRow.letterId,
         title: 'Contact Connected',
-        message: `${target.name} accepted your contact request and is now in your Address Book.`,
+        message: `${targetMutualLabel} accepted your contact request and is now in your Address Book.`,
       });
     });
 
     await sendPushToUser(requester.id, {
       title: 'Contact Connected',
-      body: `${target.name} accepted your contact request.`,
+      body: `${targetMutualLabel} accepted your contact request.`,
       url: '/?tab=profile',
       tag: 'postal-desk-contact',
       kind: 'contact',
@@ -400,10 +518,49 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({
       status: 'accepted',
       contact: {
-        name: requester.name,
+        name: requesterMutualLabel,
         city: requester.homeCitySlug,
         poBox: requesterPostal || requester.poBoxCode,
       },
     });
+  });
+}
+
+export async function DELETE(request: NextRequest) {
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rawBody = await readJsonBody(request);
+    if (!rawBody.ok) {
+      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+    }
+
+    const parsed = cancelRequestSchema.safeParse(rawBody.data);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request ID.' }, { status: 400 });
+    }
+
+    const deleted = await db
+      .delete(contactRequests)
+      .where(
+        and(
+          eq(contactRequests.requestId, parsed.data.requestId),
+          eq(contactRequests.requesterUserId, session.user.id),
+          eq(contactRequests.status, 'PENDING')
+        )
+      )
+      .returning({ requestId: contactRequests.requestId });
+
+    if (!deleted[0]) {
+      return NextResponse.json(
+        { error: 'Pending contact request not found.' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ status: 'cancelled' });
   });
 }

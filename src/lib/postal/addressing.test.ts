@@ -9,6 +9,7 @@ import {
   isValidEmailAddress,
   normalizePoBoxCode,
   RECALL_WINDOW_MS,
+  resolveVisibleCorrespondentName,
   sanitizeLetterForClient,
 } from './addressing';
 import { letterBuckets } from './desk-state';
@@ -397,7 +398,7 @@ test('pickPostcardVariant is deterministic, varied, and respects context pools',
   );
   assert.ok(inboxSet.size >= 4);
 
-  const oceanPool = new Set(['airmail-frame', 'sky-airmail', 'ribbon-slate', 'express-ribbon']);
+  const oceanPool = new Set(['airmail-frame', 'sky-airmail', 'ribbon-slate']);
   for (let i = 0; i < 12; i++) {
     const picked = pickPostcardVariant(
       { ...base, id: `ocean-${i}`, carrier: 'Ocean Mail Steamer', distanceKm: 8000 },
@@ -439,6 +440,104 @@ test('calculate1886Transit express mode is strictly faster across all route tier
   const seaExp = calculate1886Transit('dhaka', 'london', { express: true });
   assert.ok(seaExp.totalMinutes < seaStd.totalMinutes);
   assert.match(seaExp.postage, /Express$/);
+});
+
+test('pickPostcardVariant never shows EXPRESS mark unless express is enabled', () => {
+  const contexts = ['transit', 'letterbox', 'keepsakes', 'stack'] as const;
+  const directions = ['incoming', 'outgoing'] as const;
+  const carriers = ['City Foot Post', 'Horse Mail Coach', 'Steam Railway Post', 'Ocean Mail Steamer'] as const;
+
+  for (let i = 0; i < 100; i++) {
+    const context = contexts[i % contexts.length];
+    const direction = directions[i % directions.length];
+    const carrier = carriers[i % carriers.length];
+    const distanceKm = carrier === 'Ocean Mail Steamer' ? 7500 : 120;
+    const picked = pickPostcardVariant(
+      {
+        id: `non-express-${i}`,
+        direction,
+        senderType: i % 5 === 0 ? 'ANONYMOUS' : 'USER',
+        carrier,
+        distanceKm,
+        postage: '1 Anna Stamp',
+        express: false,
+      },
+      context
+    );
+    assert.notEqual(picked.id, 'express-ribbon');
+    assert.notEqual(picked.rubberStamp, 'EXPRESS');
+  }
+
+  const byFlag = pickPostcardVariant(
+    {
+      id: 'exp-flag',
+      direction: 'outgoing',
+      senderType: 'USER',
+      carrier: 'Horse Mail Coach',
+      distanceKm: 120,
+      express: true,
+    },
+    'transit'
+  );
+  assert.equal(byFlag.id, 'express-ribbon');
+  assert.equal(byFlag.rubberStamp, 'EXPRESS');
+
+  const byPostage = pickPostcardVariant(
+    {
+      id: 'exp-postage',
+      direction: 'incoming',
+      senderType: 'USER',
+      carrier: 'City Foot Post',
+      distanceKm: 10,
+      postage: '1 Anna · Express',
+    },
+    'letterbox'
+  );
+  assert.equal(byPostage.id, 'express-ribbon');
+  assert.equal(byPostage.rubberStamp, 'EXPRESS');
+});
+
+test('resolveVisibleCorrespondentName respects visibility and mutual contact status', () => {
+  const base = {
+    name: 'Clara Rahman',
+    poBoxCode: 'BD-1000-8842A',
+    handle: 'clara',
+    hideHandle: false,
+  };
+
+  assert.equal(
+    resolveVisibleCorrespondentName({ ...base, nameVisibility: 'ONLY_ME', isMutualContact: false }),
+    'clara@1886post.org'
+  );
+  assert.equal(
+    resolveVisibleCorrespondentName({ ...base, nameVisibility: 'ONLY_ME', isMutualContact: true }),
+    'clara@1886post.org'
+  );
+  assert.equal(
+    resolveVisibleCorrespondentName({
+      ...base,
+      nameVisibility: 'ONLY_ME',
+      hideHandle: true,
+      isMutualContact: true,
+    }),
+    'BD-1000-8842A'
+  );
+  assert.equal(
+    resolveVisibleCorrespondentName({ ...base, nameVisibility: 'CONTACTS', isMutualContact: false }),
+    'clara@1886post.org'
+  );
+  assert.equal(
+    resolveVisibleCorrespondentName({ ...base, nameVisibility: 'CONTACTS', isMutualContact: true }),
+    'Clara Rahman'
+  );
+  assert.equal(
+    resolveVisibleCorrespondentName({ ...base, nameVisibility: 'EVERYONE', isMutualContact: false }),
+    'Clara Rahman'
+  );
+  assert.equal(
+    resolveVisibleCorrespondentName({ ...base, nameVisibility: null, isMutualContact: false }),
+    'clara@1886post.org'
+  );
 });
 
 test('getInitials and formatMonogram keep Bengali vowel signs and conjuncts intact', () => {

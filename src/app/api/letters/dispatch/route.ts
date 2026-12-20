@@ -475,8 +475,9 @@ export async function POST(request: NextRequest) {
           senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
           senderDisplayName: input.anonymous
             ? input.senderName?.trim() || 'An Anonymous Correspondent'
-            : input.senderName ||
+            : input.senderName?.trim() ||
               senderPostalAddress ||
+              senderPoBoxCode ||
               (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
           senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,

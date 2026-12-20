@@ -144,6 +144,7 @@ import type {
   DeskContactRequest,
   DeskDraft,
   DeskNotification,
+  DeskOutgoingContactRequest,
   DeskPrefs,
   DeskUser,
 } from '@/types/desk';
@@ -187,6 +188,7 @@ function PostalDeskAppInner() {
   const [user, setUser] = useState<DeskUser | null>(null);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
   const [incomingContactRequests, setIncomingContactRequests] = useState<DeskContactRequest[]>([]);
+  const [outgoingContactRequests, setOutgoingContactRequests] = useState<DeskOutgoingContactRequest[]>([]);
   const [pendingContactLetterIds, setPendingContactLetterIds] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
   const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
@@ -537,6 +539,7 @@ function PostalDeskAppInner() {
             blockedSenders?: BlockedSenderEntry[];
             contactRequests?: {
               incoming?: DeskContactRequest[];
+              outgoing?: DeskOutgoingContactRequest[];
               outgoingLetterIds?: string[];
             };
           };
@@ -568,7 +571,6 @@ function PostalDeskAppInner() {
             }));
             setDraft((prev) => ({
               ...prev,
-              senderName: prev.senderName || p.name || '',
               senderCity:
                 postalLocationRef.current.source === 'gps' ||
                 postalLocationRef.current.source === 'network'
@@ -610,12 +612,29 @@ function PostalDeskAppInner() {
             if (Array.isArray(data.contactRequests.incoming)) {
               setIncomingContactRequests(data.contactRequests.incoming);
             }
+            if (Array.isArray(data.contactRequests.outgoing)) {
+              setOutgoingContactRequests(data.contactRequests.outgoing);
+            }
             if (Array.isArray(data.contactRequests.outgoingLetterIds)) {
               setPendingContactLetterIds(data.contactRequests.outgoingLetterIds);
             }
           }
           if (Array.isArray(data.contacts)) {
-            setContacts(data.contacts);
+            const nextContacts = data.contacts;
+            setContacts((prev) => {
+              if (
+                prev.length === nextContacts.length &&
+                prev.every(
+                  (c, idx) =>
+                    c.name === nextContacts[idx]?.name &&
+                    c.city === nextContacts[idx]?.city &&
+                    c.poBox === nextContacts[idx]?.poBox
+                )
+              ) {
+                return prev;
+              }
+              return nextContacts;
+            });
           }
           return true;
         } catch {
@@ -818,60 +837,74 @@ function PostalDeskAppInner() {
     });
   }, []);
 
-  const handleSaveContact = useCallback(
-    async (c: DeskContact) => {
-      const trimmedAddr = c.poBox.trim();
+  const handleSendContactRequestByAddress = useCallback(
+    async (address: string): Promise<string | null> => {
+      const trimmedAddr = address.trim();
       if (!trimmedAddr) {
-        showToast('Enter a PO Box code or @1886post.org handle first');
-        return;
+        return 'Enter a PO Box code or @1886post.org handle first.';
       }
-      const normalizedContact: DeskContact = {
-        name: c.name.trim() || 'Correspondent',
-        city: c.city,
-        poBox: trimmedAddr.includes('@') ? trimmedAddr.toLowerCase() : trimmedAddr.toUpperCase(),
-      };
-      const ok = await confirm({
-        title: 'Save Correspondent?',
-        message: `Add "${normalizedContact.name}" (${normalizedContact.poBox}) to your address book?`,
-        confirmLabel: 'Save Contact',
-        tone: 'primary',
-      });
-      if (!ok) return;
-      if (authSession?.user) {
-        try {
-          const res = await fetch('/api/contacts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(normalizedContact),
-          });
-          const data = (await res.json().catch(() => ({}))) as {
-            error?: string;
-            contact?: DeskContact;
-          };
-          if (!res.ok) {
-            showToast(data.error || 'Could not save contact');
-            return;
-          }
-          const saved = data.contact ?? normalizedContact;
-          setContacts((prev) => [
-            saved,
-            ...prev.filter((x) => x.poBox.toLowerCase() !== saved.poBox.toLowerCase()),
-          ]);
+      if (!authSession?.user) {
+        showToast('Sign in to send a friend request');
+        return 'Sign in to send a friend request.';
+      }
+      try {
+        const res = await fetch('/api/contacts/requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ address: trimmedAddr }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          status?: string;
+          error?: string;
+        };
+        if (!res.ok) {
+          const msg = data.error || 'Could not send friend request.';
+          showToast(msg);
+          return msg;
+        }
+        if (data.status === 'already_connected') {
+          showToast('Already connected in your Friends list');
           void syncFromServer({ force: true });
-          showToast('Contact saved to address book');
-          return;
-        } catch {
-          showToast('Unable to save contact right now');
+          return null;
+        }
+        if (data.status === 'accepted') {
+          showToast('Connected! Added to each other’s Friends list.');
+          void syncFromServer({ force: true });
+          return null;
+        }
+        showToast('Friend request sent — awaiting approval');
+        void syncFromServer({ force: true });
+        return null;
+      } catch {
+        const msg = 'Unable to send friend request right now.';
+        showToast(msg);
+        return msg;
+      }
+    },
+    [authSession?.user, showToast, syncFromServer]
+  );
+
+  const handleCancelContactRequest = useCallback(
+    async (requestId: string) => {
+      try {
+        const res = await fetch('/api/contacts/requests', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestId }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) {
+          showToast(data.error || 'Could not cancel request');
           return;
         }
+        setOutgoingContactRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+        showToast('Friend request cancelled');
+        void syncFromServer({ force: true });
+      } catch {
+        showToast('Unable to cancel request right now');
       }
-      setContacts((prev) => [
-        normalizedContact,
-        ...prev.filter((x) => x.poBox.toLowerCase() !== normalizedContact.poBox.toLowerCase()),
-      ]);
-      showToast('Contact saved to address book');
     },
-    [authSession?.user, confirm, showToast, syncFromServer]
+    [showToast, syncFromServer]
   );
 
   const handleRequestContact = useCallback(
@@ -1322,7 +1355,7 @@ function PostalDeskAppInner() {
                             <span className="notif-kind-pill contact">&#10022; Contact Request</span>
                             <strong className="notif-item-title">{req.requesterName}</strong>
                             <span className="notif-item-msg">
-                              Wants to connect and exchange postal addresses.
+                              {req.requesterAddress} · Wants to connect and exchange postal addresses.
                             </span>
                             <div className="notif-request-actions">
                               <button
@@ -1616,7 +1649,8 @@ function PostalDeskAppInner() {
             draft={draft}
             onDraftChange={patchDraft}
             contacts={contacts}
-            onSaveContact={handleSaveContact}
+            onRequestContactByAddress={handleSendContactRequestByAddress}
+            outgoingPendingAddresses={outgoingContactRequests.map((r) => r.targetAddress)}
             soundEnabled={prefs.soundEnabled}
             replyLabel={draft.replyToId ? `Replying to ${draft.recipientName}` : null}
             onClearReply={handleClearReply}
@@ -1624,6 +1658,8 @@ function PostalDeskAppInner() {
             userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}
             userEmail={user?.email ?? null}
             userPoBox={user?.poBox ?? null}
+            userName={user?.name ?? null}
+            hideHandle={prefs.hideHandle}
             postalLocation={postalLocation}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
@@ -1708,7 +1744,10 @@ function PostalDeskAppInner() {
               letters={letters}
               contacts={contacts}
               contactRequests={incomingContactRequests}
+              outgoingContactRequests={outgoingContactRequests}
               onRespondContactRequest={handleRespondContactRequest}
+              onSendContactRequestByAddress={handleSendContactRequestByAddress}
+              onCancelContactRequest={handleCancelContactRequest}
               hideHandle={prefs.hideHandle}
               postalLocation={postalLocation}
               onToggleHideHandle={(nextHidden) => {
@@ -1732,11 +1771,14 @@ function PostalDeskAppInner() {
                 }
                 try {
                   const res = await signIn.email({
-                    email: email.trim(),
+                    email: email.trim().toLowerCase(),
                     password,
                   });
                   if (res.error) {
-                    return res.error.message || 'Invalid email or password.';
+                    if (res.error.code === 'INVALID_EMAIL_OR_PASSWORD') {
+                      return 'Email or password does not match. Check capitalization and try again.';
+                    }
+                    return res.error.message || 'Email or password does not match. Check capitalization and try again.';
                   }
                   await refetchSession();
                   showToast('Signed in to your PO Box');
@@ -1746,13 +1788,16 @@ function PostalDeskAppInner() {
                 }
               }}
               onSignUp={async (data) => {
-                if (!data.name.trim() || !data.email.trim() || data.password.length < 10) {
-                  return 'Provide your name, email, and a password of at least 10 characters.';
+                if (!data.name.trim() || !data.email.trim()) {
+                  return 'Provide your name and email address.';
+                }
+                if (data.password.length < 10 || data.password.length > 128) {
+                  return 'Password must be between 10 and 128 characters.';
                 }
                 try {
                   const res = await signUp.email(
                     {
-                      email: data.email.trim(),
+                      email: data.email.trim().toLowerCase(),
                       password: data.password,
                       name: data.name.trim(),
                       homeCitySlug: data.homeCity || 'dhaka',
@@ -1814,7 +1859,6 @@ function PostalDeskAppInner() {
                 }
                 showToast('Profile updated');
               }}
-              onAddContact={handleSaveContact}
               onDeleteContact={async (c) => {
                 const ok = await confirm({
                   title: 'Remove Correspondent?',
@@ -1947,6 +1991,7 @@ function PostalDeskAppInner() {
                 setContacts([]);
                 setBlockedSenders([]);
                 setIncomingContactRequests([]);
+                setOutgoingContactRequests([]);
                 setPendingContactLetterIds([]);
                 lastSyncMsRef.current = 0;
                 await refetchSession();
