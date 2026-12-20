@@ -16243,16 +16243,65 @@
       }
 
       .popover-panel.always-popover {
-        position: absolute !important;
-        top: calc(100% + 8px) !important;
+        position: fixed !important;
+        inset-inline: auto !important;
+        top: var(--always-popover-top, 64px) !important;
         bottom: auto !important;
         left: auto !important;
-        right: 0 !important;
-        width: min(320px, calc(100vw - 24px)) !important;
-        max-height: min(62vh, 420px) !important;
+        right: 12px !important;
+        width: min(360px, calc(100vw - 24px)) !important;
+        max-width: calc(100vw - 24px) !important;
+        max-height: none !important;
+        overflow: visible !important;
+        background-color: var(--parchment) !important;
+        border: 2px solid var(--ink-primary) !important;
+        outline: 1px solid var(--rule-light) !important;
+        outline-offset: -5px !important;
         border-radius: 0 !important;
-        overflow-y: auto;
+        padding: 15px !important;
         z-index: 260 !important;
+      }
+
+      .popover-panel.always-popover .notif-list {
+        max-height: min(56dvh, 320px);
+        overflow-y: auto;
+      }
+
+      .popover-panel.always-popover.open {
+        animation: popOpen 0.14s ease-out !important;
+      }
+
+      .popover-panel.always-popover::before {
+        top: -11px !important;
+        left: var(--popover-arrow-x, 24px) !important;
+        transform: translateX(-50%) !important;
+        width: 0 !important;
+        height: 0 !important;
+        border-left: 10px solid transparent !important;
+        border-right: 10px solid transparent !important;
+        border-bottom: 10px solid var(--ink-primary) !important;
+        border-top: none !important;
+        border-radius: 0 !important;
+        background-color: transparent !important;
+        opacity: 1 !important;
+      }
+
+      .popover-panel.always-popover::after {
+        display: block !important;
+        top: -8px !important;
+        left: var(--popover-arrow-x, 24px) !important;
+        transform: translateX(-50%) !important;
+        width: 0 !important;
+        height: 0 !important;
+        border-left: 8px solid transparent !important;
+        border-right: 8px solid transparent !important;
+        border-bottom: 8px solid var(--parchment) !important;
+        border-top: none !important;
+      }
+
+      .popover-panel.always-popover .popover-header {
+        padding-bottom: 8px;
+        margin-bottom: 10px;
       }
 
       #view-letterbox .envelope-grid:not(.single-item),

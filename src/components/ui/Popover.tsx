@@ -62,6 +62,11 @@ export function Popover({
 
     const positionArrow = () => {
       const tRect = trigger.getBoundingClientRect();
+      if (isMobile && alwaysPopover) {
+        panel.style.setProperty('--always-popover-top', `${Math.round(tRect.bottom + 10)}px`);
+      } else {
+        panel.style.removeProperty('--always-popover-top');
+      }
       const pRect = panel.getBoundingClientRect();
       if (!pRect.width) return;
       const triggerCenterX = tRect.left + tRect.width / 2;
@@ -74,10 +79,11 @@ export function Popover({
     window.addEventListener('resize', positionArrow);
     window.addEventListener('scroll', positionArrow, true);
     return () => {
+      panel.style.removeProperty('--always-popover-top');
       window.removeEventListener('resize', positionArrow);
       window.removeEventListener('scroll', positionArrow, true);
     };
-  }, [open, useSheet, triggerRef, align]);
+  }, [open, useSheet, isMobile, alwaysPopover, triggerRef, align]);
 
   if (!open) return null;
 
