@@ -26,7 +26,12 @@ import {
 } from '@/lib/postal/transit';
 import { pickPostcardVariant, POSTCARD_THEMES } from '@/lib/postal/postcard-variants';
 import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
-import { CornerFiligreeSvg } from '@/components/icons/PostalIcons';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChevronDownIcon,
+  CornerFiligreeSvg,
+} from '@/components/icons/PostalIcons';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
@@ -41,6 +46,7 @@ import {
   POSTAL_EMAIL_DOMAIN,
   validateHandle,
 } from '@/lib/postal/handles';
+import { UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -859,12 +865,27 @@ export const WritingDesk = React.memo(function WritingDesk({
     const effectiveTransit = calculate1886Transit(draft.senderCity, effectiveRecipientCity, {
       express: resolvedUseExpress,
     });
+    const dispatchedPostcardVariant = resolvedUseExpress
+      ? 'express-ribbon'
+      : previewTheme.id === 'express-ribbon'
+        ? pickPostcardVariant(
+            {
+              id: clientDispatchId,
+              direction: 'outgoing',
+              senderType: draft.anonymous ? 'ANONYMOUS' : 'USER',
+              carrier: effectiveTransit.carrier,
+              distanceKm: effectiveTransit.distanceKm,
+              express: false,
+            },
+            'transit'
+          ).id
+        : previewTheme.id;
     const letter: LetterRecord = {
       id: clientDispatchId,
       direction: 'outgoing',
       senderType: draft.anonymous ? 'ANONYMOUS' : 'USER',
       senderName: effectiveSenderName,
-      senderCity: draft.senderCity,
+      senderCity: draft.anonymous ? UNDISCLOSED_ORIGIN_SLUG : draft.senderCity,
       recipientName: effectiveRecipientName,
       recipientCity: effectiveRecipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
@@ -878,10 +899,11 @@ export const WritingDesk = React.memo(function WritingDesk({
       stamp: draft.stamp,
       seal: draft.seal,
       waxColor: draft.waxColor,
+      postcardVariant: dispatchedPostcardVariant,
       sentAtMs: now,
       arrivesAtMs: now + effectiveTransit.durationMs,
-      distanceKm: effectiveTransit.distanceKm,
-      leagues: effectiveTransit.leagues,
+      distanceKm: draft.anonymous ? 0 : effectiveTransit.distanceKm,
+      leagues: draft.anonymous ? 0 : effectiveTransit.leagues,
       carrier: effectiveTransit.carrier,
       totalHours: effectiveTransit.totalHours,
       postage: effectiveTransit.postage,
@@ -920,6 +942,7 @@ export const WritingDesk = React.memo(function WritingDesk({
           stamp: draft.stamp,
           seal: draft.seal,
           waxColor: draft.waxColor,
+          postcardVariant: dispatchedPostcardVariant,
         },
       };
 
@@ -1064,7 +1087,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClick={() => setOpenPopover(openPopover === 'stationery' ? null : 'stationery')}
                 >
                   <span>Stationery &amp; Ink</span>
-                  <span aria-hidden="true">▾</span>
+                  <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
                 <Popover
                   open={openPopover === 'stationery'}
@@ -1138,7 +1161,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClick={() => setOpenPopover(openPopover === 'stamp' ? null : 'stamp')}
                 >
                   <span>Stamp &amp; Wax Seal</span>
-                  <span aria-hidden="true">▾</span>
+                  <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
                 <Popover
                   open={openPopover === 'stamp'}
@@ -1247,7 +1270,9 @@ export const WritingDesk = React.memo(function WritingDesk({
 
               <div className="letter-dateline">
                 <span id="sheetOriginPreview" className="sheet-origin-label">
-                  {origin.name}, {origin.region}
+                  {draft.anonymous
+                    ? 'Undisclosed Post Office · Private Post'
+                    : `${origin.name}, ${origin.region}`}
                 </span>
                 <span id="sheetDatePreview" className="sheet-date-label">
                   {todayLabel}
@@ -1375,7 +1400,8 @@ export const WritingDesk = React.memo(function WritingDesk({
             className="mobile-next-dispatch-btn"
             onClick={() => setMobilePane('dispatch')}
           >
-            Continue to Dispatch Room →
+            <span>Continue to Dispatch Room</span>
+            <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
           </button>
         </section>
 
@@ -1483,12 +1509,27 @@ export const WritingDesk = React.memo(function WritingDesk({
                       )}
                     </div>
                     <div>
-                      <LocationPostOfficeField
-                        label="Origin Post Office"
-                        cityId={draft.senderCity}
-                        location={postalLocation}
-                        compact
-                      />
+                      {draft.anonymous ? (
+                        <div className="anon-origin-sealed-box" role="status">
+                          <div className="anon-origin-sealed-head">
+                            <span className="field-caption" style={{ margin: 0 }}>
+                              Origin Post Office
+                            </span>
+                            <span className="anon-origin-sealed-tag">Sealed</span>
+                          </div>
+                          <div className="anon-origin-sealed-title">Undisclosed Post Office</div>
+                          <p className="anon-origin-sealed-desc">
+                            Hidden from recipient &amp; postcard. Used only to estimate transit time.
+                          </p>
+                        </div>
+                      ) : (
+                        <LocationPostOfficeField
+                          label="Origin Post Office"
+                          cityId={draft.senderCity}
+                          location={postalLocation}
+                          compact
+                        />
+                      )}
                     </div>
                   </div>
                   {isSignedIn && userPostalEmail && !draft.anonymous && (
@@ -1594,10 +1635,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div className="dispatch-route-strip" aria-label="Route Summary">
                     <div className="dispatch-route-node">
                       <span id="routeStripFromCity" className="dispatch-route-city">
-                        {origin.name.split(' (')[0]}
+                        {draft.anonymous ? 'Private Post' : origin.name.split(' (')[0]}
                       </span>
                       <span id="routeStripFromCode" className="dispatch-route-code">
-                        {origin.postCode}
+                        {draft.anonymous ? 'SEALED' : origin.postCode}
                       </span>
                     </div>
                     <div className="dispatch-route-mid" aria-hidden="true">
@@ -1623,7 +1664,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <div className="dispatch-row">
                     <span className="dispatch-label">Distance</span>
                     <span id="calcDistance" className="dispatch-value">
-                      {transit ? `${transit.distanceKm.toLocaleString()} km (${transit.leagues} leagues)` : '—'}
+                      {transit
+                        ? draft.anonymous
+                          ? 'Private Route'
+                          : `${transit.distanceKm.toLocaleString()} km (${transit.leagues} leagues)`
+                        : '—'}
                     </span>
                   </div>
                   <div className="dispatch-row">
@@ -1650,10 +1695,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                     id="previewOnAtlasBtn"
                     className="icon-btn"
                     style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
-                    disabled={!dest}
+                    disabled={!dest || draft.anonymous}
                     onClick={onPreviewAtlas}
                   >
-                    Preview Route on Atlas
+                    {draft.anonymous
+                      ? 'Route Atlas Hidden for Anonymous Mail'
+                      : 'Preview Route on Atlas'}
                   </button>
                 </div>
               </div>
@@ -1671,7 +1718,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
                     >
                       <span>Address Book</span>
-                      <span aria-hidden="true">▾</span>
+                      <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                     </button>
                     <Popover
                       open={openPopover === 'address'}
@@ -1735,9 +1782,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                                     <span className="ab-code">{c.poBox}</span>
                                   </span>
                                 </span>
-                                <span className="ab-select-arrow" aria-hidden="true">
-                                  →
-                                </span>
+                                <ArrowRightIcon className="ab-select-arrow btn-svg-ico btn-ico-xs" />
                               </button>
                             );
                           })
@@ -1903,12 +1948,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <div className="dispatch-preview-caption">
                   <span>Live Preview</span>
                   <span className={`dispatch-preview-badge${useExpress ? ' is-express' : ''}`}>
-                    {useExpress ? 'Express' : draft.anonymous ? 'Anonymous' : previewTheme.headerLabel}
+                    {useExpress ? 'Express' : draft.anonymous ? 'Anonymous · Sealed' : previewTheme.headerLabel}
                   </span>
                 </div>
 
                 <article
-                  className={`desk-postcard-preview postcard-card pc-theme-${previewTheme.id}`}
+                  className={`desk-postcard-preview postcard-card pc-theme-${previewTheme.id} pc-paper-${draft.paper} pc-ink-${draft.ink}`}
                   aria-label="Live Postcard Preview"
                   data-pc-theme={previewTheme.id}
                 >
@@ -1930,7 +1975,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                     <div className="pc-postage-col">
                       <PostcardCancelWaves />
                       <div className="postmark-circle pc-postmark">
-                        <span id="postmarkCityLabel">{origin.name.split(' ')[0]}</span>
+                        <span id="postmarkCityLabel">
+                          {draft.anonymous ? 'PRIVATE' : origin.name.split(' ')[0]}
+                        </span>
                         <span>{previewShortDate}</span>
                       </div>
                       <div id="previewStampSlot" className="pc-stamp-slot">
@@ -1954,7 +2001,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                           {previewSenderText}
                         </span>
                         <span id="previewReturnCity" className="pc-mini-origin">
-                          {origin.name}
+                          {draft.anonymous ? 'Origin Hidden · Private Post' : origin.name}
                         </span>
                       </div>
                     </div>
@@ -2001,7 +2048,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 ) : (
                   <div className="dispatch-ready-line">
                     {dest && transit
-                      ? `${origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
+                      ? `${draft.anonymous ? 'Private Post' : origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
                       : 'Enter a verified recipient address to post'}
                   </div>
                 )}
@@ -2022,7 +2069,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                   className="dispatch-back-btn"
                   onClick={() => setMobilePane('write')}
                 >
-                  ← Back to Letter
+                  <ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />
+                  <span>Back to Letter</span>
                 </button>
               </div>
             </div>

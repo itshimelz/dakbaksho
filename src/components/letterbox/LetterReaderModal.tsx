@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   format1886Date,
@@ -11,7 +12,13 @@ import {
   paginateLetterText,
 } from '@/lib/postal/transit';
 import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
-import { CloseIcon, KeepsakeIcon, ReplyIcon } from '@/components/icons/PostalIcons';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CloseIcon,
+  KeepsakeIcon,
+  ReplyIcon,
+} from '@/components/icons/PostalIcons';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -226,6 +233,7 @@ export function LetterReaderModal({
     }
   };
 
+  const originHidden = isOriginHidden(letter);
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
   const pMeta = PAPER_MAP[letter.paper];
@@ -261,7 +269,7 @@ export function LetterReaderModal({
               {letter.senderName}
             </h2>
             <span className="reader-topbar-sub">
-              {originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
+              {originHidden ? 'Undisclosed Origin' : originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
             </span>
           </div>
           <div className="reader-topbar-actions">
@@ -309,7 +317,7 @@ export function LetterReaderModal({
                   <div className="reader-details-heading-copy">
                     <div className="reader-details-title">Postal Details</div>
                     <div className="reader-details-summary">
-                      {letter.carrier} · {letter.distanceKm.toLocaleString()} km ·{' '}
+                      {letter.carrier} · {originHidden ? 'Origin Hidden' : `${letter.distanceKm.toLocaleString()} km`} ·{' '}
                       {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}
                     </div>
                   </div>
@@ -404,7 +412,9 @@ export function LetterReaderModal({
                 >
                   <div className="reader-clean-dateline">
                     <span>
-                      {originShort}, {origin.region}
+                      {originHidden
+                        ? 'Undisclosed Post Office · Private Post'
+                        : `${originShort}, ${origin.region}`}
                     </span>
                     <span>{format1886Date(effectiveLetter.sentAtMs)}</span>
                   </div>
@@ -460,7 +470,8 @@ export function LetterReaderModal({
                       setPageIdx((p) => Math.max(0, p - 1));
                     }}
                   >
-                    &larr; Prev
+                    <ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />
+                    <span>Prev</span>
                   </button>
                   <div className="reader-pager-status">
                     <span>
@@ -476,7 +487,8 @@ export function LetterReaderModal({
                       setPageIdx((p) => Math.min(pages.length - 1, p + 1));
                     }}
                   >
-                    Next &rarr;
+                    <span>Next</span>
+                    <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
                   </button>
                 </div>
               )}

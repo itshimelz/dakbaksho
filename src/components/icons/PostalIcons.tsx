@@ -86,6 +86,42 @@ export const CloseIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   </svg>
 );
 
+export const ArrowLeftIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M15.5 10H4.5M9.5 5L4.5 10L9.5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ArrowRightIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M4.5 10H15.5M10.5 5L15.5 10L10.5 15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ArrowUpRightIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M6 14L14 6M8 6H14V12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ArrowDownLeftIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M14 6L6 14M12 14H6V8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ChevronDownIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M5.5 7.5L10 12.2L14.5 7.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ChevronUpIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M5.5 12.5L10 7.8L14.5 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 export const CornerFiligreeSvg = () => (
   <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
     <path d="M2 34V6C2 3.8 3.8 2 6 2H34" stroke="currentColor" strokeWidth="1.4" />

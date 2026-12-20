@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import type { LetterRecord } from '@/types/postal';
+import { ArrowDownLeftIcon, ArrowUpRightIcon } from '@/components/icons/PostalIcons';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
 
 type TransitFilter = 'all' | 'incoming' | 'outgoing';
@@ -78,7 +79,7 @@ export const TransitView = React.memo(function TransitView({
               className={`transit-filter-pill incoming${filter === 'incoming' ? ' active' : ''}`}
               onClick={() => setFilter('incoming')}
             >
-              <span aria-hidden="true">&#8601;</span>
+              <ArrowDownLeftIcon className="btn-svg-ico btn-ico-xs" />
               <span>Receiving</span>
               <span className="transit-filter-count">{incoming.length}</span>
             </button>
@@ -89,7 +90,7 @@ export const TransitView = React.memo(function TransitView({
               className={`transit-filter-pill outgoing${filter === 'outgoing' ? ' active' : ''}`}
               onClick={() => setFilter('outgoing')}
             >
-              <span aria-hidden="true">&#8599;</span>
+              <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
               <span>Sending</span>
               <span className="transit-filter-count">{outgoing.length}</span>
             </button>
@@ -118,7 +119,7 @@ export const TransitView = React.memo(function TransitView({
 
               <div className="transit-group-block">
                 <div className="transit-group-heading outgoing">
-                  <span aria-hidden="true">&#8599;</span>
+                  <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
                   <span>Sending · Dispatched By You ({outgoing.length})</span>
                 </div>
                 <div className={`envelope-grid${outgoing.length === 1 ? ' single-item' : ''}`}>

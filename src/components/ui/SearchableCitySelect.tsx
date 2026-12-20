@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CITIES, getCityById } from '@/lib/constants/cities';
+import { ChevronDownIcon } from '@/components/icons/PostalIcons';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 
 const SEARCH_INDEX = CITIES.map((city) => ({
@@ -140,9 +141,7 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
         <span className="dropdown-trigger-text">
           {current.name} ({current.postCode})
         </span>
-        <span className="dropdown-caret" aria-hidden="true">
-          ▾
-        </span>
+        <ChevronDownIcon className="dropdown-caret btn-svg-ico btn-ico-xs" />
       </button>
       {isMobile && open && typeof document !== 'undefined'
         ? createPortal(

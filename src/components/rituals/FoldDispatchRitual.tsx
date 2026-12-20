@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getCityById } from '@/lib/constants/cities';
+import { isOriginHidden } from '@/lib/postal/addressing';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
   format1886Date,
@@ -10,6 +11,7 @@ import {
   formatDurationMs,
   getInitials,
 } from '@/lib/postal/transit';
+import { ArrowRightIcon } from '@/components/icons/PostalIcons';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import type { LetterRecord } from '@/types/postal';
@@ -214,9 +216,14 @@ export function FoldDispatchRitual({
 
   if (!open || !letter || !mounted) return null;
 
+  const originHidden = isOriginHidden(letter);
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
   const destShort = dest.name.split(' (')[0];
+  const sealInitials =
+    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+      ? 'AN'
+      : getInitials(letter.senderName);
   const stepIndex =
     foldPhase === 'idle' ? 0 : foldPhase === 'fold' ? 1 : foldPhase === 'flap' ? 2 : 3;
 
@@ -272,7 +279,8 @@ export function FoldDispatchRitual({
                 ))}
               </div>
               <button type="button" className="ritual-skip-btn" onClick={finishOnce}>
-                Skip →
+                <span>Skip</span>
+                <ArrowRightIcon className="btn-svg-ico btn-ico-xs" />
               </button>
             </div>
 
@@ -319,14 +327,14 @@ export function FoldDispatchRitual({
                 </div>
 
                 <div className="fold-postmark-ring" aria-hidden="true">
-                  <span>{origin.name.split(' ')[0].slice(0, 8).toUpperCase()}</span>
+                  <span>{originHidden ? 'PRIVATE' : origin.name.split(' ')[0].slice(0, 8).toUpperCase()}</span>
                   <strong>{new Date(letter.sentAtMs).getFullYear()}</strong>
                 </div>
 
                 <div id="ritualSealGraphic" className="fold-seal-stamp">
                   <WaxSealSvg
                     sealId={letter.seal}
-                    initials={getInitials(letter.senderName)}
+                    initials={sealInitials}
                     size={46}
                     color={letter.waxColor}
                   />
@@ -342,7 +350,9 @@ export function FoldDispatchRitual({
             </div>
             <div className="ritual-route-pill">
               <span>
-                {origin.name.split(' (')[0]} → {destShort}
+                {originHidden
+                  ? `Undisclosed Origin → ${destShort}`
+                  : `${origin.name.split(' (')[0]} → ${destShort}`}
               </span>
               <span>·</span>
               <span>{letter.carrier}</span>

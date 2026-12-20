@@ -2,13 +2,14 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import { INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import { format1886Date, format1886ShortDate, getInitials } from '@/lib/postal/transit';
 import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import { LetterboxIcon } from '@/components/icons/PostalIcons';
+import { ArrowRightIcon, CloseIcon, LetterboxIcon } from '@/components/icons/PostalIcons';
 import type { LetterRecord } from '@/types/postal';
 
 export function MailStackOverlay({
@@ -41,12 +42,14 @@ export function MailStackOverlay({
             </span>
           </div>
           <button type="button" className="mail-stack-close-btn" onClick={onClose}>
-            &times; Close
+            <CloseIcon className="btn-svg-ico btn-ico-sm" />
+            <span>Close</span>
           </button>
         </div>
 
         <div className="mail-stack-deck">
           {letters.slice(0, 4).map((letter, idx) => {
+            const originHidden = isOriginHidden(letter);
             const origin = getCityById(letter.senderCity);
             const dest = getCityById(letter.recipientCity);
             const originShort = origin.name.split(' (')[0];
@@ -61,7 +64,7 @@ export function MailStackOverlay({
             return (
               <div
                 key={letter.id}
-                className={`stack-letter-card postcard-card pc-theme-${theme.id} pos-${idx}`}
+                className={`stack-letter-card postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink} pos-${idx}`}
                 data-pc-theme={theme.id}
               >
                 <div className="pc-top">
@@ -77,7 +80,7 @@ export function MailStackOverlay({
                   <div className="pc-postage-col">
                     <PostcardCancelWaves />
                     <div className="postmark-circle pc-postmark">
-                      <span>{originShort}</span>
+                      <span>{originHidden ? 'PRIVATE' : originShort}</span>
                       <span>{format1886ShortDate(letter.arrivesAtMs)}</span>
                     </div>
                     <div className="pc-stamp-slot">
@@ -88,11 +91,15 @@ export function MailStackOverlay({
 
                 <div className="stack-card-mid">
                   <div className="stack-card-from">
-                    FROM: {originShort} · {origin.postCode} · ARRIVED {format1886Date(letter.arrivesAtMs)}
+                    {originHidden
+                      ? `FROM: UNDISCLOSED ORIGIN · ARRIVED ${format1886Date(letter.arrivesAtMs)}`
+                      : `FROM: ${originShort} · ${origin.postCode} · ARRIVED ${format1886Date(letter.arrivesAtMs)}`}
                   </div>
                   <div className="pc-address-lines stack-pc-address">
                     <div className="stack-card-sender">{letter.senderName}</div>
-                    <div className="stack-card-route">{originShort} &rarr; {destShort}</div>
+                    <div className="stack-card-route">
+                      {originHidden ? `Undisclosed Origin → ${destShort}` : `${originShort} → ${destShort}`}
+                    </div>
                   </div>
                   <div className="stack-card-excerpt">
                     {pMeta.label} · {iMeta.label} Ink · Sealed
@@ -116,7 +123,8 @@ export function MailStackOverlay({
           {letters.length > 1 && (
             <div className="mail-stack-secondary-row">
               <button type="button" className="stack-btn-secondary" onClick={onCycleNext}>
-                Next Letter &rarr;
+                <span>Next Letter</span>
+                <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
               </button>
               <button type="button" className="stack-btn-secondary" disabled={collectBusy} onClick={onCollectAll}>
                 {collectBusy ? 'Collecting...' : `Collect All (${letters.length})`}

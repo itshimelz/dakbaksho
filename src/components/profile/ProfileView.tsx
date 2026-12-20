@@ -6,7 +6,7 @@ import { STAMPS } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
 import { solveBotChallenge } from '@/lib/security/bot-shield-client';
-import { CheckIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
+import { CheckIcon, CloseIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -1021,7 +1021,7 @@ export function ProfileView({
                           aria-label={`Remove ${c.name}`}
                           onClick={() => onDeleteContact(c)}
                         >
-                          ×
+                          <CloseIcon className="btn-svg-ico btn-ico-xs" />
                         </button>
                       </div>
                       <div className="friend-card-footer">

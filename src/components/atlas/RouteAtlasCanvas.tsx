@@ -10,6 +10,7 @@ import {
   type GeoProjection,
 } from 'd3-geo';
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
+import { isOriginHidden } from '@/lib/postal/addressing';
 import { formatDurationMinutes, formatLatLng, haversineKm } from '@/lib/postal/transit';
 import {
   ATLAS_ZOOM_LIMITS,
@@ -40,6 +41,7 @@ import {
   loadWorldAtlasGeometry,
   type WorldAtlasGeometry,
 } from '@/lib/atlas/world-data';
+import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons/PostalIcons';
 import type { CarrierMode, LetterRecord } from '@/types/postal';
 
 interface AtlasOption {
@@ -108,9 +110,7 @@ function AtlasRouteDropdown({
         onClick={() => setOpen((o) => !o)}
       >
         <span className="dropdown-trigger-text">{current?.label || 'Select Route'}</span>
-        <span className="dropdown-caret" aria-hidden="true">
-          ▾
-        </span>
+        <ChevronDownIcon className="dropdown-caret btn-svg-ico btn-ico-xs" />
       </button>
       {open && (
         <div className="dropdown-menu open">
@@ -353,7 +353,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const inTransitItems = useMemo(() => {
     const now = eraMs ?? Date.now();
     return letters
-      .filter((l) => l.arrivesAtMs > now)
+      .filter((l) => l.arrivesAtMs > now && !isOriginHidden(l))
       .map((l) => {
         const from = getCityById(l.senderCity);
         const to = getCityById(l.recipientCity);
@@ -373,7 +373,8 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     if (routeId === 'desk_draft' || routeId === 'all_in_transit' || routeId === 'atlas_overview') {
       return null;
     }
-    return letters.find((l) => l.id === routeId) || null;
+    const found = letters.find((l) => l.id === routeId) || null;
+    return found && !isOriginHidden(found) ? found : null;
   }, [letters, routeId]);
 
   const endpoints = useMemo(
@@ -1558,6 +1559,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       });
     }
     for (const l of letters) {
+      if (isOriginHidden(l)) continue;
       opts.push({
         id: l.id,
         label: `${shortCityName(getCityById(l.senderCity))} → ${shortCityName(getCityById(l.recipientCity))}`,
@@ -1673,7 +1675,12 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
               aria-expanded={mobileControlsOpen}
               onClick={() => setMobileControlsOpen((v) => !v)}
             >
-              {mobileControlsOpen ? 'Less ▴' : 'Controls ▾'}
+              <span>{mobileControlsOpen ? 'Less' : 'Controls'}</span>
+              {mobileControlsOpen ? (
+                <ChevronUpIcon className="btn-svg-ico btn-ico-xs" />
+              ) : (
+                <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
+              )}
             </button>
           </div>
         </div>

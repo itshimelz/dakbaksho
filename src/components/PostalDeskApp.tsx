@@ -103,8 +103,12 @@ const FoldDispatchRitual = dynamic(
   { ssr: false }
 );
 import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
   AtlasIcon,
+  CheckIcon,
   ClockIcon,
+  CloseIcon,
   KeepsakeIcon,
   LetterboxIcon,
   QuillIcon,
@@ -1004,13 +1008,13 @@ function PostalDeskAppInner() {
 
   const draftRoute = useMemo(
     () =>
-      draft.recipientCity
+      draft.recipientCity && !draft.anonymous
         ? {
             senderCity: draft.senderCity,
             recipientCity: draft.recipientCity,
           }
         : null,
-    [draft.senderCity, draft.recipientCity]
+    [draft.senderCity, draft.recipientCity, draft.anonymous]
   );
 
   const ritualLetterRef = useRef(ritualLetter);
@@ -1425,13 +1429,24 @@ function PostalDeskAppInner() {
                         >
                           <div className="notif-item-head">
                             <span className={`notif-kind-pill ${kind}`}>
-                              {kind === 'incoming'
-                                ? '↙ Receiving'
-                                : isDelivered
-                                  ? '✓ Delivered'
-                                  : kind === 'outgoing'
-                                    ? '↗ Sending'
-                                    : '✦ Contact'}
+                              {kind === 'incoming' ? (
+                                <>
+                                  <ArrowDownLeftIcon className="btn-svg-ico btn-ico-xs" />
+                                  <span>Receiving</span>
+                                </>
+                              ) : isDelivered ? (
+                                <>
+                                  <CheckIcon className="btn-svg-ico btn-ico-xs" />
+                                  <span>Delivered</span>
+                                </>
+                              ) : kind === 'outgoing' ? (
+                                <>
+                                  <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
+                                  <span>Sending</span>
+                                </>
+                              ) : (
+                                <span>Contact</span>
+                              )}
                             </span>
                             <span className="notif-item-time">
                               {format1886ShortDate(n.createdAtMs)} · {formatClockTime(n.createdAtMs)}
@@ -1601,7 +1616,7 @@ function PostalDeskAppInner() {
                 aria-label="Dismiss notification"
                 onClick={() => dismissIncomingTransitBanner(unseenIncomingTransitIds)}
               >
-                ×
+                <CloseIcon className="btn-svg-ico btn-ico-xs" />
               </button>
             </div>
           </div>

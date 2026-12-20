@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
-import { canRecallLetter } from '@/lib/postal/addressing';
+import { canRecallLetter, isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import {
   format1886ShortDate,
@@ -11,6 +11,7 @@ import {
   getInitials,
 } from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
+import { ArrowUpRightIcon } from '@/components/icons/PostalIcons';
 import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -32,6 +33,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
 }) {
+  const originHidden = isOriginHidden(letter);
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
   const waxCol = letter.waxColor || '#7A1F1F';
@@ -80,7 +82,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope postcard-card pc-theme-${theme.id}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
+      className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -115,7 +117,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
         <div className="pc-postage-col">
           <PostcardCancelWaves />
           <div className="postmark-circle pc-postmark">
-            <span>{origin.name.split(' ')[0]}</span>
+            <span>{originHidden ? 'PRIVATE' : origin.name.split(' ')[0]}</span>
             <span>{postmarkDate}</span>
           </div>
           <div className="pc-stamp-slot">
@@ -136,7 +138,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
                   </>
                 ) : (
                   <>
-                    <span aria-hidden="true">&#8599;</span>
+                    <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
                     <span>Sending</span>
                   </>
                 )}
@@ -145,14 +147,18 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             <span className="envelope-mode-badge">{letter.carrier}</span>
           </div>
           <div className="pc-mini-origin">
-            {origin.name.split(' (')[0]} · {origin.postCode}
+            {originHidden
+              ? 'Origin Hidden · Private Post'
+              : `${origin.name.split(' (')[0]} · ${origin.postCode}`}
           </div>
         </div>
 
         <div className="pc-address-lines">
           <h3 className="envelope-address pc-address-title">{primaryName}</h3>
           <div className="envelope-route pc-route-line">
-            {origin.name.split(' (')[0]} &rarr; {dest.name.split(' (')[0]} · {letter.distanceKm.toLocaleString()} km
+            {originHidden
+              ? `Undisclosed Origin → ${dest.name.split(' (')[0]}`
+              : `${origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${letter.distanceKm.toLocaleString()} km`}
           </div>
         </div>
       </div>
@@ -219,16 +225,18 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
                 Recall
               </button>
             )}
-            <button
-              type="button"
-              className="env-track-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTrack?.(letter.id);
-              }}
-            >
-              Track on Map
-            </button>
+            {!originHidden && (
+              <button
+                type="button"
+                className="env-track-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTrack?.(letter.id);
+                }}
+              >
+                Track on Map
+              </button>
+            )}
           </div>
         )}
         {mode === 'letterbox' && (
