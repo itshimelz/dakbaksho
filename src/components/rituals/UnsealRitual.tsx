@@ -272,7 +272,10 @@ export function UnsealRitual({
                 d="M 0,268 L 194,114 Q 220,102 246,114 L 440,268"
                 className="stage-env-seam stage-env-seam-pocket"
               />
-              <rect x="0.75" y="0.75" width="438.5" height="266.5" className="stage-env-outer-stroke" />
+              <polyline
+                points="0.75,0.75 0.75,267.25 439.25,267.25 439.25,0.75"
+                className="stage-env-outer-stroke"
+              />
             </svg>
 
             <div className="unseal-pc-footer">
