@@ -15,6 +15,7 @@ export const PAPERS: readonly { id: PaperStockId; label: string; bgHex: string; 
   { id: 'stock-foreign', label: 'Foreign Post', bgHex: '#F3F0E9', gaslampHex: '#E2D5BC' },
   { id: 'stock-botanical', label: 'Botanical', bgHex: '#EFF0E4', gaslampHex: '#DDD2B6' },
   { id: 'stock-aged', label: 'Old Vintage Paper', bgHex: '#DFC89E', gaslampHex: '#CBB082' },
+  { id: 'stock-lined', label: 'Lined Paper', bgHex: '#F7F2E6', gaslampHex: '#E5D8BD' },
 ];
 
 export const FRAMES: readonly { id: FrameStyleId; label: string }[] = [
@@ -122,14 +123,6 @@ export const FONTS: readonly FontMeta[] = [
     cssFamily: 'var(--font-bn-classic)',
   },
   {
-    id: 'font-bn-hand',
-    label: 'বাংলা হাতের লেখা',
-    lang: 'bn',
-    category: 'handwritten',
-    sample: 'ইতি তোমারই',
-    cssFamily: 'var(--font-bn-hand)',
-  },
-  {
     id: 'font-bn-calligraphy',
     label: 'চারুলিপি',
     lang: 'bn',
@@ -174,3 +167,67 @@ export const INK_MAP = Object.fromEntries(INKS.map((i) => [i.id, i]));
 export const FONT_MAP = Object.fromEntries(FONTS.map((f) => [f.id, f])) as Record<LetterFontId, FontMeta>;
 export const STAMP_MAP = Object.fromEntries(STAMPS.map((s) => [s.id, s]));
 export const SEAL_MAP = Object.fromEntries(SEALS.map((s) => [s.id, s]));
+
+export interface StationeryTheme {
+  paper: PaperStockId;
+  frame: FrameStyleId;
+  ink: InkColorId;
+  font: LetterFontId;
+  stamp: StampId;
+  seal: SealEmblemId;
+  waxColor: string;
+}
+
+function pickDifferent<T>(items: readonly T[], exclude?: T): T {
+  const pool =
+    exclude !== undefined && items.length > 1
+      ? items.filter((item) => item !== exclude)
+      : items;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function pickRandomStationery(exclude?: Partial<StationeryTheme>): StationeryTheme {
+  const preferBn = exclude?.font ? FONT_MAP[exclude.font]?.lang === 'bn' : false;
+  const fontPool = FONTS.filter((f) => (preferBn ? f.lang === 'bn' : f.lang === 'en')).map(
+    (f) => f.id
+  );
+  return {
+    paper: pickDifferent(
+      PAPERS.map((p) => p.id),
+      exclude?.paper
+    ),
+    frame: pickDifferent(
+      FRAMES.map((f) => f.id),
+      exclude?.frame
+    ),
+    ink: pickDifferent(
+      INKS.map((i) => i.id),
+      exclude?.ink
+    ),
+    font: pickDifferent(fontPool, exclude?.font),
+    stamp: pickDifferent(
+      STAMPS.map((s) => s.id),
+      exclude?.stamp
+    ),
+    seal: pickDifferent(
+      SEALS.map((s) => s.id),
+      exclude?.seal
+    ),
+    waxColor: pickDifferent(
+      WAX_COLORS.map((w) => w.id),
+      exclude?.waxColor
+    ),
+  };
+}
+
+export function isSameStationeryTheme(a: StationeryTheme, b: StationeryTheme): boolean {
+  return (
+    a.paper === b.paper &&
+    a.frame === b.frame &&
+    a.ink === b.ink &&
+    a.font === b.font &&
+    a.stamp === b.stamp &&
+    a.seal === b.seal &&
+    a.waxColor.toLowerCase() === b.waxColor.toLowerCase()
+  );
+}

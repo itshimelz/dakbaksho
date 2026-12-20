@@ -1,4 +1,5 @@
 import type {
+  FrameStyleId,
   InkColorId,
   LetterFontId,
   LetterRecord,
@@ -6,6 +7,7 @@ import type {
   PaperStockId,
   ReceivingPolicy,
   SealEmblemId,
+  StampId,
 } from '@/types/postal';
 
 export interface DeskContact {
@@ -61,8 +63,10 @@ export interface DeskUser {
   defaultSeal: SealEmblemId;
   defaultWaxColor: string;
   defaultPaper?: PaperStockId;
+  defaultFrame?: FrameStyleId;
   defaultInk?: InkColorId;
   defaultFont?: LetterFontId;
+  defaultStamp?: StampId;
   joinedMs: number;
 }
 
@@ -76,6 +80,13 @@ export interface DeskPrefs {
   hideHandle: boolean;
   nameVisibility: NameVisibility;
   anonDailyCap: number;
+  defaultPaper?: PaperStockId;
+  defaultFrame?: FrameStyleId;
+  defaultInk?: InkColorId;
+  defaultFont?: LetterFontId;
+  defaultStamp?: StampId;
+  defaultSeal?: SealEmblemId;
+  defaultWaxColor?: string;
 }
 
 export interface DeskDraft {

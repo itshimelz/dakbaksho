@@ -18,8 +18,8 @@ export const FontPicker = React.memo(function FontPicker({
   const groups = useMemo(() => {
     const filtered = langFilter === 'all' ? FONTS : FONTS.filter((f) => f.lang === langFilter);
     return [
-      { key: 'official', title: 'Official & Literary', items: filtered.filter((f) => f.category === 'official') },
-      { key: 'handwritten', title: 'Handwritten & Script', items: filtered.filter((f) => f.category === 'handwritten') },
+      { key: 'official', title: 'Official & literary', items: filtered.filter((f) => f.category === 'official') },
+      { key: 'handwritten', title: 'Handwritten & script', items: filtered.filter((f) => f.category === 'handwritten') },
     ].filter((g) => g.items.length > 0);
   }, [langFilter]);
 
@@ -75,6 +75,7 @@ export const FontPicker = React.memo(function FontPicker({
                     className={`font-card-sample${fn.lang === 'bn' ? ' is-bn' : ''}${fn.category === 'handwritten' ? ' is-hand' : ''}`}
                     style={{
                       fontFamily: fn.cssFamily,
+                      fontWeight: 400,
                       fontStyle: useNormalStyle ? 'normal' : undefined,
                     }}
                   >

@@ -3,7 +3,8 @@ export type PaperStockId =
   | 'stock-parchment'
   | 'stock-foreign'
   | 'stock-botanical'
-  | 'stock-aged';
+  | 'stock-aged'
+  | 'stock-lined';
 
 export type FrameStyleId =
   | 'frame-classic'
@@ -28,7 +29,6 @@ export type LetterFontId =
   | 'font-bn-serif'
   | 'font-bn-official'
   | 'font-bn-classic'
-  | 'font-bn-hand'
   | 'font-bn-calligraphy';
 
 export type StampId = 'bengal' | 'packet' | 'rail' | 'imperial';
@@ -132,6 +132,7 @@ export interface LetterRecord {
   deliveryState?: DeliveryState;
   version: number;
   replyToId?: string | null;
+  recalledAtMs?: number | null;
   hasReplyCoupon?: boolean;
   replyCoupon?: string | null;
   canRequestContact?: boolean;

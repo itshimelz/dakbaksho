@@ -87,7 +87,7 @@ export async function exportLetterAsPng(
   const dest = getCityById(letter.recipientCity);
   const pMeta = PAPER_MAP[letter.paper];
   const iMeta = INK_MAP[letter.ink];
-  const fnMeta = FONT_MAP[letter.font];
+  const fnMeta = FONT_MAP[letter.font] ?? FONT_MAP['font-literary'];
   const isGaslamp = typeof document !== 'undefined' && document.body.classList.contains('gaslamp-mode');
   const paperBg = isGaslamp ? pMeta.gaslampHex : pMeta.bgHex;
   const inkHex = iMeta.hex;
@@ -95,7 +95,6 @@ export async function exportLetterAsPng(
   const displayFont = resolveCssFont('var(--font-display)', 'Georgia, serif');
   const bodyFont = resolveCssFont(fnMeta.cssFamily, 'Georgia, serif');
   const stampFont = resolveCssFont('var(--font-stamp)', 'Courier New, monospace');
-  const handFont = resolveCssFont('var(--font-hand)', 'cursive');
 
   const scale = 2;
   const outerW = 960;
@@ -135,6 +134,7 @@ export async function exportLetterAsPng(
   ctx.fillRect(0, 0, outerW, outerH);
 
   const isAgedPaper = letter.paper === 'stock-aged';
+  const isLinedPaper = letter.paper === 'stock-lined';
   if (isAgedPaper) {
     ctx.save();
     const vignette = ctx.createRadialGradient(
@@ -227,12 +227,23 @@ export async function exportLetterAsPng(
   }
 
   ctx.save();
-  ctx.strokeStyle = isAgedPaper ? 'rgba(116, 78, 38, 0.12)' : 'rgba(155, 134, 102, 0.22)';
+  ctx.strokeStyle = isLinedPaper
+    ? 'rgba(110, 126, 144, 0.34)'
+    : isAgedPaper
+      ? 'rgba(116, 78, 38, 0.12)'
+      : 'rgba(155, 134, 102, 0.22)';
   ctx.lineWidth = 1;
   for (let y = sheetY + 42; y < sheetY + sheetH - 20; y += bodyLineHeight) {
     ctx.beginPath();
     ctx.moveTo(sheetX + 20, y);
     ctx.lineTo(sheetX + sheetW - 20, y);
+    ctx.stroke();
+  }
+  if (isLinedPaper) {
+    ctx.strokeStyle = 'rgba(156, 72, 68, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(sheetX + 34, sheetY + 18);
+    ctx.lineTo(sheetX + 34, sheetY + sheetH - 18);
     ctx.stroke();
   }
   ctx.restore();
@@ -417,11 +428,11 @@ export async function exportLetterAsPng(
   ctx.textAlign = 'right';
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#534438';
-  ctx.font = `italic 15px ${displayFont}`;
+  ctx.font = `400 16px ${bodyFont}`;
   ctx.fillText(letter.closing, rightX, marksY + 2);
 
   ctx.fillStyle = inkHex;
-  ctx.font = `600 28px ${handFont}`;
+  ctx.font = `400 18px ${bodyFont}`;
   ctx.fillText(letter.senderName, rightX, marksY + 24);
   ctx.restore();
 

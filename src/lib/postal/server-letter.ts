@@ -103,7 +103,10 @@ export function mapServerLetterToRecord(
     paper: (spec.paper as PaperStockId) || 'stock-cream',
     frame: (spec.frame as FrameStyleId) || 'frame-classic',
     ink: (spec.ink as InkColorId) || 'ink-sepia',
-    font: (spec.font as LetterFontId) || 'font-literary',
+    font:
+      spec.font === 'font-bn-hand'
+        ? 'font-bn-calligraphy'
+        : ((spec.font as LetterFontId) || 'font-literary'),
     stamp: (spec.stamp as StampId) || 'bengal',
     seal: (spec.seal as SealEmblemId) || 'rose',
     waxColor: spec.waxColor || '#7A1F1F',

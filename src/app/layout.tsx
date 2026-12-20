@@ -5,7 +5,6 @@ import {
   Cormorant_Garamond,
   Dancing_Script,
   EB_Garamond,
-  Galada,
   Hind_Siliguri,
   Kalam,
   Libre_Baskerville,
@@ -42,7 +41,7 @@ const notoBengali = Noto_Serif_Bengali({
 
 const caveat = Caveat({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-hand-next',
   display: 'swap',
   preload: false,
@@ -76,7 +75,7 @@ const playfairDisplay = Playfair_Display({
 
 const dancingScript = Dancing_Script({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-cursive-next',
   display: 'swap',
   preload: false,
@@ -107,14 +106,6 @@ const tiroBangla = Tiro_Bangla({
   preload: false,
 });
 
-const galada = Galada({
-  subsets: ['bengali', 'latin'],
-  weight: ['400'],
-  variable: '--font-bn-hand-next',
-  display: 'swap',
-  preload: false,
-});
-
 const atma = Atma({
   subsets: ['bengali', 'latin'],
   weight: ['400', '500', '600'],
@@ -135,7 +126,6 @@ const FONT_VARIABLES = [
   kalam.variable,
   hindSiliguri.variable,
   tiroBangla.variable,
-  galada.variable,
   atma.variable,
 ].join(' ');
 

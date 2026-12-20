@@ -12,7 +12,14 @@ export const receivingPolicySchema = z.enum([
 export const nameVisibilitySchema = z.enum(['ONLY_ME', 'CONTACTS', 'EVERYONE']);
 
 export const stationerySpecSchema = z.object({
-  paper: z.enum(['stock-cream', 'stock-parchment', 'stock-foreign', 'stock-botanical', 'stock-aged']),
+  paper: z.enum([
+    'stock-cream',
+    'stock-parchment',
+    'stock-foreign',
+    'stock-botanical',
+    'stock-aged',
+    'stock-lined',
+  ]),
   frame: z.enum(['frame-classic', 'frame-ornate', 'frame-airmail', 'frame-plain']),
   ink: z.enum(['ink-sepia', 'ink-indigo', 'ink-pine', 'ink-charcoal']),
   font: z.enum([
@@ -26,7 +33,6 @@ export const stationerySpecSchema = z.object({
     'font-bn-serif',
     'font-bn-official',
     'font-bn-classic',
-    'font-bn-hand',
     'font-bn-calligraphy',
   ]),
   stamp: z.enum(['bengal', 'packet', 'rail', 'imperial']),
