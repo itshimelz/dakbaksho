@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
 
       const peek = (await request.clone().json().catch(() => null)) as { email?: unknown } | null;
       if (peek && typeof peek.email === 'string' && peek.email.trim().length > 0) {
-        const emailHash = hashEmailLookup(peek.email);
+        const emailHash = hashEmailLookup(peek.email.trim().toLowerCase());
         const emailRl = await checkPersistentRateLimit(
           `rl:auth:signin:email:${emailHash}`,
           6,

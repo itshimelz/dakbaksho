@@ -12856,3 +12856,33 @@
         padding: 18px 14px 16px;
       }
     }
+
+    .auth-password-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .auth-password-wrap .panel-input {
+      padding-right: 60px;
+    }
+
+    .auth-password-toggle {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: 0;
+      padding: 4px 6px;
+      font-family: var(--font-mono), monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+
+    .auth-password-toggle:hover,
+    .auth-password-toggle:focus-visible {
+      color: var(--wax-red);
+      outline: none;
+    }
