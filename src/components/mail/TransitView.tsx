@@ -3,7 +3,12 @@
 import React, { useMemo, useState } from 'react';
 import type { LetterRecord } from '@/types/postal';
 import { isRecalledWithinRetention } from '@/lib/postal/addressing';
-import { ArrowDownLeftIcon, ArrowUpRightIcon } from '@/components/icons/PostalIcons';
+import {
+  ArrowDownLeftIcon,
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  ClockIcon,
+} from '@/components/icons/PostalIcons';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
 import { InfoTip } from '@/components/ui/InfoTip';
 
@@ -89,43 +94,57 @@ export const TransitView = React.memo(function TransitView({
               type="button"
               role="tab"
               aria-selected={filter === 'all'}
+              aria-label={`All (${inTransit.length})`}
               className={`transit-filter-pill${filter === 'all' ? ' active' : ''}`}
               onClick={() => setFilter('all')}
             >
-              <span>All</span>
-              <span className="transit-filter-count">{inTransit.length}</span>
+              <span className="transit-filter-head">
+                <ClockIcon className="btn-svg-ico btn-ico-xs" />
+                <span className="transit-filter-count">{inTransit.length}</span>
+              </span>
+              <span className="transit-filter-label">All</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={filter === 'incoming'}
+              aria-label={`Receiving (${incoming.length})`}
               className={`transit-filter-pill incoming${filter === 'incoming' ? ' active' : ''}`}
               onClick={() => setFilter('incoming')}
             >
-              <ArrowDownLeftIcon className="btn-svg-ico btn-ico-xs" />
-              <span>Receiving</span>
-              <span className="transit-filter-count">{incoming.length}</span>
+              <span className="transit-filter-head">
+                <ArrowDownLeftIcon className="btn-svg-ico btn-ico-xs" />
+                <span className="transit-filter-count">{incoming.length}</span>
+              </span>
+              <span className="transit-filter-label">Receiving</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={filter === 'outgoing'}
+              aria-label={`Sending (${outgoing.length})`}
               className={`transit-filter-pill outgoing${filter === 'outgoing' ? ' active' : ''}`}
               onClick={() => setFilter('outgoing')}
             >
-              <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-              <span>Sending</span>
-              <span className="transit-filter-count">{outgoing.length}</span>
+              <span className="transit-filter-head">
+                <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
+                <span className="transit-filter-count">{outgoing.length}</span>
+              </span>
+              <span className="transit-filter-label">Sending</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={filter === 'recalled'}
+              aria-label={`Recalled (${recalled.length})`}
               className={`transit-filter-pill recalled${filter === 'recalled' ? ' active' : ''}`}
               onClick={() => setFilter('recalled')}
             >
-              <span>Recalled</span>
-              <span className="transit-filter-count">{recalled.length}</span>
+              <span className="transit-filter-head">
+                <ArrowLeftIcon className="btn-svg-ico btn-ico-xs" />
+                <span className="transit-filter-count">{recalled.length}</span>
+              </span>
+              <span className="transit-filter-label">Recalled</span>
             </button>
           </div>
 

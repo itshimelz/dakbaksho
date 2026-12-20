@@ -9,6 +9,7 @@ import {
 } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import {
+  computeTransitProgress,
   format1886ShortDate,
   formatDurationMs,
   formatRemainingMs,
@@ -70,14 +71,17 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
               ? theme.rubberStamp
               : 'SEALED';
 
-  const primaryName = isIncoming
-    ? `From: ${letter.senderName}`
-    : `To: ${letter.recipientName}`;
+  const primaryName = isIncoming ? letter.senderName : letter.recipientName;
+  const directionLabel = isIncoming ? 'From' : 'To';
+  const originShort = origin.name.split(' (')[0];
+  const destShort = dest.name.split(' (')[0];
+  const postmarkCity = originHidden
+    ? 'PRIVATE'
+    : originShort.split(' ')[0].slice(0, 9);
 
-  const totalSpan = Math.max(1, letter.arrivesAtMs - letter.sentAtMs);
-  const elapsed = Math.max(0, eraMs - letter.sentAtMs);
-  const pct = Math.min(99, Math.max(2, Math.round((elapsed / totalSpan) * 100)));
-  const remMs = letter.arrivesAtMs - eraMs;
+  const progress = computeTransitProgress(letter.sentAtMs, letter.arrivesAtMs, eraMs);
+  const pct = progress.percent;
+  const remMs = progress.remainingMs;
   const recallable =
     mode === 'transit' &&
     letter.direction === 'outgoing' &&
@@ -125,70 +129,65 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
         <div className="pc-postage-col">
           <PostcardCancelWaves />
           <div className="postmark-circle pc-postmark">
-            <span>{originHidden ? 'PRIVATE' : origin.name.split(' ')[0]}</span>
+            <span>{postmarkCity}</span>
             <span>{postmarkDate}</span>
           </div>
           <div className="pc-stamp-slot">
-            <StampSvg stampId={letter.stamp} size={36} />
+            <StampSvg stampId={letter.stamp} size={34} />
           </div>
         </div>
       </div>
 
-      <div className={`pc-body${theme.showDivider ? ' has-divider' : ''}`}>
-        <div className="pc-left-meta">
-          <div className="env-badge-row pc-badge-row">
+      <div className="pc-body env-card-body-clean">
+        <div className="env-person-block">
+          <div className="env-eyebrow-row">
+            <span className="env-person-label">{directionLabel}</span>
+            {mode === 'transit' && (
+              <span className={`env-meta-inline ${isIncoming ? 'is-incoming' : 'is-outgoing'}`}>
+                <span className="env-meta-sep" aria-hidden="true">·</span>
+                {isIncoming ? (
+                  <span className="env-dir-dot" aria-hidden="true" />
+                ) : (
+                  <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
+                )}
+                <span>{letter.carrier}</span>
+              </span>
+            )}
             {mode === 'recalled' && (
-              <span className="env-dir-pill recalled">
+              <span className="env-meta-inline is-recalled">
+                <span className="env-meta-sep" aria-hidden="true">·</span>
                 <span>Recalled</span>
               </span>
             )}
-            {mode === 'transit' && (
-              <span className={`env-dir-pill ${isIncoming ? 'incoming' : 'outgoing'}`}>
-                {isIncoming ? (
-                  <>
-                    <span className="env-dir-dot" aria-hidden="true" />
-                    <span>Receiving</span>
-                  </>
-                ) : (
-                  <>
-                    <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                    <span>Sending</span>
-                  </>
-                )}
+            {(mode === 'letterbox' || mode === 'keepsakes') && (
+              <span className="env-meta-inline">
+                <span className="env-meta-sep" aria-hidden="true">·</span>
+                <span>{letter.carrier}</span>
               </span>
             )}
-            <span className="envelope-mode-badge">{letter.carrier}</span>
           </div>
-          <div className="pc-mini-origin">
+          <h3 className="envelope-address pc-address-title env-primary-name">{primaryName}</h3>
+          <div className="envelope-route pc-route-line env-route-clean">
             {originHidden
-              ? 'Origin hidden · Anonymous'
-              : `${origin.name.split(' (')[0]} · ${origin.postCode}`}
-          </div>
-        </div>
-
-        <div className="pc-address-lines">
-          <h3 className="envelope-address pc-address-title">{primaryName}</h3>
-          <div className="envelope-route pc-route-line">
-            {originHidden
-              ? `Origin hidden → ${dest.name.split(' (')[0]}`
-              : `${origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${letter.distanceKm.toLocaleString()} km`}
+              ? `Origin hidden → ${destShort}`
+              : `${originShort} → ${destShort} · ${letter.distanceKm.toLocaleString()} km`}
           </div>
         </div>
       </div>
 
       {mode === 'transit' && (
-        <div className="transit-progress-wrap pc-progress-wrap">
-          <div className="transit-stats">
-            <span>{pct}% of journey</span>
-            <span>{formatRemainingMs(remMs)}</span>
+        <div className="transit-progress-wrap pc-progress-wrap env-progress-clean">
+          <div className="env-progress-top">
+            <span className="env-progress-pct">{pct}%</span>
+            <span className="env-progress-rem">{formatRemainingMs(remMs)}</span>
           </div>
-          <div className="transit-bar-track">
+          <div className="transit-bar-track env-bar-track">
             <div
               className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
-              style={{ transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})` }}
+              style={{ transform: `scaleX(${progress.ratio})` }}
             />
           </div>
-          <div className="transit-stats">
+          <div className="env-progress-dates">
             <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>
             <span>Due {format1886ShortDate(letter.arrivesAtMs)}</span>
           </div>
@@ -200,29 +199,24 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           {isOpened ? (
             <div className="stage-wax-halves pc-wax-halves" aria-hidden="true">
               <div className="wax-half wax-half-left">
-                <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={22} color={waxCol} />
               </div>
               <div className="wax-half wax-half-right">
-                <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
+                <WaxSealSvg sealId={letter.seal} initials={initials} size={22} color={waxCol} />
               </div>
             </div>
           ) : (
-            <WaxSealSvg sealId={letter.seal} initials={initials} size={24} color={waxCol} />
+            <WaxSealSvg sealId={letter.seal} initials={initials} size={22} color={waxCol} />
           )}
           {mode === 'recalled' && (
-            <span className="seal-status-text">Recalled before transit</span>
+            <span className="seal-status-text env-seal-quiet">Recalled before transit</span>
           )}
           {mode === 'transit' && (
-            <span className="seal-status-text">
-              {recallable ? 'Queued · Recallable' : 'Wax Seal Locked'}
+            <span className={`seal-status-text env-seal-quiet${recallable ? ' is-recallable' : ''}`}>
+              {recallable ? 'Queued · Recallable' : 'Sealed in transit'}
             </span>
           )}
-          {mode === 'recalled' && (
-          <span className="env-footer-meta">
-            {formatRecalledRemaining(letter.sentAtMs, letter.recalledAtMs, eraMs)}
-          </span>
-        )}
-        {mode === 'letterbox' && (
+          {mode === 'letterbox' && (
             <span className={`seal-status-text${isOpened ? ' unsealed' : ''}`}>
               {isOpened ? 'Opened · Read again' : 'Break seal & open'}
             </span>

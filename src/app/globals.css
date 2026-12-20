@@ -15463,3 +15463,306 @@
       text-decoration-thickness: 1px;
       text-underline-offset: 2px;
     }
+
+    .real-envelope.postcard-card .pc-top {
+      padding: 12px 14px 4px;
+    }
+
+    .real-envelope.postcard-card .pc-header-wordmark {
+      font-size: 0.56rem;
+      letter-spacing: 0.12em;
+      opacity: 0.66;
+    }
+
+    .real-envelope.postcard-card .pc-rubber-stamp {
+      font-size: 0.52rem;
+      letter-spacing: 0.1em;
+      padding: 2px 6px;
+    }
+
+    .real-envelope.postcard-card .pc-postmark {
+      width: 40px;
+      height: 40px;
+      font-size: 0.36rem;
+      line-height: 1.15;
+      overflow: hidden;
+      padding: 2px;
+      opacity: 0.72;
+    }
+
+    .real-envelope.postcard-card .pc-postmark span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .real-envelope.postcard-card .pc-body.env-card-body-clean {
+      display: flex;
+      flex-direction: column;
+      grid-template-columns: none;
+      gap: 0;
+      padding: 10px 14px 12px;
+    }
+
+    .real-envelope.postcard-card .env-person-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .real-envelope.postcard-card .env-eyebrow-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-family: var(--font-stamp);
+      font-size: 0.56rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      line-height: 1.2;
+    }
+
+    .real-envelope.postcard-card .env-person-label {
+      color: var(--ink-secondary);
+    }
+
+    .real-envelope.postcard-card .env-meta-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--ink-muted);
+    }
+
+    .real-envelope.postcard-card .env-meta-inline.is-incoming .env-dir-dot {
+      width: 6px;
+      height: 6px;
+      background-color: #254736;
+    }
+
+    .real-envelope.postcard-card .env-meta-inline.is-outgoing {
+      color: #6B2A26;
+    }
+
+    .real-envelope.postcard-card .env-meta-inline.is-recalled {
+      color: var(--wax-red);
+    }
+
+    .real-envelope.postcard-card .env-meta-sep {
+      opacity: 0.5;
+    }
+
+    .real-envelope.postcard-card .pc-address-title.env-primary-name {
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 1.32rem;
+      font-weight: 400;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      color: var(--ink-primary);
+      border-bottom: none;
+      padding-bottom: 0;
+      margin: 1px 0 0;
+      text-wrap: balance;
+    }
+
+    .real-envelope.postcard-card .pc-route-line.env-route-clean {
+      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-size: 0.78rem;
+      line-height: 1.3;
+      color: var(--ink-secondary);
+      border-bottom: none;
+      padding-bottom: 0;
+      margin-top: 2px;
+      opacity: 0.86;
+    }
+
+    .real-envelope.postcard-card .env-progress-clean {
+      margin: 0 14px 12px;
+      padding: 9px 11px;
+      background-color: rgba(36, 28, 24, 0.04);
+      border: 1px solid rgba(36, 28, 24, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .real-envelope.postcard-card .env-progress-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1;
+    }
+
+    .real-envelope.postcard-card .env-progress-pct {
+      font-family: var(--font-stamp);
+      font-size: 0.94rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+      color: var(--ink-primary);
+    }
+
+    .real-envelope.postcard-card .env-progress-rem {
+      font-family: var(--font-stamp);
+      font-size: 0.68rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-secondary);
+    }
+
+    .real-envelope.postcard-card .env-bar-track {
+      height: 4px;
+      border: none;
+      background-color: rgba(36, 28, 24, 0.14);
+      overflow: hidden;
+    }
+
+    .real-envelope.postcard-card .env-progress-dates {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-stamp);
+      font-size: 0.54rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+      opacity: 0.85;
+    }
+
+    .real-envelope.postcard-card .env-seal-quiet {
+      font-family: var(--font-stamp);
+      font-size: 0.56rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      font-weight: 400;
+    }
+
+    .real-envelope.postcard-card .env-seal-quiet.is-recallable {
+      color: #8A5A12;
+      font-weight: 700;
+    }
+
+    .real-envelope.postcard-card .env-track-btn {
+      font-size: 0.58rem;
+      letter-spacing: 0.06em;
+      padding: 6px 10px;
+      min-height: 30px;
+    }
+
+    body.gaslamp-mode .real-envelope.postcard-card .env-progress-clean {
+      background-color: rgba(240, 230, 210, 0.05);
+      border-color: rgba(240, 230, 210, 0.14);
+    }
+
+    body.gaslamp-mode .real-envelope.postcard-card .env-bar-track {
+      background-color: rgba(240, 230, 210, 0.16);
+    }
+
+    .transit-filter-head {
+      display: contents;
+    }
+
+    .transit-filter-label {
+      order: 1;
+    }
+
+    .transit-filter-count {
+      order: 2;
+    }
+
+    @media (max-width: 720px) {
+      .transit-filter-bar {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+        flex-wrap: nowrap;
+        width: 100%;
+      }
+
+      .transit-filter-pill {
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        padding: 7px 4px;
+        min-height: 44px;
+        min-width: 0;
+      }
+
+      .transit-filter-head {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+      }
+
+      .transit-filter-label {
+        order: 0;
+        font-size: 0.48rem;
+        letter-spacing: 0.03em;
+        line-height: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+
+      .transit-filter-count {
+        order: 0;
+      }
+    }
+
+    .contact-req-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      background-color: rgba(134, 32, 29, 0.08);
+      border: 1px solid rgba(134, 32, 29, 0.28);
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-primary);
+    }
+
+    .profile-requests-empty {
+      margin: 6px 0 0;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    .friend-name-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .req-direction-tag {
+      font-family: var(--font-stamp);
+      font-size: 0.52rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 5px;
+      border: 1px solid transparent;
+      line-height: 1.1;
+    }
+
+    .req-direction-tag.incoming {
+      color: var(--wax-red);
+      background-color: rgba(134, 32, 29, 0.08);
+      border-color: rgba(134, 32, 29, 0.25);
+    }
+
+    .req-direction-tag.outgoing {
+      color: var(--ink-secondary);
+      background-color: rgba(36, 28, 24, 0.06);
+      border-color: rgba(36, 28, 24, 0.18);
+    }
