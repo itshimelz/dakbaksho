@@ -1,22 +1,38 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import type { LetterRecord } from '@/types/postal';
-import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
+import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
 
 export const LetterGridView = React.memo(function LetterGridView({
   letters,
   mode,
   eraMs,
+  initialQuery = '',
+  getContactState,
   onOpen,
+  onWriteLetter,
+  onCopyPoBox,
+  onOpenLetterbox,
 }: {
   letters: LetterRecord[];
   mode: 'letterbox' | 'keepsakes';
   eraMs: number;
+  initialQuery?: string;
+  getContactState?: (letter: LetterRecord) => EnvelopeContactState;
   onOpen?: (id: string) => void;
+  onWriteLetter?: () => void;
+  onCopyPoBox?: () => void;
+  onOpenLetterbox?: () => void;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
+
+  useEffect(() => {
+    if (initialQuery) {
+      setQuery(initialQuery);
+    }
+  }, [initialQuery]);
 
   const list = useMemo(() => {
     let filtered = letters;
@@ -65,31 +81,68 @@ export const LetterGridView = React.memo(function LetterGridView({
           {mode === 'letterbox' ? (
             <>
               <h3>Letterbox empty</h3>
-              <p>No collected letters yet. When new mail arrives, collect it from the waiting stack to read it here.</p>
+              <p>No collected letters yet. Share your PO Box to receive mail, or send the first letter from your Writing Desk.</p>
+              {(onWriteLetter || onCopyPoBox) && (
+                <div className="empty-ledger-actions">
+                  {onWriteLetter && (
+                    <button type="button" className="icon-btn btn-crimson" onClick={onWriteLetter}>
+                      Write a letter
+                    </button>
+                  )}
+                  {onCopyPoBox && (
+                    <button type="button" className="icon-btn" onClick={onCopyPoBox}>
+                      Copy PO Box
+                    </button>
+                  )}
+                </div>
+              )}
             </>
           ) : query.trim() ? (
             <>
               <h3>No Keepsakes match &ldquo;{query.trim()}&rdquo;</h3>
               <p>Try a different name, city, or word from a letter.</p>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setQuery('')}
-              >
-                Clear search
-              </button>
+              <div className="empty-ledger-actions">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setQuery('')}
+                >
+                  Clear search
+                </button>
+              </div>
             </>
           ) : (
             <>
               <h3>No Keepsakes yet</h3>
               <p>Open a letter in your Letterbox and choose Archive to move it here for safekeeping.</p>
+              {(onOpenLetterbox || onWriteLetter) && (
+                <div className="empty-ledger-actions">
+                  {onOpenLetterbox && (
+                    <button type="button" className="icon-btn btn-crimson" onClick={onOpenLetterbox}>
+                      Open Letterbox
+                    </button>
+                  )}
+                  {onWriteLetter && (
+                    <button type="button" className="icon-btn" onClick={onWriteLetter}>
+                      Write a letter
+                    </button>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
       ) : (
         <div className={`envelope-grid${list.length === 1 ? ' single-item' : ''}`}>
           {list.map((l) => (
-            <EnvelopeCard key={l.id} letter={l} mode={mode} eraMs={eraMs} onOpen={onOpen} />
+            <EnvelopeCard
+              key={l.id}
+              letter={l}
+              mode={mode}
+              eraMs={eraMs}
+              contactState={getContactState ? getContactState(l) : undefined}
+              onOpen={onOpen}
+            />
           ))}
         </div>
       )}

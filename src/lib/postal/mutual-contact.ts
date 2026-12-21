@@ -1,8 +1,17 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { contactRequests, contacts, users } from '@/db/schema';
-import { formatPostalEmail } from '@/lib/postal/handles';
+import { getPostalEmailCandidates } from '@/lib/postal/handles';
 import type { ContactStatus } from '@/types/postal';
+
+type DbExecutor = Pick<typeof db, 'select' | 'delete'>;
+
+function buildContactAddressMatch(poBoxCode: string, handle: string | null) {
+  const candidates = handle ? getPostalEmailCandidates(handle) : [];
+  return candidates.length > 0
+    ? or(eq(contacts.poBoxCode, poBoxCode), inArray(contacts.postalAddress, candidates))
+    : eq(contacts.poBoxCode, poBoxCode);
+}
 
 export async function areMutualContacts(
   userAId: string,
@@ -44,15 +53,8 @@ export async function areMutualContacts(
 
   if (!userA || !userB) return false;
 
-  const emailA = userA.handle ? formatPostalEmail(userA.handle) : null;
-  const emailB = userB.handle ? formatPostalEmail(userB.handle) : null;
-
-  const matchA = emailA
-    ? or(eq(contacts.poBoxCode, userA.poBoxCode), eq(contacts.postalAddress, emailA))
-    : eq(contacts.poBoxCode, userA.poBoxCode);
-  const matchB = emailB
-    ? or(eq(contacts.poBoxCode, userB.poBoxCode), eq(contacts.postalAddress, emailB))
-    : eq(contacts.poBoxCode, userB.poBoxCode);
+  const matchA = buildContactAddressMatch(userA.poBoxCode, userA.handle);
+  const matchB = buildContactAddressMatch(userB.poBoxCode, userB.handle);
 
   const contactRows = await db
     .select({ userId: contacts.userId })
@@ -67,6 +69,58 @@ export async function areMutualContacts(
 
   const owners = new Set(contactRows.map((c) => c.userId));
   return owners.has(userAId) && owners.has(userBId);
+}
+
+export async function severMutualContactsAndPendingRequests(
+  executor: DbExecutor,
+  userAId: string,
+  userBId: string
+): Promise<void> {
+  if (!userAId || !userBId || userAId === userBId) return;
+
+  await executor
+    .delete(contactRequests)
+    .where(
+      and(
+        eq(contactRequests.status, 'PENDING'),
+        or(
+          and(
+            eq(contactRequests.requesterUserId, userAId),
+            eq(contactRequests.targetUserId, userBId)
+          ),
+          and(
+            eq(contactRequests.requesterUserId, userBId),
+            eq(contactRequests.targetUserId, userAId)
+          )
+        )
+      )
+    );
+
+  const rows = await executor
+    .select({
+      id: users.id,
+      poBoxCode: users.poBoxCode,
+      handle: users.handle,
+    })
+    .from(users)
+    .where(inArray(users.id, [userAId, userBId]))
+    .limit(2);
+
+  const userA = rows.find((r) => r.id === userAId);
+  const userB = rows.find((r) => r.id === userBId);
+  if (!userA || !userB) return;
+
+  const matchA = buildContactAddressMatch(userA.poBoxCode, userA.handle);
+  const matchB = buildContactAddressMatch(userB.poBoxCode, userB.handle);
+
+  await executor
+    .delete(contacts)
+    .where(
+      or(
+        and(eq(contacts.userId, userAId), matchB),
+        and(eq(contacts.userId, userBId), matchA)
+      )
+    );
 }
 
 export async function resolveSenderContactStatusForLetter(
@@ -100,10 +154,7 @@ export async function resolveSenderContactStatusForLetter(
     return 'can_request';
   }
 
-  const senderEmail = sender.handle ? formatPostalEmail(sender.handle) : null;
-  const contactMatch = senderEmail
-    ? or(eq(contacts.poBoxCode, sender.poBoxCode), eq(contacts.postalAddress, senderEmail))
-    : eq(contacts.poBoxCode, sender.poBoxCode);
+  const contactMatch = buildContactAddressMatch(sender.poBoxCode, sender.handle);
 
   const [savedRows, pendingRows] = await Promise.all([
     db

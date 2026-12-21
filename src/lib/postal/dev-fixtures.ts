@@ -1,4 +1,9 @@
 import { calculate1886Transit } from '@/lib/postal/transit';
+import type {
+  DeskContact,
+  DeskContactRequest,
+  DeskOutgoingContactRequest,
+} from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
 export const DEV_TEST_ID_PREFIX = 'dev-test-';
@@ -49,6 +54,10 @@ function makeFixture(
     deliveryState: LetterRecord['deliveryState'];
     recalledAtMs?: number | null;
     postcardVariant?: LetterRecord['postcardVariant'];
+    senderPostalAddress?: string;
+    recipientPoBoxCode?: string;
+    recipientPostalAddress?: string;
+    contactStatus?: LetterRecord['contactStatus'];
   }
 ): LetterRecord {
   const transit = calculate1886Transit(spec.senderCity, spec.recipientCity, {
@@ -88,8 +97,11 @@ function makeFixture(
     deliveryState: spec.deliveryState,
     version: 1,
     recalledAtMs: spec.recalledAtMs ?? null,
+    senderPostalAddress: spec.senderPostalAddress,
+    recipientPoBoxCode: spec.recipientPoBoxCode,
+    recipientPostalAddress: spec.recipientPostalAddress,
     canRequestContact: false,
-    contactStatus: 'none',
+    contactStatus: spec.contactStatus ?? 'none',
   };
 }
 
@@ -494,6 +506,110 @@ export function buildDevTestLetters(nowMs = Date.now()): LetterRecord[] {
       deliveryState: 'QUARANTINED',
       postcardVariant: 'ribbon-slate',
     }),
+    makeFixture(nowMs, {
+      id: 'contact-afifa-in',
+      direction: 'incoming',
+      senderName: 'Afifa Tasnim',
+      senderCity: 'dhaka',
+      recipientName: 'Desk Correspondent',
+      recipientCity: 'dhaka',
+      senderPostalAddress: 'afifa@dakbaksho.org',
+      salutation: 'My Dear Friend,',
+      body: 'Rain drummed softly over Old Dhaka this afternoon. I picked up two notebooks from Nilkhet and wrote this note while the tea was still steaming.',
+      closing: 'Always warmly,',
+      paper: 'stock-cream',
+      frame: 'frame-classic',
+      ink: 'ink-sepia',
+      font: 'font-literary',
+      stamp: 'bengal',
+      seal: 'rose',
+      waxColor: '#86201D',
+      sentAgoMs: 3 * day,
+      arrivesInMs: -2 * day,
+      collected: true,
+      opened: true,
+      archived: true,
+      deliveryState: 'ARCHIVED',
+      contactStatus: 'connected',
+    }),
+    makeFixture(nowMs, {
+      id: 'contact-afifa-out',
+      direction: 'outgoing',
+      senderName: 'Desk Correspondent',
+      senderCity: 'dhaka',
+      recipientName: 'Afifa Tasnim',
+      recipientCity: 'dhaka',
+      recipientPoBoxCode: 'BD-1205-AF21X',
+      recipientPostalAddress: 'afifa@dakbaksho.org',
+      salutation: 'Dearest Afifa,',
+      body: 'Sending back a quick reply before the evening dispatch closes. Save one of those notebooks for our next bookshop walk.',
+      closing: 'Yours faithfully,',
+      paper: 'stock-lined',
+      frame: 'frame-classic',
+      ink: 'ink-indigo',
+      font: 'font-literary',
+      stamp: 'rail',
+      seal: 'monogram',
+      waxColor: '#20364F',
+      sentAgoMs: 1 * day,
+      arrivesInMs: -18 * hour,
+      collected: true,
+      opened: true,
+      deliveryState: 'OPENED',
+      contactStatus: 'connected',
+    }),
+    makeFixture(nowMs, {
+      id: 'contact-tariq-in',
+      direction: 'incoming',
+      senderName: 'Tariq Rahman',
+      senderCity: 'chittagong',
+      recipientName: 'Desk Correspondent',
+      recipientCity: 'dhaka',
+      senderPostalAddress: 'tariq@dakbaksho.org',
+      salutation: 'Dear Correspondent,',
+      body: 'The morning steamer just cleared Karnaphuli harbour. Posting this letter on port ledger stock so you get the Chittagong postmark for your passport.',
+      closing: 'With regards,',
+      paper: 'stock-parchment',
+      frame: 'frame-classic',
+      ink: 'ink-sepia',
+      font: 'font-literary',
+      stamp: 'packet',
+      seal: 'anchor',
+      waxColor: '#244836',
+      sentAgoMs: 420 * day,
+      arrivesInMs: -418 * day,
+      collected: true,
+      opened: true,
+      archived: true,
+      deliveryState: 'ARCHIVED',
+      contactStatus: 'connected',
+    }),
+    makeFixture(nowMs, {
+      id: 'contact-clara-in',
+      direction: 'incoming',
+      senderName: 'Clara Vance',
+      senderCity: 'london',
+      recipientName: 'Desk Correspondent',
+      recipientCity: 'dhaka',
+      senderPostalAddress: 'clara@dakbaksho.org',
+      salutation: 'Dear Friend in Dhaka,',
+      body: 'Autumn fog rolled across the Thames this week. Your last letter arrived with its crimson wax intact and sits beside my inkwell.',
+      closing: 'Cordially,',
+      paper: 'stock-cream',
+      frame: 'frame-airmail',
+      ink: 'ink-charcoal',
+      font: 'font-literary',
+      stamp: 'imperial',
+      seal: 'compass',
+      waxColor: '#8F641B',
+      sentAgoMs: 12 * day,
+      arrivesInMs: -7 * day,
+      collected: true,
+      opened: true,
+      archived: false,
+      deliveryState: 'OPENED',
+      contactStatus: 'connected',
+    }),
   ];
 }
 
@@ -502,4 +618,109 @@ export function mergeDevTestLetters(letters: LetterRecord[]): LetterRecord[] {
   const existingIds = new Set(letters.map((l) => l.id));
   const fixtures = buildDevTestLetters().filter((f) => !existingIds.has(f.id));
   return [...letters, ...fixtures];
+}
+
+
+const DEV_TEST_CONTACT_BOXES = new Set([
+  'BD-1205-AF21X',
+  'BD-4000-TR88M',
+  'GB-1001-CV44L',
+  'JP-6000-KS19P',
+]);
+
+export function isDevTestContact(poBox?: string | null): boolean {
+  if (process.env.NODE_ENV !== 'development' || !poBox) return false;
+  return DEV_TEST_CONTACT_BOXES.has(poBox.trim().toUpperCase());
+}
+
+export function isDevTestRequestId(id?: string | null): boolean {
+  return process.env.NODE_ENV === 'development' && Boolean(id?.startsWith(DEV_TEST_ID_PREFIX));
+}
+
+export function buildDevTestContacts(): DeskContact[] {
+  return [
+    {
+      name: 'Afifa Tasnim',
+      city: 'dhaka',
+      poBox: 'BD-1205-AF21X',
+      poBoxCode: 'BD-1205-AF21X',
+      postalAddress: 'afifa@dakbaksho.org',
+    },
+    {
+      name: 'Tariq Rahman',
+      city: 'chittagong',
+      poBox: 'BD-4000-TR88M',
+      poBoxCode: 'BD-4000-TR88M',
+      postalAddress: 'tariq@dakbaksho.org',
+    },
+    {
+      name: 'Clara Vance',
+      city: 'london',
+      poBox: 'GB-1001-CV44L',
+      poBoxCode: 'GB-1001-CV44L',
+      postalAddress: 'clara@dakbaksho.org',
+    },
+    {
+      name: 'Kenji Sato',
+      city: 'kyoto',
+      poBox: 'JP-6000-KS19P',
+      poBoxCode: 'JP-6000-KS19P',
+      postalAddress: 'kenji@dakbaksho.org',
+    },
+  ];
+}
+
+export function mergeDevTestContacts(contacts: DeskContact[]): DeskContact[] {
+  if (!isLocalDevRuntime()) return contacts;
+  const existingKeys = new Set(
+    contacts.flatMap((c) => [
+      c.poBox.trim().toLowerCase(),
+      (c.poBoxCode || '').trim().toLowerCase(),
+      (c.postalAddress || '').trim().toLowerCase(),
+    ])
+  );
+  const additions = buildDevTestContacts().filter(
+    (c) => !existingKeys.has(c.poBox.toLowerCase()) && !existingKeys.has((c.postalAddress || '').toLowerCase())
+  );
+  return [...contacts, ...additions];
+}
+
+export function mergeDevTestContactRequests(
+  incoming: DeskContactRequest[],
+  nowMs = Date.now()
+): DeskContactRequest[] {
+  if (!isLocalDevRuntime()) return incoming;
+  const id = `${DEV_TEST_ID_PREFIX}req-in-1`;
+  if (incoming.some((r) => r.requestId === id)) return incoming;
+  return [
+    ...incoming,
+    {
+      requestId: id,
+      letterId: null,
+      requesterName: 'Nabila Karim',
+      requesterCity: 'sylhet',
+      requesterAddress: 'BD-3100-NK72R',
+      createdAtMs: nowMs - 4 * 3_600_000,
+    },
+  ];
+}
+
+export function mergeDevTestOutgoingRequests(
+  outgoing: DeskOutgoingContactRequest[],
+  nowMs = Date.now()
+): DeskOutgoingContactRequest[] {
+  if (!isLocalDevRuntime()) return outgoing;
+  const id = `${DEV_TEST_ID_PREFIX}req-out-1`;
+  if (outgoing.some((r) => r.requestId === id)) return outgoing;
+  return [
+    ...outgoing,
+    {
+      requestId: id,
+      letterId: null,
+      targetName: 'Farhan Ahmed',
+      targetCity: 'rajshahi',
+      targetAddress: 'farhan@dakbaksho.org',
+      createdAtMs: nowMs - 9 * 3_600_000,
+    },
+  ];
 }

@@ -1,0 +1,1068 @@
+/* ==========================================================================
+   Dakbaksho Profile Dossier, Calling Card & Public Page Craft
+   - Zero !important overrides (loaded after web-craft.css in layout.tsx)
+   - Daylight & Gaslamp compatible
+   ========================================================================== */
+
+.profile-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.profile-rank-pill,
+.profile-status-pill,
+.profile-e2ee-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--rule-dark);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+}
+
+.profile-rank-pill {
+  border-color: var(--brass);
+  background-color: rgba(175, 142, 75, 0.14);
+}
+
+.profile-status-pill {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-status-pill.tone-open {
+  border-color: var(--wax-pine);
+  color: var(--wax-pine);
+  background-color: rgba(36, 72, 54, 0.08);
+}
+
+.profile-status-pill.tone-contacts {
+  border-color: var(--wax-navy);
+  color: var(--wax-navy);
+  background-color: rgba(32, 54, 79, 0.09);
+}
+
+.profile-status-pill.tone-paused {
+  border-color: var(--wax-ochre);
+  color: var(--wax-ochre);
+  background-color: rgba(143, 100, 27, 0.12);
+}
+
+.profile-e2ee-pill {
+  border-color: var(--wax-pine);
+  color: var(--wax-pine);
+  background-color: transparent;
+  cursor: pointer;
+}
+
+/* Signature Stationery Kit Strip */
+.profile-kit-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--surface-panel);
+}
+
+.profile-kit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-kit-label {
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.profile-kit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-kit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--surface-paper);
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+}
+
+.profile-kit-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--ink-primary);
+  flex-shrink: 0;
+}
+
+/* Dismissible Onboarding Checklist */
+.profile-checklist-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border: 1.5px solid var(--ink-primary);
+  background-color: var(--surface-panel);
+}
+
+.profile-checklist-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-check-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--rule-dark);
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.profile-check-step.done {
+  border-color: var(--wax-pine);
+  color: var(--wax-pine);
+  background-color: rgba(36, 72, 54, 0.08);
+  text-decoration: line-through;
+}
+
+.profile-checklist-dismiss {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* 5-column stats grid on desktop */
+.profile-stats-grid.five-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* Contacts Sort Bar, Pin & Notes */
+.contacts-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.contacts-toolbar-row .address-book-search {
+  flex: 1 1 220px;
+  margin-bottom: 0;
+}
+
+.contacts-sort-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.contacts-sort-btn {
+  padding: 5px 9px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--surface-paper);
+  color: var(--ink-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.contacts-sort-btn.active {
+  border-color: var(--ink-primary);
+  background-color: var(--ink-primary);
+  color: var(--surface-paper);
+}
+
+.friend-card.is-pinned {
+  border-color: var(--brass);
+}
+
+.friend-card-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.contact-pin-btn {
+  padding: 3px 6px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--surface-paper);
+  color: var(--ink-muted);
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.contact-pin-btn.active {
+  border-color: var(--brass);
+  background-color: rgba(175, 142, 75, 0.2);
+  color: var(--ink-primary);
+}
+
+.friend-stats-subline {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.friend-note-row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--rule-light);
+}
+
+.friend-note-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  font-style: italic;
+}
+
+.friend-note-edit-trigger {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.friend-note-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.friend-note-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--rule-dark);
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+}
+
+.friend-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Interactive Philatelist Stamp Album & Postmark Passport */
+.album-stamp-btn {
+  appearance: none;
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.album-stamp-btn.selected {
+  border-color: var(--wax-red);
+  background-color: var(--surface-elevated);
+}
+
+.stamp-detail-drawer {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--ink-primary);
+  background-color: var(--surface-paper);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.stamp-detail-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stamp-detail-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.stamp-detail-meta {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  margin-top: 2px;
+}
+
+.postmark-chip-count {
+  margin-left: 5px;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  font-size: 0.58rem;
+}
+
+/* Calling Card Modal & Public /u/[slug] Page */
+.calling-card-preview,
+.public-card-frame {
+  background-color: var(--surface-paper);
+  border: 2px solid var(--ink-primary);
+  padding: 10px;
+}
+
+.calling-card-inner,
+.public-card-inner {
+  border: 1px solid var(--rule-light);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.calling-card-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calling-card-kicker {
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.calling-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.calling-card-identity {
+  min-width: 0;
+}
+
+.calling-card-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  line-height: 1.15;
+  color: var(--ink-primary);
+}
+
+.calling-card-sub {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  font-style: italic;
+  color: var(--ink-secondary);
+}
+
+.calling-card-bio,
+.public-card-policy-note {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.calling-card-seal {
+  flex-shrink: 0;
+}
+
+.calling-card-address-box {
+  padding: 12px 14px;
+  border: 1px dashed var(--rule-dark);
+  background-color: var(--surface-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calling-card-addr-label {
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.calling-card-addr-main {
+  font-family: var(--font-stamp);
+  font-size: 1.04rem;
+  color: var(--ink-primary);
+  word-break: break-all;
+}
+
+.calling-card-addr-secondary {
+  font-family: var(--font-stamp);
+  font-size: 0.74rem;
+  color: var(--ink-secondary);
+}
+
+.calling-card-url-strip {
+  padding: 8px 12px;
+  background-color: var(--wax-red);
+  color: var(--surface-paper);
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.calling-card-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.public-card-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.public-card-frame {
+  width: 100%;
+  max-width: 580px;
+}
+
+.public-card-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.public-card-domain-note {
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.public-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.public-card-cta {
+  text-decoration: none;
+}
+
+.public-card-paused-note {
+  font-size: 0.88rem;
+  color: var(--wax-ochre);
+}
+
+@media (max-width: 640px) {
+  .profile-stats-grid.five-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stamp-detail-drawer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .calling-card-modal-actions {
+    justify-content: stretch;
+  }
+
+  .calling-card-modal-actions .icon-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   3-Page Profile Workspace Layout & 4:5 Calling Card / QR Styling
+   ========================================================================== */
+.profile-page-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border: 2px solid var(--ink-primary);
+  background-color: var(--surface-panel);
+}
+
+.profile-page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-page-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.profile-page-tab:hover {
+  color: var(--ink-primary);
+  background-color: var(--surface-paper);
+}
+
+.profile-page-tab.active {
+  border-color: var(--ink-primary);
+  border-top: 2px solid var(--wax-red);
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.profile-page-nav-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-overview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-section-card {
+  margin-bottom: 0;
+}
+
+.profile-card-heading {
+  margin-bottom: 12px;
+}
+
+.profile-portal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.profile-portal-card {
+  appearance: none;
+  text-align: left;
+  padding: 16px 18px;
+  border: 2px solid var(--ink-primary);
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-portal-card:hover {
+  background-color: var(--surface-elevated);
+  border-color: var(--wax-red);
+}
+
+.profile-portal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.profile-portal-title {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.profile-portal-arrow {
+  font-family: var(--font-stamp);
+  color: var(--wax-red);
+  font-size: 1rem;
+}
+
+.profile-portal-desc {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}
+
+.profile-subpage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1.5px solid var(--rule-light);
+}
+
+.profile-subpage-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.38rem;
+  color: var(--ink-primary);
+}
+
+.profile-subpage-sub {
+  margin: 2px 0 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+/* Unified 4:5 Calling Card Canvas Stage */
+.calling-card-canvas-stage {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.calling-card-canvas {
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 4 / 5;
+  height: auto;
+  display: block;
+  border: 1px solid var(--rule-dark);
+}
+
+/* Portrait 4:5 Public Calling Card (/u/BD-1204-AQ23Y) */
+.public-card-frame.is-portrait {
+  max-width: 460px;
+}
+
+.public-card-inner.is-portrait {
+  text-align: center;
+  gap: 14px;
+}
+
+.public-card-top-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.public-card-seal-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.public-card-rule {
+  flex: 1;
+  height: 1px;
+  background-color: var(--rule-light);
+}
+
+.public-card-identity-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.calling-card-address-box.is-centered {
+  align-items: center;
+  text-align: center;
+}
+
+.public-card-qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.public-card-qr-svg {
+  width: 168px;
+  height: 168px;
+  border: 2px solid var(--ink-primary);
+  display: block;
+}
+
+.public-card-qr-caption {
+  font-family: var(--font-stamp);
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.public-card-meta-row.is-centered,
+.public-card-actions.is-centered {
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .profile-portal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-page-nav {
+    padding: 8px;
+  }
+}
+/* ==========================================================================
+   Incoming Contact Request Banner Contrast Fix (Daylight & Gaslamp)
+   ========================================================================== */
+.contact-req-banner {
+  background-color: var(--surface-paper);
+  border: 2px solid var(--wax-red);
+  color: var(--ink-primary);
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 0 rgba(33, 25, 20, 0.14);
+}
+
+.contact-req-banner-text {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+
+.contact-req-banner-btn {
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Two-Sided 4:5 Postcard 3D Flip Card (CallingCardModal & /u/[slug])
+   ========================================================================== */
+.postcard-flip-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.postcard-side-btn {
+  appearance: none;
+  padding: 7px 10px;
+  border: 1.5px solid var(--rule-dark);
+  background-color: var(--surface-panel);
+  color: var(--ink-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.postcard-side-btn:hover {
+  color: var(--ink-primary);
+  background-color: var(--surface-paper);
+}
+
+.postcard-side-btn.active {
+  border-color: var(--ink-primary);
+  background-color: var(--ink-primary);
+  color: var(--surface-paper);
+  font-weight: 700;
+}
+
+.postcard-flip-scene {
+  width: min(100%, 360px);
+  aspect-ratio: 4 / 5;
+  margin: 0 auto;
+  perspective: 1400px;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+}
+
+.postcard-flip-scene:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 4px;
+}
+
+.postcard-flip-scene.is-public {
+  width: min(100%, 400px);
+}
+
+.postcard-flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.postcard-flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.postcard-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 10px 26px rgba(24, 16, 10, 0.24);
+}
+
+.postcard-flip-front {
+  transform: rotateY(0deg);
+}
+
+.postcard-flip-back {
+  transform: rotateY(180deg);
+}
+
+.postcard-flip-face .calling-card-canvas {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: block;
+  border: 1px solid var(--rule-dark);
+}
+
+.postcard-flip-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.public-flip-shell {
+  width: min(100%, 430px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.public-flip-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink-primary);
+  background-color: var(--surface-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .postcard-flip-card {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Mobile Responsive & Adaptive Layout Fixes (<= 720px & <= 640px)
+   ========================================================================== */
+@media (max-width: 720px) {
+  .friend-card {
+    overflow: hidden;
+  }
+
+  .friend-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .friend-addr-chip {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .friend-footer-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    gap: 6px;
+  }
+
+  .friend-footer-actions .icon-btn,
+  .friend-footer-actions .friend-write-btn {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .contact-req-banner {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .profile-page-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .profile-page-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+
+  .profile-page-tab {
+    justify-content: center;
+    padding: 7px 6px;
+    font-size: 0.66rem;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .profile-page-nav-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .profile-page-nav-actions .icon-btn {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .profile-hero-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-stats-grid.five-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .profile-stats-grid.five-stats .stat-cell {
+    padding: 10px 8px;
+    border-right: none;
+    border-bottom: 1px dashed var(--rule-light);
+  }
+
+  .profile-stats-grid.five-stats .stat-cell:nth-child(odd):not(:last-child) {
+    border-right: 1px dashed var(--rule-light);
+  }
+
+  .profile-stats-grid.five-stats .stat-cell:last-child {
+    grid-column: 1 / -1;
+    border-bottom: none;
+  }
+
+  .profile-checklist-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .profile-checklist-dismiss {
+    align-self: flex-end;
+  }
+
+  .contacts-toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .contacts-sort-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .contacts-sort-btn {
+    text-align: center;
+  }
+
+  .postcard-flip-scene {
+    width: min(100%, 310px);
+  }
+
+  .postcard-flip-scene.is-public {
+    width: min(100%, 340px);
+  }
+
+  .public-card-page {
+    padding: 16px 12px;
+  }
+
+  .public-card-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .public-card-actions .icon-btn {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+}

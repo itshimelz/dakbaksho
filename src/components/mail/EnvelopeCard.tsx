@@ -22,11 +22,13 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 
 export type EnvelopeCardMode = 'transit' | 'recalled' | 'letterbox' | 'keepsakes';
+export type EnvelopeContactState = 'none' | 'can_request' | 'pending' | 'connected';
 
 export const EnvelopeCard = React.memo(function EnvelopeCard({
   letter,
   mode,
   eraMs,
+  contactState,
   onOpen,
   onTrack,
   onRecall,
@@ -34,6 +36,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   letter: LetterRecord;
   mode: EnvelopeCardMode;
   eraMs: number;
+  contactState?: EnvelopeContactState;
   onOpen?: (id: string) => void;
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
@@ -213,6 +216,15 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
                 <span>{letter.carrier}</span>
               </span>
             )}
+            {(mode === 'letterbox' || mode === 'keepsakes') &&
+              isIncoming &&
+              (contactState === 'connected' || contactState === 'pending') && (
+                <span
+                  className={`env-contact-pill ${contactState === 'connected' ? 'is-connected' : 'is-pending'}`}
+                >
+                  {contactState === 'connected' ? 'In contacts' : 'Request sent'}
+                </span>
+              )}
           </div>
           <h3 className="envelope-address pc-address-title env-primary-name">{primaryName}</h3>
           <div className="envelope-route pc-route-line env-route-clean">

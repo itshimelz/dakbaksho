@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
-import { letters } from '@/db/schema';
+import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { resolveSenderContactStatusForLetter } from '@/lib/postal/mutual-contact';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { archiveLetterSchema } from '@/lib/security/validation';
@@ -38,26 +39,80 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid archive payload' }, { status: 400 });
     }
 
-    const [row] = await db
-      .update(letters)
-      .set({
-        deliveryState: parsed.data.archived ? 'ARCHIVED' : 'OPENED',
-        archivedAt: parsed.data.archived ? new Date() : null,
-        version: sql`${letters.version} + 1`,
-      })
-      .where(
-        and(
-          eq(letters.letterId, id),
-          eq(letters.recipientUserId, session.user.id),
-          inArray(letters.deliveryState, ['OPENED', 'ARCHIVED', 'COLLECTED', 'ARRIVED_AT_POSTBOX'])
+    const now = new Date();
+    const row = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ deliveryState: letters.deliveryState })
+        .from(letters)
+        .where(
+          and(
+            eq(letters.letterId, id),
+            eq(letters.recipientUserId, session.user.id),
+            inArray(letters.deliveryState, ['OPENED', 'ARCHIVED', 'COLLECTED', 'ARRIVED_AT_POSTBOX'])
+          )
         )
-      )
-      .returning();
+        .limit(1);
+
+      if (!existing) return null;
+
+      const [updated] = await tx
+        .update(letters)
+        .set({
+          deliveryState: parsed.data.archived ? 'ARCHIVED' : 'OPENED',
+          archivedAt: parsed.data.archived ? now : null,
+          collectedAt: sql`COALESCE(${letters.collectedAt}, NOW())`,
+          openedAt: sql`COALESCE(${letters.openedAt}, NOW())`,
+          version: sql`${letters.version} + 1`,
+        })
+        .where(
+          and(
+            eq(letters.letterId, id),
+            eq(letters.recipientUserId, session.user.id)
+          )
+        )
+        .returning();
+
+      if (updated && existing.deliveryState === 'ARRIVED_AT_POSTBOX') {
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            uncollectedCount: sql`GREATEST(0, ${userMailboxCounters.uncollectedCount} - 1)`,
+            updatedAt: now,
+          })
+          .where(eq(userMailboxCounters.userId, session.user.id));
+      } else if (updated && existing.deliveryState === 'COLLECTED') {
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            unreadInboxCount: sql`GREATEST(0, ${userMailboxCounters.unreadInboxCount} - 1)`,
+            updatedAt: now,
+          })
+          .where(eq(userMailboxCounters.userId, session.user.id));
+      }
+
+      return updated ?? null;
+    });
 
     if (!row) {
       return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
     }
 
-    return NextResponse.json({ letter: sanitizeLetterForClient(row) });
+    const senderContactStatus = await resolveSenderContactStatusForLetter(session.user.id, row);
+    const hasReplyCoupon = Boolean(
+      row.anonReplyTokenHash || (row.senderType === 'ANONYMOUS' && row.senderUserId)
+    );
+    const canRequestContact =
+      row.senderType === 'USER' &&
+      Boolean(row.senderUserId) &&
+      row.senderUserId !== session.user.id;
+
+    return NextResponse.json({
+      letter: sanitizeLetterForClient({
+        ...row,
+        hasReplyCoupon,
+        canRequestContact,
+        senderContactStatus,
+      }),
+    });
   });
 }

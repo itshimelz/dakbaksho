@@ -1,0 +1,218 @@
+/* ==========================================================================
+   Dakbaksho Web/Laptop Polish & Shared Visual Craft Module
+   - Zero !important overrides (loaded after globals.css in layout.tsx)
+   - Standardized desktop breakpoint: @media (min-width: 1025px)
+   - Preserves 1886 flat-editorial identity & classic single-pane Writing Desk
+   ========================================================================== */
+
+:root {
+  --surface-paper: #FAF5EA;
+  --surface-panel: #EFE5D2;
+  --surface-elevated: #FCF8F0;
+  --ink-muted: #5C4B3E;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+}
+
+body.gaslamp-mode {
+  --surface-paper: #EAD8B8;
+  --surface-panel: #DEC79F;
+  --surface-elevated: #EFE0C4;
+  --ink-muted: #4D3B2C;
+}
+
+/* Tactile flat surface separation across parchment, panels, and modals */
+.letter-sheet {
+  background-color: var(--surface-paper);
+}
+
+.side-panel,
+.filter-bar {
+  background-color: var(--surface-panel);
+}
+
+.modal-card,
+.reader-sheet,
+.popover-panel {
+  background-color: var(--surface-elevated);
+}
+
+/* Crisp keyboard focus ring in brass */
+.desk-focus-toggle:focus-visible,
+.empty-ledger-actions .icon-btn:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* Actionable empty states */
+.empty-ledger {
+  background-color: var(--surface-panel);
+  border: 2px solid var(--ink-primary);
+  outline: 1px solid var(--rule-light);
+  outline-offset: -6px;
+  padding: var(--space-6) var(--space-5);
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.empty-ledger h3 {
+  margin-bottom: var(--space-2);
+  color: var(--ink-primary);
+}
+
+.empty-ledger p {
+  max-width: 46ch;
+  margin: 0 auto var(--space-4);
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.empty-ledger-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* Subtle contact status pill on Letterbox & Keepsakes envelope cards */
+.env-contact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  font-family: var(--font-stamp);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.env-contact-pill.is-connected {
+  color: var(--wax-pine);
+  background-color: rgba(36, 72, 54, 0.08);
+}
+
+.env-contact-pill.is-pending {
+  color: var(--wax-ochre);
+  background-color: rgba(143, 100, 27, 0.1);
+}
+
+body.gaslamp-mode .env-contact-pill.is-connected {
+  color: #1F4030;
+  background-color: rgba(31, 64, 48, 0.14);
+}
+
+body.gaslamp-mode .env-contact-pill.is-pending {
+  color: #6B4810;
+  background-color: rgba(107, 72, 16, 0.14);
+}
+
+/* Focus / Candlelight writing mode button (desktop/laptop only) */
+.desk-focus-toggle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule-dark);
+  background-color: var(--surface-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.desk-focus-toggle:hover {
+  background-color: var(--parchment-alt);
+  border-color: var(--ink-primary);
+}
+
+.desk-focus-toggle.active {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--surface-paper);
+}
+
+.desk-focus-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--brass);
+  flex-shrink: 0;
+}
+
+.desk-focus-toggle.active .desk-focus-dot {
+  background-color: var(--wax-red);
+}
+
+/* ==========================================================================
+   Web / Laptop Polish (>= 1025px)
+   ========================================================================== */
+@media (min-width: 1025px) {
+  .app-shell {
+    padding: 12px 16px 48px;
+  }
+
+  /* Compact masthead so Writing Desk fits cleanly above the fold */
+  .masthead {
+    padding: 7px 14px;
+    margin-bottom: 10px;
+  }
+
+  .masthead-inner {
+    padding: 6px 12px;
+    gap: 10px;
+  }
+
+  .nav-tabs {
+    margin-bottom: 12px;
+  }
+
+  /* Show Focus Mode toggle on desktop/laptop */
+  .desk-focus-toggle {
+    display: inline-flex;
+  }
+
+  /* Crisp desktop readability for envelope metadata */
+  .env-eyebrow-row {
+    font-size: 0.64rem;
+    gap: 6px;
+  }
+
+  .env-contact-pill {
+    font-size: 0.62rem;
+    padding: 2px 7px;
+  }
+
+  /* Focus / Candlelight Writing Mode */
+  .app-shell[data-focus-mode="true"] .masthead,
+  .app-shell[data-focus-mode="true"] .nav-tabs,
+  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs {
+    opacity: 0.24;
+    transition: opacity 0.22s ease;
+  }
+
+  .app-shell[data-focus-mode="true"] .masthead:hover,
+  .app-shell[data-focus-mode="true"] .masthead:focus-within,
+  .app-shell[data-focus-mode="true"] .nav-tabs:hover,
+  .app-shell[data-focus-mode="true"] .nav-tabs:focus-within,
+  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:hover,
+  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:focus-within {
+    opacity: 1;
+  }
+
+  body.gaslamp-mode .app-shell[data-focus-mode="true"] .letter-sheet {
+    border-color: var(--brass);
+  }
+}

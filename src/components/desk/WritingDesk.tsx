@@ -285,6 +285,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   hideHandle = false,
   savedDefaultTheme,
   postalLocation,
+  focusMode = false,
+  onToggleFocusMode,
   onPreviewAtlas,
   onRequestDispatch,
 }: {
@@ -304,6 +306,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   hideHandle?: boolean;
   savedDefaultTheme?: StationeryTheme;
   postalLocation: PostalLocationState;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
 }) {
@@ -1299,6 +1303,19 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </Popover>
               </div>
             </div>
+            {onToggleFocusMode && (
+              <button
+                type="button"
+                id="deskFocusToggleBtn"
+                className={`desk-focus-toggle${focusMode ? ' active' : ''}`}
+                aria-pressed={focusMode}
+                title={focusMode ? 'Exit focus writing mode (Esc)' : 'Distraction-free focus writing mode'}
+                onClick={onToggleFocusMode}
+              >
+                <span className="desk-focus-dot" aria-hidden="true" />
+                <span>{focusMode ? 'Exit focus' : 'Focus'}</span>
+              </button>
+            )}
           </div>
 
           <div className="letter-sheet-frame">

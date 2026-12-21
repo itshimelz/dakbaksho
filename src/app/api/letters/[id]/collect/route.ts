@@ -54,7 +54,7 @@ export async function POST(
               eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX'),
               and(
                 inArray(letters.deliveryState, ['QUEUED', 'IN_TRANSIT']),
-                lte(letters.arrivesAt, sql`NOW()`)
+                lte(letters.arrivesAt, sql`NOW() + INTERVAL '5 seconds'`)
               )
             )
           )

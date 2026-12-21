@@ -3,6 +3,7 @@ import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { isValidUuid, readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function POST(request: NextRequest) {
@@ -17,8 +18,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
     }
 
+    let requestedIds: string[] = [];
+    const rawBody = await readJsonBody(request);
+    if (rawBody.ok && rawBody.data && typeof rawBody.data === 'object') {
+      const candidate = (rawBody.data as { letterIds?: unknown }).letterIds;
+      if (Array.isArray(candidate)) {
+        requestedIds = candidate
+          .filter((id): id is string => typeof id === 'string' && isValidUuid(id))
+          .slice(0, 100);
+      }
+    }
+
     const now = new Date();
     const collectedIds = await db.transaction(async (tx) => {
+      const baseEligibility = and(
+        eq(letters.recipientUserId, session.user.id),
+        or(
+          eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX'),
+          and(
+            inArray(letters.deliveryState, ['QUEUED', 'IN_TRANSIT']),
+            lte(letters.arrivesAt, sql`NOW() + INTERVAL '5 seconds'`)
+          )
+        )
+      );
+
       const rows = await tx
         .update(letters)
         .set({
@@ -27,16 +50,9 @@ export async function POST(request: NextRequest) {
           version: sql`${letters.version} + 1`,
         })
         .where(
-          and(
-            eq(letters.recipientUserId, session.user.id),
-            or(
-              eq(letters.deliveryState, 'ARRIVED_AT_POSTBOX'),
-              and(
-                inArray(letters.deliveryState, ['QUEUED', 'IN_TRANSIT']),
-                lte(letters.arrivesAt, sql`NOW()`)
-              )
-            )
-          )
+          requestedIds.length > 0
+            ? and(baseEligibility, inArray(letters.letterId, requestedIds))
+            : baseEligibility
         )
         .returning({ id: letters.letterId });
 

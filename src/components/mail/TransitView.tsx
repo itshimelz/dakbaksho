@@ -20,12 +20,14 @@ export const TransitView = React.memo(function TransitView({
   onTrack,
   onRecall,
   onJumpDesk,
+  onCopyPoBox,
 }: {
   letters: LetterRecord[];
   eraMs: number;
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
   onJumpDesk?: () => void;
+  onCopyPoBox?: () => void;
 }) {
   const [filter, setFilter] = useState<TransitFilter>('all');
 
@@ -81,11 +83,20 @@ export const TransitView = React.memo(function TransitView({
         <div className="empty-ledger">
           <h3>No dispatches in transit</h3>
           <p>
-            Every posted letter has reached its destination. Write a new letter from the Writing Desk.
+            Every posted letter has reached its destination. Write a new letter from the Writing Desk or share your PO Box.
           </p>
-          <button type="button" className="icon-btn" onClick={onJumpDesk}>
-            Go to Writing Desk
-          </button>
+          <div className="empty-ledger-actions">
+            {onJumpDesk && (
+              <button type="button" className="icon-btn btn-crimson" onClick={onJumpDesk}>
+                Write a letter
+              </button>
+            )}
+            {onCopyPoBox && (
+              <button type="button" className="icon-btn" onClick={onCopyPoBox}>
+                Copy PO Box
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="transit-view-wrap">

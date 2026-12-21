@@ -526,6 +526,8 @@ export async function PATCH(request: NextRequest) {
         name: requesterMutualLabel,
         city: requester.homeCitySlug,
         poBox: requesterPostal || requester.poBoxCode,
+        poBoxCode: requester.poBoxCode,
+        postalAddress: requesterPostal,
       },
     });
   });

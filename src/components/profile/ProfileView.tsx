@@ -2,9 +2,25 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
-import { STAMPS } from '@/lib/constants/stationery';
+import {
+  FONT_MAP,
+  INK_MAP,
+  PAPER_MAP,
+  SEAL_MAP,
+  STAMPS,
+  type StationeryTheme,
+} from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
+import {
+  buildContactStatsMap,
+  buildPostmarkPassport,
+  buildStampCollectionMap,
+  formatRelativeDays,
+  getPostalRank,
+  getReceivingPolicyMeta,
+  lookupContactStats,
+} from '@/lib/postal/profile-utils';
 import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import { CheckIcon, CloseIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
@@ -12,18 +28,27 @@ import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
-import { WaxSealSvg } from '@/components/postal/WaxSealSvg'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
+import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
+import { CallingCardModal } from '@/components/profile/CallingCardModal';
 import type {
   DeskContact,
   DeskContactRequest,
   DeskOutgoingContactRequest,
   DeskUser,
 } from '@/types/desk';
-import type { LetterRecord } from '@/types/postal';
+import type { LetterRecord, ReceivingPolicy } from '@/types/postal';
 
-type ProfileSubTab = 'collection' | 'contacts';
+type ProfileSubTab = 'overview' | 'contacts' | 'collection';
 
-type ActiveProfileModal = null | 'add_friend' | 'edit_profile' | 'claim_handle';
+type ContactSortMode = 'recent' | 'letters' | 'alpha';
+
+type ActiveProfileModal = null | 'add_friend' | 'edit_profile' | 'claim_handle' | 'calling_card';
+
+interface ContactLocalMeta {
+  pinned?: boolean;
+  note?: string;
+}
 
 type FriendAvatarTone = 'crimson' | 'pine' | 'indigo' | 'ochre';
 
@@ -47,8 +72,13 @@ export function ProfileView({
   onSendContactRequestByAddress,
   onCancelContactRequest,
   hideHandle = false,
+  receivingPolicy = 'EVERYONE',
+  defaultStationery,
+  e2eeActive = false,
   postalLocation,
   onToggleHideHandle,
+  onChangeReceivingPolicy,
+  onViewContactLetters,
   onSignIn,
   onSignUp,
   onSaveProfile,
@@ -66,8 +96,13 @@ export function ProfileView({
   onSendContactRequestByAddress?: (address: string) => Promise<string | null>;
   onCancelContactRequest?: (requestId: string) => Promise<void> | void;
   hideHandle?: boolean;
+  receivingPolicy?: ReceivingPolicy;
+  defaultStationery?: StationeryTheme;
+  e2eeActive?: boolean;
   postalLocation: PostalLocationState;
   onToggleHideHandle?: (nextHidden: boolean) => void;
+  onChangeReceivingPolicy?: (next: ReceivingPolicy) => void;
+  onViewContactLetters?: (contact: DeskContact) => void;
   onSignIn: (email: string, password: string) => Promise<string | null>;
   onSignUp: (data: {
     name: string;
@@ -163,16 +198,16 @@ export function ProfileView({
   }, [user, authMode, loadSignupChallenge]);
 
   const [subTab, setSubTab] = useState<ProfileSubTab>(() => {
-    if (typeof window === 'undefined') return 'contacts';
+    if (typeof window === 'undefined') return 'overview';
     const t = new URLSearchParams(window.location.search).get('profileTab');
-    if (t === 'collection' || t === 'contacts') return t;
-    return 'contacts';
+    if (t === 'collection' || t === 'contacts' || t === 'overview') return t;
+    return 'overview';
   });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    if (subTab === 'contacts') {
+    if (subTab === 'overview') {
       url.searchParams.delete('profileTab');
     } else {
       url.searchParams.set('profileTab', subTab);
@@ -185,7 +220,6 @@ export function ProfileView({
   }, [subTab]);
   const [copiedPoBox, setCopiedPoBox] = useState(false);
   const [copiedPostalEmail, setCopiedPostalEmail] = useState(false);
-  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [copiedFriendAddr, setCopiedFriendAddr] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveProfileModal>(null);
   const [claimInput, setClaimInput] = useState('');
@@ -197,9 +231,54 @@ export function ProfileView({
   const [editBio, setEditBio] = useState(user?.bio || '');
 
   const [contactSearch, setContactSearch] = useState('');
+  const [contactSort, setContactSort] = useState<ContactSortMode>('recent');
+  const [contactMeta, setContactMeta] = useState<Record<string, ContactLocalMeta>>({});
+  const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [selectedStampId, setSelectedStampId] = useState<string | null>(null);
+  const [checklistDismissed, setChecklistDismissed] = useState(false);
   const [requestAddress, setRequestAddress] = useState('');
   const [requestBusy, setRequestBusy] = useState(false);
   const [newContactError, setNewContactError] = useState<string | null>(null);
+
+  const contactMetaStorageKey = user ? `dakbaksho_contact_meta_v1:${user.poBox}` : null;
+  const checklistStorageKey = user ? `dakbaksho_profile_checklist_v1:${user.poBox}` : null;
+
+  useEffect(() => {
+    if (!contactMetaStorageKey || typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(contactMetaStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, ContactLocalMeta>;
+        if (parsed && typeof parsed === 'object') setContactMeta(parsed);
+      }
+    } catch {}
+  }, [contactMetaStorageKey]);
+
+  useEffect(() => {
+    if (!checklistStorageKey || typeof window === 'undefined') return;
+    try {
+      setChecklistDismissed(window.localStorage.getItem(checklistStorageKey) === '1');
+    } catch {}
+  }, [checklistStorageKey]);
+
+  const updateContactMeta = useCallback(
+    (key: string, patch: Partial<ContactLocalMeta>) => {
+      setContactMeta((prev) => {
+        const next = {
+          ...prev,
+          [key]: { ...prev[key], ...patch },
+        };
+        if (contactMetaStorageKey && typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem(contactMetaStorageKey, JSON.stringify(next));
+          } catch {}
+        }
+        return next;
+      });
+    },
+    [contactMetaStorageKey]
+  );
 
   React.useEffect(() => {
     if (!user) return;
@@ -208,54 +287,64 @@ export function ProfileView({
     setEditBio(user.bio);
   }, [user]);
 
+  const postmarkPassport = useMemo(() => buildPostmarkPassport(letters), [letters]);
+
   const stats = useMemo(() => {
     const sent = letters.filter((l) => l.direction === 'outgoing').length;
     const received = letters.filter((l) => l.direction === 'incoming').length;
     const keepsakes = letters.filter((l) => l.direction === 'incoming' && l.archived).length;
     const km = letters.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
-    return { sent, received, keepsakes, km };
-  }, [letters]);
+    return { sent, received, keepsakes, km, cities: postmarkPassport.length };
+  }, [letters, postmarkPassport.length]);
 
-  const collectedStamps = useMemo(() => new Set(letters.map((l) => l.stamp)), [letters]);
-
-  const postmarkCities = useMemo(
-    () => Array.from(new Set(letters.map((l) => l.senderCity))).slice(0, 12),
-    [letters]
+  const postalRank = useMemo(
+    () => getPostalRank(stats.sent + stats.received, stats.km),
+    [stats.sent, stats.received, stats.km]
   );
 
-  const letterCountByAddress = useMemo(() => {
-    const counts = new Map<string, number>();
-    const bump = (raw?: string | null) => {
-      if (!raw) return;
-      const key = raw.trim().toLowerCase();
-      if (!key) return;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    };
-    for (const ltr of letters) {
-      if (ltr.direction === 'incoming') {
-        if (ltr.senderType !== 'ANONYMOUS') {
-          bump(ltr.senderPostalAddress);
-        }
-      } else {
-        bump(ltr.recipientPoBoxCode);
-        bump(ltr.recipientPostalAddress);
-      }
-    }
-    return counts;
-  }, [letters]);
+  const policyMeta = useMemo(
+    () => getReceivingPolicyMeta(receivingPolicy),
+    [receivingPolicy]
+  );
+
+  const stampCollectionMap = useMemo(() => buildStampCollectionMap(letters), [letters]);
+
+  const contactStatsMap = useMemo(() => buildContactStatsMap(letters), [letters]);
 
   const filteredContacts = useMemo(() => {
     const q = contactSearch.trim().toLowerCase();
-    if (!q) return contacts;
-    return contacts.filter((c) => {
-      const cityName = getCityById(c.city).name.toLowerCase();
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.poBox.toLowerCase().includes(q) ||
-        cityName.includes(q)
-      );
+    const base = !q
+      ? contacts
+      : contacts.filter((c) => {
+          const cityName = getCityById(c.city).name.toLowerCase();
+          const key = (c.poBoxCode || c.poBox).trim().toLowerCase();
+          const noteText = (contactMeta[key]?.note || '').toLowerCase();
+          return (
+            c.name.toLowerCase().includes(q) ||
+            c.poBox.toLowerCase().includes(q) ||
+            (c.poBoxCode || '').toLowerCase().includes(q) ||
+            (c.postalAddress || '').toLowerCase().includes(q) ||
+            cityName.includes(q) ||
+            noteText.includes(q)
+          );
+        });
+    return [...base].sort((a, b) => {
+      const aKey = (a.poBoxCode || a.poBox).trim().toLowerCase();
+      const bKey = (b.poBoxCode || b.poBox).trim().toLowerCase();
+      const aPinned = contactMeta[aKey]?.pinned ? 1 : 0;
+      const bPinned = contactMeta[bKey]?.pinned ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      const aStats = lookupContactStats(contactStatsMap, a);
+      const bStats = lookupContactStats(contactStatsMap, b);
+      if (contactSort === 'letters') {
+        return bStats.total - aStats.total || a.name.localeCompare(b.name);
+      }
+      if (contactSort === 'alpha') {
+        return a.name.localeCompare(b.name);
+      }
+      return bStats.lastAtMs - aStats.lastAtMs || bStats.total - aStats.total || a.name.localeCompare(b.name);
     });
-  }, [contacts, contactSearch]);
+  }, [contacts, contactSearch, contactSort, contactMeta, contactStatsMap]);
 
   if (!user) {
     return (
@@ -616,20 +705,6 @@ export function ProfileView({
     }
   }
 
-  async function handleShareAddress() {
-    if (!user) return;
-    const target = user.handle && !hideHandle ? formatPostalEmail(user.handle) : user.poBox;
-    const link = `${window.location.origin}/?to=${encodeURIComponent(target)}`;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiedShareLink(true);
-      onToast(`Copied direct link for ${target}`);
-      window.setTimeout(() => setCopiedShareLink(false), 1800);
-    } catch {
-      onToast(link);
-    }
-  }
-
   async function handleCopyFriendAddress(addr: string) {
     try {
       await navigator.clipboard.writeText(addr);
@@ -645,167 +720,66 @@ export function ProfileView({
 
   return (
     <div id="profileSection" className="profile-shell">
-      <div className="registry-card profile-hero-card">
-        <div className="registry-inner profile-hero-inner">
-          <div className="profile-hero-top">
-            <div className="profile-hero-identity">
-              <div id="profileSealDisplay" className="profile-seal-wrap">
-                <WaxSealSvg
-                  sealId={user.defaultSeal}
-                  initials={getInitials(user.name)}
-                  size={56}
-                  color={user.defaultWaxColor}
-                />
-              </div>
-              <div className="profile-hero-meta">
-                <h2 id="profileDisplayName" className="dossier-name">
-                  {user.name}
-                </h2>
-                <div className="profile-meta-line">
-                  <span id="profileDisplayCity">{city.name}</span>
-                  <span aria-hidden="true">·</span>
-                  <span id="profileDisplayJoined">Joined {format1886Date(user.joinedMs)}</span>
-                </div>
-                {user.bio && (
-                  <p id="profileDisplayBio" className="dossier-bio profile-hero-bio">
-                    {user.bio}
-                  </p>
-                )}
-              </div>
-            </div>
+      <div className="profile-page-nav" role="navigation" aria-label="Profile workspace">
+        <div className="profile-page-tabs" role="tablist" aria-label="Profile pages">
+          <button
+            id="profile-tab-overview"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'overview'}
+            aria-controls="profile-panel-overview"
+            className={`profile-page-tab${subTab === 'overview' ? ' active' : ''}`}
+            onClick={() => setSubTab('overview')}
+          >
+            <span>Dossier</span>
+          </button>
+          <button
+            id="profile-tab-contacts"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'contacts'}
+            aria-controls="profile-panel-contacts"
+            className={`profile-page-tab${subTab === 'contacts' ? ' active' : ''}`}
+            onClick={() => setSubTab('contacts')}
+          >
+            <span>Contacts</span>
+            <span className="subtab-count">{contacts.length}</span>
+            {contactRequests.length > 0 && (
+              <span className="subtab-count alert" aria-label={`${contactRequests.length} pending requests`}>
+                +{contactRequests.length}
+              </span>
+            )}
+          </button>
+          <button
+            id="profile-tab-collection"
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'collection'}
+            aria-controls="profile-panel-collection"
+            className={`profile-page-tab${subTab === 'collection' ? ' active' : ''}`}
+            onClick={() => setSubTab('collection')}
+          >
+            <span>Collection</span>
+            <span className="subtab-count">
+              {stampCollectionMap.size}/{STAMPS.length}
+            </span>
+          </button>
+        </div>
 
-            <div className="profile-hero-actions three-actions">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => setActiveModal('edit_profile')}
-              >
-                <span>Edit Profile</span>
-              </button>
-              <button
-                type="button"
-                className="icon-btn btn-crimson"
-                title="Copy a direct compose link for your postal address"
-                onClick={() => void handleShareAddress()}
-              >
-                {copiedShareLink ? <CheckIcon className="btn-svg-ico" /> : <CopyIcon className="btn-svg-ico" />}
-                <span>{copiedShareLink ? 'Copied' : 'Share'}</span>
-              </button>
-              <button type="button" className="icon-btn" onClick={onOpenSettings}>
-                <SettingsIcon />
-                <span>Settings</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="profile-address-grid" aria-label="Your postal addresses">
-            <div className="profile-address-slot">
-              <div className="profile-address-head">
-                <span className="profile-address-label">PO Box</span>
-                <span className="profile-address-status active">Always deliverable</span>
-              </div>
-              <div className="profile-address-value" id="profilePoBox">
-                {user.poBox}
-              </div>
-              <div className="profile-address-actions">
-                <button
-                  type="button"
-                  className="icon-btn compact-chip-btn"
-                  aria-label="Copy PO Box code"
-                  onClick={() => void handleCopyPoBox()}
-                >
-                  {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                  <span>{copiedPoBox ? 'Copied' : 'Copy PO Box'}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="profile-address-slot">
-              {user.handle ? (
-                <>
-                  <div className="profile-address-head">
-                    <span className="profile-address-label">Postal handle</span>
-                    <span className={`profile-address-status${hideHandle ? ' muted' : ' active'}`}>
-                      {hideHandle ? 'Hidden · PO Box only' : 'Visible'}
-                    </span>
-                  </div>
-                  <div className={`profile-address-value${hideHandle ? ' is-hidden' : ''}`}>
-                    {formatPostalEmail(user.handle)}
-                  </div>
-                  <div className="profile-address-actions">
-                    <button
-                      type="button"
-                      className="icon-btn compact-chip-btn"
-                      aria-label={`Copy @${POSTAL_EMAIL_DOMAIN} handle`}
-                      onClick={() => void handleCopyPostalEmail()}
-                    >
-                      {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                      <span>{copiedPostalEmail ? 'Copied' : 'Copy handle'}</span>
-                    </button>
-                    {onToggleHideHandle && (
-                      <button
-                        type="button"
-                        className="icon-btn compact-chip-btn"
-                        aria-pressed={hideHandle}
-                        onClick={() => onToggleHideHandle(!hideHandle)}
-                      >
-                        {hideHandle ? 'Show handle' : 'Hide handle'}
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="profile-address-head">
-                    <span className="profile-address-label">Postal handle</span>
-                    <span className="profile-address-status muted">Not claimed</span>
-                  </div>
-                  <div className="profile-address-value is-hidden">
-                    name@{POSTAL_EMAIL_DOMAIN}
-                  </div>
-                  <div className="profile-address-actions">
-                    <button
-                      type="button"
-                      className="icon-btn btn-crimson compact-chip-btn"
-                      onClick={() => {
-                        setClaimMsg(null);
-                        setActiveModal('claim_handle');
-                      }}
-                    >
-                      Claim handle
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="profile-stats-grid profile-stats-strip" aria-label="Correspondence statistics">
-            <div className="stat-cell">
-              <div id="statSent" className="stat-num">
-                {stats.sent}
-              </div>
-              <div className="field-caption">Sent</div>
-            </div>
-            <div className="stat-cell">
-              <div id="statReceived" className="stat-num">
-                {stats.received}
-              </div>
-              <div className="field-caption">Received</div>
-            </div>
-            <div className="stat-cell">
-              <div id="statKeepsakes" className="stat-num">
-                {stats.keepsakes}
-              </div>
-              <div className="field-caption">Keepsakes</div>
-            </div>
-            <div className="stat-cell">
-              <div id="statKm" className="stat-num">
-                {stats.km.toLocaleString()}
-              </div>
-              <div className="field-caption">Distance (km)</div>
-            </div>
-          </div>
+        <div className="profile-page-nav-actions">
+          <button
+            type="button"
+            className="icon-btn btn-crimson compact-chip-btn"
+            title="Open your shareable 4:5 Postal Calling Card with QR code"
+            onClick={() => setActiveModal('calling_card')}
+          >
+            <CopyIcon className="btn-svg-ico" />
+            <span>Calling Card</span>
+          </button>
+          <button type="button" className="icon-btn compact-chip-btn" onClick={onOpenSettings}>
+            <SettingsIcon />
+            <span>Settings</span>
+          </button>
         </div>
       </div>
 
@@ -819,44 +793,347 @@ export function ProfileView({
             className="icon-btn btn-crimson compact-chip-btn"
             onClick={() => setSubTab('contacts')}
           >
-            Review requests
+            Open Contacts
           </button>
         </div>
       )}
 
-      <div className="profile-subtabs two-tabs" role="tablist" aria-label="Profile sections">
-        <button
-          id="profile-tab-contacts"
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'contacts'}
-          aria-controls="profile-panel-contacts"
-          className={`profile-subtab${subTab === 'contacts' ? ' active' : ''}`}
-          onClick={() => setSubTab('contacts')}
+      {subTab === 'overview' && (
+        <div
+          key="overview"
+          id="profile-panel-overview"
+          role="tabpanel"
+          aria-labelledby="profile-tab-overview"
+          className="profile-overview-stack"
         >
-          <span>Contacts</span>
-          <span className="subtab-count">{contacts.length}</span>
-          {contactRequests.length > 0 && (
-            <span className="subtab-count alert" aria-label={`${contactRequests.length} pending requests`}>
-              +{contactRequests.length}
-            </span>
+          <div className="registry-card profile-hero-card">
+            <div className="registry-inner profile-hero-inner">
+              <div className="profile-hero-top">
+                <div className="profile-hero-identity">
+                  <div id="profileSealDisplay" className="profile-seal-wrap">
+                    <WaxSealSvg
+                      sealId={user.defaultSeal}
+                      initials={getInitials(user.name)}
+                      size={58}
+                      color={user.defaultWaxColor}
+                    />
+                  </div>
+                  <div className="profile-hero-meta">
+                    <h2 id="profileDisplayName" className="dossier-name">
+                      {user.name}
+                    </h2>
+                    <div className="profile-meta-line">
+                      <span id="profileDisplayCity">{city.name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span id="profileDisplayJoined">Joined {format1886Date(user.joinedMs)}</span>
+                    </div>
+                    {user.bio && (
+                      <p id="profileDisplayBio" className="dossier-bio profile-hero-bio">
+                        {user.bio}
+                      </p>
+                    )}
+                    <div className="profile-badge-row">
+                      <span
+                        className="profile-rank-pill"
+                        title={postalRank.nextLabel ? `Next rank: ${postalRank.nextLabel}` : 'Highest postal rank achieved'}
+                      >
+                        {postalRank.title}
+                      </span>
+                      <button
+                        type="button"
+                        className={`profile-status-pill tone-${policyMeta.tone}`}
+                        title={`${policyMeta.description} Click to switch receiving availability.`}
+                        onClick={() => {
+                          if (!onChangeReceivingPolicy) {
+                            onOpenSettings();
+                            return;
+                          }
+                          const order: ReceivingPolicy[] = ['EVERYONE', 'CONTACTS_ONLY', 'PAUSED'];
+                          const next = order[(order.indexOf(receivingPolicy) + 1) % order.length];
+                          onChangeReceivingPolicy(next);
+                        }}
+                      >
+                        {policyMeta.label}
+                      </button>
+                      {e2eeActive && (
+                        <button
+                          type="button"
+                          className="profile-e2ee-pill"
+                          title="Your mailbox uses end-to-end encryption. Open Settings to manage keys."
+                          onClick={onOpenSettings}
+                        >
+                          E2EE Active
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="profile-hero-actions">
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setActiveModal('edit_profile')}
+                  >
+                    <span>Edit Profile</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {!checklistDismissed && (!user.handle || !user.bio) && (
+            <div className="profile-checklist-bar" role="region" aria-label="Complete your dossier">
+              <div className="profile-checklist-steps">
+                <button
+                  type="button"
+                  className={`profile-check-step${user.handle ? ' done' : ''}`}
+                  onClick={() => {
+                    if (!user.handle) {
+                      setClaimMsg(null);
+                      setActiveModal('claim_handle');
+                    }
+                  }}
+                >
+                  <span>{user.handle ? '✓' : '1.'} Claim @{POSTAL_EMAIL_DOMAIN}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`profile-check-step${user.bio ? ' done' : ''}`}
+                  onClick={() => setActiveModal('edit_profile')}
+                >
+                  <span>{user.bio ? '✓' : '2.'} Add a short bio</span>
+                </button>
+                <button
+                  type="button"
+                  className="profile-check-step"
+                  onClick={() => setActiveModal('calling_card')}
+                >
+                  <span>3. Share 4:5 calling card</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="profile-checklist-dismiss"
+                onClick={() => {
+                  setChecklistDismissed(true);
+                  if (checklistStorageKey && typeof window !== 'undefined') {
+                    try {
+                      window.localStorage.setItem(checklistStorageKey, '1');
+                    } catch {}
+                  }
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
           )}
-        </button>
-        <button
-          id="profile-tab-collection"
-          type="button"
-          role="tab"
-          aria-selected={subTab === 'collection'}
-          aria-controls="profile-panel-collection"
-          className={`profile-subtab${subTab === 'collection' ? ' active' : ''}`}
-          onClick={() => setSubTab('collection')}
-        >
-          <span>Stamps</span>
-          <span className="subtab-count">
-            {collectedStamps.size}/{STAMPS.length}
-          </span>
-        </button>
-      </div>
+
+          <div className="registry-card profile-section-card">
+            <div className="registry-inner">
+              <div className="section-heading profile-card-heading">
+                <span>Postal Addresses</span>
+                <span className="word-count">/u/{user.poBox}</span>
+              </div>
+              <div className="profile-address-grid" aria-label="Your postal addresses">
+                <div className="profile-address-slot">
+                  <div className="profile-address-head">
+                    <span className="profile-address-label">PO Box</span>
+                    <span className="profile-address-status active">Always deliverable</span>
+                  </div>
+                  <div className="profile-address-value" id="profilePoBox">
+                    {user.poBox}
+                  </div>
+                  <div className="profile-address-actions">
+                    <button
+                      type="button"
+                      className="icon-btn compact-chip-btn"
+                      aria-label="Copy PO Box code"
+                      onClick={() => void handleCopyPoBox()}
+                    >
+                      {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
+                      <span>{copiedPoBox ? 'Copied' : 'Copy PO Box'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="profile-address-slot">
+                  {user.handle ? (
+                    <>
+                      <div className="profile-address-head">
+                        <span className="profile-address-label">Postal handle</span>
+                        <span className={`profile-address-status${hideHandle ? ' muted' : ' active'}`}>
+                          {hideHandle ? 'Hidden · PO Box only' : 'Visible'}
+                        </span>
+                      </div>
+                      <div className={`profile-address-value${hideHandle ? ' is-hidden' : ''}`}>
+                        {formatPostalEmail(user.handle)}
+                      </div>
+                      <div className="profile-address-actions">
+                        <button
+                          type="button"
+                          className="icon-btn compact-chip-btn"
+                          aria-label={`Copy @${POSTAL_EMAIL_DOMAIN} handle`}
+                          onClick={() => void handleCopyPostalEmail()}
+                        >
+                          {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
+                          <span>{copiedPostalEmail ? 'Copied' : 'Copy handle'}</span>
+                        </button>
+                        {onToggleHideHandle && (
+                          <button
+                            type="button"
+                            className="icon-btn compact-chip-btn"
+                            aria-pressed={hideHandle}
+                            onClick={() => onToggleHideHandle(!hideHandle)}
+                          >
+                            {hideHandle ? 'Show handle' : 'Hide handle'}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="profile-address-head">
+                        <span className="profile-address-label">Postal handle</span>
+                        <span className="profile-address-status muted">Not claimed</span>
+                      </div>
+                      <div className="profile-address-value is-hidden">
+                        name@{POSTAL_EMAIL_DOMAIN}
+                      </div>
+                      <div className="profile-address-actions">
+                        <button
+                          type="button"
+                          className="icon-btn btn-crimson compact-chip-btn"
+                          onClick={() => {
+                            setClaimMsg(null);
+                            setActiveModal('claim_handle');
+                          }}
+                        >
+                          Claim handle
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="registry-card profile-section-card">
+            <div className="registry-inner">
+              <div className="section-heading profile-card-heading">
+                <span>Correspondence Ledger</span>
+                <span className="word-count">{postalRank.title}</span>
+              </div>
+              <div className="profile-stats-grid profile-stats-strip five-stats" aria-label="Correspondence statistics">
+                <div className="stat-cell">
+                  <div id="statSent" className="stat-num">
+                    {stats.sent}
+                  </div>
+                  <div className="field-caption">Sent</div>
+                </div>
+                <div className="stat-cell">
+                  <div id="statReceived" className="stat-num">
+                    {stats.received}
+                  </div>
+                  <div className="field-caption">Received</div>
+                </div>
+                <div className="stat-cell">
+                  <div id="statKeepsakes" className="stat-num">
+                    {stats.keepsakes}
+                  </div>
+                  <div className="field-caption">Keepsakes</div>
+                </div>
+                <div className="stat-cell">
+                  <div id="statCities" className="stat-num">
+                    {stats.cities}
+                  </div>
+                  <div className="field-caption">Cities</div>
+                </div>
+                <div className="stat-cell">
+                  <div id="statKm" className="stat-num">
+                    {stats.km.toLocaleString()}
+                  </div>
+                  <div className="field-caption">Distance (km)</div>
+                </div>
+              </div>
+
+              {defaultStationery && (
+                <div className="profile-kit-strip" aria-label="Default stationery kit">
+                  <div className="profile-kit-meta">
+                    <span className="profile-kit-label">Signature kit</span>
+                    <div className="profile-kit-chips">
+                      <span className="profile-kit-chip">
+                        <span
+                          className="profile-kit-dot"
+                          style={{ backgroundColor: PAPER_MAP[defaultStationery.paper]?.bgHex || '#FAF5EA' }}
+                          aria-hidden="true"
+                        />
+                        {PAPER_MAP[defaultStationery.paper]?.label || 'Cream Laid'}
+                      </span>
+                      <span className="profile-kit-chip">
+                        <span
+                          className="profile-kit-dot"
+                          style={{ backgroundColor: INK_MAP[defaultStationery.ink]?.hex || '#211914' }}
+                          aria-hidden="true"
+                        />
+                        {INK_MAP[defaultStationery.ink]?.label || 'Sepia'}
+                      </span>
+                      <span className="profile-kit-chip">
+                        {FONT_MAP[defaultStationery.font]?.label || 'Literary'}
+                      </span>
+                      <span className="profile-kit-chip">
+                        <span
+                          className="profile-kit-dot"
+                          style={{ backgroundColor: user.defaultWaxColor || '#86201D' }}
+                          aria-hidden="true"
+                        />
+                        {SEAL_MAP[user.defaultSeal]?.label || 'Monogram'}
+                      </span>
+                    </div>
+                  </div>
+                  <button type="button" className="icon-btn compact-chip-btn" onClick={onOpenSettings}>
+                    Customize kit
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="profile-portal-grid">
+            <button
+              type="button"
+              className="profile-portal-card"
+              onClick={() => setSubTab('contacts')}
+            >
+              <div className="profile-portal-head">
+                <span className="profile-portal-title">Contacts &amp; Requests</span>
+                <span className="profile-portal-arrow" aria-hidden="true">→</span>
+              </div>
+              <p className="profile-portal-desc">
+                {contacts.length} mutual {contacts.length === 1 ? 'contact' : 'contacts'}
+                {contactRequests.length > 0 ? ` · ${contactRequests.length} incoming pending` : ''}
+                {outgoingContactRequests.length > 0 ? ` · ${outgoingContactRequests.length} sent` : ''}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              className="profile-portal-card"
+              onClick={() => setSubTab('collection')}
+            >
+              <div className="profile-portal-head">
+                <span className="profile-portal-title">Philatelist Collection</span>
+                <span className="profile-portal-arrow" aria-hidden="true">→</span>
+              </div>
+              <p className="profile-portal-desc">
+                {stampCollectionMap.size} / {STAMPS.length} stamps collected · {postmarkPassport.length}{' '}
+                {postmarkPassport.length === 1 ? 'city' : 'cities'} in passport
+              </p>
+            </button>
+          </div>
+        </div>
+      )}
 
       {subTab === 'contacts' && (
         <div
@@ -973,23 +1250,50 @@ export function ProfileView({
               )}
             </div>
 
-            <div className="section-heading profile-section-head">
+            <div className="profile-subpage-header">
               <div>
-                <span>Contacts</span>
-                <span className="word-count profile-head-count">{contacts.length} mutual</span>
+                <h2 className="profile-subpage-title">Address Book</h2>
+                <p className="profile-subpage-sub">
+                  {contacts.length} mutual {contacts.length === 1 ? 'correspondent' : 'correspondents'} · Pin favorites or keep private notes
+                </p>
               </div>
+              <button
+                type="button"
+                className="icon-btn btn-crimson compact-chip-btn"
+                onClick={() => {
+                  setNewContactError(null);
+                  setActiveModal('add_friend');
+                }}
+              >
+                + Add contact
+              </button>
             </div>
 
             {contacts.length > 0 && (
-              <div className="address-book-search">
-                <input
-                  type="search"
-                  className="panel-input"
-                  aria-label="Search contacts"
-                  placeholder="Search contacts by name, city, or address..."
-                  value={contactSearch}
-                  onChange={(e) => setContactSearch(e.target.value)}
-                />
+              <div className="contacts-toolbar-row">
+                <div className="address-book-search">
+                  <input
+                    type="search"
+                    className="panel-input"
+                    aria-label="Search contacts"
+                    placeholder="Search contacts by name, city, address, or note..."
+                    value={contactSearch}
+                    onChange={(e) => setContactSearch(e.target.value)}
+                  />
+                </div>
+                <div className="contacts-sort-group" role="group" aria-label="Sort contacts">
+                  {(['recent', 'letters', 'alpha'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      className={`contacts-sort-btn${contactSort === mode ? ' active' : ''}`}
+                      aria-pressed={contactSort === mode}
+                      onClick={() => setContactSort(mode)}
+                    >
+                      {mode === 'recent' ? 'Recent' : mode === 'letters' ? 'Most mail' : 'A–Z'}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -1026,11 +1330,18 @@ export function ProfileView({
               <div className="friend-grid">
                 {filteredContacts.map((c) => {
                   const cCity = getCityById(c.city);
-                  const letterCount = letterCountByAddress.get(c.poBox.trim().toLowerCase()) ?? 0;
+                  const cKey = (c.poBoxCode || c.poBox).trim().toLowerCase();
+                  const cStats = lookupContactStats(contactStatsMap, c);
+                  const meta = contactMeta[cKey];
+                  const isPinned = Boolean(meta?.pinned);
+                  const isEditingNote = editingNoteKey === cKey;
                   const tone = getFriendAvatarTone(`${c.name}-${c.poBox}`);
                   const isCopied = copiedFriendAddr === c.poBox;
                   return (
-                    <article key={`${c.name}-${c.city}-${c.poBox}`} className="friend-card">
+                    <article
+                      key={`${c.name}-${c.city}-${c.poBox}`}
+                      className={`friend-card${isPinned ? ' is-pinned' : ''}`}
+                    >
                       <div className="friend-card-top">
                         <div className={`friend-avatar tone-${tone}`} aria-hidden="true">
                           {getInitials(c.name)}
@@ -1041,21 +1352,77 @@ export function ProfileView({
                             <span>{cCity.name}</span>
                             <span aria-hidden="true">·</span>
                             <span>
-                              {letterCount > 0
-                                ? `${letterCount} letter${letterCount === 1 ? '' : 's'}`
+                              {cStats.total > 0
+                                ? `${cStats.sent} sent · ${cStats.received} rec.`
                                 : 'Connected'}
                             </span>
                           </div>
+                          {cStats.lastAtMs > 0 && (
+                            <div className="friend-stats-subline">
+                              Last letter {formatRelativeDays(cStats.lastAtMs)}
+                            </div>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          className="icon-btn contact-remove-btn"
-                          aria-label={`Remove ${c.name}`}
-                          onClick={() => onDeleteContact(c)}
-                        >
-                          <CloseIcon className="btn-svg-ico btn-ico-xs" />
-                        </button>
+                        <div className="friend-card-head-actions">
+                          <button
+                            type="button"
+                            className={`contact-pin-btn${isPinned ? ' active' : ''}`}
+                            aria-pressed={isPinned}
+                            title={isPinned ? 'Unpin correspondent' : 'Pin correspondent to top'}
+                            onClick={() => updateContactMeta(cKey, { pinned: !isPinned })}
+                          >
+                            {isPinned ? 'Pinned' : 'Pin'}
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn contact-remove-btn"
+                            aria-label={`Remove ${c.name}`}
+                            onClick={() => onDeleteContact(c)}
+                          >
+                            <CloseIcon className="btn-svg-ico btn-ico-xs" />
+                          </button>
+                        </div>
                       </div>
+
+                      <div className="friend-note-row">
+                        {isEditingNote ? (
+                          <form
+                            className="friend-note-form"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              updateContactMeta(cKey, { note: noteDraft.trim() });
+                              setEditingNoteKey(null);
+                            }}
+                          >
+                            <input
+                              type="text"
+                              className="friend-note-input"
+                              maxLength={120}
+                              placeholder="Private note about this pen pal..."
+                              value={noteDraft}
+                              onChange={(e) => setNoteDraft(e.target.value)}
+                            />
+                            <button type="submit" className="icon-btn compact-chip-btn">
+                              Save
+                            </button>
+                          </form>
+                        ) : (
+                          <div className="friend-note-display">
+                            <span>{meta?.note ? meta.note : 'No private note yet'}</span>
+                            <button
+                              type="button"
+                              className="friend-note-edit-trigger"
+                              onClick={() => {
+                                setEditingNoteKey(cKey);
+                                setNoteDraft(meta?.note || '');
+                              }}
+                            >
+                              {meta?.note ? 'Edit note' : '+ Note'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
                       <div className="friend-card-footer">
                         {c.poBox ? (
                           <button
@@ -1078,13 +1445,24 @@ export function ProfileView({
                         ) : (
                           <span />
                         )}
-                        <button
-                          type="button"
-                          className="icon-btn btn-crimson friend-write-btn"
-                          onClick={() => onComposeToContact(c)}
-                        >
-                          Write Letter
-                        </button>
+                        <div className="friend-footer-actions">
+                          {onViewContactLetters && cStats.received > 0 && (
+                            <button
+                              type="button"
+                              className="icon-btn compact-chip-btn"
+                              onClick={() => onViewContactLetters(c)}
+                            >
+                              Letters
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="icon-btn btn-crimson friend-write-btn"
+                            onClick={() => onComposeToContact(c)}
+                          >
+                            Write Letter
+                          </button>
+                        </div>
                       </div>
                     </article>
                   );
@@ -1107,30 +1485,72 @@ export function ProfileView({
             <div className="section-heading">
               <span>Philatelist Stamp Album</span>
               <span id="albumProgressBadge" className="word-count">
-                {collectedStamps.size} / {STAMPS.length} collected
+                {stampCollectionMap.size} / {STAMPS.length} collected
               </span>
             </div>
             <div id="stampAlbumGrid" className="album-grid">
               {STAMPS.map((s) => {
-                const collected = collectedStamps.has(s.id);
+                const prov = stampCollectionMap.get(s.id);
+                const collected = Boolean(prov);
+                const selected = selectedStampId === s.id;
                 return (
-                  <div key={s.id} className={`album-stamp${collected ? ' collected' : ''}`}>
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`album-stamp album-stamp-btn${collected ? ' collected' : ''}${selected ? ' selected' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => setSelectedStampId(selected ? null : s.id)}
+                  >
                     <StampSvg stampId={s.id} size={40} />
                     <span className="album-stamp-title">{s.label}</span>
-                    <span className="field-caption">{collected ? s.sub : 'Uncollected'}</span>
-                  </div>
+                    <span className="field-caption">
+                      {prov ? `${s.sub} · ×${prov.count}` : 'Uncollected'}
+                    </span>
+                  </button>
                 );
               })}
             </div>
+            {selectedStampId && (() => {
+              const stampMeta = STAMPS.find((s) => s.id === selectedStampId);
+              if (!stampMeta) return null;
+              const prov = stampCollectionMap.get(stampMeta.id);
+              return (
+                <div className="stamp-detail-drawer" role="region" aria-label="Stamp provenance">
+                  <div className="stamp-detail-main">
+                    <StampSvg stampId={stampMeta.id} size={46} />
+                    <div>
+                      <div className="stamp-detail-title">
+                        {stampMeta.label} · {stampMeta.sub}
+                      </div>
+                      <div className="stamp-detail-meta">
+                        {prov
+                          ? `Collected ${prov.count} ${prov.count === 1 ? 'time' : 'times'} · First seen ${format1886Date(prov.firstAtMs)} · Latest from ${getCityById(prov.latestCityId).name}`
+                          : 'Send or receive a letter bearing this stamp to unlock it in your album.'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-btn compact-chip-btn"
+                    onClick={() => setSelectedStampId(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              );
+            })()}
             <div className="postmark-section">
               <div className="field-caption profile-postmark-label">
                 Postmark Passport
               </div>
-              {postmarkCities.length > 0 ? (
+              {postmarkPassport.length > 0 ? (
                 <div id="postmarkAlbumStrip" className="postmark-strip">
-                  {postmarkCities.map((cityId) => (
-                    <span key={cityId} className="postmark-chip">
-                      {getCityById(cityId).name.split(' ')[0].toUpperCase()} · {new Date().getFullYear()}
+                  {postmarkPassport.map((entry) => (
+                    <span key={entry.cityId} className="postmark-chip">
+                      <span>
+                        {getCityById(entry.cityId).name.split(' ')[0].toUpperCase()} · {entry.firstYear}
+                      </span>
+                      <span className="postmark-chip-count">×{entry.count}</span>
                     </span>
                   ))}
                 </div>
@@ -1409,6 +1829,16 @@ export function ProfileView({
           </div>
         </form>
       </ModalSheet>
+
+      <CallingCardModal
+        open={activeModal === 'calling_card'}
+        onClose={() => setActiveModal(null)}
+        user={user}
+        hideHandle={hideHandle}
+        receivingPolicy={receivingPolicy}
+        rank={postalRank}
+        onToast={onToast}
+      />
     </div>
   );
 }

@@ -15,6 +15,8 @@ import {
 } from 'next/font/google';
 import { PwaBootstrap } from '@/components/pwa/PwaBootstrap';
 import './globals.css';
+import './styles/web-craft.css';
+import './styles/profile-craft.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],

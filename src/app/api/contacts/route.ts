@@ -44,6 +44,8 @@ export async function GET(request: NextRequest) {
         name: r.name,
         city: r.citySlug,
         poBox: r.postalAddress || r.poBoxCode || '',
+        poBoxCode: r.poBoxCode ?? null,
+        postalAddress: r.postalAddress ?? null,
       })),
     });
   });

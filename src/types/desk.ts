@@ -14,6 +14,8 @@ export interface DeskContact {
   name: string;
   city: string;
   poBox: string;
+  poBoxCode?: string | null;
+  postalAddress?: string | null;
 }
 
 export interface DeskContactRequest {

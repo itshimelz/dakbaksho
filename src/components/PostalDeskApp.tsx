@@ -140,8 +140,13 @@ import {
 } from '@/lib/postal/desk-state';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import {
+  isDevTestContact,
   isDevTestLetter,
+  isDevTestRequestId,
+  mergeDevTestContactRequests,
+  mergeDevTestContacts,
   mergeDevTestLetters,
+  mergeDevTestOutgoingRequests,
   stripDevTestLetters,
 } from '@/lib/postal/dev-fixtures';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
@@ -194,6 +199,8 @@ function PostalDeskAppInner() {
   postalLocationRef.current = postalLocation;
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('desk');
+  const [focusMode, setFocusMode] = useState(false);
+  const [keepsakeQuery, setKeepsakeQuery] = useState('');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
   const [user, setUser] = useState<DeskUser | null>(null);
@@ -248,7 +255,9 @@ function PostalDeskAppInner() {
     const state = loadPersistedState();
     setLetters(mergeDevTestLetters(state.letters));
     setAlmanacOffsetMs(state.almanacOffsetMs);
-    setContacts(loadContacts());
+    setContacts(mergeDevTestContacts(loadContacts()));
+    setIncomingContactRequests(mergeDevTestContactRequests([]));
+    setOutgoingContactRequests(mergeDevTestOutgoingRequests([]));
     setBlockedSenders(loadBlockedSenders());
     setNotifications(loadNotifications());
     const loadedPrefs = loadPrefs();
@@ -485,6 +494,23 @@ function PostalDeskAppInner() {
   }, [hydrated, prefs]);
 
   useEffect(() => {
+    if (activeTab !== 'desk' && focusMode) {
+      setFocusMode(false);
+    }
+  }, [activeTab, focusMode]);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFocusMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode]);
+
+  useEffect(() => {
     document.body.classList.toggle('gaslamp-mode', prefs.gaslampEnabled);
     document.body.classList.toggle('compact-mode', prefs.compactMode);
     return () => {
@@ -541,7 +567,10 @@ function PostalDeskAppInner() {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       const now = Date.now();
       if (!opts?.force && now - lastSyncMsRef.current < 15_000) return true;
-      if (syncInFlightRef.current) return syncInFlightRef.current;
+      if (syncInFlightRef.current) {
+        if (!opts?.force) return syncInFlightRef.current;
+        await syncInFlightRef.current.catch(() => false);
+      }
 
       const startEpoch = mutationEpochRef.current;
       const task = (async () => {
@@ -655,17 +684,17 @@ function PostalDeskAppInner() {
           }
           if (data.contactRequests) {
             if (Array.isArray(data.contactRequests.incoming)) {
-              setIncomingContactRequests(data.contactRequests.incoming);
+              setIncomingContactRequests(mergeDevTestContactRequests(data.contactRequests.incoming));
             }
             if (Array.isArray(data.contactRequests.outgoing)) {
-              setOutgoingContactRequests(data.contactRequests.outgoing);
+              setOutgoingContactRequests(mergeDevTestOutgoingRequests(data.contactRequests.outgoing));
             }
             if (Array.isArray(data.contactRequests.outgoingLetterIds)) {
               setPendingContactLetterIds(data.contactRequests.outgoingLetterIds);
             }
           }
           if (Array.isArray(data.contacts)) {
-            const nextContacts = data.contacts;
+            const nextContacts = mergeDevTestContacts(data.contacts);
             setContacts((prev) => {
               if (
                 prev.length === nextContacts.length &&
@@ -762,8 +791,12 @@ function PostalDeskAppInner() {
   const contactAddressKeys = useMemo(() => {
     const set = new Set<string>();
     for (const c of contacts) {
-      const key = c.poBox?.trim().toLowerCase();
-      if (key) set.add(key);
+      const primary = c.poBox?.trim().toLowerCase();
+      const box = c.poBoxCode?.trim().toLowerCase();
+      const addr = c.postalAddress?.trim().toLowerCase();
+      if (primary) set.add(primary);
+      if (box) set.add(box);
+      if (addr) set.add(addr);
     }
     return set;
   }, [contacts]);
@@ -885,6 +918,19 @@ function PostalDeskAppInner() {
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
+  const handleCopyPoBox = useCallback(() => {
+    const code = user?.poBox?.trim();
+    if (!code) return;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(code)
+        .then(() => showToast(`Copied PO Box ${code}`))
+        .catch(() => showToast(`PO Box: ${code}`));
+      return;
+    }
+    showToast(`PO Box: ${code}`);
+  }, [user?.poBox, showToast]);
+
   const handlePullRefresh = useCallback(async () => {
     setEraTick(Date.now());
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -904,25 +950,51 @@ function PostalDeskAppInner() {
   }, [refetchSession, syncFromServer, showToast]);
 
   const handleCollectAll = useCallback(async () => {
-    if (collectBusy || buckets.uncollected.length === 0) return;
+    const targets = buckets.uncollected;
+    if (collectBusy || targets.length === 0) return;
+    const targetIdSet = new Set(targets.map((l) => l.id));
+    const realTargetIds = targets.filter((l) => !isDevTestLetter(l.id)).map((l) => l.id);
     mutationEpochRef.current += 1;
     setCollectBusy(true);
     setStackOpen(false);
+    setActiveTab('letterbox');
     setLetters((prev) =>
       prev.map((x) =>
-        x.direction === 'incoming' && x.arrivesAtMs <= nowEra && !x.archived && !x.collected
+        targetIdSet.has(x.id)
           ? { ...x, collected: true, deliveryState: 'COLLECTED' }
           : x
       )
     );
     try {
-      const hasRealUncollected = buckets.uncollected.some((l) => !isDevTestLetter(l.id));
-      if (authSession?.user && hasRealUncollected) {
-        const res = await fetch('/api/letters/collect-all', { method: 'POST' });
+      if (authSession?.user && realTargetIds.length > 0) {
+        const res = await fetch('/api/letters/collect-all', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ letterIds: realTargetIds }),
+        });
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
           showToast(data.error || 'Could not collect letters right now');
           await syncFromServer({ force: true });
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          collectedCount?: number;
+          collectedIds?: string[];
+        };
+        const confirmedIds = Array.isArray(data.collectedIds) ? data.collectedIds : [];
+        if (confirmedIds.length > 0) {
+          const confirmedSet = new Set(confirmedIds);
+          mutationEpochRef.current += 1;
+          setLetters((prev) =>
+            prev.map((x) =>
+              confirmedSet.has(x.id)
+                ? { ...x, collected: true, deliveryState: 'COLLECTED' }
+                : x
+            )
+          );
+          playVintageSound('paper', prefs.soundEnabled);
+          showToast('All letters collected');
           return;
         }
         playVintageSound('paper', prefs.soundEnabled);
@@ -940,7 +1012,7 @@ function PostalDeskAppInner() {
     } finally {
       setCollectBusy(false);
     }
-  }, [collectBusy, buckets.uncollected.length, authSession?.user, nowEra, prefs.soundEnabled, showToast, syncFromServer]);
+  }, [collectBusy, buckets.uncollected, authSession?.user, prefs.soundEnabled, showToast, syncFromServer]);
 
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
     setDraft((d) => {
@@ -999,6 +1071,11 @@ function PostalDeskAppInner() {
 
   const handleCancelContactRequest = useCallback(
     async (requestId: string) => {
+      if (isDevTestRequestId(requestId)) {
+        setOutgoingContactRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+        showToast('Contact request cancelled');
+        return;
+      }
       try {
         const res = await fetch('/api/contacts/requests', {
           method: 'DELETE',
@@ -1079,6 +1156,27 @@ function PostalDeskAppInner() {
 
   const handleRespondContactRequest = useCallback(
     async (requestId: string, action: 'accept' | 'decline') => {
+      if (isDevTestRequestId(requestId)) {
+        const req = incomingContactRequests.find((r) => r.requestId === requestId);
+        setIncomingContactRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+        if (action === 'accept' && req) {
+          const added: DeskContact = {
+            name: req.requesterName,
+            city: req.requesterCity,
+            poBox: req.requesterAddress,
+            poBoxCode: req.requesterAddress,
+            postalAddress: null,
+          };
+          setContacts((prev) => [
+            added,
+            ...prev.filter((x) => x.poBox !== added.poBox),
+          ]);
+          showToast(`${added.name} added to your Contacts`);
+        } else {
+          showToast('Contact request declined');
+        }
+        return;
+      }
       try {
         const res = await fetch('/api/contacts/requests', {
           method: 'PATCH',
@@ -1446,7 +1544,7 @@ function PostalDeskAppInner() {
         }
       />
 
-      <div className="app-shell">
+      <div className="app-shell" data-focus-mode={focusMode && activeTab === 'desk' ? 'true' : undefined}>
         {isOffline && (
           <div className="offline-status-banner" role="status" aria-live="polite">
             Offline mode — viewing cached letters. Changes will sync once reconnected.
@@ -1847,6 +1945,8 @@ function PostalDeskAppInner() {
             hideHandle={prefs.hideHandle}
             savedDefaultTheme={savedDefaultTheme}
             postalLocation={postalLocation}
+            focusMode={focusMode}
+            onToggleFocusMode={() => setFocusMode((prev) => !prev)}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
           />
@@ -1863,6 +1963,7 @@ function PostalDeskAppInner() {
               }}
               onRecall={handleRecallLetter}
               onJumpDesk={() => setActiveTab('desk')}
+              onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
             />
           </section>
         )}
@@ -1912,14 +2013,26 @@ function PostalDeskAppInner() {
               letters={buckets.inbox}
               mode="letterbox"
               eraMs={nowEra}
+              getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
+              onWriteLetter={() => setActiveTab('desk')}
+              onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
             />
           </section>
         )}
 
         {activeTab === 'keepsakes' && (
           <section id="view-keepsakes" className="view-panel active" aria-label="Keepsake Archive">
-            <LetterGridView letters={buckets.keepsakes} mode="keepsakes" eraMs={nowEra} onOpen={openLetterFlow} />
+            <LetterGridView
+              letters={buckets.keepsakes}
+              mode="keepsakes"
+              eraMs={nowEra}
+              initialQuery={keepsakeQuery}
+              getContactState={resolveContactStateForLetter}
+              onOpen={openLetterFlow}
+              onWriteLetter={() => setActiveTab('desk')}
+              onOpenLetterbox={() => setActiveTab('letterbox')}
+            />
           </section>
         )}
 
@@ -1950,7 +2063,31 @@ function PostalDeskAppInner() {
               onSendContactRequestByAddress={handleSendContactRequestByAddress}
               onCancelContactRequest={handleCancelContactRequest}
               hideHandle={prefs.hideHandle}
+              receivingPolicy={prefs.receivingPolicy}
+              defaultStationery={savedDefaultTheme}
+              e2eeActive={Boolean(authSession?.user && user?.poBox)}
               postalLocation={postalLocation}
+              onChangeReceivingPolicy={(nextPolicy) => {
+                setPrefs((prev) => ({ ...prev, receivingPolicy: nextPolicy }));
+                if (user) {
+                  void fetch('/api/users/preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ receivingPolicy: nextPolicy }),
+                  }).catch(() => {});
+                }
+                showToast(
+                  nextPolicy === 'PAUSED'
+                    ? 'Incoming mail paused'
+                    : nextPolicy === 'CONTACTS_ONLY'
+                      ? 'Receiving policy: Mutual contacts only'
+                      : 'Receiving policy: Open to everyone'
+                );
+              }}
+              onViewContactLetters={(contact) => {
+                setKeepsakeQuery(contact.name);
+                setActiveTab('keepsakes');
+              }}
               onToggleHideHandle={(nextHidden) => {
                 setPrefs((prev) => ({ ...prev, hideHandle: nextHidden }));
                 if (user) {
@@ -2068,8 +2205,29 @@ function PostalDeskAppInner() {
                   tone: 'danger',
                 });
                 if (!ok) return;
+                const removedKeys = new Set(
+                  [c.poBox, c.poBoxCode, c.postalAddress]
+                    .map((v) => v?.trim().toLowerCase())
+                    .filter((v): v is string => Boolean(v))
+                );
                 setContacts((prev) => prev.filter((x) => !(x.name === c.name && x.city === c.city && x.poBox === c.poBox)));
-                if (authSession?.user) {
+                if (removedKeys.size > 0) {
+                  setLetters((prev) =>
+                    prev.map((ltr) => {
+                      const addr = ltr.senderPostalAddress?.trim().toLowerCase();
+                      if (
+                        ltr.direction === 'incoming' &&
+                        ltr.contactStatus === 'connected' &&
+                        addr &&
+                        removedKeys.has(addr)
+                      ) {
+                        return { ...ltr, contactStatus: ltr.canRequestContact ? 'can_request' : 'none' };
+                      }
+                      return ltr;
+                    })
+                  );
+                }
+                if (authSession?.user && !isDevTestContact(c.poBox)) {
                   void fetch('/api/contacts', {
                     method: 'DELETE',
                     headers: { 'Content-Type': 'application/json' },
@@ -2249,6 +2407,7 @@ function PostalDeskAppInner() {
             prev.map((x) => (x.id === ltr.id ? { ...x, collected: true, deliveryState: 'COLLECTED' } : x))
           );
           if (remaining <= 0) setStackOpen(false);
+          setActiveTab('letterbox');
           playVintageSound('paper', prefs.soundEnabled);
           showToast('Letter collected into Letterbox');
           if (authSession?.user?.id && !isDevTestLetter(ltr.id)) {
@@ -2267,6 +2426,7 @@ function PostalDeskAppInner() {
                 }
                 const data = (await res.json().catch(() => ({}))) as { letter?: ServerLetterRow };
                 if (data?.letter) {
+                  mutationEpochRef.current += 1;
                   const hasServerStatus = Boolean(data.letter.senderContactStatus);
                   const updated = mapServerLetterToRecord(data.letter, uid);
                   setLetters((prev) =>
@@ -2384,8 +2544,16 @@ function PostalDeskAppInner() {
               .then((res) => (res.ok ? res.json() : null))
               .then((data: { letter?: ServerLetterRow } | null) => {
                 if (data?.letter) {
+                  const hasServerStatus = Boolean(data.letter.senderContactStatus);
                   const updated = mapServerLetterToRecord(data.letter, uid);
-                  setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                  setLetters((prev) =>
+                    prev.map((x) => {
+                      if (x.id !== updated.id) return x;
+                      return hasServerStatus
+                        ? updated
+                        : { ...updated, contactStatus: x.contactStatus ?? updated.contactStatus };
+                    })
+                  );
                 }
               })
               .catch(() => {});

@@ -291,6 +291,8 @@ async function buildSyncPayload(userId: string): Promise<Record<string, unknown>
       name: r.name,
       city: r.citySlug,
       poBox: r.postalAddress || r.poBoxCode || '',
+      poBoxCode: r.poBoxCode ?? null,
+      postalAddress: r.postalAddress ?? null,
     })),
     blockedSenders: blockedRows.map((r) => ({
       id: r.id,
