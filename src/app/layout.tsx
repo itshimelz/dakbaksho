@@ -18,7 +18,6 @@ import './globals.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
   style: ['normal', 'italic'],
   variable: '--font-display-next',
   display: 'swap',
@@ -26,7 +25,6 @@ const cormorant = Cormorant_Garamond({
 
 const ebGaramond = EB_Garamond({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
   style: ['normal', 'italic'],
   variable: '--font-body-next',
   display: 'swap',
@@ -34,14 +32,12 @@ const ebGaramond = EB_Garamond({
 
 const notoBengali = Noto_Serif_Bengali({
   subsets: ['bengali'],
-  weight: ['400', '600'],
   variable: '--font-bengali-next',
   display: 'swap',
 });
 
 const caveat = Caveat({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-hand-next',
   display: 'swap',
   preload: false,
@@ -66,7 +62,6 @@ const libreBaskerville = Libre_Baskerville({
 
 const playfairDisplay = Playfair_Display({
   subsets: ['latin'],
-  weight: ['400', '600', '700'],
   style: ['normal', 'italic'],
   variable: '--font-gazette-next',
   display: 'swap',
@@ -75,7 +70,6 @@ const playfairDisplay = Playfair_Display({
 
 const dancingScript = Dancing_Script({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-cursive-next',
   display: 'swap',
   preload: false,
