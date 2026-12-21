@@ -48,7 +48,9 @@ jobs:
     timeout-minutes: 5
     concurrency: altare-deploy
     steps:
-      - uses: altare-gg/deploy-action@v1
-        with:
-          token: ${{ secrets.ALTARE_TOKEN }}
-          app: dakbaksho
+      - name: Install altr
+        run: curl -fsSL https://altare.gg/install.sh | sh
+      - name: Deploy to Altare
+        env:
+          ALTARE_TOKEN: ${{ secrets.ALTARE_TOKEN }}
+        run: altr deploy dakbaksho --ref ${{ github.sha }}
