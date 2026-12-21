@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import {
-  CITY_MAP,
-  findCityByName,
-  findNearestCityByCoords,
-} from '@/lib/constants/cities';
+import { CITIES, CITY_MAP, findNearestCityByCoords } from '@/lib/constants/cities';
 import { resolveCityIdFromTimezone } from '@/lib/location/timezone';
 
 export const dynamic = 'force-dynamic';
@@ -28,60 +24,26 @@ interface IpWhoFields {
 }
 
 const COUNTRY_TO_CITY_ID: Readonly<Record<string, string>> = {
-  BD: 'dhaka',
-  IN: 'kolkata',
-  SG: 'singapore',
-  JP: 'tokyo',
-  EG: 'cairo',
-  TR: 'istanbul',
-  AT: 'vienna',
-  IT: 'rome',
-  FR: 'paris',
-  GB: 'london',
-  US: 'new_york',
-  AU: 'sydney',
-  SA: 'riyadh',
-  AE: 'dubai',
-  QA: 'doha',
-  KW: 'kuwait_city',
-  OM: 'muscat',
-  BH: 'manama',
-  MY: 'kuala_lumpur',
-  ID: 'jakarta',
-  TH: 'bangkok',
-  VN: 'hanoi',
-  PH: 'manila',
-  LK: 'colombo',
-  NP: 'kathmandu',
-  PK: 'karachi',
-  CA: 'toronto',
-  DE: 'berlin',
-  ES: 'madrid',
-  PT: 'lisbon',
-  NL: 'amsterdam',
-  CH: 'zurich',
-  SE: 'stockholm',
-  NO: 'oslo',
-  DK: 'copenhagen',
-  FI: 'helsinki',
-  PL: 'warsaw',
-  GR: 'athens',
-  IE: 'dublin',
-  NZ: 'auckland',
-  ZA: 'cape_town',
-  KE: 'nairobi',
-  NG: 'lagos',
-  BR: 'sao_paulo',
-  MX: 'mexico_city',
-  AR: 'buenos_aires',
-  CL: 'santiago',
-  CO: 'bogota',
-  PE: 'lima',
-  KR: 'seoul',
-  CN: 'beijing',
-  HK: 'hong_kong',
-  TW: 'taipei',
+  BD: 'dhaka', IN: 'kolkata', SG: 'singapore', JP: 'tokyo', EG: 'cairo', TR: 'istanbul',
+  AT: 'vienna', IT: 'rome', FR: 'paris', GB: 'london', US: 'new_york', AU: 'sydney',
+  SA: 'riyadh', AE: 'dubai', QA: 'doha', KW: 'kuwait_city', OM: 'muscat', BH: 'manama',
+  MY: 'kuala_lumpur', ID: 'jakarta', TH: 'bangkok', VN: 'hanoi', PH: 'manila', LK: 'colombo',
+  NP: 'kathmandu', PK: 'karachi', CA: 'toronto', DE: 'berlin', ES: 'madrid', PT: 'lisbon',
+  NL: 'amsterdam', CH: 'zurich', SE: 'stockholm', NO: 'oslo', DK: 'copenhagen', FI: 'helsinki',
+  PL: 'warsaw', GR: 'athens', IE: 'dublin', NZ: 'auckland', ZA: 'cape_town', KE: 'nairobi',
+  NG: 'lagos', BR: 'sao_paulo', MX: 'mexico_city', AR: 'buenos_aires', CL: 'santiago',
+  CO: 'bogota', PE: 'lima', KR: 'seoul', CN: 'beijing', HK: 'hong_kong', TW: 'taipei',
 };
+
+function normalizeCityName(value: string | undefined): string {
+  return (value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function matchCityByName(name: string | undefined) {
+  const normalized = normalizeCityName(name);
+  if (!normalized) return null;
+  return CITIES.find((city) => normalizeCityName(city.name) === normalized || normalizeCityName(city.id) === normalized) ?? null;
+}
 
 function resolveKnownCityId(cityId: string | null | undefined): string | null {
   return cityId && CITY_MAP[cityId] ? cityId : null;
@@ -101,14 +63,9 @@ function isPublicIp(ip: string): boolean {
 
 async function resolveFromClientIp(request: NextRequest) {
   try {
-    const ip =
-      request.headers.get('cf-connecting-ip')?.trim() ||
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      '';
+    const ip = request.headers.get('cf-connecting-ip')?.trim() || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
     if (!isPublicIp(ip)) return null;
-    const response = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
-      signal: AbortSignal.timeout(3000),
-    });
+    const response = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(3000) });
     if (!response.ok) return null;
     const data = (await response.json()) as IpWhoFields;
     if (data.success === false) return null;
@@ -116,10 +73,7 @@ async function resolveFromClientIp(request: NextRequest) {
       const nearest = findNearestCityByCoords(data.latitude, data.longitude);
       return { cityId: nearest.city.id, distanceKm: nearest.distanceKm };
     }
-    const cityId =
-      resolveKnownCityId(findCityByName(data.city)?.id) ??
-      resolveKnownCityId(findCityByName(data.region)?.id) ??
-      (data.country_code ? resolveKnownCityId(COUNTRY_TO_CITY_ID[data.country_code.toUpperCase()]) : null);
+    const cityId = resolveKnownCityId(matchCityByName(data.city)?.id) ?? resolveKnownCityId(matchCityByName(data.region)?.id) ?? (data.country_code ? resolveKnownCityId(COUNTRY_TO_CITY_ID[data.country_code.toUpperCase()]) : null);
     return cityId ? { cityId, distanceKm: null } : null;
   } catch {
     return null;
@@ -131,73 +85,40 @@ function resolveCfGeo(request: NextRequest): CfGeoFields {
     const { cf } = getCloudflareContext();
     if (cf) return cf as CfGeoFields;
   } catch {
-
   }
-
-
-  const latitude = request.headers.get('cf-iplatitude') ?? undefined;
-  const longitude = request.headers.get('cf-iplongitude') ?? undefined;
-  const city = request.headers.get('cf-ipcity') ?? undefined;
-  const region = request.headers.get('cf-region') ?? undefined;
-  const country = request.headers.get('cf-ipcountry') ?? undefined;
-  return { latitude, longitude, city, region, country };
+  return {
+    latitude: request.headers.get('cf-iplatitude') ?? undefined,
+    longitude: request.headers.get('cf-iplongitude') ?? undefined,
+    city: request.headers.get('cf-ipcity') ?? undefined,
+    region: request.headers.get('cf-region') ?? undefined,
+    country: request.headers.get('cf-ipcountry') ?? undefined,
+  };
 }
 
 export async function GET(request: NextRequest) {
   const geo = resolveCfGeo(request);
   const latitude = Number(geo.latitude);
   const longitude = Number(geo.longitude);
-
   if (geo.latitude !== undefined && geo.longitude !== undefined && Number.isFinite(latitude) && Number.isFinite(longitude)) {
     const nearest = findNearestCityByCoords(latitude, longitude);
-    return NextResponse.json({
-      detected: true,
-      cityId: nearest.city.id,
-      distanceKm: nearest.distanceKm,
-      source: 'network',
-    });
+    return NextResponse.json({ detected: true, cityId: nearest.city.id, distanceKm: nearest.distanceKm, source: 'network' });
   }
-
-  const namedCity = findCityByName(geo.city) ?? findCityByName(geo.region);
+  const namedCity = matchCityByName(geo.city) ?? matchCityByName(geo.region);
   if (namedCity) {
-    return NextResponse.json({
-      detected: true,
-      cityId: namedCity.id,
-      distanceKm: null,
-      source: 'network',
-    });
+    return NextResponse.json({ detected: true, cityId: namedCity.id, distanceKm: null, source: 'network' });
   }
-
   const timezone = request.nextUrl.searchParams.get('tz') ?? geo.timezone;
   const timezoneCityId = resolveKnownCityId(resolveCityIdFromTimezone(timezone));
   if (timezoneCityId) {
-    return NextResponse.json({
-      detected: true,
-      cityId: timezoneCityId,
-      distanceKm: null,
-      source: 'timezone',
-    });
+    return NextResponse.json({ detected: true, cityId: timezoneCityId, distanceKm: null, source: 'timezone' });
   }
-
   const ipGeo = await resolveFromClientIp(request);
   if (ipGeo) {
-    return NextResponse.json({
-      detected: true,
-      cityId: ipGeo.cityId,
-      distanceKm: ipGeo.distanceKm,
-      source: 'network',
-    });
+    return NextResponse.json({ detected: true, cityId: ipGeo.cityId, distanceKm: ipGeo.distanceKm, source: 'network' });
   }
-
   const countryCityId = geo.country ? resolveKnownCityId(COUNTRY_TO_CITY_ID[geo.country.toUpperCase()]) : null;
   if (countryCityId) {
-    return NextResponse.json({
-      detected: true,
-      cityId: countryCityId,
-      distanceKm: null,
-      source: 'network',
-    });
+    return NextResponse.json({ detected: true, cityId: countryCityId, distanceKm: null, source: 'network' });
   }
-
   return NextResponse.json({ detected: false, cityId: null, distanceKm: null, source: null });
 }
