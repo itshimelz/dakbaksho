@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getCityById } from '@/lib/constants/cities';
+import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
   FRAMES,
   INKS,
@@ -322,7 +322,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     label: string;
   }>({ tone: 'idle', label: '' });
   const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
-  const [honeypot, setHoneypot] = useState('');
+  const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<{ token: string; nonce: string; difficulty: number; minDwellMs: number } | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
   const [isMutualContact, setIsMutualContact] = useState(false);
   const [addressBookQuery, setAddressBookQuery] = useState('');
   const [verifiedAddress, setVerifiedAddress] = useState<{
@@ -918,7 +918,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       recipientCity: effectiveRecipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
       salutation: effectiveSalutation,
-      body: draft.body,
+      body: draft.body, 
       closing: effectiveClosing,
       paper: draft.paper,
       frame: draft.frame,
@@ -949,13 +949,13 @@ export const WritingDesk = React.memo(function WritingDesk({
       const ident = draft.recipientIdentifier.trim();
       const parsedRecipient = ident ? parsePostalAddress(ident) : null;
       const guestHandleClean = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
-      const basePayload = {
+      const challengeSolution = dispatchChallenge ? await solveBotChallenge(dispatchChallenge.nonce, dispatchChallenge.difficulty) : undefined; const basePayload = {
         clientDispatchId,
         anonymous: draft.anonymous,
         senderName: draft.anonymous ? (draft.anonymousAlias?.trim() ?? '') : letter.senderName,
         senderCity: draft.senderCity,
         ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
-        ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current } : {}),
+        ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current, challengeToken: dispatchChallenge?.token, challengeSolution, turnstileToken: turnstileToken ?? undefined } : {}),
         recipientIdentifier: isCouponReply ? undefined : ident || undefined,
         replyToLetterId: draft.replyToId ?? null,
         replyViaCoupon: isCouponReply,
@@ -978,7 +978,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         ...basePayload,
         encryptionVersion: 0,
         salutation: effectiveSalutation,
-        body: draft.body,
+        body: draft.body, 
         closing: effectiveClosing,
       };
 
@@ -1010,7 +1010,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               }
             }
             const envelope = await encryptLetterForPair(
-              { salutation: effectiveSalutation, body: draft.body, closing: effectiveClosing },
+              { salutation: effectiveSalutation, body: draft.body,  closing: effectiveClosing },
               recipientPub,
               senderPub
             );
@@ -2177,7 +2177,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </article>
               </div>
 
-              <div className="dispatch-actions-stack">
+              <div className="dispatch-actions-stack">{!isSignedIn && <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />}
                 {dispatchError ? (
                   <div className="addr-resolve-pill tone-err" role="alert" style={{ textAlign: 'center' }}>
                     {dispatchError}
