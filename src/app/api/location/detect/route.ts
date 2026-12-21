@@ -131,10 +131,10 @@ function resolveCfGeo(request: NextRequest): CfGeoFields {
     const { cf } = getCloudflareContext();
     if (cf) return cf as CfGeoFields;
   } catch {
-    // Not running on Cloudflare (e.g. local dev) - fall through to headers.
+
   }
 
-  // Some proxies expose visitor geo through plain headers instead of request.cf.
+
   const latitude = request.headers.get('cf-iplatitude') ?? undefined;
   const longitude = request.headers.get('cf-iplongitude') ?? undefined;
   const city = request.headers.get('cf-ipcity') ?? undefined;
