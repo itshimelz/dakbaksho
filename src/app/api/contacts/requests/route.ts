@@ -332,10 +332,10 @@ export async function POST(request: NextRequest) {
         });
 
         await sendPushToUser(target.id, {
-          title: 'Contact added',
-          body: `${requesterMutualLabel} accepted your contact request.`,
+          title: 'Dakbaksho · Contact Added',
+          body: `${requesterMutualLabel} accepted your contact request on dakbaksho.org.`,
           url: '/?tab=profile',
-          tag: 'postal-desk-contact',
+          tag: 'dakbaksho-contact',
           kind: 'contact',
           timestamp: Date.now(),
         });
@@ -390,10 +390,10 @@ export async function POST(request: NextRequest) {
 
     if (created) {
       await sendPushToUser(targetUser.id, {
-        title: 'Contact request',
-        body: `${requesterPublicLabel} wants to exchange postal addresses.`,
+        title: 'Dakbaksho · Contact Request',
+        body: `${requesterPublicLabel} wants to exchange addresses on dakbaksho.org.`,
         url: '/?tab=profile',
-        tag: 'postal-desk-contact',
+        tag: 'dakbaksho-contact',
         kind: 'contact',
         timestamp: Date.now(),
       });
@@ -512,10 +512,10 @@ export async function PATCH(request: NextRequest) {
     });
 
     await sendPushToUser(requester.id, {
-      title: 'Contact added',
-      body: `${targetMutualLabel} accepted your contact request.`,
+      title: 'Dakbaksho · Contact Added',
+      body: `${targetMutualLabel} accepted your contact request on dakbaksho.org.`,
       url: '/?tab=profile',
-      tag: 'postal-desk-contact',
+      tag: 'dakbaksho-contact',
       kind: 'contact',
       timestamp: Date.now(),
     });

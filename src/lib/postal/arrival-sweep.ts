@@ -145,13 +145,16 @@ export async function deliverDueLetters(options?: {
       if (arrival) {
         tasks.push(
           sendWebPushNotification(sub, {
-            title: arrival.cnt === 1 ? 'Mail arrived' : `${arrival.cnt} letters arrived`,
+            title:
+              arrival.cnt === 1
+                ? 'Dakbaksho · Mail Arrived'
+                : `Dakbaksho · ${arrival.cnt} Letters Arrived`,
             body:
               arrival.cnt === 1
-                ? 'A letter is ready to collect in your waiting stack.'
-                : `${arrival.cnt} letters are ready to collect in your waiting stack.`,
+                ? 'A letter is ready to collect in your Postbox on dakbaksho.org.'
+                : `${arrival.cnt} letters are ready to collect in your Postbox on dakbaksho.org.`,
             url: '/?tab=letterbox',
-            tag: 'postal-desk-arrival',
+            tag: 'dakbaksho-arrival',
             kind: 'arrival',
             count: arrival.cnt,
             timestamp: Date.now(),
@@ -170,14 +173,14 @@ export async function deliverDueLetters(options?: {
           sendWebPushNotification(sub, {
             title:
               delivered.cnt === 1
-                ? 'Letter delivered'
-                : `${delivered.cnt} letters delivered`,
+                ? 'Dakbaksho · Letter Delivered'
+                : `Dakbaksho · ${delivered.cnt} Letters Delivered`,
             body:
               delivered.cnt === 1
-                ? `Your letter to ${delivered.lastRecipient} is ready for them to collect.`
-                : `${delivered.cnt} of your letters have arrived and are ready to collect.`,
+                ? `Your letter to ${delivered.lastRecipient} is ready to collect on dakbaksho.org.`
+                : `${delivered.cnt} of your letters have arrived on dakbaksho.org.`,
             url: '/?tab=atlas',
-            tag: 'postal-desk-delivered',
+            tag: 'dakbaksho-delivered',
             kind: 'delivered',
             count: delivered.cnt,
             timestamp: Date.now(),

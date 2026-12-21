@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dakbaksho-v2';
+const CACHE_NAME = 'dakbaksho-v3';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
   '/icons/icon.svg',
   '/icons/icon-maskable.svg',
   '/icons/notification-badge.png',
+  '/icons/notification-icon.png',
   '/icon',
   '/assets/images/brass-posthorn-crest.webp',
   '/assets/images/pillar-postbox.webp',
@@ -81,10 +82,10 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Dakbaksho',
-    body: 'A letter is waiting in your Postbox.',
+    title: 'Dakbaksho · Mail Arrived',
+    body: 'A letter is waiting in your Postbox on dakbaksho.org.',
     url: '/',
-    tag: 'postal-desk-arrival',
+    tag: 'dakbaksho-arrival',
     kind: 'arrival',
     count: 1,
     timestamp: Date.now(),
@@ -101,7 +102,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const tag = payload.tag || `postal-desk-${payload.kind || 'arrival'}`;
+  const tag = payload.tag || `dakbaksho-${payload.kind || 'arrival'}`;
   const kind =
     payload.kind ||
     (tag.includes('delivered')
@@ -140,16 +141,16 @@ self.addEventListener('push', (event) => {
             }, 0);
             count = prevCount + count;
             if (kind === 'dispatch') {
-              title = `${count} Letters On The Way`;
+              title = `Dakbaksho · ${count} Letters In Transit`;
               body = `Latest: ${payload.body}`;
             } else if (kind === 'delivered') {
-              title = `${count} Sent Letters Delivered`;
-              body = 'Waiting in their Postboxes to be collected.';
+              title = `Dakbaksho · ${count} Letters Delivered`;
+              body = 'Waiting in their Postboxes on dakbaksho.org.';
             } else if (kind === 'arrival') {
-              title = `${count} Letters Arrived`;
-              body = 'Waiting in your Postbox. Tap to collect.';
+              title = `Dakbaksho · ${count} Letters Arrived`;
+              body = 'Waiting in your Postbox on dakbaksho.org. Tap to collect.';
             } else if (kind === 'contact') {
-              title = `${count} Contact Updates`;
+              title = `Dakbaksho · ${count} Contact Updates`;
             }
           }
         } catch {}
@@ -157,7 +158,7 @@ self.addEventListener('push', (event) => {
 
       await self.registration.showNotification(title, {
         body,
-        icon: '/icon',
+        icon: '/icons/notification-icon.png',
         badge: '/icons/notification-badge.png',
         tag,
         renotify: true,

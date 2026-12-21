@@ -136,10 +136,10 @@ export async function PATCH(request: NextRequest) {
       subs.map(async (sub) => {
         try {
           const result = await sendWebPushNotification(sub, {
-            title: 'Dakbaksho Alerts Ready',
-            body: 'Push notifications are active on this device.',
+            title: 'Dakbaksho · Alerts Ready',
+            body: 'Notifications are active for dakbaksho.org on this device.',
             url: '/?tab=settings',
-            tag: 'postal-desk-test',
+            tag: 'dakbaksho-test',
             kind: 'test',
             timestamp: Date.now(),
           });
