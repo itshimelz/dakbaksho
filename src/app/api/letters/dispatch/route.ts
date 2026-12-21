@@ -18,7 +18,12 @@ import {
   RECALL_WINDOW_MS,
   UNDISCLOSED_ORIGIN_SLUG,
 } from '@/lib/postal/addressing';
-import { formatPostalEmail, parsePostalAddress, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
+import {
+  formatPostalEmail,
+  getPostalEmailCandidates,
+  parsePostalAddress,
+  PROVISIONAL_HOLD_DAYS,
+} from '@/lib/postal/handles';
 import {
   claimProvisionalGuestHandle,
   resolveRecipientByAddress,
@@ -390,10 +395,13 @@ export async function POST(request: NextRequest) {
 
         let isContact = false;
         if (!isAnon && session?.user && policy === 'CONTACTS_ONLY' && senderPoBoxCode) {
-          const matchCondition = senderPostalAddress
+          const senderCandidates = senderPostalAddress
+            ? getPostalEmailCandidates(senderPostalAddress)
+            : [];
+          const matchCondition = senderCandidates.length > 0
             ? or(
                 eq(contacts.poBoxCode, senderPoBoxCode),
-                eq(contacts.postalAddress, senderPostalAddress)
+                inArray(contacts.postalAddress, senderCandidates)
               )
             : eq(contacts.poBoxCode, senderPoBoxCode);
           const [contactRow] = await db

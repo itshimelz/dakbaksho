@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   canonicalizeHandle,
   formatPostalEmail,
+  getPostalEmailCandidates,
   isDisposableEmail,
   normalizeHandleInput,
   parsePostalAddress,
@@ -22,6 +23,10 @@ test('normalizeHandleInput and canonicalizeHandle collapse punctuation and domai
   assert.equal(canonicalizeHandle('rahat_himel'), 'rahathimel');
   assert.equal(canonicalizeHandle('rahat-himel'), 'rahathimel');
   assert.equal(formatPostalEmail('Clara.Vance'), `clara.vance@${POSTAL_EMAIL_DOMAIN}`);
+  assert.deepEqual(getPostalEmailCandidates('Clara.Vance@1886post.org'), [
+    `clara.vance@${POSTAL_EMAIL_DOMAIN}`,
+    'clara.vance@1886post.org',
+  ]);
 });
 
 test('validateHandle enforces ASCII syntax, reserved names, PO Box collisions, and guest length floor', () => {

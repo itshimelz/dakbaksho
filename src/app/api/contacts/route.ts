@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { contacts, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { formatPostalEmail } from '@/lib/postal/handles';
+import { getPostalEmailCandidates } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
@@ -96,7 +96,7 @@ export async function DELETE(request: NextRequest) {
 
     if (trimmedAddr) {
       const addrCond = trimmedAddr.includes('@')
-        ? eq(contacts.postalAddress, trimmedAddr.toLowerCase())
+        ? inArray(contacts.postalAddress, getPostalEmailCandidates(trimmedAddr))
         : eq(contacts.poBoxCode, trimmedAddr.toUpperCase());
       const deleted = await db
         .delete(contacts)
@@ -146,11 +146,11 @@ export async function DELETE(request: NextRequest) {
           .limit(1);
 
         if (peerUser && peerUser.id !== session.user.id) {
-          const selfEmail = selfRow.handle ? formatPostalEmail(selfRow.handle).toLowerCase() : null;
-          const selfMatch = selfEmail
+          const selfCandidates = selfRow.handle ? getPostalEmailCandidates(selfRow.handle) : [];
+          const selfMatch = selfCandidates.length > 0
             ? or(
                 eq(contacts.poBoxCode, selfRow.poBoxCode),
-                eq(contacts.postalAddress, selfEmail)
+                inArray(contacts.postalAddress, selfCandidates)
               )
             : eq(contacts.poBoxCode, selfRow.poBoxCode);
           await db

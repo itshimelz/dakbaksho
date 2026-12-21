@@ -1586,7 +1586,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     if (opts.length === 0) {
       opts.push({
         id: 'atlas_overview',
-        label: 'Dakbakshoal Atlas Overview',
+        label: 'Dakbaksho Atlas Overview',
         region: 'ATLAS',
       });
     }
@@ -1788,7 +1788,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         <div id="atlasBulletin" className="atlas-bulletin">
           {hasActiveRoute
             ? `1886 Dispatch · ${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues)`
-            : 'Dakbakshoal Atlas · Address a letter to plot a dispatch route'}
+            : 'Dakbaksho Atlas · Address a letter to plot a dispatch route'}
         </div>
 
         <div className="atlas-zoom-controls" aria-label="Map Zoom Controls">

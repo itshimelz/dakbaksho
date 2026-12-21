@@ -14,7 +14,11 @@ import {
 import { auth } from '@/lib/auth';
 import { resolveVisibleCorrespondentName } from '@/lib/postal/addressing';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
-import { formatPostalEmail, parsePostalAddress } from '@/lib/postal/handles';
+import {
+  formatPostalEmail,
+  getPostalEmailCandidates,
+  parsePostalAddress,
+} from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { isWebPushConfigured, sendWebPushNotification, type WebPushPayload } from '@/lib/security/web-push';
@@ -89,8 +93,9 @@ async function upsertMutualContacts(
       hideHandle: peer.hideHandle,
       isMutualContact: true,
     });
-    const cond = peerPostal
-      ? or(eq(contacts.poBoxCode, peer.poBoxCode), eq(contacts.postalAddress, peerPostal))
+    const peerCandidates = peer.handle && !peer.hideHandle ? getPostalEmailCandidates(peer.handle) : [];
+    const cond = peerCandidates.length > 0
+      ? or(eq(contacts.poBoxCode, peer.poBoxCode), inArray(contacts.postalAddress, peerCandidates))
       : eq(contacts.poBoxCode, peer.poBoxCode);
     const [exists] = await tx
       .select({ contactId: contacts.contactId })
@@ -241,9 +246,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Sender account no longer exists.' }, { status: 404 });
     }
 
-    const targetPostal = targetUser.handle ? formatPostalEmail(targetUser.handle) : null;
-    const matchCond = targetPostal
-      ? or(eq(contacts.poBoxCode, targetUser.poBoxCode), eq(contacts.postalAddress, targetPostal))
+    const targetCandidates = targetUser.handle ? getPostalEmailCandidates(targetUser.handle) : [];
+    const matchCond = targetCandidates.length > 0
+      ? or(eq(contacts.poBoxCode, targetUser.poBoxCode), inArray(contacts.postalAddress, targetCandidates))
       : eq(contacts.poBoxCode, targetUser.poBoxCode);
 
     const [alreadyConnected] = await db

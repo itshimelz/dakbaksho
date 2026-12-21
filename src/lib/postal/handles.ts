@@ -6,7 +6,6 @@ export const POSTAL_EMAIL_DOMAIN = (
   .trim()
   .toLowerCase();
 
-// Pre-rebrand addresses (name@1886post.org) still resolve to the same handle.
 export const LEGACY_POSTAL_EMAIL_DOMAINS: readonly string[] = ['1886post.org'];
 
 export const PROVISIONAL_HOLD_DAYS = 7;
@@ -171,6 +170,13 @@ export function canonicalizeHandle(handle: string): string {
 
 export function formatPostalEmail(handle: string): string {
   return `${handle.trim().toLowerCase()}@${POSTAL_EMAIL_DOMAIN}`;
+}
+
+export function getPostalEmailCandidates(handleOrAddress: string): string[] {
+  const handle = normalizeHandleInput(handleOrAddress);
+  if (!handle) return [];
+  const domains = new Set([POSTAL_EMAIL_DOMAIN, ...LEGACY_POSTAL_EMAIL_DOMAINS]);
+  return Array.from(domains, (domain) => `${handle}@${domain}`);
 }
 
 export function normalizeHandleInput(raw: string): string {
