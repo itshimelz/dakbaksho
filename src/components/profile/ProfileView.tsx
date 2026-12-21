@@ -445,7 +445,7 @@ export function ProfileView({
                     homeCity: signupCity,
                     honeypot: signupHoneypot,
                     challengeToken: activeChallenge?.token,
-                    challengeSolution: activeChallenge?.solution ?? undefined,
+                    challengeSolution: activeChallenge?.solution ?? undefined, turnstileToken: turnstileToken ?? undefined,
                   });
                   if (err) {
                     setAuthStatus({ tone: 'err', text: err });
