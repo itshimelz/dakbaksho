@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { CITIES, CITY_MAP, findNearestCityByCoords } from '@/lib/constants/cities';
+import { resolveCityIdFromTimezone } from '@/lib/location/timezone';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,51 +10,8 @@ interface CfGeoFields {
   longitude?: string | number;
   city?: string;
   region?: string;
-  colo?: string;
   country?: string;
 }
-
-const COLO_TO_CITY_ID: Readonly<Record<string, string>> = {
-  DAC: 'dhaka',
-  CGP: 'chittagong',
-  ZYL: 'sylhet',
-  CCU: 'kolkata',
-  DEL: 'delhi',
-  BOM: 'mumbai',
-  SIN: 'singapore',
-  NRT: 'tokyo',
-  HND: 'tokyo',
-  CAI: 'cairo',
-  IST: 'istanbul',
-  VIE: 'vienna',
-  FCO: 'rome',
-  CDG: 'paris',
-  LHR: 'london',
-  MAN: 'manchester',
-  EDI: 'edinburgh',
-  JFK: 'new_york',
-  EWR: 'new_york',
-  BOS: 'boston',
-  SFO: 'san_francisco',
-  LAX: 'los_angeles',
-  IAD: 'washington_dc',
-  ORD: 'chicago',
-  IAH: 'houston',
-  DFW: 'dallas',
-  ATL: 'atlanta',
-  MIA: 'miami',
-  SEA: 'seattle',
-  SYD: 'sydney',
-  RUH: 'riyadh',
-  JED: 'jeddah',
-  DMM: 'dammam',
-  DXB: 'dubai',
-  AUH: 'abu_dhabi',
-  DOH: 'doha',
-  KWI: 'kuwait_city',
-  MCT: 'muscat',
-  BAH: 'manama',
-};
 
 const COUNTRY_TO_CITY_ID: Readonly<Record<string, string>> = {
   BD: 'dhaka',
@@ -118,6 +76,7 @@ export async function GET(request: NextRequest) {
 
   const rawCity =
     request.headers.get('cf-ipcity') ??
+    request.headers.get('x-vercel-ip-city') ??
     cfFromContext?.city ??
     requestCf?.city ??
     cfFromContext?.region ??
@@ -132,21 +91,20 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const cfRay = request.headers.get('cf-ray');
-  const rayColo = cfRay && cfRay.includes('-') ? cfRay.split('-').pop()?.trim() : undefined;
-  const rawColo = cfFromContext?.colo ?? requestCf?.colo ?? rayColo;
-  if (typeof rawColo === 'string' && rawColo.trim()) {
-    const cityId = resolveKnownCityId(COLO_TO_CITY_ID[rawColo.trim().toUpperCase()]);
-    if (cityId) {
-      return NextResponse.json(
-        { detected: true, cityId, distanceKm: null, source: 'network' },
-        { headers: { 'Cache-Control': 'private, no-store' } }
-      );
-    }
+  const tzParam = request.nextUrl.searchParams.get('tz');
+  const tzCityId = resolveCityIdFromTimezone(tzParam);
+  if (tzCityId) {
+    return NextResponse.json(
+      { detected: true, cityId: tzCityId, distanceKm: null, source: 'network' },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   }
 
   const rawCountry =
-    request.headers.get('cf-ipcountry') ?? cfFromContext?.country ?? requestCf?.country;
+    request.headers.get('cf-ipcountry') ??
+    request.headers.get('x-vercel-ip-country') ??
+    cfFromContext?.country ??
+    requestCf?.country;
   if (typeof rawCountry === 'string' && rawCountry.trim()) {
     const cityId = resolveKnownCityId(COUNTRY_TO_CITY_ID[rawCountry.trim().toUpperCase()]);
     if (cityId) {

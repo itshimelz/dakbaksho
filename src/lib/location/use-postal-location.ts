@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { findNearestCityByCoords, getCityById, type PostalCity } from '@/lib/constants/cities';
+import { detectBrowserTimezone, resolveCityIdFromTimezone } from '@/lib/location/timezone';
 
 export type LocationPermissionStatus =
   | 'idle'
@@ -116,6 +117,19 @@ function queryGeolocationPermissionWithTimeout(
 
 const IN_APP_FALLBACK_MSG =
   'In-app browser blocks GPS. Using approximate location — choose your post office below or open in Chrome/Safari for exact GPS.';
+const BRAVE_FALLBACK_MSG =
+  'Brave restricts automatic GPS. Using approximate location — pick your post office manually or allow Location in site settings and tap Retry GPS.';
+
+async function detectBraveBrowser(): Promise<boolean> {
+  if (typeof navigator === 'undefined') return false;
+  const nav = navigator as Navigator & { brave?: { isBrave?: () => Promise<boolean> } };
+  if (typeof nav.brave?.isBrave !== 'function') return false;
+  try {
+    return await nav.brave.isBrave();
+  } catch {
+    return false;
+  }
+}
 
 export function usePostalLocation(): PostalLocationState {
   const [city, setCity] = useState<PostalCity>(() => getCityById('dhaka'));
@@ -130,20 +144,41 @@ export function usePostalLocation(): PostalLocationState {
   const inFlightRef = useRef<Promise<PostalCity | null> | null>(null);
 
   const fetchNetworkFallback = useCallback(async () => {
+    const tz = detectBrowserTimezone();
+    const tzFallbackCityId = resolveCityIdFromTimezone(tz);
     try {
-      const res = await fetch('/api/location/detect', { cache: 'no-store' });
-      if (!res.ok || hasGpsRef.current || manualOverrideRef.current) return;
+      const qs = tz ? `?tz=${encodeURIComponent(tz)}` : '';
+      const res = await fetch(`/api/location/detect${qs}`, { cache: 'no-store' });
+      if (!res.ok) {
+        if (tzFallbackCityId && !hasGpsRef.current && !manualOverrideRef.current) {
+          setCity(getCityById(tzFallbackCityId));
+          setSource('network');
+          setDistanceKm(null);
+        }
+        return;
+      }
+      if (hasGpsRef.current || manualOverrideRef.current) return;
       const data = (await res.json()) as {
         detected?: boolean;
         cityId?: string | null;
         distanceKm?: number | null;
       };
-      if (hasGpsRef.current || manualOverrideRef.current || !data.detected || !data.cityId) return;
-      const resolved = getCityById(data.cityId);
+      if (hasGpsRef.current || manualOverrideRef.current) return;
+      const chosenCityId = data.detected && data.cityId ? data.cityId : tzFallbackCityId;
+      if (!chosenCityId) return;
+      const resolved = getCityById(chosenCityId);
       setCity(resolved);
       setSource('network');
-      setDistanceKm(typeof data.distanceKm === 'number' ? data.distanceKm : null);
-    } catch {}
+      setDistanceKm(
+        data.detected && typeof data.distanceKm === 'number' ? data.distanceKm : null
+      );
+    } catch {
+      if (tzFallbackCityId && !hasGpsRef.current && !manualOverrideRef.current) {
+        setCity(getCityById(tzFallbackCityId));
+        setSource('network');
+        setDistanceKm(null);
+      }
+    }
   }, []);
 
   const setManualCity = useCallback((cityId: string) => {
@@ -247,18 +282,24 @@ export function usePostalLocation(): PostalLocationState {
           return null;
         }
         if (code === 1) {
+          const isBrave = await detectBraveBrowser();
           setStatus('denied');
           setError(
-            'Location access is blocked. Enable Location for this site in your browser settings, then tap Retry GPS.'
+            isBrave
+              ? BRAVE_FALLBACK_MSG
+              : 'Location access is blocked. Enable Location for this site in your browser settings, then tap Retry GPS.'
           );
           if (!hasGpsRef.current && !manualOverrideRef.current) void fetchNetworkFallback();
           return null;
         }
+        const isBrave = await detectBraveBrowser();
         setStatus(hasGpsRef.current ? 'granted' : 'unavailable');
         setError(
-          code === 3
-            ? 'GPS request timed out. Move near a window or tap Retry GPS.'
-            : 'Unable to determine your exact GPS position right now. Tap Retry GPS.'
+          isBrave
+            ? BRAVE_FALLBACK_MSG
+            : code === 3
+              ? 'GPS request timed out. Move near a window or tap Retry GPS.'
+              : 'Unable to determine your exact GPS position right now. Pick manually or tap Retry GPS.'
         );
         if (!hasGpsRef.current && !manualOverrideRef.current) void fetchNetworkFallback();
         return null;
@@ -333,9 +374,13 @@ export function usePostalLocation(): PostalLocationState {
             void requestLocation();
           } else if (permStatus?.state === 'denied') {
             setStatus('denied');
-            setError(
-              'Location access is blocked. Enable Location for this site in your browser settings, then tap Retry GPS.'
-            );
+            void detectBraveBrowser().then((isBrave) => {
+              setError(
+                isBrave
+                  ? BRAVE_FALLBACK_MSG
+                  : 'Location access is blocked. Enable Location for this site in your browser settings, then tap Retry GPS.'
+              );
+            });
             if (!hasGpsRef.current && !manualOverrideRef.current) void fetchNetworkFallback();
           } else if (permStatus?.state === 'prompt') {
             setStatus('prompt');
@@ -348,9 +393,13 @@ export function usePostalLocation(): PostalLocationState {
         }
         if (permStatus.state === 'denied') {
           setStatus('denied');
-          setError(
-            'Location access is blocked. Enable Location for this site in your browser settings, then tap Retry GPS.'
-          );
+          void detectBraveBrowser().then((isBrave) => {
+            setError(
+              isBrave
+                ? BRAVE_FALLBACK_MSG
+                : 'Location access is blocked. Enable Location for this site in your browser settings, then tap Retry GPS.'
+            );
+          });
           if (!hasGpsRef.current && !manualOverrideRef.current) void fetchNetworkFallback();
           return;
         }

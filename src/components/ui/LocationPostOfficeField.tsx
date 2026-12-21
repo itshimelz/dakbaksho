@@ -35,10 +35,10 @@ export function LocationPostOfficeField({
         ? { tone: 'ok', text: 'GPS Exact', shortText: 'GPS' }
         : location.source === 'manual'
           ? { tone: 'ok', text: 'Manual Selection', shortText: 'Manual' }
-          : location.status === 'denied' || location.status === 'insecure'
-            ? { tone: 'err', text: 'Location Blocked', shortText: 'Blocked' }
-            : location.source === 'network'
-              ? { tone: 'warn', text: 'Approx. Location', shortText: 'Approx.' }
+          : location.source === 'network'
+            ? { tone: 'warn', text: 'Approx. Location', shortText: 'Approx.' }
+            : location.status === 'denied' || location.status === 'insecure'
+              ? { tone: 'err', text: 'Location Blocked', shortText: 'Blocked' }
               : { tone: 'warn', text: 'GPS Required', shortText: 'No GPS' };
 
   const buttonText =
@@ -140,7 +140,7 @@ export function LocationPostOfficeField({
       {!compact && location.error && (
         <p
           className="location-po-hint"
-          role={location.status === 'denied' ? 'alert' : 'status'}
+          role={location.status === 'denied' && location.source !== 'network' ? 'alert' : 'status'}
         >
           {location.error}
         </p>
