@@ -21,20 +21,62 @@ import { formatPostalEmail } from '@/lib/postal/handles';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import type { ContactStatus } from '@/types/postal';
 
-export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+const DELIVER_SWEEP_COOLDOWN_MS = 30_000;
+const RECALLED_PRUNE_COOLDOWN_MS = 10 * 60_000;
+const MAX_TRACKED_USERS = 5_000;
 
-    const userId = session.user.id;
-    const rl = await checkRateLimit(`rl:sync:${userId}`, 60, 1);
-    if (!rl.allowed) {
-      return NextResponse.json({ error: 'Too many sync requests.' }, { status: 429 });
-    }
+const globalSyncState = globalThis as unknown as {
+  syncLastDeliverMs?: Map<string, number>;
+  syncLastPruneMs?: Map<string, number>;
+  syncInFlight?: Map<string, Promise<Record<string, unknown>>>;
+};
 
-    const [userRow] = await db
+function shouldRunThrottledTask(
+  store: Map<string, number>,
+  userId: string,
+  nowMs: number,
+  cooldownMs: number
+): boolean {
+  const prev = store.get(userId);
+  if (prev !== undefined && nowMs - prev < cooldownMs) {
+    return false;
+  }
+  store.delete(userId);
+  store.set(userId, nowMs);
+  if (store.size > MAX_TRACKED_USERS) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey !== undefined) {
+      store.delete(oldestKey);
+    }
+  }
+  return true;
+}
+
+async function buildSyncPayload(userId: string): Promise<Record<string, unknown>> {
+  const nowMs = Date.now();
+  const deliverMap = (globalSyncState.syncLastDeliverMs ??= new Map());
+  const pruneMap = (globalSyncState.syncLastPruneMs ??= new Map());
+
+  if (shouldRunThrottledTask(deliverMap, userId, nowMs, DELIVER_SWEEP_COOLDOWN_MS)) {
+    await deliverDueLetters({ userId, limit: 20 }).catch(() => undefined);
+  }
+
+  const recalledCutoff = new Date(nowMs - RECALLED_RETENTION_MS);
+  if (shouldRunThrottledTask(pruneMap, userId, nowMs, RECALLED_PRUNE_COOLDOWN_MS)) {
+    await db
+      .delete(letters)
+      .where(
+        and(
+          eq(letters.senderUserId, userId),
+          eq(letters.deliveryState, 'RECALLED'),
+          lt(letters.sentAt, recalledCutoff)
+        )
+      )
+      .catch(() => undefined);
+  }
+
+  const [userRows, letterRows, notifRows] = await Promise.all([
+    db
       .select({
         name: users.name,
         poBoxCode: users.poBoxCode,
@@ -52,23 +94,8 @@ export async function GET(request: NextRequest) {
       })
       .from(users)
       .where(eq(users.id, userId))
-      .limit(1);
-
-    await deliverDueLetters({ userId, limit: 20 }).catch(() => undefined);
-
-    const recalledCutoff = new Date(Date.now() - RECALLED_RETENTION_MS);
-    await db
-      .delete(letters)
-      .where(
-        and(
-          eq(letters.senderUserId, userId),
-          eq(letters.deliveryState, 'RECALLED'),
-          lt(letters.sentAt, recalledCutoff)
-        )
-      )
-      .catch(() => undefined);
-
-    const letterRows = await db
+      .limit(1),
+    db
       .select({
         ...clientLetterColumns,
         hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
@@ -85,9 +112,8 @@ export async function GET(request: NextRequest) {
         )
       )
       .orderBy(desc(letters.sentAt))
-      .limit(120);
-
-    const notifRows = await db
+      .limit(120),
+    db
       .select({
         id: notifications.notificationId,
         letterId: notifications.letterId,
@@ -99,9 +125,13 @@ export async function GET(request: NextRequest) {
       .from(notifications)
       .where(eq(notifications.userId, userId))
       .orderBy(desc(notifications.createdAt))
-      .limit(50);
+      .limit(50),
+  ]);
 
-    const contactRows = await db
+  const userRow = userRows[0];
+
+  const [contactRows, blockedRows, incomingContactReqs] = await Promise.all([
+    db
       .select({
         name: contacts.name,
         citySlug: contacts.citySlug,
@@ -111,9 +141,8 @@ export async function GET(request: NextRequest) {
       .from(contacts)
       .where(eq(contacts.userId, userId))
       .orderBy(desc(contacts.createdAt))
-      .limit(200);
-
-    const blockedRows = await db
+      .limit(200),
+    db
       .select({
         id: userBlockedSenders.id,
         blockedUserId: userBlockedSenders.blockedUserId,
@@ -127,9 +156,8 @@ export async function GET(request: NextRequest) {
       .leftJoin(users, eq(userBlockedSenders.blockedUserId, users.id))
       .where(eq(userBlockedSenders.userId, userId))
       .orderBy(desc(userBlockedSenders.createdAt))
-      .limit(100);
-
-    const incomingContactReqs = await db
+      .limit(100),
+    db
       .select({
         requestId: contactRequests.requestId,
         requesterUserId: contactRequests.requesterUserId,
@@ -146,9 +174,25 @@ export async function GET(request: NextRequest) {
       .innerJoin(users, eq(contactRequests.requesterUserId, users.id))
       .where(and(eq(contactRequests.targetUserId, userId), eq(contactRequests.status, 'PENDING')))
       .orderBy(desc(contactRequests.createdAt))
-      .limit(50);
+      .limit(50),
+  ]);
 
-    const outgoingContactReqs = await db
+  const incomingSenderIds = Array.from(
+    new Set(
+      letterRows
+        .filter(
+          (row) =>
+            row.recipientUserId === userId &&
+            row.senderType === 'USER' &&
+            Boolean(row.senderUserId) &&
+            row.senderUserId !== userId
+        )
+        .map((row) => row.senderUserId as string)
+    )
+  );
+
+  const [outgoingContactReqs, senderRows] = await Promise.all([
+    db
       .select({
         requestId: contactRequests.requestId,
         letterId: contactRequests.letterId,
@@ -165,158 +209,170 @@ export async function GET(request: NextRequest) {
       .innerJoin(users, eq(contactRequests.targetUserId, users.id))
       .where(and(eq(contactRequests.requesterUserId, userId), eq(contactRequests.status, 'PENDING')))
       .orderBy(desc(contactRequests.createdAt))
-      .limit(100);
+      .limit(100),
+    incomingSenderIds.length > 0
+      ? db
+          .select({
+            id: users.id,
+            poBoxCode: users.poBoxCode,
+            handle: users.handle,
+          })
+          .from(users)
+          .where(inArray(users.id, incomingSenderIds))
+      : Promise.resolve([]),
+  ]);
 
-    const incomingSenderIds = Array.from(
-      new Set(
-        letterRows
-          .filter(
-            (row) =>
-              row.recipientUserId === userId &&
-              row.senderType === 'USER' &&
-              Boolean(row.senderUserId) &&
-              row.senderUserId !== userId
-          )
-          .map((row) => row.senderUserId as string)
-      )
-    );
+  const senderDirectory = new Map<string, { poBoxCode: string; handle: string | null }>();
+  for (const s of senderRows) {
+    senderDirectory.set(s.id, { poBoxCode: s.poBoxCode, handle: s.handle });
+  }
 
-    const senderDirectory = new Map<string, { poBoxCode: string; handle: string | null }>();
-    if (incomingSenderIds.length > 0) {
-      const senderRows = await db
-        .select({
-          id: users.id,
-          poBoxCode: users.poBoxCode,
-          handle: users.handle,
-        })
-        .from(users)
-        .where(inArray(users.id, incomingSenderIds));
-      for (const s of senderRows) {
-        senderDirectory.set(s.id, { poBoxCode: s.poBoxCode, handle: s.handle });
+  const savedPoBoxes = new Set(
+    contactRows
+      .map((c) => c.poBoxCode?.trim().toUpperCase())
+      .filter((v): v is string => Boolean(v))
+  );
+  const savedPostalEmails = new Set(
+    contactRows
+      .map((c) => c.postalAddress?.trim().toLowerCase())
+      .filter((v): v is string => Boolean(v))
+  );
+  const pendingOutgoingTargets = new Set(outgoingContactReqs.map((r) => r.targetUserId));
+
+  const resolveSenderContactStatus = (row: (typeof letterRows)[number]): ContactStatus => {
+    if (
+      row.recipientUserId !== userId ||
+      row.senderType !== 'USER' ||
+      !row.senderUserId ||
+      row.senderUserId === userId
+    ) {
+      return 'none';
+    }
+    const sender = senderDirectory.get(row.senderUserId);
+    if (sender) {
+      const senderPoBox = sender.poBoxCode?.trim().toUpperCase();
+      const senderEmail = sender.handle ? formatPostalEmail(sender.handle).toLowerCase() : null;
+      if (
+        (senderPoBox && savedPoBoxes.has(senderPoBox)) ||
+        (senderEmail && savedPostalEmails.has(senderEmail))
+      ) {
+        return 'connected';
       }
     }
+    if (pendingOutgoingTargets.has(row.senderUserId)) {
+      return 'pending';
+    }
+    return 'can_request';
+  };
 
-    const savedPoBoxes = new Set(
-      contactRows
-        .map((c) => c.poBoxCode?.trim().toUpperCase())
-        .filter((v): v is string => Boolean(v))
-    );
-    const savedPostalEmails = new Set(
-      contactRows
-        .map((c) => c.postalAddress?.trim().toLowerCase())
-        .filter((v): v is string => Boolean(v))
-    );
-    const pendingOutgoingTargets = new Set(outgoingContactReqs.map((r) => r.targetUserId));
-
-    const resolveSenderContactStatus = (row: (typeof letterRows)[number]): ContactStatus => {
-      if (
-        row.recipientUserId !== userId ||
-        row.senderType !== 'USER' ||
-        !row.senderUserId ||
-        row.senderUserId === userId
-      ) {
-        return 'none';
-      }
-      const sender = senderDirectory.get(row.senderUserId);
-      if (sender) {
-        const senderPoBox = sender.poBoxCode?.trim().toUpperCase();
-        const senderEmail = sender.handle ? formatPostalEmail(sender.handle).toLowerCase() : null;
-        if (
-          (senderPoBox && savedPoBoxes.has(senderPoBox)) ||
-          (senderEmail && savedPostalEmails.has(senderEmail))
-        ) {
-          return 'connected';
+  return {
+    serverNowMs: Date.now(),
+    preferences: userRow
+      ? {
+          ...userRow,
+          postalEmail: userRow.handle ? formatPostalEmail(userRow.handle) : null,
         }
-      }
-      if (pendingOutgoingTargets.has(row.senderUserId)) {
-        return 'pending';
-      }
-      return 'can_request';
-    };
+      : null,
+    letters: letterRows.map((row) =>
+      sanitizeLetterForClient({
+        ...row,
+        senderContactStatus: resolveSenderContactStatus(row),
+      })
+    ),
+    notifications: notifRows.map((r) => ({
+      id: r.id,
+      letterId: r.letterId ?? '',
+      title: r.title,
+      message: r.message,
+      createdAtMs: r.createdAt.getTime(),
+      read: r.isRead,
+    })),
+    contacts: contactRows.map((r) => ({
+      name: r.name,
+      city: r.citySlug,
+      poBox: r.postalAddress || r.poBoxCode || '',
+    })),
+    blockedSenders: blockedRows.map((r) => ({
+      id: r.id,
+      label: r.blockedName || 'Anonymous Correspondent',
+      poBoxCode: r.blockedPoBox ?? null,
+      isAnonymous: Boolean(r.hasAnonHash && !r.blockedUserId),
+      reason: r.reason ?? null,
+      createdAtMs: r.createdAt.getTime(),
+    })),
+    contactRequests: {
+      incoming: incomingContactReqs.map((r) => ({
+        requestId: r.requestId,
+        letterId: r.letterId ?? null,
+        requesterName: resolveVisibleCorrespondentName({
+          name: r.requesterName,
+          nameVisibility: r.requesterNameVisibility,
+          poBoxCode: r.requesterPoBox,
+          handle: r.requesterHandle,
+          hideHandle: r.requesterHideHandle,
+          isMutualContact: false,
+        }),
+        requesterCity: r.requesterCity,
+        requesterAddress:
+          r.requesterHandle && !r.requesterHideHandle
+            ? formatPostalEmail(r.requesterHandle)
+            : r.requesterPoBox,
+        createdAtMs: r.createdAt.getTime(),
+      })),
+      outgoing: outgoingContactReqs.map((r) => ({
+        requestId: r.requestId,
+        letterId: r.letterId ?? null,
+        targetName: resolveVisibleCorrespondentName({
+          name: r.targetName,
+          nameVisibility: r.targetNameVisibility,
+          poBoxCode: r.targetPoBox,
+          handle: r.targetHandle,
+          hideHandle: r.targetHideHandle,
+          isMutualContact: false,
+        }),
+        targetCity: r.targetCity,
+        targetAddress:
+          r.targetHandle && !r.targetHideHandle
+            ? formatPostalEmail(r.targetHandle)
+            : r.targetPoBox,
+        createdAtMs: r.createdAt.getTime(),
+      })),
+      outgoingLetterIds: outgoingContactReqs
+        .map((r) => r.letterId)
+        .filter((id): id is string => Boolean(id)),
+    },
+  };
+}
 
-    return NextResponse.json(
-      {
-        serverNowMs: Date.now(),
-        preferences: userRow
-          ? {
-              ...userRow,
-              postalEmail: userRow.handle ? formatPostalEmail(userRow.handle) : null,
-            }
-          : null,
-        letters: letterRows.map((row) =>
-          sanitizeLetterForClient({
-            ...row,
-            senderContactStatus: resolveSenderContactStatus(row),
-          })
-        ),
-        notifications: notifRows.map((r) => ({
-          id: r.id,
-          letterId: r.letterId ?? '',
-          title: r.title,
-          message: r.message,
-          createdAtMs: r.createdAt.getTime(),
-          read: r.isRead,
-        })),
-        contacts: contactRows.map((r) => ({
-          name: r.name,
-          city: r.citySlug,
-          poBox: r.postalAddress || r.poBoxCode || '',
-        })),
-        blockedSenders: blockedRows.map((r) => ({
-          id: r.id,
-          label: r.blockedName || 'Anonymous Correspondent',
-          poBoxCode: r.blockedPoBox ?? null,
-          isAnonymous: Boolean(r.hasAnonHash && !r.blockedUserId),
-          reason: r.reason ?? null,
-          createdAtMs: r.createdAt.getTime(),
-        })),
-        contactRequests: {
-          incoming: incomingContactReqs.map((r) => ({
-            requestId: r.requestId,
-            letterId: r.letterId ?? null,
-            requesterName: resolveVisibleCorrespondentName({
-              name: r.requesterName,
-              nameVisibility: r.requesterNameVisibility,
-              poBoxCode: r.requesterPoBox,
-              handle: r.requesterHandle,
-              hideHandle: r.requesterHideHandle,
-              isMutualContact: false,
-            }),
-            requesterCity: r.requesterCity,
-            requesterAddress:
-              r.requesterHandle && !r.requesterHideHandle
-                ? formatPostalEmail(r.requesterHandle)
-                : r.requesterPoBox,
-            createdAtMs: r.createdAt.getTime(),
-          })),
-          outgoing: outgoingContactReqs.map((r) => ({
-            requestId: r.requestId,
-            letterId: r.letterId ?? null,
-            targetName: resolveVisibleCorrespondentName({
-              name: r.targetName,
-              nameVisibility: r.targetNameVisibility,
-              poBoxCode: r.targetPoBox,
-              handle: r.targetHandle,
-              hideHandle: r.targetHideHandle,
-              isMutualContact: false,
-            }),
-            targetCity: r.targetCity,
-            targetAddress:
-              r.targetHandle && !r.targetHideHandle
-                ? formatPostalEmail(r.targetHandle)
-                : r.targetPoBox,
-            createdAtMs: r.createdAt.getTime(),
-          })),
-          outgoingLetterIds: outgoingContactReqs
-            .map((r) => r.letterId)
-            .filter((id): id is string => Boolean(id)),
-        },
+export async function GET(request: NextRequest) {
+  return withDbSession(async () => {
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const userId = session.user.id;
+    const rl = await checkRateLimit(`rl:sync:${userId}`, 60, 1);
+    if (!rl.allowed) {
+      return NextResponse.json({ error: 'Too many sync requests.' }, { status: 429 });
+    }
+
+    const inFlight = (globalSyncState.syncInFlight ??= new Map());
+    let pending = inFlight.get(userId);
+    if (!pending) {
+      pending = buildSyncPayload(userId).finally(() => {
+        if (inFlight.get(userId) === pending) {
+          inFlight.delete(userId);
+        }
+      });
+      inFlight.set(userId, pending);
+    }
+
+    const payload = await pending;
+    return NextResponse.json(payload, {
+      headers: {
+        'Cache-Control': 'private, no-store',
       },
-      {
-        headers: {
-          'Cache-Control': 'private, no-store',
-        },
-      }
-    );
+    });
   });
 }

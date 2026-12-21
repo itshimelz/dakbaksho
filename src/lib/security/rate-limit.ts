@@ -2,6 +2,9 @@ import type Redis from 'ioredis';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 
+const MAX_MEM_BUCKETS = 5_000;
+const MEM_BUCKET_STALE_MS = 3_600_000;
+
 const LUA_TOKEN_BUCKET = `
 local data = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
 local tokens = tonumber(data[1]) or tonumber(ARGV[1])
@@ -36,6 +39,7 @@ async function getRedis(): Promise<Redis | null> {
       enableReadyCheck: false,
       lazyConnect: true,
     });
+    client.on('error', () => {});
     globalForRedis.redisClient = client;
     return client;
   } catch {
@@ -77,7 +81,9 @@ export async function checkPersistentRateLimit(
         END
       RETURNING hit_count, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (reset_at - NOW()))))::int AS retry_after_sec
     `);
-    const row = result.rows[0] as { hit_count?: number | string; retry_after_sec?: number | string } | undefined;
+    const row = result.rows[0] as
+      | { hit_count?: number | string; retry_after_sec?: number | string }
+      | undefined;
     const hitCount = Number(row?.hit_count ?? 1);
     const retryAfterSec = Number(row?.retry_after_sec ?? safeWindowSec);
     if (hitCount > safeLimit) {
@@ -125,10 +131,15 @@ export async function checkRateLimit(
   }
 
   const buckets = (globalForRedis.memBuckets ??= new Map());
-  if (buckets.size > 5000) {
-    const staleCutoff = nowMs - 3600_000;
+  if (buckets.size >= MAX_MEM_BUCKETS && !buckets.has(key)) {
+    const staleCutoff = nowMs - MEM_BUCKET_STALE_MS;
     for (const [k, v] of buckets) {
       if (v.ts < staleCutoff) buckets.delete(k);
+    }
+    while (buckets.size >= MAX_MEM_BUCKETS) {
+      const oldestKey = buckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      buckets.delete(oldestKey);
     }
   }
   const cur = buckets.get(key) ?? { tokens: capacity, ts: nowMs };
@@ -137,6 +148,7 @@ export async function checkRateLimit(
   if (nextTokens < cost) {
     return { allowed: false, remaining: Math.floor(nextTokens) };
   }
+  buckets.delete(key);
   buckets.set(key, { tokens: nextTokens - cost, ts: nowMs });
   return { allowed: true, remaining: Math.floor(nextTokens - cost) };
 }

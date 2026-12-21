@@ -1,11 +1,26 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { Client, Pool } from 'pg';
+import { Client, Pool, type ClientConfig, type PoolConfig } from 'pg';
 import * as schema from './schema';
 
 type Db = NodePgDatabase<typeof schema>;
 
-const globalForDb = globalThis as unknown as { pgPool?: Pool; drizzleDb?: Db };
+const DEFAULT_PG_POOL_MAX = 6;
+const MAX_PG_POOL_LIMIT = 25;
+const POOL_IDLE_TIMEOUT_MS = 15_000;
+const POOL_CONNECT_TIMEOUT_MS = 5_000;
+const WORKER_CONNECT_TIMEOUT_MS = 6_000;
+const QUERY_TIMEOUT_MS = 12_000;
+const STATEMENT_TIMEOUT_MS = 10_000;
+const IDLE_TX_TIMEOUT_MS = 15_000;
+const SOCKET_KEEPALIVE_DELAY_MS = 10_000;
+const POOL_MAX_USES = 7_500;
+
+const globalForDb = globalThis as unknown as {
+  pgPool?: Pool;
+  drizzleDb?: Db;
+  pgShutdownHookRegistered?: boolean;
+};
 const requestClientStorage = new AsyncLocalStorage<Client>();
 
 export function isDbConfigured(): boolean {
@@ -20,15 +35,39 @@ function isCloudflareWorkersRuntime(): boolean {
   );
 }
 
+function isTransactionPoolerUrl(connectionString: string): boolean {
+  try {
+    const parsed = new URL(connectionString);
+    if (parsed.port === '6543') return true;
+    const pgbouncer = parsed.searchParams.get('pgbouncer');
+    return pgbouncer === 'true' || pgbouncer === '1';
+  } catch {
+    return connectionString.includes(':6543') || connectionString.includes('pgbouncer=true');
+  }
+}
+
+function resolvePoolMax(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return DEFAULT_PG_POOL_MAX;
+  }
+  return Math.min(MAX_PG_POOL_LIMIT, Math.floor(parsed));
+}
+
 function createWorkerClient(): Client {
-  if (!process.env.DATABASE_URL) {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
     throw new Error('DATABASE_URL is not set.');
   }
-  return new Client({
-    connectionString: process.env.DATABASE_URL,
-    connectionTimeoutMillis: 6_000,
-    statement_timeout: 10_000,
-  });
+  const config: ClientConfig = {
+    connectionString,
+    connectionTimeoutMillis: WORKER_CONNECT_TIMEOUT_MS,
+    query_timeout: QUERY_TIMEOUT_MS,
+  };
+  if (!isTransactionPoolerUrl(connectionString)) {
+    config.statement_timeout = STATEMENT_TIMEOUT_MS;
+  }
+  return new Client(config);
 }
 
 export async function withDbSession<T>(fn: () => Promise<T>): Promise<T> {
@@ -83,27 +122,53 @@ function createCloudflarePoolAdapter(): Pool {
   return adapter as unknown as Pool;
 }
 
+function registerGracefulPoolDrain(): void {
+  if (globalForDb.pgShutdownHookRegistered || typeof process === 'undefined' || !process.once) {
+    return;
+  }
+  globalForDb.pgShutdownHookRegistered = true;
+  const drain = () => {
+    const activePool = globalForDb.pgPool;
+    if (!activePool) return;
+    globalForDb.pgPool = undefined;
+    globalForDb.drizzleDb = undefined;
+    void activePool.end().catch(() => {});
+  };
+  process.once('SIGTERM', drain);
+  process.once('SIGINT', drain);
+}
+
 function getPool(): Pool {
   if (isCloudflareWorkersRuntime()) {
     return createCloudflarePoolAdapter();
   }
   if (!globalForDb.pgPool) {
-    if (!process.env.DATABASE_URL) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
       throw new Error('DATABASE_URL is not set.');
     }
-    const parsedMax = Number(process.env.PG_POOL_MAX);
-    const maxConnections =
-      Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : 10;
-
-    globalForDb.pgPool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+    const maxConnections = resolvePoolMax(process.env.PG_POOL_MAX);
+    const poolConfig: PoolConfig = {
+      connectionString,
       max: maxConnections,
-      idleTimeoutMillis: 20_000,
-      connectionTimeoutMillis: 5_000,
-      statement_timeout: 10_000,
-      idle_in_transaction_session_timeout: 15_000,
+      min: 0,
+      idleTimeoutMillis: POOL_IDLE_TIMEOUT_MS,
+      connectionTimeoutMillis: POOL_CONNECT_TIMEOUT_MS,
+      query_timeout: QUERY_TIMEOUT_MS,
+      maxUses: POOL_MAX_USES,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: SOCKET_KEEPALIVE_DELAY_MS,
       allowExitOnIdle: true,
-    });
+    };
+    if (!isTransactionPoolerUrl(connectionString)) {
+      poolConfig.statement_timeout = STATEMENT_TIMEOUT_MS;
+      poolConfig.idle_in_transaction_session_timeout = IDLE_TX_TIMEOUT_MS;
+    }
+
+    const nextPool = new Pool(poolConfig);
+    nextPool.on('error', () => {});
+    globalForDb.pgPool = nextPool;
+    registerGracefulPoolDrain();
   }
   return globalForDb.pgPool;
 }

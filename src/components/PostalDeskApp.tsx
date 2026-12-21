@@ -758,6 +758,53 @@ function PostalDeskAppInner() {
 
   const nowEra = eraTick + almanacOffsetMs;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
+
+  const contactAddressKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of contacts) {
+      const key = c.poBox?.trim().toLowerCase();
+      if (key) set.add(key);
+    }
+    return set;
+  }, [contacts]);
+
+  const pendingContactAddressKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of outgoingContactRequests) {
+      const key = r.targetAddress?.trim().toLowerCase();
+      if (key) set.add(key);
+    }
+    return set;
+  }, [outgoingContactRequests]);
+
+  const activeReaderLetter = useMemo(() => {
+    if (!readerLetter) return null;
+    return letters.find((l) => l.id === readerLetter.id) ?? readerLetter;
+  }, [letters, readerLetter]);
+
+  const resolveContactStateForLetter = useCallback(
+    (ltr: LetterRecord | null): 'none' | 'can_request' | 'pending' | 'connected' => {
+      if (!ltr || !authSession?.user || ltr.senderType === 'ANONYMOUS' || ltr.direction !== 'incoming') {
+        return 'none';
+      }
+      const addrKey = ltr.senderPostalAddress?.trim().toLowerCase();
+      if (ltr.contactStatus === 'connected' || (addrKey && contactAddressKeys.has(addrKey))) {
+        return 'connected';
+      }
+      if (
+        ltr.contactStatus === 'pending' ||
+        pendingContactLetterIds.includes(ltr.id) ||
+        (addrKey && pendingContactAddressKeys.has(addrKey))
+      ) {
+        return 'pending';
+      }
+      if (ltr.contactStatus === 'can_request' || ltr.canRequestContact) {
+        return 'can_request';
+      }
+      return 'none';
+    },
+    [authSession?.user, contactAddressKeys, pendingContactAddressKeys, pendingContactLetterIds]
+  );
   const stackVisible = stackOpen && buckets.uncollected.length > 0;
   const dismissedStackSet = useMemo(() => new Set(dismissedStackIds), [dismissedStackIds]);
   const showStackBanner = useMemo(
@@ -963,14 +1010,25 @@ function PostalDeskAppInner() {
           showToast(data.error || 'Could not cancel request');
           return;
         }
+        const cancelled = outgoingContactRequests.find((r) => r.requestId === requestId);
         setOutgoingContactRequests((prev) => prev.filter((r) => r.requestId !== requestId));
+        if (cancelled?.letterId) {
+          setPendingContactLetterIds((prev) => prev.filter((id) => id !== cancelled.letterId));
+          setLetters((prev) =>
+            prev.map((x) =>
+              x.id === cancelled.letterId && x.contactStatus === 'pending'
+                ? { ...x, contactStatus: 'can_request' }
+                : x
+            )
+          );
+        }
         showToast('Contact request cancelled');
         void syncFromServer({ force: true });
       } catch {
         showToast('Unable to cancel request right now');
       }
     },
-    [showToast, syncFromServer]
+    [outgoingContactRequests, showToast, syncFromServer]
   );
 
   const handleRequestContact = useCallback(
@@ -990,17 +1048,27 @@ function PostalDeskAppInner() {
           showToast(data.error || 'Could not send contact request');
           return;
         }
-        if (data.status === 'already_connected') {
-          showToast('Already in your Contacts');
-          void syncFromServer({ force: true });
-          return;
-        }
-        if (data.status === 'accepted') {
-          showToast('Added to each other’s Contacts.');
+        if (data.status === 'already_connected' || data.status === 'accepted') {
+          setPendingContactLetterIds((prev) => prev.filter((id) => id !== letter.id));
+          setLetters((prev) =>
+            prev.map((x) => (x.id === letter.id ? { ...x, contactStatus: 'connected' } : x))
+          );
+          showToast(
+            data.status === 'already_connected'
+              ? 'Already in your Contacts'
+              : 'Added to each other’s Contacts.'
+          );
           void syncFromServer({ force: true });
           return;
         }
         setPendingContactLetterIds((prev) => (prev.includes(letter.id) ? prev : [...prev, letter.id]));
+        setLetters((prev) =>
+          prev.map((x) =>
+            x.id === letter.id && x.contactStatus !== 'connected'
+              ? { ...x, contactStatus: 'pending' }
+              : x
+          )
+        );
         showToast('Contact request sent');
       } catch {
         showToast('Unable to send contact request right now');
@@ -1334,8 +1402,22 @@ function PostalDeskAppInner() {
           .then((res) => (res.ok ? res.json() : null))
           .then((data: { letter?: ServerLetterRow } | null) => {
             if (data?.letter && authSession.user?.id) {
+              const hasServerStatus = Boolean(data.letter.senderContactStatus);
               const updated = mapServerLetterToRecord(data.letter, authSession.user.id);
-              setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+              setLetters((prev) =>
+                prev.map((x) => {
+                  if (x.id !== updated.id) return x;
+                  return hasServerStatus
+                    ? updated
+                    : { ...updated, contactStatus: x.contactStatus ?? updated.contactStatus };
+                })
+              );
+              setReaderLetter((prev) => {
+                if (!prev || prev.id !== updated.id) return prev;
+                return hasServerStatus
+                  ? updated
+                  : { ...updated, contactStatus: prev.contactStatus ?? updated.contactStatus };
+              });
             }
           })
           .catch(() => {});
@@ -2185,8 +2267,16 @@ function PostalDeskAppInner() {
                 }
                 const data = (await res.json().catch(() => ({}))) as { letter?: ServerLetterRow };
                 if (data?.letter) {
+                  const hasServerStatus = Boolean(data.letter.senderContactStatus);
                   const updated = mapServerLetterToRecord(data.letter, uid);
-                  setLetters((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+                  setLetters((prev) =>
+                    prev.map((x) => {
+                      if (x.id !== updated.id) return x;
+                      return hasServerStatus
+                        ? updated
+                        : { ...updated, contactStatus: x.contactStatus ?? updated.contactStatus };
+                    })
+                  );
                 }
               })
               .catch(() => {
@@ -2230,19 +2320,9 @@ function PostalDeskAppInner() {
       />
 
       <LetterReaderModal
-        letter={readerLetter}
+        letter={activeReaderLetter}
         onClose={() => setReaderLetter(null)}
-        contactState={(() => {
-          if (!readerLetter || !authSession?.user || readerLetter.senderType === 'ANONYMOUS') return 'none';
-          if (readerLetter.contactStatus === 'connected') return 'connected';
-          if (readerLetter.contactStatus === 'pending' || pendingContactLetterIds.includes(readerLetter.id)) {
-            return 'pending';
-          }
-          if (readerLetter.contactStatus === 'can_request' || readerLetter.canRequestContact) {
-            return 'can_request';
-          }
-          return 'none';
-        })()}
+        contactState={resolveContactStateForLetter(activeReaderLetter)}
         onRequestContact={handleRequestContact}
         onReply={(ltr) => {
           setReaderLetter(null);

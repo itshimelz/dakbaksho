@@ -43,6 +43,48 @@
       "when": 1797609525419,
       "tag": "0005_web_push_subscriptions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797610000000,
+      "tag": "0006_supabase_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797610100000,
+      "tag": "0007_contact_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797610200000,
+      "tag": "0008_name_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797610300000,
+      "tag": "0009_anon_daily_cap_default",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797610400000,
+      "tag": "0010_security_rate_buckets",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797610500000,
+      "tag": "0011_reserve_dakbaksho_handle",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { resolveSenderContactStatusForLetter } from '@/lib/postal/mutual-contact';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { versionedMutationSchema } from '@/lib/security/validation';
@@ -90,6 +91,26 @@ export async function POST(
       return NextResponse.json({ error: 'Letter not ready to collect yet.' }, { status: 409 });
     }
 
-    return NextResponse.json({ letter: sanitizeLetterForClient(updated) });
+    const senderContactStatus = await resolveSenderContactStatusForLetter(
+      session.user.id,
+      updated
+    );
+    const hasReplyCoupon = Boolean(
+      updated.anonReplyTokenHash ||
+        (updated.senderType === 'ANONYMOUS' && updated.senderUserId)
+    );
+    const canRequestContact =
+      updated.senderType === 'USER' &&
+      Boolean(updated.senderUserId) &&
+      updated.senderUserId !== session.user.id;
+
+    return NextResponse.json({
+      letter: sanitizeLetterForClient({
+        ...updated,
+        hasReplyCoupon,
+        canRequestContact,
+        senderContactStatus,
+      }),
+    });
   });
 }

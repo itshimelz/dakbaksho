@@ -1,7 +1,8 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { contacts, users } from '@/db/schema';
+import { contactRequests, contacts, users } from '@/db/schema';
 import { formatPostalEmail } from '@/lib/postal/handles';
+import type { ContactStatus } from '@/types/postal';
 
 export async function areMutualContacts(
   userAId: string,
@@ -66,4 +67,64 @@ export async function areMutualContacts(
 
   const owners = new Set(contactRows.map((c) => c.userId));
   return owners.has(userAId) && owners.has(userBId);
+}
+
+export async function resolveSenderContactStatusForLetter(
+  viewerUserId: string,
+  letter: {
+    recipientUserId: string | null;
+    senderType: string;
+    senderUserId: string | null;
+  }
+): Promise<ContactStatus> {
+  if (
+    !viewerUserId ||
+    letter.recipientUserId !== viewerUserId ||
+    letter.senderType !== 'USER' ||
+    !letter.senderUserId ||
+    letter.senderUserId === viewerUserId
+  ) {
+    return 'none';
+  }
+
+  const [sender] = await db
+    .select({
+      poBoxCode: users.poBoxCode,
+      handle: users.handle,
+    })
+    .from(users)
+    .where(eq(users.id, letter.senderUserId))
+    .limit(1);
+
+  if (!sender) {
+    return 'can_request';
+  }
+
+  const senderEmail = sender.handle ? formatPostalEmail(sender.handle) : null;
+  const contactMatch = senderEmail
+    ? or(eq(contacts.poBoxCode, sender.poBoxCode), eq(contacts.postalAddress, senderEmail))
+    : eq(contacts.poBoxCode, sender.poBoxCode);
+
+  const [savedRows, pendingRows] = await Promise.all([
+    db
+      .select({ id: contacts.contactId })
+      .from(contacts)
+      .where(and(eq(contacts.userId, viewerUserId), contactMatch))
+      .limit(1),
+    db
+      .select({ id: contactRequests.requestId })
+      .from(contactRequests)
+      .where(
+        and(
+          eq(contactRequests.requesterUserId, viewerUserId),
+          eq(contactRequests.targetUserId, letter.senderUserId),
+          eq(contactRequests.status, 'PENDING')
+        )
+      )
+      .limit(1),
+  ]);
+
+  if (savedRows.length > 0) return 'connected';
+  if (pendingRows.length > 0) return 'pending';
+  return 'can_request';
 }

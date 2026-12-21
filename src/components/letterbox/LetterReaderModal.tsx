@@ -295,7 +295,7 @@ export function LetterReaderModal({
               <span className="reader-contact-pill pending">Request sent</span>
             )}
             {contactState === 'connected' && (
-              <span className="reader-contact-pill connected">Contact</span>
+              <span className="reader-contact-pill connected">In contacts</span>
             )}
             <button
               type="button"

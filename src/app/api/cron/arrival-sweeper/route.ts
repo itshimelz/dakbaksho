@@ -79,7 +79,26 @@ export async function POST(request: NextRequest) {
 
     const { arrivedCount, pushSentCount } = await deliverDueLetters({ limit: 500 });
 
-    await db.execute(sql`DELETE FROM security_rate_buckets WHERE reset_at <= NOW() - INTERVAL '1 hour'`);
+    await db.execute(sql`
+      DELETE FROM security_rate_buckets
+      WHERE ctid IN (
+        SELECT ctid
+        FROM security_rate_buckets
+        WHERE reset_at <= NOW() - INTERVAL '1 hour'
+        LIMIT 5000
+      )
+    `);
+
+    await db.execute(sql`
+      DELETE FROM letters
+      WHERE letter_id IN (
+        SELECT letter_id
+        FROM letters
+        WHERE delivery_state = 'RECALLED'
+          AND sent_at <= NOW() - INTERVAL '7 days'
+        LIMIT 1000
+      )
+    `);
 
     return NextResponse.json({
       ok: true,

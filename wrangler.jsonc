@@ -8,13 +8,13 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  "routes": [{ "pattern": "1886post.himelz.studio", "custom_domain": true }],
+  "routes": [{ "pattern": "dakbaksho.org", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
   "vars": {
-    "NEXT_PUBLIC_APP_URL": "https://1886post.himelz.studio",
-    "BETTER_AUTH_URL": "https://1886post.himelz.studio",
+    "NEXT_PUBLIC_APP_URL": "https://dakbaksho.org",
+    "BETTER_AUTH_URL": "https://dakbaksho.org",
     "NEXT_PUBLIC_POSTAL_DOMAIN": "dakbaksho.org",
     "NEXT_PUBLIC_SUPABASE_URL": "https://ahmcydnyaestcwwyarzc.supabase.co",
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_K0jWseVKFVoJ2KEF77VXxg_Us7bE5JA"
