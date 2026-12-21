@@ -49,7 +49,12 @@ jobs:
     concurrency: altare-deploy
     steps:
       - name: Install altr
-        run: curl -fsSL https://altare.gg/install.sh | sh
+        run: |
+          curl -fsSL https://altare.gg/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.altr/bin" >> "$GITHUB_PATH"
+          ls -la "$HOME/.local/bin" "$HOME/.altr/bin" 2>/dev/null || true
+          find "$HOME" -maxdepth 4 -name altr -type f 2>/dev/null | head
       - name: Deploy to Altare
         env:
           ALTARE_TOKEN: ${{ secrets.ALTARE_TOKEN }}
