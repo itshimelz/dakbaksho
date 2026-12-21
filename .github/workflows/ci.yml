@@ -50,11 +50,14 @@ jobs:
     steps:
       - name: Install altr
         run: |
-          curl -fsSL https://altare.gg/install.sh | sh
+          set -o pipefail
+          for i in 1 2 3 4 5; do
+            if curl -fsSL -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36" https://altare.gg/install.sh -o /tmp/altr-install.sh; then break; fi
+            echo "install.sh fetch failed, retry $i"; sleep 10
+          done
+          sh /tmp/altr-install.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "$HOME/.altr/bin" >> "$GITHUB_PATH"
-          ls -la "$HOME/.local/bin" "$HOME/.altr/bin" 2>/dev/null || true
-          find "$HOME" -maxdepth 4 -name altr -type f 2>/dev/null | head
       - name: Deploy to Altare
         env:
           ALTARE_TOKEN: ${{ secrets.ALTARE_TOKEN }}
