@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getCityById } from '@/lib/constants/cities';
+import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
 import {
   FRAMES,
   INKS,
@@ -2177,7 +2177,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </article>
               </div>
 
-              <div className="dispatch-actions-stack">
+              <div className="dispatch-actions-stack"><TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
                 {dispatchError ? (
                   <div className="addr-resolve-pill tone-err" role="alert" style={{ textAlign: 'center' }}>
                     {dispatchError}
