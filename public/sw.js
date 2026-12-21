@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dakbaksho-v1';
+const CACHE_NAME = 'dakbaksho-v2';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -7,7 +7,7 @@ const STATIC_ASSETS = [
   '/icons/icon.svg',
   '/icons/icon-maskable.svg',
   '/icons/notification-badge.png',
-  '/icons/notification-icon.png',
+  '/icon',
   '/assets/images/brass-posthorn-crest.webp',
   '/assets/images/pillar-postbox.webp',
 ];
@@ -157,7 +157,7 @@ self.addEventListener('push', (event) => {
 
       await self.registration.showNotification(title, {
         body,
-        icon: '/icons/notification-icon.png',
+        icon: '/icon',
         badge: '/icons/notification-badge.png',
         tag,
         renotify: true,
