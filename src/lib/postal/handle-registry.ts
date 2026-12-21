@@ -85,8 +85,8 @@ export async function checkHandleAvailability(
     code: existing.kind === 'RESERVED' || existing.kind === 'BANNED' ? 'RESERVED_HANDLE' : 'HANDLE_TAKEN',
     reason:
       existing.kind === 'RESERVED' || existing.kind === 'BANNED'
-        ? 'This postal address is reserved by the 1886 General Post Office.'
-        : 'This @1886post.org address is already claimed.',
+        ? 'This postal address is reserved by the Dakbaksho General Post Office.'
+        : 'This @dakbaksho.org address is already claimed.',
   };
 }
 
@@ -142,7 +142,7 @@ export async function claimPermanentHandle(
           ok: false,
           status: 403,
           code: 'EMAIL_VERIFICATION_REQUIRED',
-          error: 'Verify your account email before locking a permanent @1886post.org address.',
+          error: 'Verify your account email before locking a permanent @dakbaksho.org address.',
         };
       }
 
@@ -185,7 +185,7 @@ export async function claimPermanentHandle(
           ok: false,
           status: 409,
           code: 'HANDLE_TAKEN',
-          error: 'This @1886post.org address is already claimed or reserved.',
+          error: 'This @dakbaksho.org address is already claimed or reserved.',
         };
       }
 
@@ -261,7 +261,7 @@ export async function claimPermanentHandle(
         ok: false,
         status: 409,
         code: 'HANDLE_TAKEN',
-        error: 'This @1886post.org address was just claimed by another correspondent.',
+        error: 'This @dakbaksho.org address was just claimed by another correspondent.',
       };
     }
     throw err;
@@ -357,7 +357,7 @@ export async function claimProvisionalGuestHandle(
           ok: false,
           status: 409,
           code: 'HANDLE_TAKEN',
-          error: 'This @1886post.org address is already taken or reserved.',
+          error: 'This @dakbaksho.org address is already taken or reserved.',
         };
       }
 
@@ -375,7 +375,7 @@ export async function claimProvisionalGuestHandle(
         ok: false,
         status: 409,
         code: 'HANDLE_TAKEN',
-        error: 'This @1886post.org address was just claimed.',
+        error: 'This @dakbaksho.org address was just claimed.',
       };
     }
     throw err;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'postal-desk-1886-v4';
+const CACHE_NAME = 'dakbaksho-v2';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -7,7 +7,7 @@ const STATIC_ASSETS = [
   '/icons/icon.svg',
   '/icons/icon-maskable.svg',
   '/icons/notification-badge.png',
-  '/icons/notification-icon.png',
+  '/icon',
   '/assets/images/brass-posthorn-crest.webp',
   '/assets/images/pillar-postbox.webp',
 ];
@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'The 1886 Postal Desk',
+    title: 'Dakbaksho',
     body: 'A letter is waiting in your Postbox.',
     url: '/',
     tag: 'postal-desk-arrival',
@@ -157,7 +157,7 @@ self.addEventListener('push', (event) => {
 
       await self.registration.showNotification(title, {
         body,
-        icon: '/icons/notification-icon.png',
+        icon: '/icon',
         badge: '/icons/notification-badge.png',
         tag,
         renotify: true,

@@ -81,7 +81,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
         >
           <div className="confirm-card">
             <div className="confirm-inner">
-              <div className="confirm-kicker">1886 Postal Desk · Confirmation</div>
+              <div className="confirm-kicker">Dakbaksho · Confirmation</div>
               <h3 id="confirmDialogTitle" className="confirm-title">
                 {pending.title}
               </h3>

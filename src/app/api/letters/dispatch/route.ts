@@ -18,7 +18,12 @@ import {
   RECALL_WINDOW_MS,
   UNDISCLOSED_ORIGIN_SLUG,
 } from '@/lib/postal/addressing';
-import { formatPostalEmail, parsePostalAddress, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
+import {
+  formatPostalEmail,
+  getPostalEmailCandidates,
+  parsePostalAddress,
+  PROVISIONAL_HOLD_DAYS,
+} from '@/lib/postal/handles';
 import {
   claimProvisionalGuestHandle,
   resolveRecipientByAddress,
@@ -126,7 +131,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json(
             {
               error:
-                'Your first guest letter has already been dispatched. Create an account to lock your @1886post.org address permanently and send more letters.',
+                'Your first guest letter has already been dispatched. Create an account to lock your @dakbaksho.org address permanently and send more letters.',
               code: 'GUEST_LIMIT_REACHED',
             },
             { status: 403 }
@@ -139,7 +144,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json(
             {
               error:
-                'Guest handle allowance reached for today. Sign in to claim a permanent @1886post.org address.',
+                'Guest handle allowance reached for today. Sign in to claim a permanent @dakbaksho.org address.',
               code: 'GUEST_RATE_LIMITED',
             },
             { status: 429 }
@@ -243,7 +248,7 @@ export async function POST(request: NextRequest) {
     } else {
       if (!input.recipientIdentifier) {
         return NextResponse.json(
-          { error: 'Recipient PO Box code or @1886post.org address is required.' },
+          { error: 'Recipient PO Box code or @dakbaksho.org address is required.' },
           { status: 400 }
         );
       }
@@ -295,7 +300,7 @@ export async function POST(request: NextRequest) {
         ) {
           return NextResponse.json(
             {
-              error: 'You cannot dispatch a letter to your own @1886post.org address.',
+              error: 'You cannot dispatch a letter to your own @dakbaksho.org address.',
               code: 'SELF_SEND_FORBIDDEN',
             },
             { status: 400 }
@@ -324,10 +329,10 @@ export async function POST(request: NextRequest) {
           {
             error:
               parsedAddr.kind === 'postal_email'
-                ? 'Recipient @1886post.org address not found.'
+                ? 'Recipient @dakbaksho.org address not found.'
                 : parsedAddr.kind === 'po_box'
                   ? 'Recipient PO Box not found.'
-                  : 'Mail can only be sent to an existing PO Box or @1886post.org handle.',
+                  : 'Mail can only be sent to an existing PO Box or @dakbaksho.org handle.',
           },
           { status: 404 }
         );
@@ -390,10 +395,13 @@ export async function POST(request: NextRequest) {
 
         let isContact = false;
         if (!isAnon && session?.user && policy === 'CONTACTS_ONLY' && senderPoBoxCode) {
-          const matchCondition = senderPostalAddress
+          const senderCandidates = senderPostalAddress
+            ? getPostalEmailCandidates(senderPostalAddress)
+            : [];
+          const matchCondition = senderCandidates.length > 0
             ? or(
                 eq(contacts.poBoxCode, senderPoBoxCode),
-                eq(contacts.postalAddress, senderPostalAddress)
+                inArray(contacts.postalAddress, senderCandidates)
               )
             : eq(contacts.poBoxCode, senderPoBoxCode);
           const [contactRow] = await db

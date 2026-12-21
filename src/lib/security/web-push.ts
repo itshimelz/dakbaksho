@@ -73,7 +73,7 @@ async function hkdfExpand(
 async function buildVapidAuthHeader(endpoint: string): Promise<string> {
   const publicKey = process.env.VAPID_PUBLIC_KEY!;
   const privateKey = process.env.VAPID_PRIVATE_KEY!;
-  const subject = process.env.VAPID_SUBJECT || 'mailto:postmaster@1886post.org';
+  const subject = process.env.VAPID_SUBJECT || 'mailto:postmaster@dakbaksho.org';
 
   const pubBytes = base64UrlToBytes(publicKey);
   if (pubBytes.length !== 65 || pubBytes[0] !== 0x04) {

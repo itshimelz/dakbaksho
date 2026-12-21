@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const parsed = parsePostalAddress(rawInput);
     if (parsed.kind === 'invalid' || parsed.kind === 'external_email') {
       return NextResponse.json(
-        { error: 'Valid PO Box code or @1886post.org address required' },
+        { error: 'Valid PO Box code or @dakbaksho.org address required' },
         { status: 400 }
       );
     }

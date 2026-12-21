@@ -68,7 +68,7 @@ class AtlasErrorBoundary extends React.Component<
               className="icon-btn"
               onClick={() => window.location.reload()}
             >
-              Reload Postal Desk
+              Reload Dakbaksho
             </button>
           </div>
         </div>
@@ -436,7 +436,7 @@ function PostalDeskAppInner() {
           }
 
           const shouldCreate = await confirm({
-            title: 'Reserve your @1886post.org handle',
+            title: 'Reserve your @dakbaksho.org handle',
             message: `You have a 7-day guest hold on "${data.postalEmail}" (expires ${expiryLabel}). Create an account to lock this handle permanently before it expires.`,
             confirmLabel: 'Create account',
             cancelLabel: 'Later',
@@ -907,7 +907,7 @@ function PostalDeskAppInner() {
     async (address: string): Promise<string | null> => {
       const trimmedAddr = address.trim();
       if (!trimmedAddr) {
-        return 'Enter a PO Box code or @1886post.org handle first.';
+        return 'Enter a PO Box code or @dakbaksho.org handle first.';
       }
       if (!authSession?.user) {
         showToast('Sign in to send a contact request');
@@ -1382,7 +1382,7 @@ function PostalDeskAppInner() {
               </div>
               <div>
                 <div className="brand-eyebrow">Est. 1886 · General Post Office · Folio IV</div>
-                <h1 className="brand-title">The 1886 Postal Desk</h1>
+                <h1 className="brand-title">Dakbaksho</h1>
                 <div className="brand-sub">Overland Rail · Horse Coach · Royal Mail Steamer</div>
               </div>
             </div>
@@ -1842,7 +1842,7 @@ function PostalDeskAppInner() {
         )}
 
         {activeTab === 'atlas' && (
-          <section id="view-atlas" className="view-panel active" aria-label="1886 Postal Route Atlas">
+          <section id="view-atlas" className="view-panel active" aria-label="Dakbaksho Route Atlas">
             <AtlasErrorBoundary>
               <RouteAtlasCanvas
                 letters={letters}
@@ -1881,7 +1881,7 @@ function PostalDeskAppInner() {
                 showToast(
                   nextHidden
                     ? 'Handle hidden. Only your PO Box can receive mail.'
-                    : 'Handle visible. Both your PO Box and @1886post.org can receive mail.'
+                    : 'Handle visible. Both your PO Box and @dakbaksho.org can receive mail.'
                 );
               }}
               onSignIn={async (email, password) => {
@@ -2014,7 +2014,7 @@ function PostalDeskAppInner() {
         )}
 
         {activeTab === 'settings' && (
-          <section id="view-settings" className="view-panel active" aria-label="Postal Desk Settings">
+          <section id="view-settings" className="view-panel active" aria-label="Dakbaksho Settings">
             <SettingsView
               user={user}
               prefs={prefs}

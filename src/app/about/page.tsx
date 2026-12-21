@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 
 export const metadata: Metadata = {
-  title: 'About — The 1886 Postal Desk',
+  title: 'About — Dakbaksho',
   description:
-    'The story and craft behind The 1886 Postal Desk: slow correspondence, distance-calculated transit, wax seals, and encrypted letters.',
+    'The story and craft behind Dakbaksho: slow correspondence, distance-calculated transit, wax seals, and encrypted letters.',
 };
 
 export default function AboutPage() {
@@ -28,9 +28,9 @@ export default function AboutPage() {
       <main className="legal-folio-card">
         <div className="legal-folio-inner">
           <div className="legal-kicker">GENERAL POST OFFICE · EST. 1886</div>
-          <h1 className="legal-title">About The 1886 Postal Desk</h1>
+          <h1 className="legal-title">About Dakbaksho</h1>
           <p className="legal-lead">
-            A quiet antidote to instant messaging. The 1886 Postal Desk brings back the deliberation
+            A quiet antidote to instant messaging. Dakbaksho brings back the deliberation
             of ink, cotton stationery, wax seals, and real geographic distance—where every letter
             travels at the pace of the route between sender and recipient.
           </p>
@@ -40,7 +40,7 @@ export default function AboutPage() {
             <p>
               Modern chat rewards speed over thought. When a message crosses the world in fifty
               milliseconds, it invites a five-word reply. By tying delivery time to real distance
-              between 64 Bangladesh districts, upazila post offices, and 15 international postal hubs, The 1886 Postal Desk
+              between 64 Bangladesh districts, upazila post offices, and 15 international postal hubs, Dakbaksho
               gives letters weight, anticipation, and room to breathe.
             </p>
           </section>

@@ -70,7 +70,7 @@ test('normalizePoBoxCode and validators accept canonical and legacy codes only',
 });
 
 test('isValidEmailAddress validates email format and rejects malformed values', () => {
-  assert.equal(isValidEmailAddress('clara@1886post.org'), true);
+  assert.equal(isValidEmailAddress('clara@dakbaksho.org'), true);
   assert.equal(isValidEmailAddress('bad-email'), false);
   assert.equal(isValidEmailAddress('a@b'), false);
 });
@@ -217,7 +217,7 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
     letterId: 'anon-1',
     senderType: 'ANONYMOUS',
     senderUserId: 'usr_secret',
-    senderPostalAddress: 'secret@1886post.org',
+    senderPostalAddress: 'secret@dakbaksho.org',
     senderCitySlug: 'jatrabari',
     originGpoId: 'gpo-1234',
     distanceKm: 166,
@@ -241,7 +241,7 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
     letterId: 'anon-2',
     senderType: 'ANONYMOUS',
     senderUserId: 'usr_secret',
-    senderPostalAddress: 'secret@1886post.org',
+    senderPostalAddress: 'secret@dakbaksho.org',
     senderCitySlug: 'dhaka',
     originGpoId: 'gpo-5678',
     distanceKm: 220,
@@ -355,7 +355,7 @@ test('mapServerLetterToRecord preserves server senderContactStatus safely', () =
     letterId: 'ltr-contact-1',
     senderType: 'USER',
     senderUserId: 'usr-sender',
-    senderPostalAddress: 'sender@1886post.org',
+    senderPostalAddress: 'sender@dakbaksho.org',
     senderDisplayName: 'Clara',
     senderCitySlug: 'dhaka',
     recipientUserId: 'usr-viewer',
@@ -601,11 +601,11 @@ test('resolveVisibleCorrespondentName respects visibility and mutual contact sta
 
   assert.equal(
     resolveVisibleCorrespondentName({ ...base, nameVisibility: 'ONLY_ME', isMutualContact: false }),
-    'clara@1886post.org'
+    'clara@dakbaksho.org'
   );
   assert.equal(
     resolveVisibleCorrespondentName({ ...base, nameVisibility: 'ONLY_ME', isMutualContact: true }),
-    'clara@1886post.org'
+    'clara@dakbaksho.org'
   );
   assert.equal(
     resolveVisibleCorrespondentName({
@@ -618,7 +618,7 @@ test('resolveVisibleCorrespondentName respects visibility and mutual contact sta
   );
   assert.equal(
     resolveVisibleCorrespondentName({ ...base, nameVisibility: 'CONTACTS', isMutualContact: false }),
-    'clara@1886post.org'
+    'clara@dakbaksho.org'
   );
   assert.equal(
     resolveVisibleCorrespondentName({ ...base, nameVisibility: 'CONTACTS', isMutualContact: true }),
@@ -630,7 +630,7 @@ test('resolveVisibleCorrespondentName respects visibility and mutual contact sta
   );
   assert.equal(
     resolveVisibleCorrespondentName({ ...base, nameVisibility: null, isMutualContact: false }),
-    'clara@1886post.org'
+    'clara@dakbaksho.org'
   );
 });
 

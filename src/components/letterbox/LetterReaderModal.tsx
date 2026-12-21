@@ -571,7 +571,7 @@ export function LetterReaderModal({
                     setMoreOpen(false);
                     const ok = await confirm({
                       title: 'Download letter as PNG?',
-                      message: `Download an image ("1886-letter-${effectiveLetter.id}.png") of this letter?`,
+                      message: `Download an image ("dakbaksho-letter-${effectiveLetter.id}.png") of this letter?`,
                       confirmLabel: 'Download PNG',
                       tone: 'primary',
                     });
