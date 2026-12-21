@@ -46,3 +46,20 @@ jobs:
 
       - name: Production build (Altare / Node.js)
         run: npm run build
+
+  deploy:
+    name: Deploy to Altare
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Altare deploy
+        env:
+          ALTARE_DEPLOY_HOOK_URL: ${{ secrets.ALTARE_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$ALTARE_DEPLOY_HOOK_URL" ]; then
+            echo "ALTARE_DEPLOY_HOOK_URL secret is not set" >&2
+            exit 1
+          fi
+          curl -fsS -X POST "$ALTARE_DEPLOY_HOOK_URL"
