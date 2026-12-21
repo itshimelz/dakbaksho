@@ -69,7 +69,7 @@ export const auth = betterAuth({
         before: async (user) => {
           if (isDisposableEmail(user.email)) {
             throw new Error(
-              'Disposable email addresses are not permitted for registering a permanent 1886 Postal Desk account.'
+              'Disposable email addresses are not permitted for registering a permanent Dakbaksho account.'
             );
           }
           const emailHash = hashEmailLookup(user.email);

@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { POSTAL_EMAIL_DOMAIN, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — The 1886 Postal Desk',
+  title: 'Privacy Policy — Dakbaksho',
   description:
-    'How The 1886 Postal Desk handles correspondence, end-to-end encryption, guest sessions, and your personal data.',
+    'How Dakbaksho handles correspondence, end-to-end encryption, guest sessions, and your personal data.',
 };
 
 export default function PrivacyPolicyPage() {
@@ -30,7 +30,7 @@ export default function PrivacyPolicyPage() {
           <div className="legal-kicker">CORRESPONDENCE CHARTER · EFFECTIVE DECEMBER 2026</div>
           <h1 className="legal-title">Privacy Policy</h1>
           <p className="legal-lead">
-            Letters are personal. This policy explains plainly what information The 1886 Postal Desk
+            Letters are personal. This policy explains plainly what information Dakbaksho
             stores to deliver your correspondence, how end-to-end encryption protects sealed letters,
             and the controls you have over your mailbox.
           </p>
@@ -124,7 +124,7 @@ export default function PrivacyPolicyPage() {
               Open the Writing Desk
             </Link>
             <Link href="/about" className="icon-btn">
-              About 1886 Post →
+              About Dakbaksho →
             </Link>
           </footer>
         </div>

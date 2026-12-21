@@ -3,7 +3,7 @@ import { cities, countries, gpoOffices } from './schema';
 import { CITIES } from '../lib/constants/cities';
 
 async function seed() {
-  console.log(`Seeding 1886 Postal Desk countries, ${CITIES.length} postal stations, and GPO/upazila offices...`);
+  console.log(`Seeding Dakbaksho countries, ${CITIES.length} postal stations, and GPO/upazila offices...`);
 
   const countryRows = [
     { countryCode: 'BD', name: 'Bangladesh', historicalName: 'Eastern Bengal', currencyLabel: 'Annas & Pies', landmassGroup: 'eurasia_south' },

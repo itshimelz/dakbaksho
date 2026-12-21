@@ -33,6 +33,7 @@ test('validateHandle enforces ASCII syntax, reserved names, PO Box collisions, a
   assert.equal(validateHandle('postmaster').code, 'RESERVED_HANDLE');
   assert.equal(validateHandle('no.reply').code, 'RESERVED_HANDLE');
   assert.equal(validateHandle('1886post').code, 'RESERVED_HANDLE');
+  assert.equal(validateHandle('dakbaksho').code, 'RESERVED_HANDLE');
   assert.equal(validateHandle('admin').code, 'RESERVED_HANDLE');
   assert.equal(validateHandle('po-dac-1886').code, 'PO_BOX_COLLISION');
   assert.equal(validateHandle('BD-1000-8842A').code, 'PO_BOX_COLLISION');
@@ -43,12 +44,19 @@ test('validateHandle enforces ASCII syntax, reserved names, PO Box collisions, a
   assert.equal(validateHandle('rаhat').code, 'INVALID_FORMAT');
 });
 
-test('parsePostalAddress distinguishes @1886post.org, PO Box, external email, and invalid input', () => {
+test('parsePostalAddress distinguishes @dakbaksho.org, PO Box, external email, and invalid input', () => {
   const internal = parsePostalAddress(`Clara.Vance@${POSTAL_EMAIL_DOMAIN}`);
   assert.equal(internal.kind, 'postal_email');
   if (internal.kind === 'postal_email') {
     assert.equal(internal.handle, 'clara.vance');
     assert.equal(internal.canonical, 'claravance');
+  }
+
+  const legacy = parsePostalAddress('Clara.Vance@1886post.org');
+  assert.equal(legacy.kind, 'postal_email');
+  if (legacy.kind === 'postal_email') {
+    assert.equal(legacy.handle, 'clara.vance');
+    assert.equal(legacy.address, `clara.vance@${POSTAL_EMAIL_DOMAIN}`);
   }
 
   const shorthand = parsePostalAddress('@elena.croft');

@@ -67,7 +67,7 @@ export function OpeningCurtain() {
         id="introCurtain"
         className={`intro-curtain${phase === 'parting' ? ' parting' : ''}`}
         role="dialog"
-        aria-label="Welcome to The 1886 Postal Desk"
+        aria-label="Welcome to Dakbaksho"
       >
         <div className="intro-half left" aria-hidden="true" />
         <div className="intro-half right" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function OpeningCurtain() {
             </svg>
           </div>
           <div className="intro-kicker">General Post Office · Dispatch Registry</div>
-          <h2 className="intro-heading">The 1886 Postal Desk</h2>
+          <h2 className="intro-heading">Dakbaksho</h2>
           <FolioDividerSvg className="intro-folio-divider" />
           <div className="intro-sub">Opening Mail Desk · 1/2 oz Single-Sheet Post</div>
         </div>

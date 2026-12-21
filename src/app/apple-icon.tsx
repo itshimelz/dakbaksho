@@ -32,9 +32,9 @@ export default function AppleIcon() {
           }}
         >
           <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1 }}>
-            1886
+            DAK
           </div>
-          <div style={{ fontSize: 14, letterSpacing: '0.2em', marginTop: 5 }}>POST</div>
+          <div style={{ fontSize: 12, letterSpacing: '0.14em', marginTop: 5 }}>BAKSHO</div>
         </div>
       </div>
     ),

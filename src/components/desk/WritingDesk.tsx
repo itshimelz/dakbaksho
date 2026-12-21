@@ -1961,7 +1961,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                                   ? 'Contact request waiting for approval'
                                   : isValidAddr
                                     ? 'Send a contact request to this address'
-                                    : 'Enter a valid PO Box code or @1886post.org handle first'
+                                    : 'Enter a valid PO Box code or @dakbaksho.org handle first'
                             }
                             onClick={() => {
                               if (btnDisabled) return;

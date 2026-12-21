@@ -2,8 +2,8 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'The 1886 Postal Desk',
-    short_name: '1886 Post',
+    name: 'Dakbaksho',
+    short_name: 'Dakbaksho',
     description:
       'Compose, wax-seal, and dispatch slow-mail correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
     start_url: '/?source=pwa',
@@ -44,13 +44,13 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: 'Write a Letter',
         short_name: 'Write',
-        description: 'Open the 1886 writing desk to compose a new letter',
+        description: 'Open the Dakbaksho writing desk to compose a new letter',
         url: '/?source=pwa-shortcut',
       },
       {
-        name: 'About 1886 Post',
+        name: 'About Dakbaksho',
         short_name: 'About',
-        description: 'Learn how 1886 distance-based slow mail works',
+        description: 'Learn how Dakbaksho distance-based slow mail works',
         url: '/about',
       },
       {

@@ -130,15 +130,15 @@ const FONT_VARIABLES = [
 ].join(' ');
 
 export const metadata: Metadata = {
-  applicationName: 'The 1886 Postal Desk',
-  title: 'The 1886 Postal Desk — Vintage Letter Post',
+  applicationName: 'Dakbaksho',
+  title: 'Dakbaksho — Vintage Letter Post',
   description:
     'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: '1886 Post',
+    title: 'Dakbaksho',
   },
   formatDetection: {
     telephone: false,

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'postal-desk-1886-v4';
+const CACHE_NAME = 'dakbaksho-v1';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'The 1886 Postal Desk',
+    title: 'Dakbaksho',
     body: 'A letter is waiting in your Postbox.',
     url: '/',
     tag: 'postal-desk-arrival',

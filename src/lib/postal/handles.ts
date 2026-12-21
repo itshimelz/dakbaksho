@@ -1,10 +1,13 @@
 import { isAcceptedPoBoxCode, isValidEmailAddress, normalizePoBoxCode } from './addressing';
 
 export const POSTAL_EMAIL_DOMAIN = (
-  process.env.NEXT_PUBLIC_POSTAL_DOMAIN || '1886post.org'
+  process.env.NEXT_PUBLIC_POSTAL_DOMAIN || 'dakbaksho.org'
 )
   .trim()
   .toLowerCase();
+
+// Pre-rebrand addresses (name@1886post.org) still resolve to the same handle.
+export const LEGACY_POSTAL_EMAIL_DOMAINS: readonly string[] = ['1886post.org'];
 
 export const PROVISIONAL_HOLD_DAYS = 7;
 export const PROVISIONAL_HOLD_MS = PROVISIONAL_HOLD_DAYS * 24 * 60 * 60 * 1000;
@@ -49,6 +52,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   'dmarc',
   '1886',
   '1886post',
+  'dakbaksho',
   'postal',
   'postaldesk',
   'postdesk',
@@ -174,9 +178,12 @@ export function normalizeHandleInput(raw: string): string {
   if (cleaned.startsWith('@')) {
     cleaned = cleaned.slice(1);
   }
-  const suffix = `@${POSTAL_EMAIL_DOMAIN}`;
-  if (cleaned.endsWith(suffix)) {
-    cleaned = cleaned.slice(0, -suffix.length);
+  for (const domain of [POSTAL_EMAIL_DOMAIN, ...LEGACY_POSTAL_EMAIL_DOMAINS]) {
+    const suffix = `@${domain}`;
+    if (cleaned.endsWith(suffix)) {
+      cleaned = cleaned.slice(0, -suffix.length);
+      break;
+    }
   }
   return cleaned;
 }
@@ -235,7 +242,7 @@ export function validateHandle(
     return {
       valid: false,
       code: 'RESERVED_HANDLE',
-      error: 'This postal address is reserved by the 1886 General Post Office.',
+      error: 'This postal address is reserved by the Dakbaksho General Post Office.',
     };
   }
 
@@ -268,12 +275,14 @@ export function parsePostalAddress(raw: string): ParsedPostalAddress {
   }
 
   const lower = trimmed.toLowerCase();
-  const domainSuffix = `@${POSTAL_EMAIL_DOMAIN}`;
+  const matchedDomain = [POSTAL_EMAIL_DOMAIN, ...LEGACY_POSTAL_EMAIL_DOMAINS].find(
+    (domain) => lower.endsWith(`@${domain}`)
+  );
 
-  if (lower.startsWith('@') || lower.endsWith(domainSuffix)) {
+  if (lower.startsWith('@') || matchedDomain) {
     const local = lower.startsWith('@')
       ? lower.slice(1)
-      : lower.slice(0, -domainSuffix.length);
+      : lower.slice(0, -(matchedDomain!.length + 1));
 
     if (
       local.length < MIN_HANDLE_LENGTH ||

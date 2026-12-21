@@ -530,7 +530,7 @@ export async function exportLetterAsPng(
     canvas.toBlob(
       (blob) => {
         const a = document.createElement('a');
-        a.download = `1886-letter-${letter.id}.png`;
+        a.download = `dakbaksho-letter-${letter.id}.png`;
         if (blob) {
           const url = URL.createObjectURL(blob);
           a.href = url;

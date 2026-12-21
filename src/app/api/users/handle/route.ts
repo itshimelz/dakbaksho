@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json(
-      { error: 'Sign in to permanently lock a @1886post.org address.' },
+      { error: 'Sign in to permanently lock a @dakbaksho.org address.' },
       { status: 401 }
     );
   }

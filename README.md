@@ -1,6 +1,6 @@
-# The 1886 Postal Desk — Next.js + Drizzle + Better Auth + PostgreSQL
+# Dakbaksho — Next.js + Drizzle + Better Auth + PostgreSQL
 
-Production-grade modular conversion of **The 1886 Postal Desk** preserving 100% of its flat-editorial zero-shadow 1886 visual identity, bespoke transparent illustrations, paginated page-turn letter reader, persistent Red Pillar Post Box stack, and 60fps D3 2D/3D Route Atlas.
+Production-grade modular build of **Dakbaksho** (formerly The 1886 Postal Desk), preserving 100% of its flat-editorial zero-shadow 1886 visual identity, bespoke transparent illustrations, paginated page-turn letter reader, persistent Red Pillar Post Box stack, and 60fps D3 2D/3D Route Atlas.
 
 ## Stack
 - **Framework:** Next.js 15 (App Router), React 19, TypeScript (strict)

@@ -188,7 +188,7 @@ export async function POST(request: NextRequest) {
       const parsedAddr = parsePostalAddress(parsed.data.address);
       if (parsedAddr.kind !== 'po_box' && parsedAddr.kind !== 'postal_email') {
         return NextResponse.json(
-          { error: 'Enter a valid PO Box code or @1886post.org address.' },
+          { error: 'Enter a valid PO Box code or @dakbaksho.org address.' },
           { status: 400 }
         );
       }

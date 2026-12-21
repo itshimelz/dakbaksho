@@ -34,9 +34,9 @@ export default function Icon() {
           }}
         >
           <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1 }}>
-            1886
+            DAK
           </div>
-          <div style={{ fontSize: 16, letterSpacing: '0.2em', marginTop: 6 }}>POST</div>
+          <div style={{ fontSize: 13, letterSpacing: '0.14em', marginTop: 6 }}>BAKSHO</div>
         </div>
       </div>
     ),

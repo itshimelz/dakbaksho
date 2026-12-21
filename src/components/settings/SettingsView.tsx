@@ -48,7 +48,7 @@ const NAME_VISIBILITY_OPTIONS: ReadonlyArray<{
   {
     id: 'EVERYONE',
     label: 'Everyone',
-    hint: 'Reveal your account name when someone looks up your @1886post.org handle (never via PO Box).',
+    hint: 'Reveal your account name when someone looks up your @dakbaksho.org handle (never via PO Box).',
   },
 ];
 
@@ -404,7 +404,7 @@ export function SettingsView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `postal-desk-ledger-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `dakbaksho-ledger-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     onToast('Ledger exported as JSON');
@@ -798,7 +798,7 @@ export function SettingsView({
                   <div className="setting-copy">
                     <div className="setting-title">Hide handle (PO Box only)</div>
                     <div className="setting-desc">
-                      Keep your PO Box visible while hiding your @1886post.org handle from lookups and handle-addressed mail.
+                      Keep your PO Box visible while hiding your @dakbaksho.org handle from lookups and handle-addressed mail.
                     </div>
                   </div>
                   <input
@@ -1124,7 +1124,7 @@ export function SettingsView({
                         ? 'Installed on your home screen in standalone mode.'
                         : isIos
                           ? 'In Safari, tap Share → Add to Home Screen for the native app experience.'
-                          : 'Install The 1886 Postal Desk for full-screen mobile access.'}
+                          : 'Install Dakbaksho for full-screen mobile access.'}
                     </div>
                   </div>
                   {!isInstalled && canPrompt && (
@@ -1134,7 +1134,7 @@ export function SettingsView({
                       onClick={async () => {
                         const outcome = await triggerInstall();
                         if (outcome === 'accepted') {
-                          onToast('Installing The 1886 Postal Desk');
+                          onToast('Installing Dakbaksho');
                         }
                       }}
                     >

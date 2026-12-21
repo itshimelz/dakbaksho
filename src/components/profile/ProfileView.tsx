@@ -451,7 +451,7 @@ export function ProfileView({
                     setAuthStatus({ tone: 'err', text: err });
                     void loadSignupChallenge();
                   } else {
-                    setAuthStatus({ tone: 'ok', text: 'Account created! Preparing your 1886 Postal Desk...' });
+                    setAuthStatus({ tone: 'ok', text: 'Account created! Preparing your Dakbaksho...' });
                   }
                 } catch {
                   setAuthStatus({ tone: 'err', text: 'Unable to create account right now. Please try again.' });
