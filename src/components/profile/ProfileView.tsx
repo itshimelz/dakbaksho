@@ -12,7 +12,7 @@ import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { StampSvg } from '@/components/postal/StampSvg';
-import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { WaxSealSvg } from '@/components/postal/WaxSealSvg'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
 import type {
   DeskContact,
   DeskContactRequest,
@@ -115,7 +115,7 @@ export function ProfileView({
     issuedAtMs: number;
     expiresAtMs: number;
   } | null>(null);
-  const challengeReqRef = useRef<number>(0);
+  const challengeReqRef = useRef<number>(0); const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const loadSignupChallenge = useCallback(async () => {
     const reqId = ++challengeReqRef.current;
@@ -383,7 +383,7 @@ export function ProfileView({
                   </button>
                 </div>
               </div>
-              <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
+              <TurnstileWidget siteKey={signupChallenge?.turnstileSiteKey ?? null} onToken={setTurnstileToken} /><button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
                 {authBusy ? 'Signing in...' : 'Sign in'}
               </button>
             </form>
@@ -445,7 +445,7 @@ export function ProfileView({
                     homeCity: signupCity,
                     honeypot: signupHoneypot,
                     challengeToken: activeChallenge?.token,
-                    challengeSolution: activeChallenge?.solution ?? undefined,
+                    challengeSolution: activeChallenge?.solution ?? undefined, turnstileToken: turnstileToken ?? undefined,
                   });
                   if (err) {
                     setAuthStatus({ tone: 'err', text: err });
@@ -578,7 +578,7 @@ export function ProfileView({
                   onChange={(e) => setSignupHoneypot(e.target.value)}
                 />
               </div>
-              <button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
+              <TurnstileWidget siteKey={signupChallenge?.turnstileSiteKey ?? null} onToken={setTurnstileToken} /><button type="submit" className="primary-dispatch-btn" disabled={authBusy}>
                 {authBusy ? 'Creating account...' : 'Create account'}
               </button>
               <p className="auth-shield-note">Protected against automated sign-ups.</p>
