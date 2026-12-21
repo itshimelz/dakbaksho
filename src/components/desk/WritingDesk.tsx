@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge, type BotChallengeData } from '@/lib/security/bot-shield-client';
+import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
   FRAMES,
   INKS,
@@ -322,7 +322,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     label: string;
   }>({ tone: 'idle', label: '' });
   const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
-  const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<BotChallengeData | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
+  const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<{ token: string; nonce: string; difficulty: number; minDwellMs: number } | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
   const [isMutualContact, setIsMutualContact] = useState(false);
   const [addressBookQuery, setAddressBookQuery] = useState('');
   const [verifiedAddress, setVerifiedAddress] = useState<{
@@ -949,7 +949,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       const ident = draft.recipientIdentifier.trim();
       const parsedRecipient = ident ? parsePostalAddress(ident) : null;
       const guestHandleClean = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
-      const challengeSolution = dispatchChallenge ? await solveBotChallenge(dispatchChallenge) : undefined; const basePayload = {
+      const challengeSolution = dispatchChallenge ? await solveBotChallenge(dispatchChallenge.nonce, dispatchChallenge.difficulty) : undefined; const basePayload = {
         clientDispatchId,
         anonymous: draft.anonymous,
         senderName: draft.anonymous ? (draft.anonymousAlias?.trim() ?? '') : letter.senderName,
