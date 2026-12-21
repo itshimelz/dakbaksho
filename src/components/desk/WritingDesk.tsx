@@ -918,7 +918,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       recipientCity: effectiveRecipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
       salutation: effectiveSalutation,
-      body: draft.body,
+      body: draft.body, turnstileToken: turnstileToken ?? undefined,
       closing: effectiveClosing,
       paper: draft.paper,
       frame: draft.frame,
@@ -978,7 +978,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         ...basePayload,
         encryptionVersion: 0,
         salutation: effectiveSalutation,
-        body: draft.body,
+        body: draft.body, turnstileToken: turnstileToken ?? undefined,
         closing: effectiveClosing,
       };
 
@@ -1010,7 +1010,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               }
             }
             const envelope = await encryptLetterForPair(
-              { salutation: effectiveSalutation, body: draft.body, closing: effectiveClosing },
+              { salutation: effectiveSalutation, body: draft.body, turnstileToken: turnstileToken ?? undefined, closing: effectiveClosing },
               recipientPub,
               senderPub
             );
