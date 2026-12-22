@@ -21,6 +21,8 @@ const LetterGridView = dynamic(
   { ssr: false }
 );
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
+import { STAMPS } from '@/lib/constants/stationery';
+import { buildStampCollectionMap } from '@/lib/postal/profile-utils';
 import {
   isWorkspaceTab,
   pathnameToWorkspaceTab,
@@ -98,6 +100,14 @@ const ProfileView = dynamic(
   () => import('@/components/profile/ProfileView').then((m) => m.ProfileView),
   { ssr: false }
 );
+const ContactsView = dynamic(
+  () => import('@/components/contacts/ContactsView').then((m) => m.ContactsView),
+  { ssr: false }
+);
+const CollectionView = dynamic(
+  () => import('@/components/collection/CollectionView').then((m) => m.CollectionView),
+  { ssr: false }
+);
 const SettingsView = dynamic(
   () => import('@/components/settings/SettingsView').then((m) => m.SettingsView),
   { ssr: false }
@@ -136,6 +146,7 @@ import {
   defaultDraft,
   defaultPrefs,
   formatClockTime,
+  hasLetterArrived,
   letterBuckets,
   loadBlockedSenders,
   loadContacts,
@@ -260,7 +271,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const [dismissedStackIds, setDismissedStackIds] = useState<string[]>([]);
   const [dismissedContactReqIds, setDismissedContactReqIds] = useState<string[]>([]);
   const [dismissedClaimBanner, setDismissedClaimBanner] = useState(false);
-  const [openContactsSignal, setOpenContactsSignal] = useState(0);
   const [openClaimSignal, setOpenClaimSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
@@ -408,9 +418,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
     if (activeTab !== 'settings') {
       url.searchParams.delete('section');
     }
-    if (activeTab !== 'profile') {
-      url.searchParams.delete('profileTab');
-    }
+    url.searchParams.delete('profileTab');
     const next = `${url.pathname}${url.search}${url.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) {
@@ -637,7 +645,9 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
           }
           const res = await fetch('/api/sync', { cache: 'no-store', headers });
           if (res.status === 304) {
-            lastSyncMsRef.current = Date.now();
+            const syncedAt = Date.now();
+            lastSyncMsRef.current = syncedAt;
+            setEraTick(syncedAt);
             return true;
           }
           if (!res.ok) return false;
@@ -671,7 +681,9 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               outgoingLetterIds?: string[];
             };
           };
-          lastSyncMsRef.current = Date.now();
+          const syncedAt = Date.now();
+          lastSyncMsRef.current = syncedAt;
+          setEraTick(syncedAt);
 
           const p = data.preferences;
           if (p) {
@@ -793,6 +805,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   );
 
   useEffect(() => {
+    lastSyncEtagRef.current = null;
     if (!hydrated || !authSession?.user?.id) return;
     void syncFromServer({ force: true });
   }, [hydrated, authSession?.user?.id, syncFromServer]);
@@ -855,6 +868,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
 
   const nowEra = eraTick + almanacOffsetMs;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
+  const collectedStampCount = useMemo(() => buildStampCollectionMap(letters).size, [letters]);
 
   const contactAddressKeys = useMemo(() => {
     const set = new Set<string>();
@@ -932,26 +946,42 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
 
 
   const hasActiveTransit = buckets.inTransit.length > 0;
+  const hasRecalledRetention = buckets.recalled.length > 0;
+  const nextArrivalMs = useMemo(() => {
+    if (buckets.inTransit.length === 0) return null;
+    let earliest = Number.POSITIVE_INFINITY;
+    for (const l of buckets.inTransit) {
+      if (l.arrivesAtMs < earliest) earliest = l.arrivesAtMs;
+    }
+    return Number.isFinite(earliest) ? earliest : null;
+  }, [buckets.inTransit]);
 
   useEffect(() => {
-    if (!hasActiveTransit) return;
+    if (!hasActiveTransit && !hasRecalledRetention) return;
     const tick = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         setEraTick(Date.now());
       }
     };
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        setEraTick(Date.now());
-      }
-    };
     const id = window.setInterval(tick, 30000);
-    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [hasActiveTransit]);
+  }, [hasActiveTransit, hasRecalledRetention]);
+
+  useEffect(() => {
+    if (nextArrivalMs === null) return;
+    const remainingMs = nextArrivalMs - nowEra;
+    if (remainingMs > 60000) return;
+    const delayMs = Math.max(250, remainingMs + 50);
+    const timer = window.setTimeout(() => {
+      setEraTick(Date.now());
+      void syncFromServer({ force: true });
+    }, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [nextArrivalMs, nowEra, syncFromServer]);
 
   const handleToggleFocusMode = useCallback(() => {
     setFocusMode((prev) => !prev);
@@ -1557,6 +1587,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
     if (!letter) return;
     ritualLetterRef.current = null;
     setRitualLetter(null);
+    setEraTick(Date.now());
     setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
     setNotifications((prev) => [
       {
@@ -1689,9 +1720,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 />
               </div>
               <div>
-                <div className="brand-eyebrow">Est. 1886 · General Post Office · Folio IV</div>
                 <h1 className="brand-title">Dakbaksho</h1>
-                <div className="brand-sub">Overland Rail · Horse Coach · Royal Mail Steamer</div>
               </div>
             </div>
             <div className="clock-and-tools">
@@ -1792,7 +1821,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                               }).catch(() => {});
                             }
                             if (kind === 'contact') {
-                              setActiveTab('profile');
+                              setActiveTab('contacts');
                             } else if (isDelivered) {
                               if (n.letterId) setAtlasLetterId(n.letterId);
                               setActiveTab('atlas');
@@ -1903,13 +1932,56 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                         <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                       </svg>
                       <span id="profileNavLabel">{user?.name || 'Sign in or register'}</span>
-                      {incomingContactRequests.length > 0 && (
+                    </button>
+                    <button
+                      type="button"
+                      id="contactsNavBtn"
+                      role="menuitem"
+                      className={`desk-menu-item${activeTab === 'contacts' ? ' active' : ''}`}
+                      onClick={() => {
+                        setActiveTab('contacts');
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="7.5" cy="6.8" r="2.6" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M2.8 15.8C3.4 13.2 5.2 11.8 7.5 11.8C9.8 11.8 11.6 13.2 12.2 15.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        <circle cx="13.8" cy="7.4" r="2" stroke="currentColor" strokeWidth="1.4" />
+                        <path d="M13.5 11.8C15.3 12 16.7 13.2 17.2 15.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                      </svg>
+                      <span>Contacts</span>
+                      {incomingContactRequests.length > 0 ? (
                         <span
                           className="subtab-count alert"
                           style={{ marginInlineStart: 'auto' }}
                           aria-label={`${incomingContactRequests.length} incoming contact requests`}
                         >
                           {incomingContactRequests.length}
+                        </span>
+                      ) : user ? (
+                        <span className="subtab-count" style={{ marginInlineStart: 'auto' }}>
+                          {contacts.length}
+                        </span>
+                      ) : null}
+                    </button>
+                    <button
+                      type="button"
+                      id="collectionNavBtn"
+                      role="menuitem"
+                      className={`desk-menu-item${activeTab === 'collection' ? ' active' : ''}`}
+                      onClick={() => {
+                        setActiveTab('collection');
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <rect x="3.2" y="3.2" width="13.6" height="13.6" rx="1.6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.2 1.6" />
+                        <rect x="6" y="6" width="8" height="8" rx="0.8" stroke="currentColor" strokeWidth="1.4" />
+                      </svg>
+                      <span>Collection</span>
+                      {user && (
+                        <span className="subtab-count" style={{ marginInlineStart: 'auto' }}>
+                          {collectedStampCount}/{STAMPS.length}
                         </span>
                       )}
                     </button>
@@ -2104,17 +2176,11 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
         )}
 
         {activeTab === 'profile' && (
-          <section id="view-profile" className="view-panel active" aria-label="Correspondent Profile and Postal Registry">
+          <section id="view-profile" className="view-panel active" aria-label="Correspondent Profile">
             <ProfileView
               user={user}
               letters={letters}
-              contacts={contacts}
-              contactRequests={incomingContactRequests}
-              outgoingContactRequests={outgoingContactRequests}
-              onRespondContactRequest={handleRespondContactRequest}
-              onSendContactRequestByAddress={handleSendContactRequestByAddress}
-              onCancelContactRequest={handleCancelContactRequest}
-              openContactsSignal={openContactsSignal}
+              contactsCount={contacts.length}
               openClaimSignal={openClaimSignal}
               hideHandle={prefs.hideHandle}
               receivingPolicy={prefs.receivingPolicy}
@@ -2137,10 +2203,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                       ? 'Receiving policy: Mutual contacts only'
                       : 'Receiving policy: Open to everyone'
                 );
-              }}
-              onViewContactLetters={(contact) => {
-                setKeepsakeQuery(contact.name);
-                setActiveTab('keepsakes');
               }}
               onToggleHideHandle={(nextHidden) => {
                 setPrefs((prev) => ({ ...prev, hideHandle: nextHidden }));
@@ -2251,6 +2313,28 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 }
                 showToast('Profile updated');
               }}
+              onOpenContacts={() => setActiveTab('contacts')}
+              onOpenSettings={() => setActiveTab('settings')}
+              onToast={showToast}
+            />
+          </section>
+        )}
+
+        {activeTab === 'contacts' && (
+          <section id="view-contacts" className="view-panel active" aria-label="Contacts and Requests">
+            <ContactsView
+              user={user}
+              letters={letters}
+              contacts={contacts}
+              contactRequests={incomingContactRequests}
+              outgoingContactRequests={outgoingContactRequests}
+              onRespondContactRequest={handleRespondContactRequest}
+              onSendContactRequestByAddress={handleSendContactRequestByAddress}
+              onCancelContactRequest={handleCancelContactRequest}
+              onViewContactLetters={(contact) => {
+                setKeepsakeQuery(contact.name);
+                setActiveTab('keepsakes');
+              }}
               onDeleteContact={async (c) => {
                 const ok = await confirm({
                   title: 'Remove contact?',
@@ -2301,8 +2385,18 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 });
                 setActiveTab('desk');
               }}
-              onOpenSettings={() => setActiveTab('settings')}
+              onOpenProfile={() => setActiveTab('profile')}
               onToast={showToast}
+            />
+          </section>
+        )}
+
+        {activeTab === 'collection' && (
+          <section id="view-collection" className="view-panel active" aria-label="Philatelist Collection">
+            <CollectionView
+              user={user}
+              letters={letters}
+              onOpenProfile={() => setActiveTab('profile')}
             />
           </section>
         )}
@@ -2508,7 +2602,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
             const firstIdx = prev.findIndex(
               (l) =>
                 l.direction === 'incoming' &&
-                l.arrivesAtMs <= nowEra &&
+                hasLetterArrived(l, nowEra) &&
                 !l.collected &&
                 !l.archived
             );
@@ -2795,8 +2889,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                   primary: true,
                   onClick: () => {
                     dismissContactRequestBanner(unseenContactReqIds);
-                    setActiveTab('profile');
-                    setOpenContactsSignal((n) => n + 1);
+                    setActiveTab('contacts');
                   },
                 },
               ],

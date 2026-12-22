@@ -51,7 +51,6 @@ const specialElite = Special_Elite({
   weight: ['400'],
   variable: '--font-stamp-next',
   display: 'swap',
-  preload: false,
 });
 
 const libreBaskerville = Libre_Baskerville({

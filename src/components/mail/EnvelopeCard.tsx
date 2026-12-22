@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { FONT_MAP } from '@/lib/constants/stationery';
 import { ContactCheckIcon, ContactPendingIcon } from '@/components/icons/PostalIcons';
 import {
   canRecallLetter,
@@ -100,6 +101,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   return (
     <article
       className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'recalled' ? ' env-recalled' : mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
+      style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}

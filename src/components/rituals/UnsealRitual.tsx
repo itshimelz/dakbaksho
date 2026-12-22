@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
+import { FONT_MAP } from '@/lib/constants/stationery';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
@@ -219,7 +220,7 @@ export function UnsealRitual({
           </p>
         </div>
 
-        <div id="stageEnvelopeWrap" className={wrapClass}>
+        <div id="stageEnvelopeWrap" className={wrapClass} style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}>
           <div className={`stage-env-back pc-paper-${paperClass}`} aria-hidden="true">
             <div className="stage-env-liner" />
           </div>

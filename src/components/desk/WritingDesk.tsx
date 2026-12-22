@@ -5,6 +5,7 @@ import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget }
 import {
   FONT_MAP,
   FRAMES,
+  INK_MAP,
   INKS,
   isSameStationeryTheme,
   MAX_LETTER_WORDS,
@@ -31,7 +32,8 @@ import {
   stripInlineFormat,
 } from '@/lib/postal/inline-format';
 import { pickPostcardVariant, POSTCARD_THEMES } from '@/lib/postal/postcard-variants';
-import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
+import { PostcardCancelWaves } from '@/components/postal/PostcardEmblem';
+import { getDefaultPostcardNote, pickRandomPostcardNote } from '@/lib/postal/postcard-notes';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -437,6 +439,40 @@ export const WritingDesk = React.memo(function WritingDesk({
     ? activeSenderDisplay || 'Anonymous Dispatch'
     : activeSenderDisplay || 'Correspondent';
   const previewShortDate = useMemo(() => format1886ShortDate(Date.now()), []);
+  const previewSlashDate = useMemo(() => {
+    const now = new Date();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const dd = now.getDate();
+    const mmm = months[now.getMonth()];
+    const yy = String(now.getFullYear()).slice(-2);
+    return `${dd} ${mmm}, ${yy}`;
+  }, []);
+  const selectedFontMeta = FONT_MAP[draft.font] ?? FONT_MAP['font-literary'];
+  const selectedFontLang = selectedFontMeta.lang;
+  const [fallbackPostcardNote, setFallbackPostcardNote] = useState<string>(() =>
+    getDefaultPostcardNote(selectedFontLang)
+  );
+
+  useEffect(() => {
+    setFallbackPostcardNote((prev) => pickRandomPostcardNote(selectedFontLang, prev));
+  }, [selectedFontLang]);
+
+  const previewBodySnippet = useMemo(() => {
+    const plain = stripInlineFormat(draft.body).replace(/\s+/g, ' ').trim();
+    if (!plain) {
+      return fallbackPostcardNote;
+    }
+    return plain.length > 170 ? `${plain.slice(0, 167).trimEnd()}…` : plain;
+  }, [draft.body, fallbackPostcardNote]);
+  const previewSalutation = draft.salutation.trim()
+    ? draft.salutation.trim()
+    : selectedFontLang === 'bn'
+      ? draft.recipientName.trim()
+        ? `প্রিয় ${draft.recipientName.trim()},`
+        : 'প্রিয় সুহৃদ,'
+      : draft.recipientName.trim()
+        ? `Dear ${draft.recipientName.trim()},`
+        : 'Dear Correspondent,';
   const previewSealInitials = draft.anonymous
     ? activeSenderDisplay
       ? getInitials(activeSenderDisplay)
@@ -1716,6 +1752,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                         type="text"
                         autoComplete="off"
                         className="postcard-line-input"
+                        style={{
+                          fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
+                        }}
                         value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
                         onChange={(e) =>
                           draft.anonymous
@@ -2082,6 +2121,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                       type="text"
                       autoComplete="off"
                       className="postcard-line-input"
+                      style={{
+                        fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
+                      }}
                       value={draft.recipientName}
                       onChange={(e) => {
                         autoFilledRecipientNameRef.current = null;
@@ -2185,89 +2227,152 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </div>
 
                 <article
-                  className={`desk-postcard-preview postcard-card pc-theme-${previewTheme.id} pc-paper-${draft.paper} pc-ink-${draft.ink}`}
+                  className={`desk-postcard-preview postcard-card pc-ref-layout pc-theme-${previewTheme.id} pc-paper-${draft.paper} pc-ink-${draft.ink}`}
+                  style={
+                    {
+                      '--letter-font': (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
+                      '--pc-ink-color': INK_MAP[draft.ink]?.hex ?? '#2B1F17',
+                      '--pc-wax-color': draft.waxColor || '#8C2D23',
+                    } as React.CSSProperties
+                  }
                   aria-label="Live envelope preview"
                   data-pc-theme={previewTheme.id}
+                  data-pc-paper={draft.paper}
+                  data-pc-ink={draft.ink}
                 >
-                  <div className="pc-top">
-                    <div className="pc-brand-col">
-                      <div className="pc-header-row">
-                        <PostcardEmblem emblem={previewTheme.emblem} />
-                        <span className="pc-header-wordmark">{previewTheme.headerLabel}</span>
-                      </div>
-                      <span
-                        className={`pc-rubber-stamp tone-${useExpress ? 'crimson' : previewTheme.stampTone}${
-                          previewRubberLabel === 'APPROVED' ? ' is-round' : ''
-                        }`}
-                      >
-                        {previewRubberLabel}
-                      </span>
+                  <div className="pc-ref-top">
+                    <div id="previewSealSlot" className="pc-ref-seal">
+                      <WaxSealSvg
+                        sealId={draft.seal}
+                        initials={previewSealInitials}
+                        size={44}
+                        color={draft.waxColor}
+                      />
                     </div>
 
-                    <div className="pc-postage-col">
-                      <PostcardCancelWaves />
-                      <div className="postmark-circle pc-postmark">
+                    <div className="pc-ref-title-block">
+                      <div className="pc-ref-title">POST CARD</div>
+                      <div className="pc-ref-subtitle">
+                        {useExpress
+                          ? 'Express dispatch on its way today.'
+                          : draft.anonymous
+                            ? 'A sealed note sent with origin hidden.'
+                            : 'Sending mail your way on this lovely day.'}
+                      </div>
+                    </div>
+
+                    <div className="pc-ref-postage">
+                      <div className="postmark-circle pc-postmark pc-ref-postmark">
                         <span id="postmarkCityLabel">
                           {draft.anonymous ? 'PRIVATE' : origin.name.split(' ')[0]}
                         </span>
                         <span>{previewShortDate}</span>
                       </div>
-                      <div id="previewStampSlot" className="pc-stamp-slot">
-                        <StampSvg stampId={draft.stamp} size={28} />
+                      <div id="previewStampSlot" className="pc-ref-stamp-main">
+                        <StampSvg stampId={draft.stamp} size={36} />
+                      </div>
+                      <div className="pc-ref-waves" aria-hidden="true">
+                        <PostcardCancelWaves />
                       </div>
                     </div>
                   </div>
 
-                  <div className={`pc-body${previewTheme.showDivider ? ' has-divider' : ''}`}>
-                    <div className="pc-left-meta">
-                      <div className="pc-badge-row">
-                        <span id="previewCarrierTag" className="envelope-mode-badge" style={{ margin: 0 }}>
-                          {transit ? transit.carrier : 'Carrier pending'}
+                  <div className="pc-ref-body">
+                    <div className="pc-ref-address-col">
+                      <div className="pc-ref-section-label">ADDRESS</div>
+
+                      <div className="pc-ref-field">
+                        <span className="pc-ref-field-key">To:</span>
+                        <span
+                          id="previewToName"
+                          className={`pc-ref-field-val${
+                            draft.recipientName && hasNonAscii(draft.recipientName) ? ' is-indic' : ''
+                          }`}
+                        >
+                          {draft.recipientName || 'Recipient'}
                         </span>
                       </div>
-                      <div className="desk-pc-sender">
+
+                      <div className="pc-ref-field">
+                        <span className="pc-ref-field-key">From:</span>
                         <span
                           id="previewReturnName"
-                          className={`desk-pc-sender-name${hasNonAscii(previewSenderText) ? ' is-indic' : ''}`}
+                          className={`pc-ref-field-val${hasNonAscii(previewSenderText) ? ' is-indic' : ''}`}
                         >
                           {previewSenderText}
                         </span>
-                        <span id="previewReturnCity" className="pc-mini-origin">
-                          {draft.anonymous ? 'Origin hidden' : origin.name}
-                        </span>
                       </div>
+
+                      <div className="pc-ref-field">
+                        <span className="pc-ref-field-key">Date:</span>
+                        <span className="pc-ref-field-val is-date">{previewSlashDate}</span>
+                      </div>
+
+                      {dest && (
+                        <div id="previewToCity" className="pc-ref-meta-line">
+                          {dest.name} · {dest.postCode}
+                        </div>
+                      )}
+                      {transit && (
+                        <div id="previewReturnCity" className="pc-ref-meta-line is-muted">
+                          {transit.carrier} · {transit.postage}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="pc-address-lines">
-                      <div
-                        id="previewToName"
-                        className={`desk-env-to pc-address-title desk-pc-to${
-                          draft.recipientName && hasNonAscii(draft.recipientName) ? ' is-indic' : ''
-                        }`}
+                    <div className="pc-ref-message-col">
+                      <div className={`pc-ref-salutation${hasNonAscii(previewSalutation) ? ' is-indic' : ''}`}>
+                        {previewSalutation}
+                      </div>
+                      <p className={`pc-ref-message-text${hasNonAscii(previewBodySnippet) ? ' is-indic' : ''}`}>
+                        {previewBodySnippet}
+                      </p>
+                      <svg
+                        className="pc-ref-flourish"
+                        viewBox="0 0 180 24"
+                        fill="none"
+                        aria-hidden="true"
                       >
-                        {draft.recipientName || 'Recipient'}
-                      </div>
-                      <div id="previewToCity" className="desk-env-city pc-route-line desk-pc-city">
-                        {dest ? `${dest.name} · ${dest.postCode}` : 'Awaiting recipient address'}
-                      </div>
-                      {draft.recipientIdentifier.trim() && (
-                        <div className="desk-pc-handle">{draft.recipientIdentifier.trim()}</div>
-                      )}
+                        <path
+                          d="M6 12C48 7 122 5 168 6C116 11 58 14 26 16C76 16 132 14 174 13"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          opacity="0.72"
+                        />
+                      </svg>
                     </div>
                   </div>
 
-                  <div className="pc-footer-strip desk-pc-footer">
-                    <span className="desk-pc-postage">
-                      {transit ? transit.postage : 'Postage auto-calculated'}
+                  <div className="pc-ref-footer">
+                    <span className="pc-ref-carrier-tag" id="previewCarrierTag">
+                      {useExpress ? 'EXPRESS' : draft.anonymous ? 'ANONYMOUS' : previewRubberLabel}
                     </span>
-                    <div id="previewSealSlot">
-                      <WaxSealSvg
-                        sealId={draft.seal}
-                        initials={previewSealInitials}
-                        size={26}
-                        color={draft.waxColor}
-                      />
-                    </div>
+                    {draft.attachedTrack && (
+                      <div
+                        className="pc-ref-song-badge"
+                        title={`Attached music: ${draft.attachedTrack.title} — ${draft.attachedTrack.artist}`}
+                      >
+                        <span className="pc-ref-song-icons" aria-hidden="true">
+                          <svg className="pc-ref-song-disc" viewBox="0 0 20 20" fill="none">
+                            <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.4" />
+                            <circle cx="10" cy="10" r="4.6" stroke="currentColor" strokeWidth="0.9" opacity="0.65" />
+                            <circle cx="10" cy="10" r="1.6" fill="currentColor" />
+                          </svg>
+                          <span className="pc-ref-song-note">♪</span>
+                          <span className="pc-ref-song-bars">
+                            <i />
+                            <i />
+                            <i />
+                          </span>
+                          <span className="pc-ref-song-note is-soft">♫</span>
+                        </span>
+                        <span className="pc-ref-song-title">
+                          {draft.attachedTrack.title}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </article>
               </div>

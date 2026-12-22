@@ -2,6 +2,7 @@
 
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { hasLetterArrived } from '@/lib/postal/desk-state';
 import type { LetterRecord } from '@/types/postal';
 import {
   AnonymousMailIcon,
@@ -90,7 +91,7 @@ export const LetterGridView = React.memo(function LetterGridView({
   const baseList = useMemo(() => {
     if (mode === 'letterbox') {
       return letters
-        .filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected)
+        .filter((l) => l.direction === 'incoming' && hasLetterArrived(l, eraMs) && !l.archived && l.collected)
         .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
     }
     return letters

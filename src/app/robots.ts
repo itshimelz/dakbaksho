@@ -8,7 +8,16 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: ['/', '/about', '/privacy', '/atlas', '/u/'],
-        disallow: ['/api/', '/letterbox', '/transit', '/keepsakes', '/profile', '/settings'],
+        disallow: [
+          '/api/',
+          '/letterbox',
+          '/transit',
+          '/keepsakes',
+          '/profile',
+          '/contacts',
+          '/collection',
+          '/settings',
+        ],
       },
     ],
     sitemap: `${BASE_URL}/sitemap.xml`,

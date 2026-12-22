@@ -19,10 +19,11 @@
       --wax-ochre: #8F641B;
       --wax-black: #26211E;
       --brass: #AF8E4B;
-      --font-display: var(--font-display-next), 'Cormorant Garamond', Georgia, serif;
-      --font-body: var(--font-body-next), 'EB Garamond', var(--font-bengali-next), 'Noto Serif Bengali', Georgia, serif;
+      --font-stamp: var(--font-stamp-next), 'Special Elite', var(--font-bn-classic-next), var(--font-bengali-next), 'Courier New', monospace;
+      --font-display: var(--font-stamp);
+      --font-body: var(--font-stamp);
+      --font-literary: var(--font-body-next), 'EB Garamond', var(--font-bengali-next), 'Noto Serif Bengali', Georgia, serif;
       --font-hand: var(--font-hand-next), 'Caveat', var(--font-bn-calligraphy-next), 'Atma', cursive;
-      --font-stamp: var(--font-stamp-next), 'Special Elite', var(--font-bn-classic-next), 'Courier New', monospace;
       --font-chancery: var(--font-chancery-next), 'Libre Baskerville', var(--font-bn-classic-next), var(--font-bengali-next), Georgia, serif;
       --font-gazette: var(--font-gazette-next), 'Playfair Display', var(--font-bengali-next), Georgia, serif;
       --font-cursive: var(--font-cursive-next), 'Dancing Script', var(--font-bn-calligraphy-next), 'Atma', cursive;
@@ -211,12 +212,116 @@
     }
 
     .era-clock {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       border: 1.5px solid var(--ink-primary);
-      outline: 1px solid var(--rule-dark);
-      outline-offset: -4px;
-      background-color: var(--parchment-alt);
-      padding: 7px 14px;
-      text-align: right;
+      border-radius: 6px;
+      background: linear-gradient(180deg, var(--parchment-alt) 0%, var(--parchment) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(34, 22, 12, 0.14);
+      padding: 4px 8px;
+      text-align: center;
+    }
+
+    .flip-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .flip-slot-label {
+      font-family: var(--font-stamp);
+      font-size: 0.48rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      line-height: 1;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+    }
+
+    .flip-window {
+      padding: 2px 2px 4px;
+      border-radius: 4px;
+      background-color: var(--ink-primary);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    }
+
+    .flip-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 29px;
+      padding: 0 5px;
+      border-radius: 2px;
+      background: linear-gradient(
+        180deg,
+        #fcf8ef 0%,
+        #f2e8d4 48.5%,
+        #dfd1b4 50%,
+        #efe4ce 51.5%,
+        #faf4e6 100%
+      );
+      box-shadow:
+        0 1.5px 0 -0.3px #d6c5a3,
+        0 2.6px 0 -0.8px rgba(34, 22, 12, 0.55),
+        0 3.6px 0 -1.2px #cbb894;
+    }
+
+    .flip-card::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(34, 22, 12, 0.42);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+
+    .flip-value {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.96rem;
+      line-height: 1;
+      letter-spacing: 0.03em;
+      color: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .analog-dial-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      color: var(--ink-primary);
+    }
+
+    .analog-dial {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .analog-numeral {
+      font-family: var(--font-stamp);
+      font-size: 11px;
+      font-weight: 700;
+      fill: var(--ink-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .analog-second-hand {
+      stroke: var(--crimson, #8c2d23);
+    }
+
+    .analog-pivot-dot {
+      fill: var(--parchment-alt);
     }
 
     .masthead-utility-group {
@@ -710,7 +815,7 @@
     /* Letter Font Styles */
     .font-literary .vintage-textarea,
     .font-literary .reader-body-text {
-      font-family: var(--font-body);
+      font-family: var(--font-literary);
       font-size: 1.1rem;
     }
     .font-hand .vintage-textarea,
@@ -759,7 +864,7 @@
 
     .sheet-origin-label {
       display: block;
-      font-family: var(--font-display);
+      font-family: var(--sheet-font, var(--font-literary));
       font-style: italic;
       font-size: 1.08rem;
       color: var(--ink-secondary);
@@ -1126,7 +1231,7 @@
     }
 
     .desk-env-to {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.25rem;
       font-weight: 400;
       font-style: normal;
@@ -1135,7 +1240,7 @@
     }
 
     .desk-env-city {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 0.96rem;
       font-weight: 400;
       letter-spacing: 0.06em;
@@ -1951,7 +2056,7 @@
     }
 
     .envelope-address {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.24rem;
       font-weight: 400;
       font-style: normal;
@@ -3265,7 +3370,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      font-family: var(--font-display);
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 0.76rem;
       font-weight: 700;
       color: var(--ink-primary);
@@ -3883,15 +3988,29 @@
 
       /* Slim 1886 Date Ledger Strip */
       .era-clock {
-        flex: 1 1 100%;
+        flex: 0 1 auto;
         order: 2;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 4px 10px;
-        outline-offset: -3px;
-        text-align: left;
+        justify-content: center;
+        gap: 6px;
+        padding: 3px 6px;
+        text-align: center;
+      }
+
+      .flip-card {
+        min-width: 34px;
+        height: 25px;
+        padding: 0 4px;
+      }
+
+      .flip-value {
+        font-size: 0.84rem;
+      }
+
+      .analog-dial-wrap {
+        width: 38px;
+        height: 38px;
       }
 
       .era-date {
@@ -4921,7 +5040,7 @@
     }
 
     .stack-card-sender {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.3rem;
       font-weight: 400;
       font-style: normal;
@@ -4930,7 +5049,7 @@
     }
 
     .stack-card-route {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 0.86rem;
       font-weight: 400;
       letter-spacing: 0.07em;
@@ -6017,7 +6136,7 @@
     }
     .reader-continue-hint {
       text-align: right;
-      font-family: var(--font-display);
+      font-family: var(--sheet-font, var(--font-literary));
       font-style: italic;
       font-size: 0.92rem;
       color: var(--ink-secondary);
@@ -6091,7 +6210,7 @@
     .font-literary .reader-salutation,
     .font-literary .reader-body-text,
     .font-literary .reader-closing {
-      font-family: var(--font-body);
+      font-family: var(--font-literary);
     }
     .font-hand .reader-salutation,
     .font-hand .reader-body-text,
@@ -6363,7 +6482,7 @@
       }
 
       .era-clock {
-        text-align: left;
+        text-align: center;
       }
 
       .atlas-controls {
@@ -6895,7 +7014,7 @@
     .font-literary .reader-salutation,
     .font-literary .reader-body-text,
     .font-literary .reader-closing {
-      font-family: var(--font-body);
+      font-family: var(--font-literary);
     }
 
     .font-chancery .salutation-input,
@@ -11778,7 +11897,7 @@
     }
 
     .pc-address-title {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-weight: 400;
       font-style: normal;
       text-align: left;
@@ -11914,6 +12033,433 @@
       min-height: 168px;
     }
 
+    .desk-postcard-preview.pc-ref-layout {
+      --pc-active-ink: var(--pc-ink-color, var(--ink-primary));
+      --pc-active-wax: var(--pc-wax-color, var(--wax-red, #8C2D23));
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 10px;
+      min-height: 248px;
+      border: 1px solid rgba(58, 42, 28, 0.32);
+      color: var(--pc-active-ink);
+      overflow: hidden;
+    }
+
+    .desk-postcard-preview.pc-ref-layout::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(74, 54, 34, 0.055) 0.7px, transparent 0.7px);
+      background-size: 9px 9px;
+      z-index: 0;
+    }
+
+    .desk-postcard-preview.pc-ref-layout > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .pc-ref-top {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 10px;
+      position: relative;
+    }
+
+    .pc-ref-seal {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      filter: drop-shadow(0 2px 3px rgba(34, 18, 12, 0.26));
+      transform: rotate(-6deg);
+    }
+
+    .pc-ref-title-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding-top: 2px;
+      min-width: 0;
+    }
+
+    .pc-ref-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.38rem, 3.2vw, 2rem);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      line-height: 0.96;
+      color: var(--pc-active-ink);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .pc-ref-subtitle {
+      margin-top: 5px;
+      font-family: var(--font-stamp);
+      font-size: 0.56rem;
+      letter-spacing: 0.04em;
+      line-height: 1.35;
+      color: var(--pc-active-ink);
+      opacity: 0.72;
+      max-width: 28ch;
+    }
+
+    .pc-ref-postage {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .pc-ref-postmark {
+      position: relative;
+      width: 34px;
+      height: 34px;
+      font-size: 0.34rem;
+      margin-right: -12px;
+      margin-top: 4px;
+      z-index: 2;
+      opacity: 0.72;
+      color: var(--pc-active-ink);
+      border-color: var(--pc-active-ink);
+    }
+
+    .pc-ref-stamp-main {
+      position: relative;
+      z-index: 1;
+      padding: 2px;
+      background: rgba(252, 248, 239, 0.92);
+      border: 1px dashed rgba(58, 42, 28, 0.28);
+      box-shadow: 0 1px 3px rgba(24, 16, 10, 0.16);
+    }
+
+    .pc-ref-waves {
+      position: absolute;
+      right: 16px;
+      bottom: -11px;
+      width: 68px;
+      opacity: 0.65;
+      pointer-events: none;
+      color: var(--pc-active-ink);
+    }
+
+    .pc-ref-waves .pc-cancel-waves {
+      width: 68px;
+      height: 16px;
+    }
+
+    .pc-ref-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 0;
+      align-items: stretch;
+      margin-top: 4px;
+      min-height: 118px;
+    }
+
+    .pc-ref-address-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 14px 4px 4px;
+      border-right: 1px solid color-mix(in srgb, var(--pc-active-ink) 52%, transparent);
+      min-width: 0;
+    }
+
+    .pc-ref-section-label {
+      font-family: var(--font-stamp);
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--pc-active-ink);
+      margin-bottom: 4px;
+    }
+
+    .pc-ref-field {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding-bottom: 3px;
+      border-bottom: 1px dashed color-mix(in srgb, var(--pc-active-ink) 52%, transparent);
+      min-width: 0;
+    }
+
+    .pc-ref-field-key {
+      font-family: var(--font-stamp);
+      font-size: 0.58rem;
+      letter-spacing: 0.04em;
+      color: var(--pc-active-ink);
+      opacity: 0.86;
+      flex-shrink: 0;
+    }
+
+    .pc-ref-field-val {
+      font-family: var(--letter-font, var(--font-script, var(--font-literary)));
+      font-size: 0.9rem;
+      line-height: 1.2;
+      color: var(--pc-active-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .pc-ref-field-val.is-date {
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.03em;
+    }
+
+    .pc-ref-meta-line {
+      font-family: var(--font-stamp);
+      font-size: 0.52rem;
+      letter-spacing: 0.04em;
+      color: var(--pc-active-ink);
+      opacity: 0.72;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .pc-ref-meta-line.is-muted {
+      opacity: 0.58;
+      margin-top: -3px;
+    }
+
+    .pc-ref-message-col {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 4px 6px 6px 14px;
+      min-width: 0;
+    }
+
+    .pc-ref-salutation {
+      font-family: var(--letter-font, var(--font-script, var(--font-literary)));
+      font-size: 0.92rem;
+      line-height: 1.25;
+      color: var(--pc-active-ink);
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pc-ref-message-text {
+      margin: 0;
+      font-family: var(--letter-font, var(--font-script, var(--font-literary)));
+      font-size: 0.82rem;
+      line-height: 1.44;
+      color: var(--pc-active-ink);
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+
+    .pc-ref-flourish {
+      width: 82%;
+      max-width: 150px;
+      height: 18px;
+      margin-top: 4px;
+      color: var(--pc-active-wax);
+      align-self: flex-start;
+    }
+
+    .pc-ref-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+      min-width: 0;
+    }
+
+    .pc-ref-song-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+      padding: 3px 8px 3px 6px;
+      border-radius: 3px;
+      border: 1px solid color-mix(in srgb, var(--pc-active-wax) 42%, transparent);
+      border-left: 2.5px solid var(--pc-active-wax);
+      background: color-mix(in srgb, var(--pc-active-wax) 7%, transparent);
+      color: var(--pc-active-ink);
+      max-width: min(72%, 230px);
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .pc-ref-song-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--pc-active-wax);
+      flex-shrink: 0;
+    }
+
+    .pc-ref-song-disc {
+      width: 13px;
+      height: 13px;
+      display: block;
+    }
+
+    .pc-ref-song-note {
+      font-size: 0.64rem;
+      line-height: 1;
+    }
+
+    .pc-ref-song-note.is-soft {
+      font-size: 0.56rem;
+      opacity: 0.72;
+    }
+
+    .pc-ref-song-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 1.5px;
+      height: 9px;
+    }
+
+    .pc-ref-song-bars i {
+      display: block;
+      width: 1.5px;
+      border-radius: 1px;
+      background-color: currentColor;
+    }
+
+    .pc-ref-song-bars i:nth-child(1) {
+      height: 4px;
+    }
+
+    .pc-ref-song-bars i:nth-child(2) {
+      height: 9px;
+    }
+
+    .pc-ref-song-bars i:nth-child(3) {
+      height: 6px;
+    }
+
+    .pc-ref-song-title {
+      font-family: var(--font-stamp);
+      font-size: 0.52rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .pc-ref-carrier-tag {
+      font-family: var(--font-stamp);
+      font-size: 0.5rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--pc-active-ink);
+      opacity: 0.68;
+      flex-shrink: 0;
+    }
+
+    body.gaslamp-mode .desk-postcard-preview.pc-ref-layout {
+      --pc-active-ink: #F0E6D2;
+      border-color: rgba(246, 239, 224, 0.24);
+    }
+
+    body.gaslamp-mode .desk-postcard-preview.pc-ref-layout::before {
+      background-image: radial-gradient(rgba(246, 239, 224, 0.045) 0.7px, transparent 0.7px);
+    }
+
+    body.gaslamp-mode .pc-ref-address-col {
+      border-right-color: rgba(246, 239, 224, 0.35);
+    }
+
+    body.gaslamp-mode .pc-ref-field {
+      border-bottom-color: rgba(246, 239, 224, 0.32);
+    }
+
+    body.gaslamp-mode .pc-ref-stamp-main {
+      background: rgba(34, 28, 22, 0.88);
+      border-color: rgba(246, 239, 224, 0.28);
+    }
+
+    @media (max-width: 480px) {
+      .desk-postcard-preview.pc-ref-layout {
+        padding: 10px 10px 8px;
+        gap: 8px;
+        min-height: 204px;
+      }
+
+      .pc-ref-top {
+        gap: 6px;
+      }
+
+      .pc-ref-title {
+        font-size: clamp(1.1rem, 5.2vw, 1.45rem);
+      }
+
+      .pc-ref-subtitle {
+        font-size: 0.48rem;
+      }
+
+      .pc-ref-waves {
+        display: none;
+      }
+
+      .pc-ref-body {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+        min-height: 100px;
+      }
+
+      .pc-ref-address-col {
+        padding: 2px 8px 2px 2px;
+        gap: 4px;
+      }
+
+      .pc-ref-section-label {
+        font-size: 0.54rem;
+        margin-bottom: 2px;
+      }
+
+      .pc-ref-field-key {
+        font-size: 0.5rem;
+      }
+
+      .pc-ref-field-val {
+        font-size: 0.78rem;
+      }
+
+      .pc-ref-field-val.is-date {
+        font-size: 0.64rem;
+      }
+
+      .pc-ref-message-col {
+        padding: 2px 2px 4px 8px;
+      }
+
+      .pc-ref-salutation {
+        font-size: 0.8rem;
+      }
+
+      .pc-ref-message-text {
+        font-size: 0.7rem;
+        line-height: 1.38;
+      }
+    }
+
     .desk-postcard-preview .pc-top {
       padding: 9px 10px 4px;
       gap: 6px;
@@ -11958,7 +12504,7 @@
     }
 
     .desk-pc-sender-name {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 0.82rem;
       font-weight: 400;
       font-style: normal;
@@ -11968,7 +12514,7 @@
     }
 
     .desk-pc-sender-name.is-indic {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-weight: 400;
       font-style: normal;
     }
@@ -11978,7 +12524,7 @@
     }
 
     .desk-pc-to {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.06rem;
       font-weight: 400;
       font-style: normal;
@@ -11986,7 +12532,7 @@
     }
 
     .desk-pc-to.is-indic {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.06rem;
       font-weight: 400;
       font-style: normal;
@@ -12948,7 +13494,7 @@
     }
 
     .letter-sheet.font-literary {
-      --sheet-font: var(--font-body);
+      --sheet-font: var(--font-literary);
       --sheet-size: 1.08rem;
       --sheet-line: 1.62;
       --sheet-greeting-size: 1.1rem;
@@ -13904,7 +14450,7 @@
     }
 
     #unsealModal.unseal-modal-backdrop .unseal-pc-sender {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.04rem;
       font-weight: 400;
       font-style: normal;
@@ -13914,7 +14460,7 @@
     }
 
     #unsealModal.unseal-modal-backdrop .unseal-pc-route {
-      font-family: var(--font-stamp);
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 0.6rem;
       font-weight: 400;
       letter-spacing: 0.08em;
@@ -15810,7 +16356,7 @@
     }
 
     .real-envelope.postcard-card .pc-address-title.env-primary-name {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 1.32rem;
       font-weight: 400;
       line-height: 1.2;
@@ -15823,7 +16369,7 @@
     }
 
     .real-envelope.postcard-card .pc-route-line.env-route-clean {
-      font-family: var(--font-body), var(--font-bn-serif), serif;
+      font-family: var(--letter-font, var(--font-literary));
       font-size: 0.78rem;
       line-height: 1.3;
       color: var(--ink-secondary);
@@ -16620,3 +17166,15 @@
       background-color: transparent;
       border-top: none;
     }
+
+/* Ensure ritual letter slips and folded sheets always render in the sender's chosen letter font */
+.stage-letter-slip,
+.stage-letter-slip .slip-salutation,
+.stage-letter-slip .slip-excerpt,
+.stage-letter-slip .slip-closing,
+.stage-letter-slip .slip-signature,
+.fold-letter-sheet,
+.fold-letter-sheet .fold-sheet-salutation,
+.fold-letter-sheet .fold-sheet-excerpt {
+  font-family: var(--letter-font, var(--font-literary));
+}

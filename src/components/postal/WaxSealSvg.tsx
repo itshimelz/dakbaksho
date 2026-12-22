@@ -16,6 +16,41 @@ export const WaxSealSvg = React.memo(function WaxSealSvg({
   color?: string;
 }) {
   const isNonLatin = hasNonAscii(initials);
+  if (sealId === 'heart') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label="heart wax seal">
+        <path
+          d="M24 43.2C22.4 42 15.8 36.7 10.6 31.2C5.2 25.5 3.1 20.5 3.8 14.9C4.5 9.4 9.1 5.6 14.7 5.7C18.6 5.8 21.8 7.8 24 11.4C26.2 7.8 29.4 5.8 33.3 5.7C38.9 5.6 43.5 9.4 44.2 14.9C44.9 20.5 42.8 25.5 37.4 31.2C32.2 36.7 25.6 42 24 43.2Z"
+          fill={color}
+          stroke="#241C18"
+          strokeWidth="1.45"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M8.6 16.5C8.5 12.1 11.5 9.2 15.5 9.4C17.8 9.5 19.6 10.7 21 12.7"
+          stroke="#F6EFE0"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          opacity="0.34"
+        />
+        <path
+          d="M24 37.6C19.6 34.1 14.7 29.9 11.5 26C8.1 21.9 7.6 17.9 8.7 14.4C9.7 11.1 12.6 9.5 15.7 9.7C18.8 9.9 21.6 11.8 24 15.6C26.4 11.8 29.2 9.9 32.3 9.7C35.4 9.5 38.3 11.1 39.3 14.4C40.4 17.9 39.9 21.9 36.5 26C33.3 29.9 28.4 34.1 24 37.6Z"
+          stroke="#241C18"
+          strokeWidth="0.95"
+          opacity="0.4"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M24 35.6C20.2 32.5 15.9 28.8 13.1 25.3C10.2 21.8 9.8 18.4 10.8 15.4C11.6 12.9 13.8 11.7 16.2 11.9C18.8 12.1 21.4 13.8 24 17.6C26.6 13.8 29.2 12.1 31.8 11.9C34.2 11.7 36.4 12.9 37.2 15.4C38.2 18.4 37.8 21.8 34.9 25.3C32.1 28.8 27.8 32.5 24 35.6Z"
+          stroke="#F6EFE0"
+          strokeWidth="0.9"
+          strokeDasharray="1.8 1.8"
+          opacity="0.65"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label={`${sealId} wax seal`}>
       <path

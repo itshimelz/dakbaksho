@@ -66,7 +66,7 @@ export const stationerySpecSchema = z.object({
     'font-bn-nobin',
   ]),
   stamp: z.enum(['bengal', 'packet', 'rail', 'imperial']),
-  seal: z.enum(['rose', 'compass', 'owl', 'anchor', 'monogram']),
+  seal: z.enum(['rose', 'compass', 'owl', 'anchor', 'monogram', 'heart']),
   waxColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   postcardVariant: z
     .enum([

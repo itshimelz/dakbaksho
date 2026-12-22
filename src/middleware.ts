@@ -51,13 +51,23 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  if (request.method === 'GET' && pathname === '/') {
-    const legacyTab = request.nextUrl.searchParams.get('tab');
-    if (isWorkspaceTab(legacyTab)) {
+  if (request.method === 'GET' && (pathname === '/' || pathname === '/profile')) {
+    const legacyProfileTab = request.nextUrl.searchParams.get('profileTab');
+    if (legacyProfileTab === 'contacts' || legacyProfileTab === 'collection') {
       const target = request.nextUrl.clone();
-      target.pathname = WORKSPACE_TAB_PATHS[legacyTab];
+      target.pathname = WORKSPACE_TAB_PATHS[legacyProfileTab];
+      target.searchParams.delete('profileTab');
       target.searchParams.delete('tab');
       return applySecurityHeaders(NextResponse.redirect(target));
+    }
+    if (pathname === '/') {
+      const legacyTab = request.nextUrl.searchParams.get('tab');
+      if (isWorkspaceTab(legacyTab)) {
+        const target = request.nextUrl.clone();
+        target.pathname = WORKSPACE_TAB_PATHS[legacyTab];
+        target.searchParams.delete('tab');
+        return applySecurityHeaders(NextResponse.redirect(target));
+      }
     }
   }
 

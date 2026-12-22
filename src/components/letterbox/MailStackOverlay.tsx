@@ -6,7 +6,7 @@ import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
-import { INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
+import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import { format1886Date, format1886ShortDate, getInitials } from '@/lib/postal/transit';
 import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { StampSvg } from '@/components/postal/StampSvg';
@@ -178,6 +178,7 @@ export function MailStackOverlay({
               <div
                 key={letter.id}
                 className={`stack-letter-card postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink} pos-${effectivePos}${leaveClass}`}
+                style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}
                 data-pc-theme={theme.id}
                 onClick={() => {
                   if (idx > 0 && letters.length > 1) {

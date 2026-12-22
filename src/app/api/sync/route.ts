@@ -267,7 +267,6 @@ async function buildSyncPayload(userId: string): Promise<Record<string, unknown>
   };
 
   return {
-    serverNowMs: Date.now(),
     preferences: userRow
       ? {
           ...userRow,
@@ -372,25 +371,34 @@ export async function GET(request: NextRequest) {
     }
 
     const payload = await pending;
-    const serialized = JSON.stringify(payload);
-    const etag = `W/"${crypto.createHash('sha256').update(serialized).digest('base64url').slice(0, 24)}"`;
+    const stableSerialized = JSON.stringify(payload);
+    const etag = `W/"${crypto.createHash('sha256').update(stableSerialized).digest('base64url').slice(0, 24)}"`;
+    const serverNowMs = Date.now();
     const ifNoneMatch = request.headers.get('if-none-match');
-    if (ifNoneMatch && ifNoneMatch.trim() === etag) {
+    const matchedEtag =
+      Boolean(ifNoneMatch) &&
+      ifNoneMatch!
+        .split(',')
+        .some((token) => token.trim() === etag || token.trim() === '*');
+    if (matchedEtag) {
       return new NextResponse(null, {
         status: 304,
         headers: {
           ETag: etag,
           'Cache-Control': 'private, no-cache',
+          'X-Server-Now-Ms': String(serverNowMs),
         },
       });
     }
 
+    const serialized = JSON.stringify({ serverNowMs, ...payload });
     return new NextResponse(serialized, {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         ETag: etag,
         'Cache-Control': 'private, no-cache',
+        'X-Server-Now-Ms': String(serverNowMs),
       },
     });
   });

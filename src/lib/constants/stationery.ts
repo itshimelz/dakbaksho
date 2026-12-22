@@ -48,7 +48,7 @@ export const FONTS: readonly FontMeta[] = [
     lang: 'en',
     category: 'official',
     sample: 'Dear Friend',
-    cssFamily: 'var(--font-body)',
+    cssFamily: 'var(--font-literary)',
   },
   {
     id: 'font-chancery',
@@ -159,6 +159,7 @@ export const SEALS: readonly { id: SealEmblemId; label: string }[] = [
   { id: 'owl', label: 'Owl' },
   { id: 'anchor', label: 'Anchor' },
   { id: 'monogram', label: 'Initials' },
+  { id: 'heart', label: 'Heart' },
 ];
 
 export const WAX_COLORS: readonly { id: string; label: string }[] = [

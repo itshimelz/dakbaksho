@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
+import { FONT_MAP } from '@/lib/constants/stationery';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { stripInlineFormat } from '@/lib/postal/inline-format';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
@@ -289,7 +290,7 @@ export function FoldDispatchRitual({
             </div>
 
             <div id="foldStage" ref={foldStageRef} className={stageClass}>
-              <div className="fold-envelope-assembly">
+              <div className="fold-envelope-assembly" style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}>
                 <div className="fold-env-back" aria-hidden="true" />
 
                 <div

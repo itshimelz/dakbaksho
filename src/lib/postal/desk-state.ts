@@ -179,6 +179,19 @@ export function formatEraClockLabel(realMs: number): string {
   return `${formatClockTime(realMs)} · Local Postal Time`;
 }
 
+export function hasLetterArrived(letter: LetterRecord, eraMs: number): boolean {
+  return (
+    letter.collected ||
+    letter.opened ||
+    letter.archived ||
+    letter.deliveryState === 'ARRIVED_AT_POSTBOX' ||
+    letter.deliveryState === 'COLLECTED' ||
+    letter.deliveryState === 'OPENED' ||
+    letter.deliveryState === 'ARCHIVED' ||
+    letter.arrivesAtMs <= eraMs
+  );
+}
+
 export function letterBuckets(letters: LetterRecord[], eraMs: number) {
   const active = letters.filter(
     (l) => !l.quarantined && l.deliveryState !== 'RECALLED' && l.deliveryState !== 'QUARANTINED'
@@ -194,9 +207,13 @@ export function letterBuckets(letters: LetterRecord[], eraMs: number) {
   const quarantined = letters.filter(
     (l) => l.direction === 'incoming' && (l.quarantined || l.deliveryState === 'QUARANTINED')
   );
-  const uncollected = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && !l.collected);
-  const inTransit = active.filter((l) => l.arrivesAtMs > eraMs);
-  const inbox = active.filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected);
+  const uncollected = active.filter(
+    (l) => l.direction === 'incoming' && hasLetterArrived(l, eraMs) && !l.archived && !l.collected
+  );
+  const inTransit = active.filter((l) => !hasLetterArrived(l, eraMs));
+  const inbox = active.filter(
+    (l) => l.direction === 'incoming' && hasLetterArrived(l, eraMs) && !l.archived && l.collected
+  );
   const keepsakes = active.filter((l) => l.direction === 'incoming' && l.archived);
   return { uncollected, inTransit, inbox, keepsakes, quarantined, recalled };
 }

@@ -23,7 +23,7 @@ import {
   sanitizeLetterForClient,
   UNDISCLOSED_ORIGIN_SLUG,
 } from './addressing';
-import { letterBuckets, pruneExpiredRecalled } from './desk-state';
+import { hasLetterArrived, letterBuckets, pruneExpiredRecalled } from './desk-state';
 import { mapServerLetterToRecord, type ServerLetterRow } from './server-letter';
 import {
   calculate1886Transit,
@@ -868,4 +868,71 @@ test('computeTransitProgress stays synced with remaining time across boundaries'
   assert.equal(skewed.percent, 0);
   assert.equal(skewed.ratio, 0);
   assert.equal(skewed.arrived, false);
+});
+
+test('hasLetterArrived and letterBuckets handle server-arrived states despite stale client eraMs', () => {
+  const base: LetterRecord = {
+    id: 'ltr-1',
+    direction: 'incoming',
+    senderType: 'USER',
+    senderName: 'Afifa',
+    senderCity: 'bogra',
+    recipientName: 'Rahat',
+    recipientCity: 'dhaka',
+    salutation: 'Dear,',
+    body: 'Hello',
+    closing: 'Yours,',
+    paper: 'stock-cream',
+    frame: 'frame-classic',
+    ink: 'ink-sepia',
+    font: 'font-literary',
+    stamp: 'bengal',
+    seal: 'rose',
+    waxColor: '#7A1F1F',
+    sentAtMs: 1_000_000,
+    arrivesAtMs: 2_000_000,
+    distanceKm: 166,
+    leagues: 30,
+    carrier: 'Horse Mail Coach',
+    totalHours: 1,
+    postage: '1 Anna',
+    opened: false,
+    archived: false,
+    collected: false,
+    deliveryState: 'IN_TRANSIT',
+    version: 1,
+  };
+
+  const staleEraMs = 1_500_000;
+  assert.equal(hasLetterArrived(base, staleEraMs), false);
+  assert.equal(hasLetterArrived(base, 2_000_000), true);
+
+  const serverArrived: LetterRecord = {
+    ...base,
+    id: 'ltr-arrived',
+    deliveryState: 'ARRIVED_AT_POSTBOX',
+  };
+  const serverCollected: LetterRecord = {
+    ...base,
+    id: 'ltr-collected',
+    collected: true,
+    deliveryState: 'COLLECTED',
+  };
+  const serverArchived: LetterRecord = {
+    ...base,
+    id: 'ltr-archived',
+    collected: true,
+    opened: true,
+    archived: true,
+    deliveryState: 'ARCHIVED',
+  };
+
+  const buckets = letterBuckets(
+    [base, serverArrived, serverCollected, serverArchived],
+    staleEraMs
+  );
+  assert.deepEqual(buckets.inTransit.map((l) => l.id), ['ltr-1']);
+  assert.deepEqual(buckets.uncollected.map((l) => l.id), ['ltr-arrived']);
+  assert.deepEqual(buckets.inbox.map((l) => l.id), ['ltr-collected']);
+  assert.deepEqual(buckets.keepsakes.map((l) => l.id), ['ltr-archived']);
 });

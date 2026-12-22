@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import type { LetterRecord } from '@/types/postal';
 import { isRecalledWithinRetention } from '@/lib/postal/addressing';
+import { hasLetterArrived } from '@/lib/postal/desk-state';
 import {
   ArrowDownLeftIcon,
   ArrowLeftIcon,
@@ -36,7 +37,7 @@ export const TransitView = React.memo(function TransitView({
       letters
         .filter(
           (l) =>
-            l.arrivesAtMs > eraMs &&
+            !hasLetterArrived(l, eraMs) &&
             !l.quarantined &&
             l.deliveryState !== 'RECALLED' &&
             l.deliveryState !== 'QUARANTINED'

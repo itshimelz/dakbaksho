@@ -33,7 +33,7 @@ export type LetterFontId =
   | 'font-bn-nobin';
 
 export type StampId = 'bengal' | 'packet' | 'rail' | 'imperial';
-export type SealEmblemId = 'rose' | 'compass' | 'owl' | 'anchor' | 'monogram';
+export type SealEmblemId = 'rose' | 'compass' | 'owl' | 'anchor' | 'monogram' | 'heart';
 export type CarrierMode =
   | 'City Foot Post'
   | 'Horse Mail Coach'
@@ -70,6 +70,8 @@ export type ActiveTab =
   | 'keepsakes'
   | 'atlas'
   | 'profile'
+  | 'contacts'
+  | 'collection'
   | 'settings';
 
 export type PostcardVariantId =
