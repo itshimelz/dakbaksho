@@ -1257,16 +1257,6 @@ export function ProfileView({
                   {contacts.length} mutual {contacts.length === 1 ? 'correspondent' : 'correspondents'} · Pin favorites or keep private notes
                 </p>
               </div>
-              <button
-                type="button"
-                className="icon-btn btn-crimson compact-chip-btn"
-                onClick={() => {
-                  setNewContactError(null);
-                  setActiveModal('add_friend');
-                }}
-              >
-                + Add contact
-              </button>
             </div>
 
             {contacts.length > 0 && (
@@ -1311,7 +1301,7 @@ export function ProfileView({
                     setActiveModal('add_friend');
                   }}
                 >
-                  + Add contact
+                  Send request
                 </button>
               </div>
             ) : filteredContacts.length === 0 ? (
@@ -1501,7 +1491,7 @@ export function ProfileView({
                     aria-pressed={selected}
                     onClick={() => setSelectedStampId(selected ? null : s.id)}
                   >
-                    <StampSvg stampId={s.id} size={40} />
+                    <StampSvg stampId={s.id} size={56} />
                     <span className="album-stamp-title">{s.label}</span>
                     <span className="field-caption">
                       {prov ? `${s.sub} · ×${prov.count}` : 'Uncollected'}

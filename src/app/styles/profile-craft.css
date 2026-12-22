@@ -303,7 +303,13 @@
 /* Interactive Philatelist Stamp Album & Postmark Passport */
 .album-stamp-btn {
   appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
+  padding: 14px 10px;
   text-align: center;
   cursor: pointer;
   font: inherit;
@@ -466,10 +472,17 @@
 }
 
 .calling-card-modal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.calling-card-modal-actions .icon-btn {
+  width: 100%;
+  min-height: 40px;
+  justify-content: center;
+  box-sizing: border-box;
 }
 
 .public-card-page {
@@ -830,6 +843,11 @@
   font-weight: 700;
 }
 
+.postcard-side-btn:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 2px;
+}
+
 .postcard-flip-scene {
   width: min(100%, 360px);
   aspect-ratio: 4 / 5;
@@ -1061,6 +1079,149 @@
   }
 
   .public-card-actions .icon-btn {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+}
+/* ==========================================================================
+   Opt-In E2EE Device Vault UI (Settings & LetterReaderModal)
+   ========================================================================== */
+.e2ee-settings-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.e2ee-settings-box .e2ee-master-toggle {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.e2ee-settings-box .e2ee-master-toggle:hover {
+  background: transparent;
+}
+
+.e2ee-state-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border: 1px solid var(--rule-dark);
+  font-family: var(--font-stamp);
+  font-size: 0.58rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.e2ee-state-pill.tone-open {
+  border-color: var(--wax-pine);
+  color: var(--wax-pine);
+  background-color: rgba(36, 72, 54, 0.08);
+}
+
+.e2ee-state-pill.tone-paused {
+  border-color: var(--wax-ochre);
+  color: var(--wax-ochre);
+  background-color: rgba(143, 100, 27, 0.12);
+}
+
+.e2ee-state-pill.tone-off {
+  border-color: var(--rule-light);
+  color: var(--ink-muted);
+  background-color: var(--surface-paper);
+}
+
+.e2ee-device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule-light);
+}
+
+.e2ee-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.e2ee-mode-tab {
+  appearance: none;
+  padding: 7px 8px;
+  border: 1px solid var(--rule-dark);
+  background-color: var(--surface-panel);
+  color: var(--ink-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.e2ee-mode-tab.active {
+  border-color: var(--ink-primary);
+  background-color: var(--ink-primary);
+  color: var(--surface-paper);
+  font-weight: 700;
+}
+
+.e2ee-mode-tab:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 2px;
+}
+
+.e2ee-recovery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--wax-red);
+  background-color: var(--surface-paper);
+}
+
+.e2ee-recovery-code {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--surface-panel);
+  color: var(--ink-primary);
+  font-family: var(--font-stamp);
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+  word-break: break-all;
+}
+
+.e2ee-recovery-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.e2ee-recovery-actions .icon-btn {
+  justify-content: center;
+}
+
+.e2ee-remember-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .e2ee-device-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .e2ee-device-actions .icon-btn {
     width: 100%;
     justify-content: center;
     box-sizing: border-box;

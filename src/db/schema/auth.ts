@@ -47,11 +47,21 @@ export const users = pgTable('users', {
   status: text('status').notNull().default('ACTIVE'),
   version: bigint('version', { mode: 'number' }).notNull().default(1),
 
+  e2eeEnabled: boolean('e2ee_enabled').notNull().default(false),
   publicKeyJwk: jsonb('public_key_jwk').$type<JsonWebKey>(),
   encryptedPrivateKey: text('encrypted_private_key'),
   privateKeySalt: text('private_key_salt'),
   privateKeyIv: text('private_key_iv'),
   keyVersion: smallint('key_version').notNull().default(1),
+  keyHistory: jsonb('key_history')
+    .$type<Array<{
+      encryptedPrivateKey: string;
+      privateKeySalt: string;
+      privateKeyIv: string;
+      keyVersion: number;
+    }>>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
 
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

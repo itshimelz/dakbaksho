@@ -1,9 +1,43 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import type { LetterRecord } from '@/types/postal';
+import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon } from '@/components/icons/PostalIcons';
 import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
+import { Popover } from '@/components/ui/Popover';
+
+type LetterboxFilter = 'all' | 'unread' | 'contacts' | 'anonymous';
+
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+function toDateKey(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatDateBadge(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  if (!y || !m || !d) return dateKey;
+  return `${d} ${MONTH_NAMES[m - 1].slice(0, 3)} ${y}`;
+}
 
 export const LetterGridView = React.memo(function LetterGridView({
   letters,
@@ -27,6 +61,14 @@ export const LetterGridView = React.memo(function LetterGridView({
   onOpenLetterbox?: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
+  const [letterboxFilter, setLetterboxFilter] = useState<LetterboxFilter>('all');
+  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [viewMonth, setViewMonth] = useState<{ year: number; month: number }>(() => {
+    const d = new Date();
+    return { year: d.getFullYear(), month: d.getMonth() };
+  });
+  const calendarTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (initialQuery) {
@@ -34,32 +76,237 @@ export const LetterGridView = React.memo(function LetterGridView({
     }
   }, [initialQuery]);
 
-  const list = useMemo(() => {
-    let filtered = letters;
+  const baseList = useMemo(() => {
     if (mode === 'letterbox') {
-      filtered = letters
+      return letters
         .filter((l) => l.direction === 'incoming' && l.arrivesAtMs <= eraMs && !l.archived && l.collected)
         .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
-    } else {
-      filtered = letters
-        .filter((l) => l.direction === 'incoming' && l.archived)
-        .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
-      const q = query.trim().toLowerCase();
-      if (q) {
-        filtered = filtered.filter((l) => {
-          const origin = getCityById(l.senderCity).name.toLowerCase();
-          const dest = getCityById(l.recipientCity).name.toLowerCase();
-          const contentText = l.opened ? `${l.salutation} ${l.body}` : '';
-          const haystack = `${l.senderName} ${l.recipientName} ${origin} ${dest} ${contentText}`.toLowerCase();
-          return haystack.includes(q);
-        });
+    }
+    return letters
+      .filter((l) => l.direction === 'incoming' && l.archived)
+      .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
+  }, [letters, mode, eraMs]);
+
+  const letterboxCounts = useMemo(() => {
+    if (mode !== 'letterbox') {
+      return { all: 0, unread: 0, contacts: 0, anonymous: 0 };
+    }
+    let unread = 0;
+    let contacts = 0;
+    let anonymous = 0;
+    for (const l of baseList) {
+      if (!l.opened) unread += 1;
+      if (getContactState?.(l) === 'connected') contacts += 1;
+      if (l.senderType === 'ANONYMOUS') anonymous += 1;
+    }
+    return { all: baseList.length, unread, contacts, anonymous };
+  }, [baseList, getContactState, mode]);
+
+  const letterCountsByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    if (mode !== 'letterbox') return map;
+    for (const l of baseList) {
+      const key = toDateKey(l.arrivesAtMs);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [baseList, mode]);
+
+  const calendarCells = useMemo(() => {
+    const firstWeekday = new Date(viewMonth.year, viewMonth.month, 1).getDay();
+    const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
+    const cells: Array<{ key: string; day: number; count: number } | null> = [];
+    for (let i = 0; i < firstWeekday; i += 1) {
+      cells.push(null);
+    }
+    const mStr = String(viewMonth.month + 1).padStart(2, '0');
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const key = `${viewMonth.year}-${mStr}-${String(day).padStart(2, '0')}`;
+      cells.push({ key, day, count: letterCountsByDate.get(key) ?? 0 });
+    }
+    return cells;
+  }, [letterCountsByDate, viewMonth]);
+
+  const todayKey = toDateKey(Date.now());
+
+  const list = useMemo(() => {
+    let filtered = baseList;
+    if (mode === 'letterbox') {
+      if (letterboxFilter === 'unread') {
+        filtered = filtered.filter((l) => !l.opened);
+      } else if (letterboxFilter === 'contacts') {
+        filtered = filtered.filter((l) => getContactState?.(l) === 'connected');
+      } else if (letterboxFilter === 'anonymous') {
+        filtered = filtered.filter((l) => l.senderType === 'ANONYMOUS');
       }
+      if (selectedDateKey) {
+        filtered = filtered.filter((l) => toDateKey(l.arrivesAtMs) === selectedDateKey);
+      }
+      return filtered;
+    }
+    const q = query.trim().toLowerCase();
+    if (q) {
+      filtered = filtered.filter((l) => {
+        const origin = getCityById(l.senderCity).name.toLowerCase();
+        const dest = getCityById(l.recipientCity).name.toLowerCase();
+        const contentText = l.opened ? `${l.salutation} ${l.body}` : '';
+        const haystack = `${l.senderName} ${l.recipientName} ${origin} ${dest} ${contentText}`.toLowerCase();
+        return haystack.includes(q);
+      });
     }
     return filtered;
-  }, [letters, mode, eraMs, query]);
+  }, [baseList, getContactState, letterboxFilter, mode, query, selectedDateKey]);
+
+  const hasActiveFilter = letterboxFilter !== 'all' || selectedDateKey !== null;
+
+  function stepMonth(delta: number) {
+    setViewMonth((prev) => {
+      const next = new Date(prev.year, prev.month + delta, 1);
+      return { year: next.getFullYear(), month: next.getMonth() };
+    });
+  }
 
   return (
     <>
+      {mode === 'letterbox' && baseList.length > 0 && (
+        <div className="filter-bar letterbox-filter-bar">
+          <div className="letterbox-filter-pills" role="tablist" aria-label="Filter letterbox">
+            {(
+              [
+                { id: 'all', label: 'All', count: letterboxCounts.all },
+                { id: 'unread', label: 'Unread', count: letterboxCounts.unread },
+                { id: 'contacts', label: 'Contacts', count: letterboxCounts.contacts },
+                { id: 'anonymous', label: 'Anonymous', count: letterboxCounts.anonymous },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={letterboxFilter === item.id}
+                className={`letterbox-filter-pill${letterboxFilter === item.id ? ' active' : ''}`}
+                onClick={() => setLetterboxFilter(item.id)}
+              >
+                <span>{item.label}</span>
+                <span className="letterbox-filter-count">{item.count}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="popover-anchor letterbox-cal-anchor">
+            <button
+              ref={calendarTriggerRef}
+              type="button"
+              className={`letterbox-cal-trigger${selectedDateKey || calendarOpen ? ' active' : ''}`}
+              aria-expanded={calendarOpen}
+              aria-haspopup="dialog"
+              onClick={() => {
+                if (!calendarOpen) {
+                  if (selectedDateKey) {
+                    const [y, m] = selectedDateKey.split('-').map(Number);
+                    if (y && m) setViewMonth({ year: y, month: m - 1 });
+                  } else if (baseList[0]) {
+                    const d = new Date(baseList[0].arrivesAtMs);
+                    setViewMonth({ year: d.getFullYear(), month: d.getMonth() });
+                  }
+                }
+                setCalendarOpen((v) => !v);
+              }}
+            >
+              <CalendarIcon className="btn-svg-ico btn-ico-xs" />
+              <span>{selectedDateKey ? formatDateBadge(selectedDateKey) : 'Date'}</span>
+            </button>
+
+            <Popover
+              open={calendarOpen}
+              onClose={() => setCalendarOpen(false)}
+              title="Filter by Date"
+              align="right"
+              triggerRef={calendarTriggerRef}
+            >
+              <div className="letterbox-cal-wrap">
+                <div className="letterbox-cal-nav">
+                  <button
+                    type="button"
+                    className="notif-mini-btn letterbox-cal-step"
+                    aria-label="Previous month"
+                    onClick={() => stepMonth(-1)}
+                  >
+                    <ArrowLeftIcon className="btn-svg-ico btn-ico-xs" />
+                  </button>
+                  <span className="letterbox-cal-month">
+                    {MONTH_NAMES[viewMonth.month]} {viewMonth.year}
+                  </span>
+                  <button
+                    type="button"
+                    className="notif-mini-btn letterbox-cal-step"
+                    aria-label="Next month"
+                    onClick={() => stepMonth(1)}
+                  >
+                    <ArrowRightIcon className="btn-svg-ico btn-ico-xs" />
+                  </button>
+                </div>
+
+                <div className="letterbox-cal-grid" role="grid" aria-label="Arrival dates">
+                  {WEEKDAYS.map((wd) => (
+                    <div key={wd} className="letterbox-cal-weekday" aria-hidden="true">
+                      {wd}
+                    </div>
+                  ))}
+                  {calendarCells.map((cell, idx) =>
+                    cell ? (
+                      <button
+                        key={cell.key}
+                        type="button"
+                        className={`letterbox-cal-day${selectedDateKey === cell.key ? ' selected' : ''}${
+                          cell.count > 0 ? ' has-mail' : ''
+                        }${cell.key === todayKey ? ' is-today' : ''}`}
+                        aria-pressed={selectedDateKey === cell.key}
+                        aria-label={`${formatDateBadge(cell.key)}${cell.count > 0 ? `, ${cell.count} letters` : ''}`}
+                        onClick={() => {
+                          setSelectedDateKey((prev) => (prev === cell.key ? null : cell.key));
+                          setCalendarOpen(false);
+                        }}
+                      >
+                        <span>{cell.day}</span>
+                        {cell.count > 0 && <span className="letterbox-cal-dot" aria-hidden="true" />}
+                      </button>
+                    ) : (
+                      <div key={`empty-${idx}`} className="letterbox-cal-empty" aria-hidden="true" />
+                    )
+                  )}
+                </div>
+
+                <div className="letterbox-cal-footer">
+                  <button
+                    type="button"
+                    className="notif-mini-btn"
+                    onClick={() => {
+                      const d = new Date();
+                      setViewMonth({ year: d.getFullYear(), month: d.getMonth() });
+                    }}
+                  >
+                    Today
+                  </button>
+                  {selectedDateKey && (
+                    <button
+                      type="button"
+                      className="notif-mini-btn"
+                      onClick={() => {
+                        setSelectedDateKey(null);
+                        setCalendarOpen(false);
+                      }}
+                    >
+                      Clear date
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Popover>
+          </div>
+        </div>
+      )}
+
       {mode === 'keepsakes' && (
         <div className="filter-bar">
           <input
@@ -79,24 +326,43 @@ export const LetterGridView = React.memo(function LetterGridView({
       {list.length === 0 ? (
         <div className="empty-ledger">
           {mode === 'letterbox' ? (
-            <>
-              <h3>Letterbox empty</h3>
-              <p>No collected letters yet. Share your PO Box to receive mail, or send the first letter from your Writing Desk.</p>
-              {(onWriteLetter || onCopyPoBox) && (
+            hasActiveFilter ? (
+              <>
+                <h3>No matching letters</h3>
+                <p>No letters in your Letterbox match the selected filter or date.</p>
                 <div className="empty-ledger-actions">
-                  {onWriteLetter && (
-                    <button type="button" className="icon-btn btn-crimson" onClick={onWriteLetter}>
-                      Write a letter
-                    </button>
-                  )}
-                  {onCopyPoBox && (
-                    <button type="button" className="icon-btn" onClick={onCopyPoBox}>
-                      Copy PO Box
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => {
+                      setLetterboxFilter('all');
+                      setSelectedDateKey(null);
+                    }}
+                  >
+                    Reset filters
+                  </button>
                 </div>
-              )}
-            </>
+              </>
+            ) : (
+              <>
+                <h3>Letterbox empty</h3>
+                <p>No collected letters yet. Share your PO Box to receive mail, or send the first letter from your Writing Desk.</p>
+                {(onWriteLetter || onCopyPoBox) && (
+                  <div className="empty-ledger-actions">
+                    {onWriteLetter && (
+                      <button type="button" className="icon-btn btn-crimson" onClick={onWriteLetter}>
+                        Write a letter
+                      </button>
+                    )}
+                    {onCopyPoBox && (
+                      <button type="button" className="icon-btn" onClick={onCopyPoBox}>
+                        Copy PO Box
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )
           ) : query.trim() ? (
             <>
               <h3>No Keepsakes match &ldquo;{query.trim()}&rdquo;</h3>

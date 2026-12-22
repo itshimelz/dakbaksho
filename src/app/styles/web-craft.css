@@ -83,17 +83,18 @@ body.gaslamp-mode {
 .env-contact-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   margin-left: auto;
-  padding: 2px 6px;
+  padding: 2px 5px;
   border: 1px solid currentColor;
-  font-family: var(--font-stamp);
-  font-size: 0.58rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.15;
-  white-space: nowrap;
+  line-height: 1;
   flex-shrink: 0;
+}
+
+.env-contact-ico {
+  width: 13px;
+  height: 13px;
+  display: block;
 }
 
 .env-contact-pill.is-connected {
@@ -191,8 +192,12 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   }
 
   .env-contact-pill {
-    font-size: 0.62rem;
-    padding: 2px 7px;
+    padding: 3px 6px;
+  }
+
+  .env-contact-ico {
+    width: 14px;
+    height: 14px;
   }
 
   /* Focus / Candlelight Writing Mode */
@@ -215,4 +220,238 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   body.gaslamp-mode .app-shell[data-focus-mode="true"] .letter-sheet {
     border-color: var(--brass);
   }
+}
+
+/* Letterbox Filter Pills */
+.letterbox-filter-bar {
+  gap: 10px;
+}
+
+.letterbox-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.letterbox-filter-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid var(--rule-dark);
+  background-color: var(--parchment-alt);
+  color: var(--ink-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.letterbox-filter-pill:hover {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.letterbox-filter-pill.active {
+  border-color: var(--ink-primary);
+  background-color: var(--ink-primary);
+  color: var(--parchment);
+  font-weight: 700;
+}
+
+.letterbox-filter-pill:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 2px;
+}
+
+.letterbox-filter-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+@media (max-width: 640px) {
+  .letterbox-filter-pills {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .letterbox-filter-pill {
+    justify-content: space-between;
+    min-height: 34px;
+  }
+
+  .letterbox-cal-anchor {
+    width: 100%;
+  }
+
+  .letterbox-cal-trigger {
+    width: 100%;
+    justify-content: center;
+    min-height: 36px;
+  }
+}
+
+/* Letterbox Calendar Popover (Notices-style) */
+.letterbox-cal-anchor {
+  position: relative;
+}
+
+.letterbox-cal-anchor .popover-panel {
+  left: auto;
+  right: 0;
+  width: 300px;
+  max-width: calc(100vw - 28px);
+}
+
+.letterbox-cal-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--ink-primary);
+  background-color: var(--parchment-alt);
+  color: var(--ink-primary);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.letterbox-cal-trigger:hover {
+  background-color: var(--parchment);
+}
+
+.letterbox-cal-trigger.active {
+  background-color: var(--wax-red);
+  border-color: var(--wax-red-dark);
+  color: var(--parchment);
+}
+
+.letterbox-cal-trigger:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 2px;
+}
+
+.letterbox-cal-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.letterbox-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.letterbox-cal-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+}
+
+.letterbox-cal-month {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.letterbox-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.letterbox-cal-weekday {
+  text-align: center;
+  font-family: var(--font-stamp);
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding-bottom: 4px;
+}
+
+.letterbox-cal-day {
+  position: relative;
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border: 1px solid transparent;
+  background-color: var(--parchment-alt);
+  color: var(--ink-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.letterbox-cal-day:hover {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.letterbox-cal-day.has-mail {
+  color: var(--ink-primary);
+  font-weight: 700;
+  border-color: var(--rule-light);
+}
+
+.letterbox-cal-day.is-today:not(.selected) {
+  border-color: var(--rule-dark);
+}
+
+.letterbox-cal-day.selected {
+  background-color: var(--wax-red);
+  border-color: var(--wax-red-dark);
+  color: var(--parchment);
+  font-weight: 700;
+}
+
+.letterbox-cal-day:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 1px;
+}
+
+.letterbox-cal-dot {
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--wax-red);
+}
+
+.letterbox-cal-day.selected .letterbox-cal-dot {
+  background-color: var(--parchment);
+}
+
+.letterbox-cal-empty {
+  height: 32px;
+}
+
+.letterbox-cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-light);
 }

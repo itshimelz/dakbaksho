@@ -1,5 +1,11 @@
 'use client';
 
+import {
+  clearDeviceVaultKeys,
+  loadDeviceVaultKeyring,
+  saveDeviceVaultKey,
+} from '@/lib/security/vault-storage';
+
 export interface PlaintextLetterContent {
   salutation: string;
   body: string;
@@ -21,28 +27,99 @@ export interface EncryptedPrivateKeyBackup {
   keyVersion: number;
 }
 
+export interface CachedVaultKeyEntry {
+  keyVersion: number;
+  privateKey: CryptoKey;
+}
+
+export class VaultUnlockError extends Error {
+  readonly code: 'INVALID_PASSPHRASE' | 'KEY_MISMATCH' | 'UNAVAILABLE';
+
+  constructor(code: 'INVALID_PASSPHRASE' | 'KEY_MISMATCH' | 'UNAVAILABLE', message: string) {
+    super(message);
+    this.name = 'VaultUnlockError';
+    this.code = code;
+  }
+}
+
 const PBKDF2_ITERATIONS = 600_000;
 const NON_EXTRACTABLE_KEY = false;
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-let cachedVaultPrivateKey: CryptoKey | null = null;
+let cachedVaultKeyring: CachedVaultKeyEntry[] = [];
+let cachedVaultUserId: string | null = null;
 
-export function getCachedVaultPrivateKey(): CryptoKey | null {
-  return cachedVaultPrivateKey;
+export function getCachedVaultKeyring(): CachedVaultKeyEntry[] {
+  return [...cachedVaultKeyring];
 }
 
-export function setCachedVaultPrivateKey(key: CryptoKey): void {
-  cachedVaultPrivateKey = key;
+export function getCachedVaultPrivateKey(): CryptoKey | null {
+  return cachedVaultKeyring[0]?.privateKey ?? null;
+}
+
+export function addCachedVaultPrivateKey(key: CryptoKey, keyVersion = 1): void {
+  const filtered = cachedVaultKeyring.filter((entry) => entry.keyVersion !== keyVersion);
+  cachedVaultKeyring = [{ keyVersion, privateKey: key }, ...filtered].sort(
+    (a, b) => b.keyVersion - a.keyVersion
+  );
+}
+
+export function setCachedVaultPrivateKey(key: CryptoKey, keyVersion = 1): void {
+  addCachedVaultPrivateKey(key, keyVersion);
 }
 
 export function clearCachedVaultPrivateKey(): void {
-  cachedVaultPrivateKey = null;
+  cachedVaultKeyring = [];
+  cachedVaultUserId = null;
+}
+
+export async function hydrateVaultKeyringForUser(userId: string): Promise<CachedVaultKeyEntry[]> {
+  if (!userId) return [];
+  if (cachedVaultUserId && cachedVaultUserId !== userId) {
+    cachedVaultKeyring = [];
+  }
+  cachedVaultUserId = userId;
+  const stored = await loadDeviceVaultKeyring(userId);
+  for (const entry of stored) {
+    addCachedVaultPrivateKey(entry.privateKey, entry.keyVersion);
+  }
+  return getCachedVaultKeyring();
+}
+
+export async function persistVaultKeyForUser(
+  userId: string,
+  privateKey: CryptoKey,
+  keyVersion: number
+): Promise<boolean> {
+  if (!userId) return false;
+  cachedVaultUserId = userId;
+  const nonExtractable = privateKey.extractable
+    ? await importNonExtractablePrivateKey(privateKey)
+    : privateKey;
+  addCachedVaultPrivateKey(nonExtractable, keyVersion);
+  return saveDeviceVaultKey(userId, keyVersion, nonExtractable);
+}
+
+export async function lockVaultForUser(userId?: string | null): Promise<void> {
+  clearCachedVaultPrivateKey();
+  await clearDeviceVaultKeys(userId || undefined);
+}
+
+export function generateDeviceRecoveryKey(): string {
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  const chars = Array.from(bytes, (b) => RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length]);
+  return `DAK-${chars.slice(0, 4).join('')}-${chars.slice(4, 8).join('')}-${chars.slice(8, 12).join('')}-${chars.slice(12, 16).join('')}`;
 }
 
 function requireSubtle(): SubtleCrypto {
   if (typeof globalThis === 'undefined' || !globalThis.crypto?.subtle) {
-    throw new Error('Web Crypto API is unavailable in this environment (HTTPS required).');
+    throw new VaultUnlockError(
+      'UNAVAILABLE',
+      'Web Crypto API is unavailable in this environment (HTTPS required).'
+    );
   }
   return globalThis.crypto.subtle;
 }
@@ -91,6 +168,19 @@ export async function generateIdentityKeyPair(): Promise<CryptoKeyPair> {
   );
 }
 
+export async function importNonExtractablePrivateKey(privateKey: CryptoKey): Promise<CryptoKey> {
+  if (!privateKey.extractable) return privateKey;
+  const subtle = requireSubtle();
+  const pkcs8 = await subtle.exportKey('pkcs8', privateKey);
+  return subtle.importKey(
+    'pkcs8',
+    pkcs8,
+    { name: 'RSA-OAEP', hash: 'SHA-256' },
+    NON_EXTRACTABLE_KEY,
+    ['unwrapKey']
+  );
+}
+
 export async function exportPublicKeyJwk(publicKey: CryptoKey): Promise<JsonWebKey> {
   const subtle = requireSubtle();
   return subtle.exportKey('jwk', publicKey);
@@ -125,7 +215,8 @@ async function derivePassphraseKey(
 
 export async function wrapPrivateKeyWithPassphrase(
   privateKey: CryptoKey,
-  passphrase: string
+  passphrase: string,
+  keyVersion = 1
 ): Promise<EncryptedPrivateKeyBackup> {
   if (passphrase.length < 10) {
     throw new Error('Recovery passphrase must be at least 10 characters.');
@@ -144,7 +235,7 @@ export async function wrapPrivateKeyWithPassphrase(
     encryptedPrivateKey: bytesToBase64(encrypted),
     privateKeySalt: bytesToBase64(salt),
     privateKeyIv: bytesToBase64(iv),
-    keyVersion: 1,
+    keyVersion,
   };
 }
 
@@ -153,20 +244,27 @@ export async function unwrapPrivateKeyWithPassphrase(
   passphrase: string
 ): Promise<CryptoKey> {
   const subtle = requireSubtle();
-  const salt = base64ToBytes(backup.privateKeySalt);
-  const iv = base64ToBytes(backup.privateKeyIv);
-  const ciphertext = base64ToBytes(backup.encryptedPrivateKey);
+  try {
+    const salt = base64ToBytes(backup.privateKeySalt);
+    const iv = base64ToBytes(backup.privateKeyIv);
+    const ciphertext = base64ToBytes(backup.encryptedPrivateKey);
 
-  const kek = await derivePassphraseKey(passphrase, salt, 'decrypt');
-  const pkcs8 = await subtle.decrypt({ name: 'AES-GCM', iv }, kek, ciphertext);
+    const kek = await derivePassphraseKey(passphrase, salt, 'decrypt');
+    const pkcs8 = await subtle.decrypt({ name: 'AES-GCM', iv }, kek, ciphertext);
 
-  return subtle.importKey(
-    'pkcs8',
-    pkcs8,
-    { name: 'RSA-OAEP', hash: 'SHA-256' },
-    NON_EXTRACTABLE_KEY,
-    ['unwrapKey']
-  );
+    return subtle.importKey(
+      'pkcs8',
+      pkcs8,
+      { name: 'RSA-OAEP', hash: 'SHA-256' },
+      NON_EXTRACTABLE_KEY,
+      ['unwrapKey']
+    );
+  } catch {
+    throw new VaultUnlockError(
+      'INVALID_PASSPHRASE',
+      'Incorrect recovery key or passphrase. Please check and try again.'
+    );
+  }
 }
 
 export async function encryptLetterForPair(
@@ -241,6 +339,23 @@ export async function decryptLetterPayload(
   };
 }
 
+export async function decryptLetterWithKeyring(
+  envelope: { encryptedPayload: string; payloadIv: string; wrappedKey: string },
+  keyring: CachedVaultKeyEntry[]
+): Promise<PlaintextLetterContent> {
+  for (const entry of keyring) {
+    try {
+      return await decryptLetterPayload(envelope, entry.privateKey);
+    } catch {
+      continue;
+    }
+  }
+  throw new VaultUnlockError(
+    'KEY_MISMATCH',
+    'This letter was sealed with a different or older vault key than the one unlocked on this device.'
+  );
+}
+
 export async function encryptLetterWithSecretLink(content: PlaintextLetterContent): Promise<{
   encryptedPayload: string;
   payloadIv: string;
@@ -274,13 +389,10 @@ export async function decryptLetterWithSecretLink(
   secretKeyFragment: string
 ): Promise<PlaintextLetterContent> {
   const subtle = requireSubtle();
-  const key = await subtle.importKey(
-    'raw',
-    base64UrlToBytes(secretKeyFragment),
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['decrypt']
-  );
+  const rawKey = base64UrlToBytes(secretKeyFragment);
+  const key = await subtle.importKey('raw', rawKey, { name: 'AES-GCM', length: 256 }, false, [
+    'decrypt',
+  ]);
   const plaintext = await subtle.decrypt(
     { name: 'AES-GCM', iv: base64ToBytes(payloadIv) },
     key,

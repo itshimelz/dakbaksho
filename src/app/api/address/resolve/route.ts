@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
           acceptsAnonymous:
             resolved.user.allowAnonymousMail && resolved.user.receivingPolicy === 'EVERYONE',
           isMutualContact,
-          hasPublicKey: Boolean(resolved.user.publicKeyJwk),
+          hasPublicKey: Boolean(resolved.user.e2eeEnabled && resolved.user.publicKeyJwk),
           keyVersion: resolved.user.keyVersion,
         },
         {

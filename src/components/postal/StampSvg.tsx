@@ -4,88 +4,204 @@ import React, { useId } from 'react';
 import { STAMP_MAP, STAMPS } from '@/lib/constants/stationery';
 import type { StampId } from '@/types/postal';
 
-export const StampSvg = React.memo(function StampSvg({ stampId, size = 40 }: { stampId: StampId; size?: number }) {
+interface StampGraphicConfig {
+  bg: string;
+  denom: string;
+  leftSub: string;
+  leftBn: string;
+  bottomWord: string;
+  rightWord: string;
+}
+
+const STAMP_CONFIG: Record<StampId, StampGraphicConfig> = {
+  bengal: {
+    bg: '#D32128',
+    denom: '.10',
+    leftSub: 'BANGLADESH',
+    leftBn: 'বাংলাদেশ',
+    bottomWord: 'BANGLA',
+    rightWord: 'DESH',
+  },
+  packet: {
+    bg: '#1C5482',
+    denom: '1P',
+    leftSub: 'STEAMER',
+    leftBn: 'ডাকবাক্স',
+    bottomWord: 'PACKET',
+    rightWord: 'MAIL',
+  },
+  rail: {
+    bg: '#176B3A',
+    denom: '25C',
+    leftSub: 'OVERLAND',
+    leftBn: 'ডাকবাক্স',
+    bottomWord: 'RAIL',
+    rightWord: 'WAY',
+  },
+  imperial: {
+    bg: '#6A2444',
+    denom: '2C',
+    leftSub: 'IMPERIAL',
+    leftBn: 'ডাকবাক্স',
+    bottomWord: 'POST',
+    rightWord: '1886',
+  },
+};
+
+const BANGLADESH_MAP_PATH =
+  'M36 17 L39 18 L41 21 L44 21 L46 25 L49 26 L53 26 L58 27 L63 26 L65 29 L62 32 L59 35 L58 38 L56 40 L57 44 L59 49 L62 54 L60 56 L58 53 L56 48 L53 46 L50 48 L48 51 L45 50 L43 52 L39 51 L37 52 L34 49 L35 45 L33 43 L34 39 L32 37 L34 33 L32 30 L34 26 L33 22 Z';
+
+export const StampSvg = React.memo(function StampSvg({
+  stampId,
+  size = 44,
+}: {
+  stampId: StampId;
+  size?: number;
+}) {
   const s = STAMP_MAP[stampId] ?? STAMPS[0];
-  const h = Math.round(size * 1.22);
+  const cfg = STAMP_CONFIG[stampId] ?? STAMP_CONFIG.bengal;
+  const h = Math.round(size * 1.2);
   const uid = useId().replace(/:/g, '');
   const maskId = `perf-${uid}`;
 
   return (
-    <svg width={size} height={h} viewBox="0 0 44 54" fill="none" aria-label={`${s.label} ${s.sub} stamp`}>
+    <svg
+      width={size}
+      height={h}
+      viewBox="0 0 88 106"
+      fill="none"
+      aria-label={`${s.label} ${s.sub} stamp`}
+    >
       <defs>
         <mask id={maskId}>
-          <rect x="2" y="2" width="40" height="50" fill="white" />
-          {[6, 11, 16, 22, 28, 33, 38].map((x) => (
+          <rect x="4" y="4" width="80" height="98" fill="white" />
+          {[10, 18, 26, 34, 42, 50, 58, 66, 74, 80].map((x) => (
             <React.Fragment key={`hx-${x}`}>
-              <circle cx={x} cy="2" r="1.45" fill="black" />
-              <circle cx={x} cy="52" r="1.45" fill="black" />
+              <circle cx={x} cy="4" r="2.7" fill="black" />
+              <circle cx={x} cy="102" r="2.7" fill="black" />
             </React.Fragment>
           ))}
-          {[6, 11, 16, 21, 27, 33, 38, 43, 48].map((y) => (
+          {[10, 18, 26, 34, 42, 50, 58, 66, 74, 82, 90, 96].map((y) => (
             <React.Fragment key={`hy-${y}`}>
-              <circle cx="2" cy={y} r="1.45" fill="black" />
-              <circle cx="42" cy={y} r="1.45" fill="black" />
+              <circle cx="4" cy={y} r="2.7" fill="black" />
+              <circle cx="84" cy={y} r="2.7" fill="black" />
             </React.Fragment>
           ))}
         </mask>
       </defs>
 
-      <rect x="2" y="2" width="40" height="50" fill="#F5EFE0" mask={`url(#${maskId})`} />
-      <rect x="4.5" y="4.5" width="35" height="45" stroke={s.color} strokeWidth="1.25" />
-      <rect x="6.5" y="6.5" width="31" height="41" stroke={s.color} strokeWidth="0.65" strokeDasharray="1.5 1.2" opacity="0.72" />
+      <g mask={`url(#${maskId})`}>
+        <rect x="4" y="4" width="80" height="98" fill={cfg.bg} />
 
-      <circle cx="8" cy="8" r="1.1" fill={s.color} />
-      <circle cx="36" cy="8" r="1.1" fill={s.color} />
-      <circle cx="8" cy="46" r="1.1" fill={s.color} />
-      <circle cx="36" cy="46" r="1.1" fill={s.color} />
+        <rect x="27" y="13" width="41" height="51" fill="#FAF6EE" />
 
-      <text x="22" y="12.2" textAnchor="middle" fontFamily="serif" fontWeight="700" fontSize="4.6" letterSpacing="0.5" fill={s.color}>
-        {s.label.toUpperCase()}
-      </text>
-      <line x1="9" y1="14" x2="35" y2="14" stroke={s.color} strokeWidth="0.6" opacity="0.6" />
+        {s.glyph === 'arch' && (
+          <path d={BANGLADESH_MAP_PATH} fill={cfg.bg} />
+        )}
 
-      {s.glyph === 'arch' && (
-        <g stroke={s.color} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M13 35V24C13 18.5 17 15.5 22 15.5C27 15.5 31 18.5 31 24V35" strokeWidth="1.35" />
-          <path d="M16 35V24.5C16 20.6 18.7 18.2 22 18.2C25.3 18.2 28 20.6 28 24.5V35" strokeWidth="0.95" />
-          <path d="M19.5 35V26.5C19.5 24.4 20.6 23 22 23C23.4 23 24.5 24.4 24.5 26.5V35" strokeWidth="0.95" />
-          <line x1="11" y1="35" x2="33" y2="35" strokeWidth="1.2" />
-          <circle cx="22" cy="20.6" r="0.9" fill={s.color} stroke="none" />
-        </g>
-      )}
-      {s.glyph === 'ship' && (
-        <g stroke={s.color} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10.5 29.5H33.5L30.5 34H13.5L10.5 29.5Z" strokeWidth="1.25" />
-          <path d="M17.5 29.5V22.5H20V29.5M23 29.5V22.5H25.5V29.5" strokeWidth="1.05" />
-          <path d="M18.8 22.5C20 20.2 22.5 20.2 24.5 18.8M24.2 22.5C25.5 20.5 28 20.6 29.8 19.5" strokeWidth="0.8" opacity="0.8" />
-          <path d="M14 29.5V20M14 20L18.5 21.5L14 23" strokeWidth="0.95" />
-          <path d="M11 36.2C13 35.4 15 37 17 36.2C19 35.4 21 37 23 36.2C25 35.4 27 37 29 36.2C31 35.4 33 36.6 34 36.2" strokeWidth="0.85" />
-        </g>
-      )}
-      {s.glyph === 'wheel' && (
-        <g stroke={s.color} strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="22" cy="25" r="8.2" strokeWidth="1.35" />
-          <circle cx="22" cy="25" r="2.2" fill={s.color} stroke="none" />
-          <path d="M22 17V33M14 25H30M16.3 19.3L27.7 30.7M27.7 19.3L16.3 30.7" strokeWidth="0.95" />
-          <line x1="10.5" y1="34.8" x2="33.5" y2="34.8" strokeWidth="1.3" />
-          <line x1="12" y1="36.5" x2="32" y2="36.5" strokeWidth="0.7" opacity="0.75" />
-        </g>
-      )}
-      {s.glyph === 'crown' && (
-        <g stroke={s.color} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12.5 32.5L13.5 21.5L18.2 25.8L22 19L25.8 25.8L30.5 21.5L31.5 32.5H12.5Z" strokeWidth="1.3" />
-          <line x1="12.5" y1="34.8" x2="31.5" y2="34.8" strokeWidth="1.25" />
-          <path d="M22 15.5V19M20.5 17H23.5" strokeWidth="1.05" />
-          <circle cx="13.5" cy="20.2" r="1" fill={s.color} stroke="none" />
-          <circle cx="30.5" cy="20.2" r="1" fill={s.color} stroke="none" />
-          <circle cx="22" cy="28.8" r="1.2" fill={s.color} stroke="none" />
-        </g>
-      )}
+        {s.glyph === 'ship' && (
+          <g fill={cfg.bg}>
+            <path d="M31 44 H64 L59 51 H36 Z" />
+            <rect x="38" y="34" width="18" height="8" />
+            <rect x="42" y="26" width="4" height="8" />
+            <rect x="49" y="28" width="4" height="6" />
+            <circle cx="47.5" cy="45" r="4.2" fill="#FAF6EE" />
+            <circle cx="47.5" cy="45" r="2.2" fill={cfg.bg} />
+            <path d="M31 55 Q36 52 41 55 T51 55 T64 55" stroke={cfg.bg} strokeWidth="2.2" fill="none" />
+          </g>
+        )}
 
-      <line x1="9" y1="38.5" x2="35" y2="38.5" stroke={s.color} strokeWidth="0.6" opacity="0.6" />
-      <text x="22" y="45" textAnchor="middle" fontFamily="monospace" fontWeight="700" fontSize="5.4" letterSpacing="0.4" fill={s.color}>
-        {s.sub}
-      </text>
+        {s.glyph === 'wheel' && (
+          <g stroke={cfg.bg} strokeLinecap="round">
+            <circle cx="47.5" cy="36" r="12.5" strokeWidth="3.2" fill="none" />
+            <circle cx="47.5" cy="36" r="3.4" fill={cfg.bg} stroke="none" />
+            <path d="M47.5 23.5 V48.5 M35 36 H60 M38.7 27.2 L56.3 44.8 M56.3 27.2 L38.7 44.8" strokeWidth="2" />
+            <line x1="31" y1="53" x2="64" y2="53" strokeWidth="2.8" />
+          </g>
+        )}
+
+        {s.glyph === 'crown' && (
+          <g fill={cfg.bg}>
+            <path d="M33 49 L35 31 L42 38 L47.5 26 L53 38 L60 31 L62 49 Z" />
+            <rect x="33" y="51.5" width="29" height="3.2" />
+            <circle cx="47.5" cy="22.5" r="2.3" />
+            <circle cx="34.5" cy="28" r="1.8" />
+            <circle cx="60.5" cy="28" r="1.8" />
+          </g>
+        )}
+
+        <g transform="translate(15.5, 25) rotate(-90)">
+          <text
+            x="0"
+            y="0"
+            textAnchor="middle"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            fontWeight="800"
+            fontSize="12.5"
+            fill="#FAF6EE"
+            letterSpacing="0.4"
+          >
+            {cfg.denom}
+          </text>
+        </g>
+
+        <g transform="translate(22.5, 59) rotate(-90)">
+          <text
+            x="0"
+            y="0"
+            textAnchor="middle"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            fontWeight="700"
+            fontSize="5.4"
+            fill="#FAF6EE"
+            letterSpacing="0.4"
+          >
+            {cfg.leftSub}
+          </text>
+        </g>
+
+        <g transform="translate(14.5, 65) rotate(-90)">
+          <text
+            x="0"
+            y="0"
+            textAnchor="middle"
+            fontFamily="sans-serif"
+            fontWeight="700"
+            fontSize="6.4"
+            fill="#FAF6EE"
+          >
+            {cfg.leftBn}
+          </text>
+        </g>
+
+        <g transform="translate(78.5, 41) rotate(-90)">
+          <text
+            x="0"
+            y="0"
+            textAnchor="middle"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            fontWeight="900"
+            fontSize="13.5"
+            fill="#FAF6EE"
+            letterSpacing="0.7"
+          >
+            {cfg.rightWord}
+          </text>
+        </g>
+
+        <text
+          x="52"
+          y="91"
+          textAnchor="middle"
+          fontFamily="system-ui, -apple-system, sans-serif"
+          fontWeight="900"
+          fontSize="15.5"
+          fill="#FAF6EE"
+          letterSpacing="0.6"
+        >
+          {cfg.bottomWord}
+        </text>
+      </g>
     </svg>
   );
 });

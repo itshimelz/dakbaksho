@@ -9,7 +9,16 @@ import { FRAMES, INKS, PAPERS, SEALS, STAMPS, WAX_COLORS } from '@/lib/constants
 import { getCityById } from '@/lib/constants/cities';
 import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
 import { format1886ShortDate, getInitials } from '@/lib/postal/transit';
-import { exportPublicKeyJwk, generateIdentityKeyPair, wrapPrivateKeyWithPassphrase } from '@/lib/security/e2ee';
+import {
+  exportPublicKeyJwk,
+  generateDeviceRecoveryKey,
+  generateIdentityKeyPair,
+  lockVaultForUser,
+  persistVaultKeyForUser,
+  unwrapPrivateKeyWithPassphrase,
+  wrapPrivateKeyWithPassphrase,
+  type EncryptedPrivateKeyBackup,
+} from '@/lib/security/e2ee';
 import { ShieldLockIcon } from '@/components/icons/PostalIcons';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { InfoTip } from '@/components/ui/InfoTip';
@@ -29,6 +38,8 @@ import type {
 } from '@/types/postal';
 
 type SettingsSection = 'desk' | 'stationery' | 'security' | 'account';
+
+const SETTINGS_TABS: ReadonlyArray<SettingsSection> = ['desk', 'stationery', 'security', 'account'];
 
 const NAME_VISIBILITY_OPTIONS: ReadonlyArray<{
   id: NameVisibility;
@@ -79,6 +90,11 @@ export function SettingsView({
   onSignOut,
   onOpenProfile,
   onToast,
+  currentUserId = null,
+  e2eeConfigured = false,
+  e2eeEnabled = false,
+  deviceVaultUnlocked = false,
+  onE2eeStateChange,
 }: {
   user: DeskUser | null;
   prefs: DeskPrefs;
@@ -107,6 +123,11 @@ export function SettingsView({
   onSignOut: () => void;
   onOpenProfile: () => void;
   onToast: (msg: string) => void;
+  currentUserId?: string | null;
+  e2eeConfigured?: boolean;
+  e2eeEnabled?: boolean;
+  deviceVaultUnlocked?: boolean;
+  onE2eeStateChange?: (next: { configured: boolean; enabled: boolean; deviceUnlocked: boolean }) => void;
 }) {
   const [section, setSection] = useState<SettingsSection>(() => {
     if (typeof window === 'undefined') return 'desk';
@@ -154,8 +175,12 @@ export function SettingsView({
 
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
+  const [setupMode, setSetupMode] = useState<'quick' | 'custom'>('quick');
+  const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState<string | null>(null);
+  const [unlockSecret, setUnlockSecret] = useState('');
+  const [e2eeToggleBusy, setE2eeToggleBusy] = useState(false);
   const [keyBusy, setKeyBusy] = useState(false);
-  const [activeModal, setActiveModal] = useState<null | 'block_pobox' | 'vault_keys'>(null);
+  const [activeModal, setActiveModal] = useState<null | 'block_pobox' | 'vault_keys' | 'vault_unlock'>(null);
   const [keyStatus, setKeyStatus] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
   const [blockInput, setBlockInput] = useState('');
   const [pushSupported, setPushSupported] = useState(false);
@@ -333,51 +358,120 @@ export function SettingsView({
     prefs.defaultWaxColor,
   ]);
 
-  async function handleSetupEncryptionKey(e: React.FormEvent) {
-    e.preventDefault();
-    if (passphrase.length < 10) {
-      setKeyStatus({ text: 'Passphrase must be at least 10 characters.', tone: 'error' });
+  async function handleToggleE2ee(nextEnabled: boolean) {
+    if (!currentUserId) {
+      onToast('Sign in to manage end-to-end encryption.');
       return;
     }
-    if (passphrase !== confirmPassphrase) {
-      setKeyStatus({ text: 'Passphrases do not match.', tone: 'error' });
+    if (nextEnabled && !e2eeConfigured) {
+      setSetupMode('quick');
+      setGeneratedRecoveryKey(null);
+      setKeyStatus(null);
+      setActiveModal('vault_keys');
+      return;
+    }
+    setE2eeToggleBusy(true);
+    try {
+      const res = await fetch('/api/users/keys', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ e2eeEnabled: nextEnabled }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        onToast(errData.error || 'Could not update encryption preference.');
+        return;
+      }
+      onE2eeStateChange?.({
+        configured: e2eeConfigured,
+        enabled: nextEnabled,
+        deviceUnlocked: deviceVaultUnlocked,
+      });
+      onToast(
+        nextEnabled
+          ? 'End-to-end encryption enabled'
+          : 'Encryption turned off (existing encrypted letters remain readable)'
+      );
+    } catch {
+      onToast('Could not reach key server.');
+    } finally {
+      setE2eeToggleBusy(false);
+    }
+  }
+
+  async function handleSetupEncryptionKey(e: React.FormEvent) {
+    e.preventDefault();
+    if (!currentUserId) {
+      setKeyStatus({ text: 'Sign in to enable end-to-end encryption.', tone: 'error' });
       return;
     }
     if (typeof window === 'undefined' || !window.crypto?.subtle) {
       setKeyStatus({ text: 'Web Crypto API is unavailable in this browser context.', tone: 'error' });
       return;
     }
-    const ok = await confirm({
-      title: 'Generate & Save Vault Key?',
-      message: 'Create a new end-to-end encryption key pair and back it up with your passphrase?',
-      confirmLabel: 'Generate & Save',
-      tone: 'primary',
-    });
-    if (!ok) return;
+
+    let secretToUse = '';
+    if (setupMode === 'quick') {
+      secretToUse = generateDeviceRecoveryKey();
+    } else {
+      if (passphrase.length < 10) {
+        setKeyStatus({ text: 'Passphrase must be at least 10 characters.', tone: 'error' });
+        return;
+      }
+      if (passphrase !== confirmPassphrase) {
+        setKeyStatus({ text: 'Passphrases do not match.', tone: 'error' });
+        return;
+      }
+      secretToUse = passphrase;
+    }
+
     setKeyBusy(true);
     setKeyStatus(null);
     try {
       const { publicKey, privateKey } = await generateIdentityKeyPair();
       const publicKeyJwk = await exportPublicKeyJwk(publicKey);
-      const wrapped = await wrapPrivateKeyWithPassphrase(privateKey, passphrase);
+      const wrapped = await wrapPrivateKeyWithPassphrase(privateKey, secretToUse);
       const res = await fetch('/api/users/keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           publicKeyJwk,
           ...wrapped,
-          keyVersion: 1,
+          e2eeEnabled: true,
         }),
       });
-      if (res.ok) {
-        setKeyStatus({ text: 'End-to-end encryption keys generated and backed up.', tone: 'success' });
-        onToast('Encryption vault ready');
-      } else {
+      const data = (await res.json().catch(() => ({}))) as {
+        keyVersion?: number;
+        error?: string;
+      };
+      if (!res.ok) {
         setKeyStatus({
-          text: 'Keys generated locally. Sign in to sync backup to your PO Box.',
+          text: data.error || 'Could not save vault backup to your PO Box.',
           tone: 'error',
         });
+        return;
       }
+      const savedVersion = data.keyVersion ?? 1;
+      await persistVaultKeyForUser(currentUserId, privateKey, savedVersion);
+      onE2eeStateChange?.({
+        configured: true,
+        enabled: true,
+        deviceUnlocked: true,
+      });
+      if (setupMode === 'quick') {
+        setGeneratedRecoveryKey(secretToUse);
+        setKeyStatus({
+          text: 'Encryption is active and unlocked on this device. Save your recovery key below for new devices.',
+          tone: 'success',
+        });
+      } else {
+        setGeneratedRecoveryKey(null);
+        setKeyStatus({
+          text: 'Encryption is active and unlocked on this device. Future letters will open automatically.',
+          tone: 'success',
+        });
+      }
+      onToast('End-to-end encryption enabled & unlocked on this device');
       setPassphrase('');
       setConfirmPassphrase('');
     } catch {
@@ -385,6 +479,106 @@ export function SettingsView({
     } finally {
       setKeyBusy(false);
     }
+  }
+
+  async function handleUnlockThisDevice(e: React.FormEvent) {
+    e.preventDefault();
+    if (!currentUserId) return;
+    const secret = unlockSecret.trim();
+    if (!secret) {
+      setKeyStatus({ text: 'Enter your recovery key or vault passphrase.', tone: 'error' });
+      return;
+    }
+    setKeyBusy(true);
+    setKeyStatus(null);
+    try {
+      const res = await fetch('/api/users/keys', { cache: 'no-store' });
+      const data = (await res.json().catch(() => ({}))) as {
+        configured?: boolean;
+        e2eeEnabled?: boolean;
+        encryptedPrivateKey?: string | null;
+        privateKeySalt?: string | null;
+        privateKeyIv?: string | null;
+        keyVersion?: number;
+        keyHistory?: EncryptedPrivateKeyBackup[];
+      };
+      if (!res.ok || !data.configured || !data.encryptedPrivateKey || !data.privateKeySalt || !data.privateKeyIv) {
+        setKeyStatus({ text: 'No cloud vault backup found for this account.', tone: 'error' });
+        return;
+      }
+      const backups: EncryptedPrivateKeyBackup[] = [
+        {
+          encryptedPrivateKey: data.encryptedPrivateKey,
+          privateKeySalt: data.privateKeySalt,
+          privateKeyIv: data.privateKeyIv,
+          keyVersion: data.keyVersion ?? 1,
+        },
+        ...(Array.isArray(data.keyHistory) ? data.keyHistory : []),
+      ];
+      let unlockedAny = false;
+      for (const backup of backups) {
+        try {
+          const privateKey = await unwrapPrivateKeyWithPassphrase(backup, secret);
+          await persistVaultKeyForUser(currentUserId, privateKey, backup.keyVersion ?? 1);
+          unlockedAny = true;
+        } catch {
+          continue;
+        }
+      }
+      if (!unlockedAny) {
+        setKeyStatus({ text: 'Incorrect recovery key or passphrase.', tone: 'error' });
+        return;
+      }
+      onE2eeStateChange?.({
+        configured: true,
+        enabled: Boolean(data.e2eeEnabled),
+        deviceUnlocked: true,
+      });
+      setUnlockSecret('');
+      setActiveModal(null);
+      onToast('Vault unlocked on this device — letters will open automatically');
+    } catch {
+      setKeyStatus({ text: 'Could not unlock vault right now.', tone: 'error' });
+    } finally {
+      setKeyBusy(false);
+    }
+  }
+
+  async function handleLockThisDevice() {
+    const ok = await confirm({
+      title: 'Lock Vault on This Device?',
+      message: 'This clears the decrypted key from this browser only. You will need your recovery key or passphrase to read encrypted letters here again.',
+      confirmLabel: 'Lock Device',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    await lockVaultForUser(currentUserId);
+    onE2eeStateChange?.({
+      configured: e2eeConfigured,
+      enabled: e2eeEnabled,
+      deviceUnlocked: false,
+    });
+    onToast('Vault locked on this device');
+  }
+
+  function handleDownloadRecoveryKey(code: string) {
+    const text = [
+      'DAKBAKSHO — END-TO-END ENCRYPTION RECOVERY KEY',
+      '==============================================',
+      `Account: ${user?.name || 'Correspondent'} (${user?.poBox || ''})`,
+      `Recovery Key: ${code}`,
+      `Generated: ${new Date().toISOString()}`,
+      '',
+      'Keep this key safe. You only need it once when signing in on a new device.',
+    ].join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dakbaksho-recovery-key-${user?.poBox || 'vault'}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    onToast('Recovery key downloaded');
   }
 
   async function handleExportLedger() {
@@ -422,9 +616,29 @@ export function SettingsView({
     setActiveModal(null);
   }
 
+  function handleSubtabKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const idx = SETTINGS_TABS.indexOf(section);
+    if (idx === -1) return;
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % SETTINGS_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = SETTINGS_TABS.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const nextSection = SETTINGS_TABS[nextIdx];
+    setSection(nextSection);
+    document.getElementById(`settings-tab-${nextSection}`)?.focus();
+  }
+
   return (
     <div id="settingsSection" className="settings-shell">
-      <div className="profile-subtabs settings-subtabs" role="tablist" aria-label="Settings Categories">
+      <div
+        className="profile-subtabs settings-subtabs"
+        role="tablist"
+        aria-label="Settings Categories"
+        onKeyDown={handleSubtabKeyDown}
+      >
         <button
           id="settings-tab-desk"
           type="button"
@@ -631,7 +845,7 @@ export function SettingsView({
               <FontPicker value={defFont} onChange={setDefFont} />
             </div>
 
-            <div className="form-grid-2" style={{ marginBottom: 12 }}>
+            <div className="form-grid-2 auth-field">
               <div>
                 <span className="field-caption">Default paper stock</span>
                 <div className="style-swatch-grid">
@@ -699,6 +913,7 @@ export function SettingsView({
                   <button
                     key={s.id}
                     type="button"
+                    aria-pressed={defStamp === s.id}
                     className={`stamp-btn${defStamp === s.id ? ' active' : ''}`}
                     onClick={() => setDefStamp(s.id)}
                   >
@@ -716,6 +931,7 @@ export function SettingsView({
                   <button
                     key={s.id}
                     type="button"
+                    aria-pressed={defSeal === s.id}
                     className={`seal-btn${defSeal === s.id ? ' active' : ''}`}
                     onClick={() => setDefSeal(s.id)}
                   >
@@ -753,7 +969,7 @@ export function SettingsView({
               </div>
             </div>
 
-            <button type="submit" className="primary-dispatch-btn">
+            <button type="submit" className="primary-dispatch-btn settings-save-btn">
               Save default style
             </button>
           </form>
@@ -886,9 +1102,11 @@ export function SettingsView({
                 </span>
               </div>
 
-              <div className="vault-box" style={{ marginBottom: 14 }}>
-              <div className="setting-title" style={{ marginBottom: 4 }}>
-                Held mail ({quarantinedLetters.length})
+              <div className="vault-box">
+              <div className="vault-box-head">
+                <div className="setting-title">
+                  Held mail ({quarantinedLetters.length})
+                </div>
               </div>
               {quarantinedLetters.length === 0 ? (
                 <p className="setting-desc" style={{ margin: 0 }}>
@@ -933,9 +1151,11 @@ export function SettingsView({
               )}
             </div>
 
-            <div className="vault-box" style={{ marginBottom: 14 }}>
-              <div className="section-heading" style={{ marginBottom: 6 }}>
-                <span>Blocked senders ({blockedSenders.length})</span>
+            <div className="vault-box">
+              <div className="vault-box-head">
+                <div className="setting-title">
+                  Blocked senders ({blockedSenders.length})
+                </div>
                 <button
                   type="button"
                   className="icon-btn reader-block-btn compact-chip-btn"
@@ -944,7 +1164,7 @@ export function SettingsView({
                   + Block PO Box
                 </button>
               </div>
-              <p className="setting-desc" style={{ marginBottom: blockedSenders.length > 0 ? 8 : 0 }}>
+              <p className="setting-desc" style={{ margin: 0 }}>
                 Mail from blocked senders is placed in Held mail without notifying the sender.
               </p>
               {blockedSenders.length > 0 && (
@@ -970,24 +1190,78 @@ export function SettingsView({
               )}
             </div>
 
-            <div className="setting-action-row vault-box">
-              <div className="setting-copy">
-                <div className="setting-title">PO Box encryption vault</div>
-                <div className="setting-desc">
-                  Generate or rotate your RSA-OAEP keypair protected by your passphrase for encrypted PO Box letters.
+            <div className="vault-box e2ee-settings-box">
+              <label className="setting-toggle-row e2ee-master-toggle">
+                <div className="setting-copy">
+                  <div className="setting-title">
+                    End-to-end encryption
+                    <span
+                      className={`e2ee-state-pill ${
+                        e2eeEnabled
+                          ? deviceVaultUnlocked
+                            ? 'tone-open'
+                            : 'tone-paused'
+                          : 'tone-off'
+                      }`}
+                    >
+                      {e2eeEnabled
+                        ? deviceVaultUnlocked
+                          ? 'Active · Unlocked on device'
+                          : 'Active · Unlock needed here'
+                        : 'Off'}
+                    </span>
+                  </div>
+                  <div className="setting-desc">
+                    Optional zero-knowledge encryption. When turned on, letters unlock silently on this device with no repeated prompts.
+                  </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                className="icon-btn btn-crimson"
-                onClick={() => {
-                  setKeyStatus(null);
-                  setActiveModal('vault_keys');
-                }}
-              >
-                <ShieldLockIcon />
-                <span>Manage vault keys</span>
-              </button>
+                <input
+                  type="checkbox"
+                  className="vintage-switch"
+                  checked={e2eeEnabled}
+                  disabled={e2eeToggleBusy || !currentUserId}
+                  onChange={(e) => void handleToggleE2ee(e.target.checked)}
+                />
+              </label>
+
+              {e2eeConfigured && (
+                <div className="e2ee-device-actions">
+                  {deviceVaultUnlocked ? (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => void handleLockThisDevice()}
+                    >
+                      Lock on this device
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="icon-btn btn-crimson"
+                      onClick={() => {
+                        setUnlockSecret('');
+                        setKeyStatus(null);
+                        setActiveModal('vault_unlock');
+                      }}
+                    >
+                      <ShieldLockIcon />
+                      <span>Unlock this device once</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => {
+                      setSetupMode('quick');
+                      setGeneratedRecoveryKey(null);
+                      setKeyStatus(null);
+                      setActiveModal('vault_keys');
+                    }}
+                  >
+                    Rotate vault key
+                  </button>
+                </div>
+              )}
             </div>
 
             <ModalSheet
@@ -1026,52 +1300,189 @@ export function SettingsView({
 
             <ModalSheet
               open={activeModal === 'vault_keys'}
+              onClose={() => {
+                setActiveModal(null);
+                setGeneratedRecoveryKey(null);
+              }}
+              title={e2eeConfigured ? 'Rotate Vault Key' : 'Enable End-to-End Encryption'}
+              subtitle="Your private key is stored non-extractably in this browser so letters open automatically. Previous keys are archived so older letters stay readable."
+              size="sm"
+              footer={
+                generatedRecoveryKey ? (
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson"
+                    onClick={() => {
+                      setActiveModal(null);
+                      setGeneratedRecoveryKey(null);
+                    }}
+                  >
+                    Done
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="icon-btn" onClick={() => setActiveModal(null)}>
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      form="vaultKeysModalForm"
+                      className="icon-btn btn-crimson"
+                      disabled={keyBusy}
+                    >
+                      <ShieldLockIcon />
+                      <span>
+                        {keyBusy
+                          ? 'Setting up...'
+                          : setupMode === 'quick'
+                            ? 'Enable Seamlessly'
+                            : 'Save & Unlock Device'}
+                      </span>
+                    </button>
+                  </>
+                )
+              }
+            >
+              {generatedRecoveryKey ? (
+                <div className="modal-sheet-form-stack">
+                  <div className="e2ee-recovery-card">
+                    <span className="field-caption">One-Time New-Device Recovery Key</span>
+                    <code className="e2ee-recovery-code">{generatedRecoveryKey}</code>
+                    <div className="e2ee-recovery-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(generatedRecoveryKey);
+                          onToast('Recovery key copied');
+                        }}
+                      >
+                        Copy key
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => handleDownloadRecoveryKey(generatedRecoveryKey)}
+                      >
+                        Download .txt
+                      </button>
+                    </div>
+                  </div>
+                  {keyStatus && (
+                    <div role="status" className="vault-status">
+                      {keyStatus.text}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <form id="vaultKeysModalForm" className="modal-sheet-form-stack" onSubmit={handleSetupEncryptionKey}>
+                  <div className="e2ee-mode-tabs" role="tablist" aria-label="Vault setup mode">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={setupMode === 'quick'}
+                      className={`e2ee-mode-tab${setupMode === 'quick' ? ' active' : ''}`}
+                      onClick={() => {
+                        setSetupMode('quick');
+                        setKeyStatus(null);
+                      }}
+                    >
+                      Quick Enable (Recommended)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={setupMode === 'custom'}
+                      className={`e2ee-mode-tab${setupMode === 'custom' ? ' active' : ''}`}
+                      onClick={() => {
+                        setSetupMode('custom');
+                        setKeyStatus(null);
+                      }}
+                    >
+                      Custom Passphrase
+                    </button>
+                  </div>
+
+                  {setupMode === 'quick' ? (
+                    <p className="setting-desc" style={{ margin: 0 }}>
+                      Generates a secure recovery key automatically and unlocks this browser immediately—just like WhatsApp or Signal. You only need the recovery key if you sign in on another device.
+                    </p>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="field-caption" htmlFor="vaultPassphrase">
+                          Vault Passphrase
+                        </label>
+                        <input
+                          id="vaultPassphrase"
+                          type="password"
+                          className="panel-input"
+                          placeholder="Min. 10 characters"
+                          value={passphrase}
+                          onChange={(e) => setPassphrase(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="field-caption" htmlFor="vaultPassphraseConfirm">
+                          Confirm Passphrase
+                        </label>
+                        <input
+                          id="vaultPassphraseConfirm"
+                          type="password"
+                          className="panel-input"
+                          placeholder="Repeat passphrase"
+                          value={confirmPassphrase}
+                          onChange={(e) => setConfirmPassphrase(e.target.value)}
+                        />
+                      </div>
+                    </>
+                  )}
+                  {keyStatus && (
+                    <div
+                      role={keyStatus.tone === 'error' ? 'alert' : 'status'}
+                      className={`vault-status${keyStatus.tone === 'error' ? ' error' : ''}`}
+                    >
+                      {keyStatus.text}
+                    </div>
+                  )}
+                </form>
+              )}
+            </ModalSheet>
+
+            <ModalSheet
+              open={activeModal === 'vault_unlock'}
               onClose={() => setActiveModal(null)}
-              title="PO Box Encryption Vault"
-              subtitle="Generate a personal RSA-OAEP keypair protected with your passphrase."
+              title="Unlock Vault on This Device"
+              subtitle="Enter your recovery key or passphrase once. Future letters on this browser will open automatically."
               size="sm"
               footer={
                 <>
                   <button type="button" className="icon-btn" onClick={() => setActiveModal(null)}>
-                    Close
+                    Cancel
                   </button>
                   <button
                     type="submit"
-                    form="vaultKeysModalForm"
+                    form="vaultUnlockModalForm"
                     className="icon-btn btn-crimson"
                     disabled={keyBusy}
                   >
-                    <ShieldLockIcon />
-                    <span>{keyBusy ? 'Generating...' : 'Generate / Rotate Keys'}</span>
+                    {keyBusy ? 'Unlocking...' : 'Unlock Device'}
                   </button>
                 </>
               }
             >
-              <form id="vaultKeysModalForm" className="modal-sheet-form-stack" onSubmit={handleSetupEncryptionKey}>
+              <form id="vaultUnlockModalForm" className="modal-sheet-form-stack" onSubmit={handleUnlockThisDevice}>
                 <div>
-                  <label className="field-caption" htmlFor="vaultPassphrase">
-                    Vault Passphrase
+                  <label className="field-caption" htmlFor="vaultUnlockSecretInput">
+                    Recovery Key or Vault Passphrase
                   </label>
                   <input
-                    id="vaultPassphrase"
+                    id="vaultUnlockSecretInput"
                     type="password"
                     className="panel-input"
-                    placeholder="Min. 10 characters"
-                    value={passphrase}
-                    onChange={(e) => setPassphrase(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="field-caption" htmlFor="vaultPassphraseConfirm">
-                    Confirm Passphrase
-                  </label>
-                  <input
-                    id="vaultPassphraseConfirm"
-                    type="password"
-                    className="panel-input"
-                    placeholder="Repeat passphrase"
-                    value={confirmPassphrase}
-                    onChange={(e) => setConfirmPassphrase(e.target.value)}
+                    placeholder="DAK-XXXX-XXXX-XXXX-XXXX or passphrase"
+                    value={unlockSecret}
+                    onChange={(e) => setUnlockSecret(e.target.value)}
                   />
                 </div>
                 {keyStatus && (

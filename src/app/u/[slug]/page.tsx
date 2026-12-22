@@ -36,6 +36,7 @@ export default async function PublicCallingCardPage({
         homeCitySlug: users.homeCitySlug,
         receivingPolicy: users.receivingPolicy,
         nameVisibility: users.nameVisibility,
+        e2eeEnabled: users.e2eeEnabled,
         publicKeyJwk: users.publicKeyJwk,
         status: users.status,
       })
@@ -65,7 +66,7 @@ export default async function PublicCallingCardPage({
   const deliverableAddress = visibleHandle || row.poBoxCode;
   const displayName = row.nameVisibility === 'ONLY_ME' ? 'PO Box Correspondent' : row.name;
   const policyMeta = getReceivingPolicyMeta(row.receivingPolicy);
-  const hasE2ee = Boolean(row.publicKeyJwk);
+  const hasE2ee = Boolean(row.e2eeEnabled && row.publicKeyJwk);
   const composeHref = `/?to=${encodeURIComponent(deliverableAddress)}`;
   const canonicalUrl = `https://dakbaksho.org/u/${encodeURIComponent(row.poBoxCode)}`;
 

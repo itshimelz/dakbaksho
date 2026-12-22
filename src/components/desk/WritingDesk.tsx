@@ -289,6 +289,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   onToggleFocusMode,
   onPreviewAtlas,
   onRequestDispatch,
+  senderE2eeEnabled = false,
 }: {
   draft: DeskDraft;
   onDraftChange: (patch: Partial<DeskDraft>) => void;
@@ -310,6 +311,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   onToggleFocusMode?: () => void;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
+  senderE2eeEnabled?: boolean;
 }) {
   const [openPopover, setOpenPopover] = useState<'stationery' | 'stamp' | 'address' | null>(null);
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
@@ -987,6 +989,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       };
 
       if (
+        senderE2eeEnabled &&
         parsedRecipient &&
         (parsedRecipient.kind === 'po_box' || parsedRecipient.kind === 'postal_email') &&
         typeof window !== 'undefined' &&

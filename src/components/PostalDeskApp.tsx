@@ -153,7 +153,7 @@ import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
 import { usePostalLocation } from '@/lib/location/use-postal-location';
-import { clearCachedVaultPrivateKey } from '@/lib/security/e2ee';
+import { hydrateVaultKeyringForUser, lockVaultForUser } from '@/lib/security/e2ee';
 import type {
   BlockedSenderEntry,
   DeskContact,
@@ -211,6 +211,37 @@ function PostalDeskAppInner() {
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
   const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
   const [blockedSenders, setBlockedSenders] = useState<BlockedSenderEntry[]>([]);
+  const [e2eeConfigured, setE2eeConfigured] = useState(false);
+  const [e2eeEnabled, setE2eeEnabled] = useState(false);
+  const [deviceVaultUnlocked, setDeviceVaultUnlocked] = useState(false);
+
+  useEffect(() => {
+    const uid = authSession?.user?.id;
+    if (!uid) {
+      setE2eeConfigured(false);
+      setE2eeEnabled(false);
+      setDeviceVaultUnlocked(false);
+      return;
+    }
+    let cancelled = false;
+    void hydrateVaultKeyringForUser(uid).then((ring) => {
+      if (!cancelled) {
+        setDeviceVaultUnlocked(ring.length > 0);
+      }
+    });
+    void fetch('/api/users/keys', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { configured?: boolean; e2eeEnabled?: boolean } | null) => {
+        if (!cancelled && data) {
+          setE2eeConfigured(Boolean(data.configured));
+          setE2eeEnabled(Boolean(data.e2eeEnabled));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession?.user?.id]);
   const [draft, setDraft] = useState<DeskDraft>(() =>
     defaultDraft(null, null, { randomStyle: false })
   );
@@ -1929,6 +1960,7 @@ function PostalDeskAppInner() {
 
         {activeTab === 'desk' && (
           <WritingDesk
+            senderE2eeEnabled={e2eeEnabled}
             draft={draft}
             onDraftChange={patchDraft}
             contacts={contacts}
@@ -2065,7 +2097,7 @@ function PostalDeskAppInner() {
               hideHandle={prefs.hideHandle}
               receivingPolicy={prefs.receivingPolicy}
               defaultStationery={savedDefaultTheme}
-              e2eeActive={Boolean(authSession?.user && user?.poBox)}
+              e2eeActive={e2eeEnabled}
               postalLocation={postalLocation}
               onChangeReceivingPolicy={(nextPolicy) => {
                 setPrefs((prev) => ({ ...prev, receivingPolicy: nextPolicy }));
@@ -2256,6 +2288,15 @@ function PostalDeskAppInner() {
         {activeTab === 'settings' && (
           <section id="view-settings" className="view-panel active" aria-label="Dakbaksho Settings">
             <SettingsView
+              currentUserId={authSession?.user?.id ?? null}
+              e2eeConfigured={e2eeConfigured}
+              e2eeEnabled={e2eeEnabled}
+              deviceVaultUnlocked={deviceVaultUnlocked}
+              onE2eeStateChange={(next) => {
+                setE2eeConfigured(next.configured);
+                setE2eeEnabled(next.enabled);
+                setDeviceVaultUnlocked(next.deviceUnlocked);
+              }}
               user={user}
               prefs={prefs}
               letters={letters}
@@ -2356,7 +2397,10 @@ function PostalDeskAppInner() {
                 });
                 if (!ok) return;
                 await signOut().catch(() => {});
-                clearCachedVaultPrivateKey();
+                await lockVaultForUser(authSession?.user?.id);
+                setE2eeConfigured(false);
+                setE2eeEnabled(false);
+                setDeviceVaultUnlocked(false);
                 setUser(null);
                 setLetters([]);
                 setNotifications([]);
@@ -2480,6 +2524,8 @@ function PostalDeskAppInner() {
       />
 
       <LetterReaderModal
+        currentUserId={authSession?.user?.id ?? null}
+        onVaultUnlocked={() => setDeviceVaultUnlocked(true)}
         letter={activeReaderLetter}
         onClose={() => setReaderLetter(null)}
         contactState={resolveContactStateForLetter(activeReaderLetter)}

@@ -7358,6 +7358,16 @@
       transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
     }
 
+    .profile-subtab:not(.active):hover {
+      background-color: rgba(244, 236, 216, 0.08);
+      color: #F4ECD8;
+    }
+
+    .profile-subtab:focus-visible {
+      outline: 2px solid var(--parchment);
+      outline-offset: -4px;
+    }
+
     .profile-subtab:active {
       transform: scale(0.98);
     }
@@ -7382,9 +7392,8 @@
 
     .setting-info-note {
       padding: 9px 12px;
-      background-color: var(--parchment-alt);
-      border: 1px solid var(--rule-light);
-      border-left: 3px solid var(--wax-pine);
+      background-color: rgba(36, 72, 54, 0.06);
+      border: 1px dashed rgba(36, 72, 54, 0.45);
       font-family: var(--font-body);
       font-size: 0.84rem;
       line-height: 1.45;
@@ -7844,6 +7853,18 @@
       transition: transform 0.16s ease, background-color 0.16s ease;
     }
 
+    .vintage-switch:focus-visible,
+    .policy-card:focus-visible,
+    .stamp-btn:focus-visible,
+    .seal-btn:focus-visible {
+      outline: 2px solid var(--wax-red);
+      outline-offset: 2px;
+    }
+
+    .settings-save-btn {
+      margin-top: 4px;
+    }
+
     .vintage-switch:checked {
       background-color: var(--wax-red);
       border-color: var(--wax-red-dark);
@@ -7975,9 +7996,22 @@
     }
 
     .vault-box {
-      padding: 12px;
+      padding: 12px 14px;
       border: 1px solid var(--rule-dark);
       background-color: var(--parchment-alt);
+    }
+
+    .vault-box + .vault-box {
+      margin-top: 12px;
+    }
+
+    .vault-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
     }
 
     .vault-status {
@@ -9043,6 +9077,10 @@
 }
 
 @media (max-width: 720px) {
+  .settings-shell {
+    padding-bottom: 16px;
+  }
+
   .policy-grid {
     grid-template-columns: 1fr;
   }
@@ -9062,6 +9100,23 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .settings-subtabs .profile-subtab {
+    min-height: 44px;
+    padding: 10px 8px;
+  }
+
+  .settings-subtabs .profile-subtab:nth-child(2n) {
+    border-right: none;
+  }
+
+  .settings-subtabs .profile-subtab:nth-child(-n+2) {
+    border-bottom: 1px solid var(--desk-border);
+  }
+
+  .settings-card .seal-grid {
+    grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  }
+
   .setting-action-row {
     flex-direction: column;
     align-items: stretch;
@@ -9071,6 +9126,12 @@
   .setting-action-row > .icon-btn,
   .setting-action-row > .vintage-select-wrap {
     align-self: flex-start;
+  }
+
+  .setting-action-row .icon-btn,
+  .legal-inline-actions .icon-btn {
+    min-height: 36px;
+    padding: 6px 12px;
   }
 
   .block-add-row {
@@ -9664,11 +9725,10 @@
     }
 
     .reader-clean-body {
-      font-size: 1.09rem !important;
-      line-height: 1.82 !important;
+      font-size: 1.09rem;
+      line-height: 1.82;
       max-width: 62ch;
       margin-bottom: 24px !important;
-      background-image: none !important;
       letter-spacing: 0.005em;
     }
 
@@ -12467,17 +12527,33 @@
     #readerModal .reader-clean-sheet {
       padding: 34px 40px 28px !important;
       min-height: 360px !important;
-      border: 1px solid rgba(36, 28, 24, 0.16);
-      outline: none;
       display: flex;
       flex-direction: column;
     }
 
-    #readerModal .reader-clean-sheet.frame-classic,
-    #readerModal .reader-clean-sheet.frame-ornate,
+    #readerModal .reader-clean-sheet.frame-classic {
+      border: 3px double var(--ink-secondary);
+    }
+
     #readerModal .reader-clean-sheet.frame-airmail {
-      outline: none;
-      outline-offset: 0;
+      border: 4px solid transparent;
+      border-image: repeating-linear-gradient(
+        -45deg,
+        #7A1F1F 0px, #7A1F1F 8px,
+        #F4ECD8 8px, #F4ECD8 14px,
+        #22364E 14px, #22364E 22px,
+        #F4ECD8 22px, #F4ECD8 28px
+      ) 6;
+    }
+
+    #readerModal .reader-clean-sheet.frame-ornate {
+      border: 1.5px solid var(--ink-primary);
+      outline: 1px solid var(--brass);
+      outline-offset: -6px;
+    }
+
+    #readerModal .reader-clean-sheet.frame-plain {
+      border: 1px solid var(--rule-light);
     }
 
     #readerModal .reader-clean-dateline {
@@ -12491,7 +12567,7 @@
 
     #readerModal .reader-clean-body {
       max-width: 60ch;
-      line-height: 1.82 !important;
+      line-height: 1.82;
       margin-bottom: 28px !important;
       text-indent: 0;
     }

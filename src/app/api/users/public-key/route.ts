@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
 
     await constantTimePadding(startedAt, 120);
 
-    if (!resolved?.user?.publicKeyJwk || (parsed.kind === 'postal_email' && resolved.user.hideHandle)) {
+    if (!resolved?.user?.e2eeEnabled || !resolved.user.publicKeyJwk || (parsed.kind === 'postal_email' && resolved.user.hideHandle)) {
       return NextResponse.json({ error: 'Public key not found' }, { status: 404 });
     }
 

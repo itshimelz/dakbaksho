@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { ContactCheckIcon, ContactPendingIcon } from '@/components/icons/PostalIcons';
 import {
   canRecallLetter,
   formatRecalledRemaining,
@@ -221,8 +222,15 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
               (contactState === 'connected' || contactState === 'pending') && (
                 <span
                   className={`env-contact-pill ${contactState === 'connected' ? 'is-connected' : 'is-pending'}`}
+                  title={contactState === 'connected' ? 'In contacts' : 'Contact request sent'}
+                  aria-label={contactState === 'connected' ? 'In contacts' : 'Contact request sent'}
+                  role="img"
                 >
-                  {contactState === 'connected' ? 'In contacts' : 'Request sent'}
+                  {contactState === 'connected' ? (
+                    <ContactCheckIcon className="env-contact-ico" />
+                  ) : (
+                    <ContactPendingIcon className="env-contact-ico" />
+                  )}
                 </span>
               )}
           </div>

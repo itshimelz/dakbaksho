@@ -10,7 +10,7 @@ import {
   renderPostcardQrBackCanvas,
   type PostcardRenderSpec,
 } from '@/lib/postal/postcard-renderer';
-import { CheckIcon, CopyIcon } from '@/components/icons/PostalIcons';
+import { CheckIcon, DownloadIcon, ShareIcon } from '@/components/icons/PostalIcons';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import type { DeskUser } from '@/types/desk';
 import type { ReceivingPolicy } from '@/types/postal';
@@ -35,15 +35,12 @@ export function CallingCardModal({
   const frontCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const backCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [flipped, setFlipped] = useState(false);
-  const [copiedDirect, setCopiedDirect] = useState(false);
-  const [copiedCard, setCopiedCard] = useState(false);
+  const [sharedCopied, setSharedCopied] = useState(false);
   const [downloadingSide, setDownloadingSide] = useState<'front' | 'back' | null>(null);
 
   const city = getCityById(user.homeCity);
   const visibleHandle = user.handle && !hideHandle ? formatPostalEmail(user.handle) : null;
-  const primaryAddress = visibleHandle || user.poBox;
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://dakbaksho.org';
-  const directLink = `${origin}/?to=${encodeURIComponent(primaryAddress)}`;
   const cardLink = `${origin}/u/${encodeURIComponent(user.poBox)}`;
   const policyMeta = getReceivingPolicyMeta(receivingPolicy);
 
@@ -85,20 +82,25 @@ export function CallingCardModal({
     }
   }, [open, renderSpec]);
 
-  async function copyUrl(url: string, kind: 'direct' | 'card') {
-    try {
-      await navigator.clipboard.writeText(url);
-      if (kind === 'direct') {
-        setCopiedDirect(true);
-        window.setTimeout(() => setCopiedDirect(false), 1800);
-        onToast(`Copied direct compose link for ${primaryAddress}`);
-      } else {
-        setCopiedCard(true);
-        window.setTimeout(() => setCopiedCard(false), 1800);
-        onToast(`Copied profile link /u/${user.poBox}`);
+  async function handleShare() {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${user.name} · Dakbaksho`,
+          url: cardLink,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
       }
+    }
+    try {
+      await navigator.clipboard.writeText(cardLink);
+      setSharedCopied(true);
+      window.setTimeout(() => setSharedCopied(false), 1800);
+      onToast(`Copied link /u/${user.poBox}`);
     } catch {
-      onToast(url);
+      onToast(cardLink);
     }
   }
 
@@ -134,18 +136,13 @@ export function CallingCardModal({
     <ModalSheet
       open={open}
       onClose={onClose}
-      title="Shareable Postcard (4:5)"
-      subtitle="Tap the card to flip between your 1886 Postcard and your custom decorated QR side. Downloads match pixel-for-pixel."
+      title="Shareable Postcard"
       size="md"
       footer={
         <div className="calling-card-modal-actions">
-          <button type="button" className="icon-btn" onClick={() => void copyUrl(cardLink, 'card')}>
-            {copiedCard ? <CheckIcon className="btn-svg-ico" /> : <CopyIcon className="btn-svg-ico" />}
-            <span>{copiedCard ? 'Copied link' : `/u/${user.poBox}`}</span>
-          </button>
-          <button type="button" className="icon-btn" onClick={() => void copyUrl(directLink, 'direct')}>
-            {copiedDirect ? <CheckIcon className="btn-svg-ico" /> : <CopyIcon className="btn-svg-ico" />}
-            <span>{copiedDirect ? 'Copied compose' : 'Compose link'}</span>
+          <button type="button" className="icon-btn" onClick={() => void handleShare()}>
+            {sharedCopied ? <CheckIcon className="btn-svg-ico" /> : <ShareIcon className="btn-svg-ico" />}
+            <span>{sharedCopied ? 'Copied link' : 'Share'}</span>
           </button>
           <button
             type="button"
@@ -153,16 +150,23 @@ export function CallingCardModal({
             disabled={downloadingSide !== null}
             onClick={() => handleDownloadPng(flipped ? 'back' : 'front')}
           >
-            {downloadingSide
-              ? 'Rendering...'
-              : flipped
-                ? 'Download QR PNG'
-                : 'Download Postcard PNG'}
+            <DownloadIcon className="btn-svg-ico" />
+            <span>{downloadingSide ? 'Saving...' : 'Download'}</span>
           </button>
         </div>
       }
     >
-      <div className="postcard-flip-controls" role="tablist" aria-label="Postcard side">
+      <div
+        className="postcard-flip-controls"
+        role="tablist"
+        aria-label="Postcard side"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setFlipped((prev) => !prev);
+          }
+        }}
+      >
         <button
           type="button"
           role="tab"
@@ -170,7 +174,7 @@ export function CallingCardModal({
           className={`postcard-side-btn${!flipped ? ' active' : ''}`}
           onClick={() => setFlipped(false)}
         >
-          1. Postcard Side
+          Postcard
         </button>
         <button
           type="button"
@@ -179,7 +183,7 @@ export function CallingCardModal({
           className={`postcard-side-btn${flipped ? ' active' : ''}`}
           onClick={() => setFlipped(true)}
         >
-          2. Decorated QR Side
+          QR Code
         </button>
       </div>
 
@@ -216,9 +220,7 @@ export function CallingCardModal({
         </div>
       </div>
 
-      <p className="postcard-flip-hint">
-        Tap card to flip · Both sides export as crisp 1080×1350 (4:5) PNGs for Instagram, WhatsApp &amp; Facebook
-      </p>
+      <p className="postcard-flip-hint">Tap card to flip</p>
     </ModalSheet>
   );
 }

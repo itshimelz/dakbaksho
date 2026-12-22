@@ -66,6 +66,47 @@ export const CheckIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   </svg>
 );
 
+export const ShareIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M10 3.2V12.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M6.4 6.6L10 3L13.6 6.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4.2 11.5V16.2H15.8V11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const DownloadIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M10 3.2V12.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M6.4 9.2L10 12.8L13.6 9.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4.2 15.8H15.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+export const ContactCheckIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <circle cx="8" cy="6.6" r="2.8" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M2.8 16.2C2.8 13.4 5.1 11.4 8 11.4C9.5 11.4 10.9 12 11.8 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M12.2 15.1L14.2 17L17.8 12.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const ContactPendingIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <circle cx="8" cy="6.6" r="2.8" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M2.8 16.2C2.8 13.4 5.1 11.4 8 11.4C9.4 11.4 10.7 11.9 11.6 12.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="15" cy="14.6" r="3.1" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M15 13.1V14.7L16 15.3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const CalendarIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="3" y="4.5" width="14" height="12.5" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M3 8.5H17" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M6.8 2.8V5.6M13.2 2.8V5.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
 export const ShieldLockIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M10 2.6L16.2 5.2V9.8C16.2 13.6 13.5 16.4 10 17.6C6.5 16.4 3.8 13.6 3.8 9.8V5.2L10 2.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

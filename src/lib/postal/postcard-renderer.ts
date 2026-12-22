@@ -116,42 +116,139 @@ function drawCornerBrackets(
   }
 }
 
+const BD_MAP_POLY: ReadonlyArray<[number, number]> = [
+  [0.24, 0.08],
+  [0.32, 0.11],
+  [0.36, 0.17],
+  [0.44, 0.18],
+  [0.49, 0.27],
+  [0.57, 0.29],
+  [0.67, 0.29],
+  [0.80, 0.30],
+  [0.92, 0.28],
+  [0.95, 0.35],
+  [0.86, 0.42],
+  [0.78, 0.48],
+  [0.75, 0.56],
+  [0.70, 0.61],
+  [0.74, 0.71],
+  [0.80, 0.82],
+  [0.86, 0.92],
+  [0.80, 0.96],
+  [0.74, 0.89],
+  [0.68, 0.79],
+  [0.61, 0.74],
+  [0.54, 0.79],
+  [0.49, 0.85],
+  [0.42, 0.83],
+  [0.37, 0.87],
+  [0.28, 0.85],
+  [0.22, 0.87],
+  [0.16, 0.80],
+  [0.19, 0.71],
+  [0.13, 0.66],
+  [0.16, 0.57],
+  [0.11, 0.52],
+  [0.17, 0.43],
+  [0.12, 0.36],
+  [0.18, 0.28],
+  [0.16, 0.19],
+];
+
 function drawPostageStampAndCancel(
   ctx: CanvasRenderingContext2D,
   cityLabel: string,
-  waxColor: string
+  _waxColor: string
 ): void {
-  const stampX = POSTCARD_W - 224;
-  const stampY = 104;
-  const stampW = 124;
-  const stampH = 148;
+  const stampX = POSTCARD_W - 236;
+  const stampY = 98;
+  const stampW = 140;
+  const stampH = 168;
+  const stampRed = '#D32128';
+  const paperCream = '#FAF6EE';
 
-  ctx.fillStyle = '#EFE5D2';
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(stampX, stampY, stampW, stampH);
+  const perfR = 4.6;
+  const perfStep = 14;
+  for (let x = stampX + 7; x < stampX + stampW; x += perfStep) {
+    ctx.moveTo(x + perfR, stampY);
+    ctx.arc(x, stampY, perfR, 0, Math.PI * 2, true);
+    ctx.moveTo(x + perfR, stampY + stampH);
+    ctx.arc(x, stampY + stampH, perfR, 0, Math.PI * 2, true);
+  }
+  for (let y = stampY + 7; y < stampY + stampH; y += perfStep) {
+    ctx.moveTo(stampX + perfR, y);
+    ctx.arc(stampX, y, perfR, 0, Math.PI * 2, true);
+    ctx.moveTo(stampX + stampW + perfR, y);
+    ctx.arc(stampX + stampW, y, perfR, 0, Math.PI * 2, true);
+  }
+  ctx.clip('evenodd');
+
+  ctx.fillStyle = stampRed;
   ctx.fillRect(stampX, stampY, stampW, stampH);
-  ctx.strokeStyle = '#43352A';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 5]);
-  ctx.strokeRect(stampX, stampY, stampW, stampH);
-  ctx.setLineDash([]);
 
-  ctx.fillStyle = waxColor || '#86201D';
-  ctx.fillRect(stampX + 12, stampY + 12, stampW - 24, stampH - 24);
-  ctx.strokeStyle = '#FAF5EA';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(stampX + 18, stampY + 18, stampW - 36, stampH - 36);
+  const winX = stampX + 41;
+  const winY = stampY + 18;
+  const winW = 67;
+  const winH = 84;
+  ctx.fillStyle = paperCream;
+  ctx.fillRect(winX, winY, winW, winH);
 
-  ctx.fillStyle = '#FAF5EA';
+  ctx.fillStyle = stampRed;
+  ctx.beginPath();
+  BD_MAP_POLY.forEach(([nx, ny], idx) => {
+    const px = winX + 6 + nx * (winW - 12);
+    const py = winY + 6 + ny * (winH - 12);
+    if (idx === 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  });
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = paperCream;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 16px "Courier New", monospace';
-  ctx.fillText('1886 POST', stampX + stampW / 2, stampY + 46);
-  ctx.font = '700 32px Georgia, serif';
-  ctx.fillText('2A', stampX + stampW / 2, stampY + 84);
-  ctx.font = '700 13px "Courier New", monospace';
-  ctx.fillText('DAKBAKSHO', stampX + stampW / 2, stampY + 114);
+
+  ctx.save();
+  ctx.translate(stampX + 20, stampY + 38);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = '900 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText('.10', 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(stampX + 34, stampY + 96);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = '700 9.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('BANGLADESH', 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(stampX + 19, stampY + 106);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = '700 11px sans-serif';
+  ctx.fillText('বাংলাদেশ', 0, 0);
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(stampX + 123, stampY + 65);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = '900 23px system-ui, -apple-system, sans-serif';
+  ctx.fillText('DESH', 0, 0);
+  ctx.restore();
+
+  ctx.font = '900 26px system-ui, -apple-system, sans-serif';
+  ctx.fillText('BANGLA', stampX + 80, stampY + 146);
+
+  ctx.restore();
 
   const cx = stampX - 58;
-  const cy = stampY + 74;
+  const cy = stampY + 84;
   ctx.strokeStyle = 'rgba(33, 25, 20, 0.58)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -163,6 +260,8 @@ function drawPostageStampAndCancel(
 
   const cityWord = cityLabel.split(' ')[0].slice(0, 8).toUpperCase();
   ctx.fillStyle = 'rgba(33, 25, 20, 0.66)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.font = '700 13px "Courier New", monospace';
   ctx.fillText(cityWord, cx, cy - 10);
   ctx.fillText('1886', cx, cy + 12);

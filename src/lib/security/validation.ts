@@ -132,6 +132,11 @@ export const registerUserKeysSchema = z.object({
   privateKeySalt: z.string().min(16).max(64).regex(base64Regex),
   privateKeyIv: z.string().min(12).max(32).regex(base64Regex),
   keyVersion: z.number().int().positive().max(100).default(1),
+  e2eeEnabled: z.boolean().optional(),
+});
+
+export const toggleE2eeSchema = z.object({
+  e2eeEnabled: z.boolean(),
 });
 
 export const versionedMutationSchema = z.object({

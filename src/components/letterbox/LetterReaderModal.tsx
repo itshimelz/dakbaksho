@@ -24,10 +24,14 @@ import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import {
-  decryptLetterPayload,
-  getCachedVaultPrivateKey,
-  setCachedVaultPrivateKey,
+  addCachedVaultPrivateKey,
+  decryptLetterWithKeyring,
+  getCachedVaultKeyring,
+  hydrateVaultKeyringForUser,
+  persistVaultKeyForUser,
   unwrapPrivateKeyWithPassphrase,
+  VaultUnlockError,
+  type CachedVaultKeyEntry,
   type EncryptedPrivateKeyBackup,
   type PlaintextLetterContent,
 } from '@/lib/security/e2ee';
@@ -41,6 +45,8 @@ export function LetterReaderModal({
   onBlockSender,
   contactState = 'none',
   onRequestContact,
+  currentUserId = null,
+  onVaultUnlocked,
 }: {
   letter: LetterRecord | null;
   onClose: () => void;
@@ -49,6 +55,8 @@ export function LetterReaderModal({
   onBlockSender?: (letter: LetterRecord) => void;
   contactState?: 'none' | 'can_request' | 'pending' | 'connected';
   onRequestContact?: (letter: LetterRecord) => Promise<void> | void;
+  currentUserId?: string | null;
+  onVaultUnlocked?: () => void;
 }) {
   const confirm = useConfirm();
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -62,6 +70,8 @@ export function LetterReaderModal({
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
   const [decryptedContent, setDecryptedContent] = useState<PlaintextLetterContent | null>(null);
   const [vaultPassphrase, setVaultPassphrase] = useState('');
+  const [rememberOnDevice, setRememberOnDevice] = useState(true);
+  const [autoUnlocking, setAutoUnlocking] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
 
@@ -86,36 +96,56 @@ export function LetterReaderModal({
 
   useEffect(() => {
     if (!letter || !isEncrypted || !wrappedKey || !letter.encryptedPayload || !letter.payloadIv) {
+      setAutoUnlocking(false);
       return;
     }
-    const cachedKey = getCachedVaultPrivateKey();
-    if (!cachedKey) return;
 
     let cancelled = false;
-    void decryptLetterPayload(
-      {
-        encryptedPayload: letter.encryptedPayload,
-        payloadIv: letter.payloadIv,
-        wrappedKey,
-      },
-      cachedKey
-    )
-      .then((content) => {
+    const envelope = {
+      encryptedPayload: letter.encryptedPayload,
+      payloadIv: letter.payloadIv,
+      wrappedKey,
+    };
+
+    const runAutoDecrypt = async () => {
+      setAutoUnlocking(true);
+      try {
+        let keyring = getCachedVaultKeyring();
+        if (keyring.length === 0 && currentUserId) {
+          keyring = await hydrateVaultKeyringForUser(currentUserId);
+          if (keyring.length > 0 && !cancelled) {
+            onVaultUnlocked?.();
+          }
+        }
+        if (keyring.length === 0 || cancelled) {
+          return;
+        }
+        const content = await decryptLetterWithKeyring(envelope, keyring);
         if (!cancelled) {
           setDecryptedContent(content);
           setUnlockError(null);
         }
-      })
-      .catch(() => {
+      } catch (err) {
         if (!cancelled) {
-          setUnlockError('Unlocked session key could not open this letter. Enter your vault passphrase.');
+          if (err instanceof VaultUnlockError && err.code === 'KEY_MISMATCH') {
+            setUnlockError(
+              'This letter was sealed with an older vault key. Enter your recovery key to sync archived keys.'
+            );
+          }
         }
-      });
+      } finally {
+        if (!cancelled) {
+          setAutoUnlocking(false);
+        }
+      }
+    };
+
+    void runAutoDecrypt();
 
     return () => {
       cancelled = true;
     };
-  }, [letter, isEncrypted, wrappedKey]);
+  }, [letter, isEncrypted, wrappedKey, currentUserId, onVaultUnlocked]);
 
   const effectiveLetter = useMemo(() => {
     if (!letter) return null;
@@ -178,8 +208,9 @@ export function LetterReaderModal({
       setUnlockError('No decryption key copy was included for this account.');
       return;
     }
-    if (!vaultPassphrase) {
-      setUnlockError('Enter your vault recovery passphrase to unlock this letter.');
+    const secret = vaultPassphrase.trim();
+    if (!secret) {
+      setUnlockError('Enter your recovery key or passphrase to unlock this device.');
       return;
     }
     setUnlockBusy(true);
@@ -192,6 +223,7 @@ export function LetterReaderModal({
         privateKeySalt?: string | null;
         privateKeyIv?: string | null;
         keyVersion?: number;
+        keyHistory?: EncryptedPrivateKeyBackup[];
         error?: string;
       };
       if (!res.ok) {
@@ -204,31 +236,64 @@ export function LetterReaderModal({
         !data.privateKeySalt ||
         !data.privateKeyIv
       ) {
-        setUnlockError('No vault key backup was found for this account. Open Settings to configure your vault keys.');
+        setUnlockError('No vault key backup was found for this account. Open Settings to enable encryption.');
         return;
       }
-      const backup: EncryptedPrivateKeyBackup = {
-        encryptedPrivateKey: data.encryptedPrivateKey,
-        privateKeySalt: data.privateKeySalt,
-        privateKeyIv: data.privateKeyIv,
-        keyVersion: data.keyVersion ?? 1,
-      };
-      const privateKey = await unwrapPrivateKeyWithPassphrase(backup, vaultPassphrase);
-      setCachedVaultPrivateKey(privateKey);
-      const plaintext = await decryptLetterPayload(
+      const backups: EncryptedPrivateKeyBackup[] = [
+        {
+          encryptedPrivateKey: data.encryptedPrivateKey,
+          privateKeySalt: data.privateKeySalt,
+          privateKeyIv: data.privateKeyIv,
+          keyVersion: data.keyVersion ?? 1,
+        },
+        ...(Array.isArray(data.keyHistory) ? data.keyHistory : []),
+      ];
+
+      const unlockedEntries: CachedVaultKeyEntry[] = [];
+      let passphraseMatchedAny = false;
+
+      for (const backup of backups) {
+        try {
+          const privateKey = await unwrapPrivateKeyWithPassphrase(backup, secret);
+          passphraseMatchedAny = true;
+          unlockedEntries.push({ keyVersion: backup.keyVersion ?? 1, privateKey });
+          if (rememberOnDevice && currentUserId) {
+            await persistVaultKeyForUser(currentUserId, privateKey, backup.keyVersion ?? 1);
+          } else {
+            addCachedVaultPrivateKey(privateKey, backup.keyVersion ?? 1);
+          }
+        } catch {
+          continue;
+        }
+      }
+
+      if (!passphraseMatchedAny || unlockedEntries.length === 0) {
+        setUnlockError('Incorrect recovery key or passphrase. Please check and try again.');
+        return;
+      }
+
+      onVaultUnlocked?.();
+      const allKeys = getCachedVaultKeyring();
+      const plaintext = await decryptLetterWithKeyring(
         {
           encryptedPayload: letter.encryptedPayload,
           payloadIv: letter.payloadIv,
           wrappedKey,
         },
-        privateKey
+        allKeys.length > 0 ? allKeys : unlockedEntries
       );
       setDecryptedContent(plaintext);
       setVaultPassphrase('');
       setUnlockError(null);
       setPageIdx(0);
-    } catch {
-      setUnlockError('Could not unlock letter. Check your vault recovery passphrase and try again.');
+    } catch (err) {
+      if (err instanceof VaultUnlockError && err.code === 'KEY_MISMATCH') {
+        setUnlockError(
+          'Your vault unlocked on this device, but this older letter was sealed with a different key that is no longer in your backup.'
+        );
+      } else {
+        setUnlockError('Could not unlock letter. Check your recovery key or passphrase and try again.');
+      }
     } finally {
       setUnlockBusy(false);
     }
@@ -360,29 +425,42 @@ export function LetterReaderModal({
           {isLockedEncrypted ? (
             <div className="e2ee-unlock-panel">
               <span className="e2ee-unlock-eyebrow">End-to-end encrypted</span>
-              <h3 className="e2ee-unlock-title">Encrypted with your vault key</h3>
+              <h3 className="e2ee-unlock-title">
+                {autoUnlocking ? 'Unlocking from this device...' : 'One-time device unlock'}
+              </h3>
               <p className="e2ee-unlock-desc">
-                This letter is decrypted in your browser. Your vault passphrase never leaves this device.
+                {autoUnlocking
+                  ? 'Checking your secure browser vault key...'
+                  : 'Enter your recovery key or passphrase once on this browser. Future letters will open automatically without prompting.'}
               </p>
               {!wrappedKey ? (
                 <p className="e2ee-unlock-error" role="alert">
                   No key copy was wrapped for this account when the letter was dispatched.
                 </p>
-              ) : (
+              ) : autoUnlocking ? null : (
                 <form className="e2ee-unlock-form" onSubmit={handleUnlockLetter}>
                   <label htmlFor="readerVaultPassphrase" className="field-caption">
-                    Vault Recovery Passphrase
+                    Recovery Key or Vault Passphrase
                   </label>
                   <input
                     id="readerVaultPassphrase"
                     type="password"
                     className="e2ee-unlock-input"
-                    placeholder="Enter your recovery passphrase"
+                    placeholder="DAK-XXXX-XXXX-XXXX-XXXX or passphrase"
                     autoComplete="current-password"
                     value={vaultPassphrase}
                     onChange={(e) => setVaultPassphrase(e.target.value)}
                     disabled={unlockBusy}
                   />
+                  <label className="e2ee-remember-row">
+                    <input
+                      type="checkbox"
+                      checked={rememberOnDevice}
+                      onChange={(e) => setRememberOnDevice(e.target.checked)}
+                      disabled={unlockBusy}
+                    />
+                    <span>Stay unlocked on this device (recommended)</span>
+                  </label>
                   {unlockError && (
                     <p className="e2ee-unlock-error" role="alert">
                       {unlockError}
@@ -393,7 +471,7 @@ export function LetterReaderModal({
                     className="icon-btn btn-crimson e2ee-unlock-btn"
                     disabled={unlockBusy}
                   >
-                    {unlockBusy ? 'Unlocking...' : 'Unlock Letter'}
+                    {unlockBusy ? 'Unlocking...' : 'Unlock Vault & Read'}
                   </button>
                 </form>
               )}
