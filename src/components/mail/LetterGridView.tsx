@@ -3,7 +3,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import type { LetterRecord } from '@/types/postal';
-import { ArrowLeftIcon, ArrowRightIcon, CalendarIcon } from '@/components/icons/PostalIcons';
+import {
+  AnonymousMailIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CalendarIcon,
+  ContactCheckIcon,
+  LetterboxIcon,
+  UnreadMailIcon,
+} from '@/components/icons/PostalIcons';
 import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
 import { Popover } from '@/components/ui/Popover';
 
@@ -173,24 +181,30 @@ export const LetterGridView = React.memo(function LetterGridView({
           <div className="letterbox-filter-pills" role="tablist" aria-label="Filter letterbox">
             {(
               [
-                { id: 'all', label: 'All', count: letterboxCounts.all },
-                { id: 'unread', label: 'Unread', count: letterboxCounts.unread },
-                { id: 'contacts', label: 'Contacts', count: letterboxCounts.contacts },
-                { id: 'anonymous', label: 'Anonymous', count: letterboxCounts.anonymous },
+                { id: 'all', label: 'All', count: letterboxCounts.all, Icon: LetterboxIcon },
+                { id: 'unread', label: 'Unread', count: letterboxCounts.unread, Icon: UnreadMailIcon },
+                { id: 'contacts', label: 'Contacts', count: letterboxCounts.contacts, Icon: ContactCheckIcon },
+                { id: 'anonymous', label: 'Anonymous', count: letterboxCounts.anonymous, Icon: AnonymousMailIcon },
               ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={letterboxFilter === item.id}
-                className={`letterbox-filter-pill${letterboxFilter === item.id ? ' active' : ''}`}
-                onClick={() => setLetterboxFilter(item.id)}
-              >
-                <span>{item.label}</span>
-                <span className="letterbox-filter-count">{item.count}</span>
-              </button>
-            ))}
+            ).map((item) => {
+              const Icon = item.Icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={letterboxFilter === item.id}
+                  aria-label={`${item.label} (${item.count})`}
+                  title={`${item.label} (${item.count})`}
+                  className={`letterbox-filter-pill${letterboxFilter === item.id ? ' active' : ''}`}
+                  onClick={() => setLetterboxFilter(item.id)}
+                >
+                  <Icon className="letterbox-filter-ico" />
+                  <span className="letterbox-filter-label">{item.label}</span>
+                  <span className="letterbox-filter-count">{item.count}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="popover-anchor letterbox-cal-anchor">
@@ -198,6 +212,8 @@ export const LetterGridView = React.memo(function LetterGridView({
               ref={calendarTriggerRef}
               type="button"
               className={`letterbox-cal-trigger${selectedDateKey || calendarOpen ? ' active' : ''}`}
+              aria-label={selectedDateKey ? `Filter by date: ${formatDateBadge(selectedDateKey)}` : 'Filter by date'}
+              title={selectedDateKey ? `Filter by date: ${formatDateBadge(selectedDateKey)}` : 'Filter by date'}
               aria-expanded={calendarOpen}
               aria-haspopup="dialog"
               onClick={() => {
@@ -213,8 +229,10 @@ export const LetterGridView = React.memo(function LetterGridView({
                 setCalendarOpen((v) => !v);
               }}
             >
-              <CalendarIcon className="btn-svg-ico btn-ico-xs" />
-              <span>{selectedDateKey ? formatDateBadge(selectedDateKey) : 'Date'}</span>
+              <CalendarIcon className="letterbox-filter-ico" />
+              <span className="letterbox-cal-label">
+                {selectedDateKey ? formatDateBadge(selectedDateKey) : 'Date'}
+              </span>
             </button>
 
             <Popover
@@ -223,6 +241,7 @@ export const LetterGridView = React.memo(function LetterGridView({
               title="Filter by Date"
               align="right"
               triggerRef={calendarTriggerRef}
+              alwaysPopover
             >
               <div className="letterbox-cal-wrap">
                 <div className="letterbox-cal-nav">

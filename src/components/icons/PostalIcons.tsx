@@ -107,6 +107,22 @@ export const CalendarIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   </svg>
 );
 
+export const UnreadMailIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <rect x="2.8" y="4.8" width="14.4" height="10.4" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M3.2 5.4L10 10.6L16.8 5.4" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+    <circle cx="15.8" cy="4.8" r="2.2" fill="currentColor" />
+  </svg>
+);
+
+export const AnonymousMailIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M3 10.5C5.2 6.8 7.5 5.4 10 5.4C12.5 5.4 14.8 6.8 17 10.5C14.8 14.2 12.5 15.6 10 15.6C7.5 15.6 5.2 14.2 3 10.5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+    <circle cx="10" cy="10.5" r="2.1" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M4.2 15.8L15.8 4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
 export const ShieldLockIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
     <path d="M10 2.6L16.2 5.2V9.8C16.2 13.6 13.5 16.4 10 17.6C6.5 16.4 3.8 13.6 3.8 9.8V5.2L10 2.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

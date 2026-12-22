@@ -273,26 +273,74 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   opacity: 0.8;
 }
 
+.letterbox-filter-ico {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
+}
+
 @media (max-width: 640px) {
+  .letterbox-filter-bar {
+    flex-wrap: nowrap;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+
   .letterbox-filter-pills {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
   }
 
   .letterbox-filter-pill {
-    justify-content: space-between;
-    min-height: 34px;
+    border: none;
+    background: transparent;
+    padding: 6px 8px;
+    gap: 4px;
+    min-height: 32px;
+    border-bottom: 2px solid transparent;
+  }
+
+  .letterbox-filter-pill.active {
+    background: transparent;
+    color: var(--wax-red);
+    border-color: transparent;
+    border-bottom-color: var(--wax-red);
+  }
+
+  .letterbox-filter-label {
+    display: none;
+  }
+
+  .letterbox-filter-ico {
+    width: 16px;
+    height: 16px;
   }
 
   .letterbox-cal-anchor {
-    width: 100%;
+    flex-shrink: 0;
   }
 
   .letterbox-cal-trigger {
-    width: 100%;
-    justify-content: center;
-    min-height: 36px;
+    border: none;
+    background: transparent;
+    padding: 6px 8px;
+    min-height: 32px;
+    border-bottom: 2px solid transparent;
+  }
+
+  .letterbox-cal-trigger.active {
+    background: transparent;
+    color: var(--wax-red);
+    border-color: transparent;
+    border-bottom-color: var(--wax-red);
+  }
+
+  .letterbox-cal-label {
+    display: none;
   }
 }
 
