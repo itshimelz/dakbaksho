@@ -11,7 +11,7 @@ import {
   type StationeryTheme,
 } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
-import { formatPostalEmail, POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
+import { POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
 import {
   buildContactStatsMap,
   buildPostmarkPassport,
@@ -22,7 +22,7 @@ import {
   lookupContactStats,
 } from '@/lib/postal/profile-utils';
 import { solveBotChallenge } from '@/lib/security/bot-shield-client';
-import { CheckIcon, CloseIcon, CopyIcon, SettingsIcon } from '@/components/icons/PostalIcons';
+import { CheckIcon, CloseIcon, CopyIcon, QuillIcon, SettingsIcon } from '@/components/icons/PostalIcons';
 import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -76,7 +76,7 @@ export function ProfileView({
   defaultStationery,
   e2eeActive = false,
   postalLocation,
-  onToggleHideHandle,
+  onToggleHideHandle: _onToggleHideHandle,
   onChangeReceivingPolicy,
   onViewContactLetters,
   onSignIn,
@@ -84,6 +84,8 @@ export function ProfileView({
   onSaveProfile,
   onDeleteContact,
   onComposeToContact,
+  openContactsSignal = 0,
+  openClaimSignal = 0,
   onOpenSettings,
   onToast,
 }: {
@@ -118,6 +120,8 @@ export function ProfileView({
   onSaveProfile: (patch: Partial<DeskUser>) => void;
   onDeleteContact: (contact: DeskContact) => void;
   onComposeToContact: (contact: DeskContact) => void;
+  openContactsSignal?: number;
+  openClaimSignal?: number;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
 }) {
@@ -136,7 +140,6 @@ export function ProfileView({
   const [showSignupConfirmPassword, setShowSignupConfirmPassword] = useState(false);
   const [signupBio, setSignupBio] = useState('');
   const [signupCity, setSignupCity] = useState(postalLocation.city.id);
-  const [contactBannerDismissed, setContactBannerDismissed] = useState(false);
 
   useEffect(() => {
     setSignupCity(postalLocation.city.id);
@@ -219,8 +222,24 @@ export function ProfileView({
       window.history.replaceState(null, '', next);
     }
   }, [subTab]);
+
+  useEffect(() => {
+    if (openContactsSignal > 0) {
+      setSubTab('contacts');
+    }
+  }, [openContactsSignal]);
+
+  useEffect(() => {
+    if (openClaimSignal > 0) {
+      setSubTab('overview');
+      setClaimMsg(null);
+      setActiveModal('claim_handle');
+    }
+  }, [openClaimSignal]);
+
   const [copiedPoBox, setCopiedPoBox] = useState(false);
-  const [copiedPostalEmail, setCopiedPostalEmail] = useState(false);
+  const [claimBannerDismissed, setClaimBannerDismissed] = useState(false);
+  const [contactBannerDismissed, setContactBannerDismissed] = useState(false);
   const [copiedFriendAddr, setCopiedFriendAddr] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveProfileModal>(null);
   const [claimInput, setClaimInput] = useState('');
@@ -693,19 +712,6 @@ export function ProfileView({
     }
   }
 
-  async function handleCopyPostalEmail() {
-    if (!user?.handle) return;
-    const addr = formatPostalEmail(user.handle);
-    try {
-      await navigator.clipboard.writeText(addr);
-      setCopiedPostalEmail(true);
-      onToast(`Copied ${addr}`);
-      window.setTimeout(() => setCopiedPostalEmail(false), 1800);
-    } catch {
-      onToast(addr);
-    }
-  }
-
   async function handleCopyFriendAddress(addr: string) {
     try {
       await navigator.clipboard.writeText(addr);
@@ -766,54 +772,72 @@ export function ProfileView({
             </span>
           </button>
         </div>
-
-        <div className="profile-page-nav-actions">
-          <button
-            type="button"
-            className="icon-btn btn-crimson compact-chip-btn"
-            title="Open your shareable 4:5 Postal Calling Card with QR code"
-            onClick={() => setActiveModal('calling_card')}
-          >
-            <CopyIcon className="btn-svg-ico" />
-            <span>Calling Card</span>
-          </button>
-          <button type="button" className="icon-btn compact-chip-btn" onClick={onOpenSettings}>
-            <SettingsIcon />
-            <span>Settings</span>
-          </button>
-        </div>
       </div>
 
-      {subTab !== 'contacts' && contactRequests.length > 0 && !contactBannerDismissed && (
+      {((subTab !== 'contacts' && contactRequests.length > 0 && !contactBannerDismissed) ||
+        (!user.handle && !claimBannerDismissed)) && (
         <div className="floating-banner-stack" aria-live="polite">
-          <div className="incoming-alert-banner stack-alert-banner visible" role="status">
-            <div className="stack-alert-main">
-              <div className="incoming-alert-text">
-                <span className="incoming-alert-tag">Contact request</span>
-                <span>
-                  {contactRequests.length} incoming contact{' '}
-                  {contactRequests.length === 1 ? 'request' : 'requests'} waiting.
-                </span>
+          {subTab !== 'contacts' && contactRequests.length > 0 && !contactBannerDismissed && (
+            <div className="incoming-alert-banner stack-alert-banner visible" role="status">
+              <div className="stack-alert-main">
+                <div className="incoming-alert-text">
+                  <span className="incoming-alert-tag">Contact request</span>
+                  <span>
+                    {contactRequests.length} incoming contact{' '}
+                    {contactRequests.length === 1 ? 'request' : 'requests'} waiting.
+                  </span>
+                </div>
+                <div className="stack-alert-actions">
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson stack-alert-btn"
+                    onClick={() => setSubTab('contacts')}
+                  >
+                    Open Contacts
+                  </button>
+                </div>
               </div>
-              <div className="stack-alert-actions">
-                <button
-                  type="button"
-                  className="icon-btn btn-crimson stack-alert-btn"
-                  onClick={() => setSubTab('contacts')}
-                >
-                  Open Contacts
-                </button>
-              </div>
+              <button
+                type="button"
+                className="stack-alert-dismiss"
+                aria-label="Dismiss contact request notice"
+                onClick={() => setContactBannerDismissed(true)}
+              >
+                <CloseIcon className="btn-svg-ico btn-ico-xs" />
+              </button>
             </div>
-            <button
-              type="button"
-              className="stack-alert-dismiss"
-              aria-label="Dismiss contact request notice"
-              onClick={() => setContactBannerDismissed(true)}
-            >
-              <CloseIcon className="btn-svg-ico btn-ico-xs" />
-            </button>
-          </div>
+          )}
+
+          {!user.handle && !claimBannerDismissed && (
+            <div className="incoming-alert-banner stack-alert-banner visible" role="status">
+              <div className="stack-alert-main">
+                <div className="incoming-alert-text">
+                  <span className="incoming-alert-tag">Postal handle</span>
+                  <span>Claim your @{POSTAL_EMAIL_DOMAIN} handle.</span>
+                </div>
+                <div className="stack-alert-actions">
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson stack-alert-btn"
+                    onClick={() => {
+                      setClaimMsg(null);
+                      setActiveModal('claim_handle');
+                    }}
+                  >
+                    Claim handle
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="stack-alert-dismiss"
+                aria-label="Dismiss claim handle notice"
+                onClick={() => setClaimBannerDismissed(true)}
+              >
+                <CloseIcon className="btn-svg-ico btn-ico-xs" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -892,9 +916,31 @@ export function ProfileView({
                   <button
                     type="button"
                     className="icon-btn"
+                    aria-label="Copy PO Box code"
+                    title={`Copy PO Box (${user.poBox})`}
+                    onClick={() => void handleCopyPoBox()}
+                  >
+                    {copiedPoBox ? <CheckIcon className="btn-svg-ico" /> : <CopyIcon className="btn-svg-ico" />}
+                    <span>{copiedPoBox ? 'Copied' : user.poBox}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson"
+                    title="Open your shareable 4:5 Postal Calling Card with QR code"
+                    onClick={() => setActiveModal('calling_card')}
+                  >
+                    <CopyIcon className="btn-svg-ico" />
+                    <span>Calling Card</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn profile-edit-btn"
+                    aria-label="Edit Profile"
+                    title="Edit Profile"
                     onClick={() => setActiveModal('edit_profile')}
                   >
-                    <span>Edit Profile</span>
+                    <QuillIcon className="btn-svg-ico" />
+                    <span className="profile-edit-label">Edit Profile</span>
                   </button>
                 </div>
               </div>
@@ -947,96 +993,6 @@ export function ProfileView({
               </button>
             </div>
           )}
-
-          <div className="registry-card profile-section-card">
-            <div className="registry-inner">
-              <div className="section-heading profile-card-heading">
-                <span>Postal Addresses</span>
-                <span className="word-count">/u/{user.poBox}</span>
-              </div>
-              <div className="profile-address-grid" aria-label="Your postal addresses">
-                <div className="profile-address-slot">
-                  <div className="profile-address-head">
-                    <span className="profile-address-label">PO Box</span>
-                    <span className="profile-address-status active">Always deliverable</span>
-                  </div>
-                  <div className="profile-address-value" id="profilePoBox">
-                    {user.poBox}
-                  </div>
-                  <div className="profile-address-actions">
-                    <button
-                      type="button"
-                      className="icon-btn compact-chip-btn"
-                      aria-label="Copy PO Box code"
-                      onClick={() => void handleCopyPoBox()}
-                    >
-                      {copiedPoBox ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                      <span>{copiedPoBox ? 'Copied' : 'Copy PO Box'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="profile-address-slot">
-                  {user.handle ? (
-                    <>
-                      <div className="profile-address-head">
-                        <span className="profile-address-label">Postal handle</span>
-                        <span className={`profile-address-status${hideHandle ? ' muted' : ' active'}`}>
-                          {hideHandle ? 'Hidden · PO Box only' : 'Visible'}
-                        </span>
-                      </div>
-                      <div className={`profile-address-value${hideHandle ? ' is-hidden' : ''}`}>
-                        {formatPostalEmail(user.handle)}
-                      </div>
-                      <div className="profile-address-actions">
-                        <button
-                          type="button"
-                          className="icon-btn compact-chip-btn"
-                          aria-label={`Copy @${POSTAL_EMAIL_DOMAIN} handle`}
-                          onClick={() => void handleCopyPostalEmail()}
-                        >
-                          {copiedPostalEmail ? <CheckIcon className="pobox-copy-ico" /> : <CopyIcon className="pobox-copy-ico" />}
-                          <span>{copiedPostalEmail ? 'Copied' : 'Copy handle'}</span>
-                        </button>
-                        {onToggleHideHandle && (
-                          <button
-                            type="button"
-                            className="icon-btn compact-chip-btn"
-                            aria-pressed={hideHandle}
-                            onClick={() => onToggleHideHandle(!hideHandle)}
-                          >
-                            {hideHandle ? 'Show handle' : 'Hide handle'}
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="profile-address-head">
-                        <span className="profile-address-label">Postal handle</span>
-                        <span className="profile-address-status muted">Not claimed</span>
-                      </div>
-                      <div className="profile-address-value is-hidden">
-                        name@{POSTAL_EMAIL_DOMAIN}
-                      </div>
-                      <div className="profile-address-actions">
-                        <button
-                          type="button"
-                          className="icon-btn btn-crimson compact-chip-btn"
-                          onClick={() => {
-                            setClaimMsg(null);
-                            setActiveModal('claim_handle');
-                          }}
-                        >
-                          Claim handle
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
 
           <div className="registry-card profile-section-card">
             <div className="registry-inner">
@@ -1549,19 +1505,32 @@ export function ProfileView({
               );
             })()}
             <div className="postmark-section">
-              <div className="field-caption profile-postmark-label">
-                Postmark Passport
+              <div className="postmark-section-head">
+                <span className="field-caption profile-postmark-label">
+                  Postmark Passport
+                </span>
+                {postmarkPassport.length > 0 && (
+                  <span className="postmark-total-meta">
+                    {postmarkPassport.length} {postmarkPassport.length === 1 ? 'city' : 'cities'}
+                  </span>
+                )}
               </div>
               {postmarkPassport.length > 0 ? (
                 <div id="postmarkAlbumStrip" className="postmark-strip">
-                  {postmarkPassport.map((entry) => (
-                    <span key={entry.cityId} className="postmark-chip">
-                      <span>
-                        {getCityById(entry.cityId).name.split(' ')[0].toUpperCase()} · {entry.firstYear}
-                      </span>
-                      <span className="postmark-chip-count">×{entry.count}</span>
-                    </span>
-                  ))}
+                  {postmarkPassport.map((entry) => {
+                    const cityName = getCityById(entry.cityId).name.split(' (')[0];
+                    return (
+                      <div key={entry.cityId} className="postmark-chip">
+                        <div className="postmark-chip-main">
+                          <span className="postmark-chip-city" title={cityName}>
+                            {cityName}
+                          </span>
+                          <span className="postmark-chip-year">{entry.firstYear}</span>
+                        </div>
+                        <span className="postmark-chip-count">×{entry.count}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="profile-empty-inline">

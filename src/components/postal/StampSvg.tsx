@@ -13,17 +13,19 @@ interface StampGraphicConfig {
   rightWord: string;
 }
 
+const PAPER_TINT = '#EFE3C8';
+
 const STAMP_CONFIG: Record<StampId, StampGraphicConfig> = {
   bengal: {
-    bg: '#D32128',
-    denom: '.10',
-    leftSub: 'BANGLADESH',
-    leftBn: 'বাংলাদেশ',
-    bottomWord: 'BANGLA',
-    rightWord: 'DESH',
+    bg: '#8B3A2B',
+    denom: '1A',
+    leftSub: 'BENGAL POST',
+    leftBn: 'ডাকবাক্স',
+    bottomWord: 'BENGAL',
+    rightWord: '1886',
   },
   packet: {
-    bg: '#1C5482',
+    bg: '#24415A',
     denom: '1P',
     leftSub: 'STEAMER',
     leftBn: 'ডাকবাক্স',
@@ -31,7 +33,7 @@ const STAMP_CONFIG: Record<StampId, StampGraphicConfig> = {
     rightWord: 'MAIL',
   },
   rail: {
-    bg: '#176B3A',
+    bg: '#35513E',
     denom: '25C',
     leftSub: 'OVERLAND',
     leftBn: 'ডাকবাক্স',
@@ -39,7 +41,7 @@ const STAMP_CONFIG: Record<StampId, StampGraphicConfig> = {
     rightWord: 'WAY',
   },
   imperial: {
-    bg: '#6A2444',
+    bg: '#5A2B43',
     denom: '2C',
     leftSub: 'IMPERIAL',
     leftBn: 'ডাকবাক্স',
@@ -92,8 +94,28 @@ export const StampSvg = React.memo(function StampSvg({
 
       <g mask={`url(#${maskId})`}>
         <rect x="4" y="4" width="80" height="98" fill={cfg.bg} />
+        <rect
+          x="7.5"
+          y="7.5"
+          width="73"
+          height="91"
+          stroke={PAPER_TINT}
+          strokeWidth="0.75"
+          strokeOpacity="0.45"
+          fill="none"
+        />
 
-        <rect x="27" y="13" width="41" height="51" fill="#FAF6EE" />
+        <rect x="27" y="13" width="41" height="51" fill={PAPER_TINT} />
+        <rect
+          x="25.2"
+          y="11.2"
+          width="44.6"
+          height="54.6"
+          stroke={PAPER_TINT}
+          strokeWidth="0.7"
+          strokeOpacity="0.55"
+          fill="none"
+        />
 
         {s.glyph === 'arch' && (
           <path d={BANGLADESH_MAP_PATH} fill={cfg.bg} />
@@ -105,7 +127,7 @@ export const StampSvg = React.memo(function StampSvg({
             <rect x="38" y="34" width="18" height="8" />
             <rect x="42" y="26" width="4" height="8" />
             <rect x="49" y="28" width="4" height="6" />
-            <circle cx="47.5" cy="45" r="4.2" fill="#FAF6EE" />
+            <circle cx="47.5" cy="45" r="4.2" fill={PAPER_TINT} />
             <circle cx="47.5" cy="45" r="2.2" fill={cfg.bg} />
             <path d="M31 55 Q36 52 41 55 T51 55 T64 55" stroke={cfg.bg} strokeWidth="2.2" fill="none" />
           </g>
@@ -135,11 +157,11 @@ export const StampSvg = React.memo(function StampSvg({
             x="0"
             y="0"
             textAnchor="middle"
-            fontFamily="system-ui, -apple-system, sans-serif"
-            fontWeight="800"
+            fontFamily="Georgia, 'Times New Roman', serif"
+            fontWeight="700"
             fontSize="12.5"
-            fill="#FAF6EE"
-            letterSpacing="0.4"
+            fill={PAPER_TINT}
+            letterSpacing="0.5"
           >
             {cfg.denom}
           </text>
@@ -150,11 +172,11 @@ export const StampSvg = React.memo(function StampSvg({
             x="0"
             y="0"
             textAnchor="middle"
-            fontFamily="system-ui, -apple-system, sans-serif"
+            fontFamily="Georgia, 'Times New Roman', serif"
             fontWeight="700"
-            fontSize="5.4"
-            fill="#FAF6EE"
-            letterSpacing="0.4"
+            fontSize="5.2"
+            fill={PAPER_TINT}
+            letterSpacing="0.5"
           >
             {cfg.leftSub}
           </text>
@@ -165,10 +187,10 @@ export const StampSvg = React.memo(function StampSvg({
             x="0"
             y="0"
             textAnchor="middle"
-            fontFamily="sans-serif"
+            fontFamily="serif"
             fontWeight="700"
             fontSize="6.4"
-            fill="#FAF6EE"
+            fill={PAPER_TINT}
           >
             {cfg.leftBn}
           </text>
@@ -179,11 +201,11 @@ export const StampSvg = React.memo(function StampSvg({
             x="0"
             y="0"
             textAnchor="middle"
-            fontFamily="system-ui, -apple-system, sans-serif"
-            fontWeight="900"
+            fontFamily="Georgia, 'Times New Roman', serif"
+            fontWeight="700"
             fontSize="13.5"
-            fill="#FAF6EE"
-            letterSpacing="0.7"
+            fill={PAPER_TINT}
+            letterSpacing="0.8"
           >
             {cfg.rightWord}
           </text>
@@ -193,11 +215,11 @@ export const StampSvg = React.memo(function StampSvg({
           x="52"
           y="91"
           textAnchor="middle"
-          fontFamily="system-ui, -apple-system, sans-serif"
-          fontWeight="900"
-          fontSize="15.5"
-          fill="#FAF6EE"
-          letterSpacing="0.6"
+          fontFamily="Georgia, 'Times New Roman', serif"
+          fontWeight="700"
+          fontSize="15"
+          fill={PAPER_TINT}
+          letterSpacing="0.8"
         >
           {cfg.bottomWord}
         </text>

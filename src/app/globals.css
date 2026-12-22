@@ -3621,12 +3621,10 @@
     }
 
     .postmark-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px dashed var(--rule-dark);
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
     }
 
     /* Dedicated Print Stylesheet for Keepsake Letter Printing */
@@ -8409,15 +8407,30 @@
 
       .profile-hero-actions {
         width: 100%;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
 
       .profile-hero-actions .icon-btn {
         justify-content: center;
         min-height: 38px !important;
-        padding: 6px 8px !important;
+        padding: 6px 10px !important;
+      }
+
+      .profile-hero-actions .icon-btn:not(.profile-edit-btn) {
+        flex: 1 1 auto;
+      }
+
+      .profile-hero-actions .profile-edit-btn {
+        flex: 0 0 auto;
+        width: 38px;
+        min-width: 38px;
+        padding: 0 !important;
+      }
+
+      .profile-hero-actions .profile-edit-label {
+        display: none;
       }
 
       .profile-stats-strip {

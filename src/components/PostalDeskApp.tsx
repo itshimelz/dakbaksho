@@ -7,6 +7,7 @@ import { WritingDesk } from '@/components/desk/WritingDesk';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
+import { DispatchBannerStack, type DispatchBannerItem } from '@/components/ui/DispatchBannerStack';
 import { TransitView } from '@/components/mail/TransitView';
 import { LetterGridView } from '@/components/mail/LetterGridView';
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
@@ -108,7 +109,6 @@ import {
   AtlasIcon,
   CheckIcon,
   ClockIcon,
-  CloseIcon,
   KeepsakeIcon,
   LetterboxIcon,
   QuillIcon,
@@ -253,6 +253,9 @@ function PostalDeskAppInner() {
   const [collectBusy, setCollectBusy] = useState(false);
   const [seenTransitIds, setSeenTransitIds] = useState<string[]>([]);
   const [dismissedStackIds, setDismissedStackIds] = useState<string[]>([]);
+  const [dismissedContactReqIds, setDismissedContactReqIds] = useState<string[]>([]);
+  const [openContactsSignal, setOpenContactsSignal] = useState(0);
+  const [openClaimSignal, setOpenClaimSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const lastSyncMsRef = useRef(0);
@@ -306,6 +309,13 @@ function PostalDeskAppInner() {
         const parsed = JSON.parse(rawDismissedStack) as unknown;
         if (Array.isArray(parsed)) {
           setDismissedStackIds(parsed.filter((id): id is string => typeof id === 'string'));
+        }
+      }
+      const rawDismissedContacts = window.sessionStorage.getItem('postal_desk_dismissed_contact_banner_v1');
+      if (rawDismissedContacts) {
+        const parsed = JSON.parse(rawDismissedContacts) as unknown;
+        if (Array.isArray(parsed)) {
+          setDismissedContactReqIds(parsed.filter((id): id is string => typeof id === 'string'));
         }
       }
     } catch {}
@@ -946,6 +956,31 @@ function PostalDeskAppInner() {
 
   const showIncomingAlert =
     unseenIncomingTransitIds.length > 0 && activeTab !== 'transit' && activeTab !== 'atlas';
+
+  const dismissedContactReqSet = useMemo(
+    () => new Set(dismissedContactReqIds),
+    [dismissedContactReqIds]
+  );
+  const unseenContactReqIds = useMemo(
+    () =>
+      incomingContactRequests
+        .filter((req) => !dismissedContactReqSet.has(req.requestId))
+        .map((req) => req.requestId),
+    [incomingContactRequests, dismissedContactReqSet]
+  );
+  const dismissContactRequestBanner = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setDismissedContactReqIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...ids])).slice(-200);
+      try {
+        window.sessionStorage.setItem(
+          'postal_desk_dismissed_contact_banner_v1',
+          JSON.stringify(merged)
+        );
+      } catch {}
+      return merged;
+    });
+  }, []);
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
 
@@ -1823,6 +1858,21 @@ function PostalDeskAppInner() {
                         </span>
                       )}
                     </button>
+                    {user && !user.handle && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="desk-menu-item"
+                        onClick={() => {
+                          setActiveTab('profile');
+                          setOpenClaimSignal((n) => n + 1);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        <QuillIcon className="btn-svg-ico" />
+                        <span>Claim handle</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       id="settingsNavBtn"
@@ -2012,6 +2062,8 @@ function PostalDeskAppInner() {
               onRespondContactRequest={handleRespondContactRequest}
               onSendContactRequestByAddress={handleSendContactRequestByAddress}
               onCancelContactRequest={handleCancelContactRequest}
+              openContactsSignal={openContactsSignal}
+              openClaimSignal={openClaimSignal}
               hideHandle={prefs.hideHandle}
               receivingPolicy={prefs.receivingPolicy}
               defaultStationery={savedDefaultTheme}
@@ -2250,14 +2302,7 @@ function PostalDeskAppInner() {
               onBlockPoBox={handleBlockPoBox}
               onUnblockSender={handleUnblockSender}
               onQuarantineDecision={handleQuarantineDecision}
-              onSaveDefaults={async (patch) => {
-                const ok = await confirm({
-                  title: 'Save default style?',
-                  message: 'Save this paper, border, ink, script, stamp, and wax seal as your default stationery style?',
-                  confirmLabel: 'Save defaults',
-                  tone: 'primary',
-                });
-                if (!ok) return;
+              onSaveDefaults={(patch) => {
                 setPrefs((prev) => ({
                   ...prev,
                   defaultPaper: patch.defaultPaper,
@@ -2290,7 +2335,6 @@ function PostalDeskAppInner() {
                   seal: patch.defaultSeal,
                   waxColor: patch.defaultWaxColor,
                 });
-                showToast('Default style saved');
               }}
               onClearNotifications={async () => {
                 const ok = await confirm({
@@ -2628,92 +2672,94 @@ function PostalDeskAppInner() {
         )}
       </ModalSheet>
 
-      {(showIncomingAlert || (activeTab === 'letterbox' && showStackBanner)) && (
-        <div className="floating-banner-stack" aria-live="polite">
-          {showIncomingAlert && (
-            <div id="incomingAlertBanner" className="incoming-alert-banner stack-alert-banner visible" role="status">
-              <div className="stack-alert-main">
-                <div className="incoming-alert-text">
-                  <span className="incoming-alert-tag">Mail on the way</span>
-                  <span id="incomingAlertMsg">A letter is in transit to you.</span>
-                </div>
-                <div className="stack-alert-actions">
-                  <button
-                    type="button"
-                    className="icon-btn stack-alert-btn"
-                    onClick={() => {
-                      dismissIncomingTransitBanner(unseenIncomingTransitIds);
-                      setActiveTab('transit');
-                    }}
-                  >
-                    Track progress
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn btn-crimson stack-alert-btn"
-                    onMouseEnter={prewarmAtlas}
-                    onFocus={prewarmAtlas}
-                    onClick={() => {
-                      dismissIncomingTransitBanner(unseenIncomingTransitIds);
-                      setActiveTab('atlas');
-                    }}
-                  >
-                    Route Atlas
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="stack-alert-dismiss"
-                aria-label="Dismiss banner"
-                onClick={() => dismissIncomingTransitBanner(unseenIncomingTransitIds)}
-              >
-                <CloseIcon className="btn-svg-ico btn-ico-xs" />
-              </button>
-            </div>
-          )}
-
-          {activeTab === 'letterbox' && showStackBanner && (
-            <div className="incoming-alert-banner stack-alert-banner visible" role="status">
-              <div className="stack-alert-main">
-                <div className="incoming-alert-text">
-                  <span className="incoming-alert-tag">Arrived</span>
-                  <span>
-                    {buckets.uncollected.length === 1
-                      ? '1 new letter ready to collect.'
-                      : `${buckets.uncollected.length} new letters ready to collect.`}
-                  </span>
-                </div>
-                <div className="stack-alert-actions">
-                  <button
-                    type="button"
-                    className="icon-btn stack-alert-btn"
-                    onClick={() => setStackOpen(true)}
-                  >
-                    Open stack
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn btn-crimson stack-alert-btn"
-                    disabled={collectBusy}
-                    onClick={() => void handleCollectAll()}
-                  >
-                    {collectBusy ? 'Collecting...' : 'Collect all'}
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="stack-alert-dismiss"
-                aria-label="Dismiss arrived mail notice"
-                onClick={dismissStackBanner}
-              >
-                <CloseIcon className="btn-svg-ico btn-ico-xs" />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <DispatchBannerStack
+        items={(() => {
+          const items: DispatchBannerItem[] = [];
+          if (showStackBanner && !stackOpen) {
+            items.push({
+              id: 'arrived-mail',
+              tone: 'arrived',
+              tag: 'Arrived',
+              message:
+                buckets.uncollected.length === 1
+                  ? '1 new letter ready to collect.'
+                  : `${buckets.uncollected.length} new letters ready to collect.`,
+              actions: [
+                {
+                  label: 'Open',
+                  onClick: () => setStackOpen(true),
+                },
+                {
+                  label: collectBusy ? 'Collecting...' : 'Collect all',
+                  primary: true,
+                  disabled: collectBusy,
+                  onClick: () => void handleCollectAll(),
+                },
+              ],
+              onDismiss: dismissStackBanner,
+            });
+          }
+          if (showIncomingAlert) {
+            items.push({
+              id: 'incoming-transit',
+              tone: 'transit',
+              tag: 'In transit',
+              message:
+                unseenIncomingTransitIds.length === 1
+                  ? 'A letter is on its way to you.'
+                  : `${unseenIncomingTransitIds.length} letters are on their way to you.`,
+              actions: [
+                {
+                  label: 'Track',
+                  onClick: () => {
+                    dismissIncomingTransitBanner(unseenIncomingTransitIds);
+                    setActiveTab('transit');
+                  },
+                },
+                {
+                  label: 'Atlas',
+                  primary: true,
+                  onPrefetch: prewarmAtlas,
+                  onClick: () => {
+                    dismissIncomingTransitBanner(unseenIncomingTransitIds);
+                    setActiveTab('atlas');
+                  },
+                },
+              ],
+              onDismiss: () => dismissIncomingTransitBanner(unseenIncomingTransitIds),
+            });
+          }
+          if (unseenContactReqIds.length > 0) {
+            items.push({
+              id: 'contact-requests',
+              tone: 'contact',
+              tag: 'Contact',
+              message:
+                unseenContactReqIds.length === 1
+                  ? '1 contact request waiting.'
+                  : `${unseenContactReqIds.length} contact requests waiting.`,
+              actions: [
+                {
+                  label: 'Open',
+                  primary: true,
+                  onClick: () => {
+                    dismissContactRequestBanner(unseenContactReqIds);
+                    setActiveTab('profile');
+                    setOpenContactsSignal((n) => n + 1);
+                  },
+                },
+              ],
+              onDismiss: () => dismissContactRequestBanner(unseenContactReqIds),
+            });
+          }
+          return items;
+        })()}
+        onDismissAll={() => {
+          if (showStackBanner) dismissStackBanner();
+          if (showIncomingAlert) dismissIncomingTransitBanner(unseenIncomingTransitIds);
+          if (unseenContactReqIds.length > 0) dismissContactRequestBanner(unseenContactReqIds);
+        }}
+      />
     </div>
   );
 }

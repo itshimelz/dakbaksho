@@ -172,10 +172,48 @@ export function SettingsView({
   const [defWax, setDefWax] = useState(
     user?.defaultWaxColor || prefs.defaultWaxColor || '#7A1F1F'
   );
+  const [stationerySaved, setStationerySaved] = useState(false);
+
+  useEffect(() => {
+    if (!stationerySaved) return;
+    const t = window.setTimeout(() => setStationerySaved(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [stationerySaved]);
+
+  function applyStationeryDefault(patch: Partial<{
+    defaultPaper: PaperStockId;
+    defaultFrame: FrameStyleId;
+    defaultInk: InkColorId;
+    defaultFont: LetterFontId;
+    defaultStamp: StampId;
+    defaultSeal: SealEmblemId;
+    defaultWaxColor: string;
+  }>) {
+    const next = {
+      defaultPaper: patch.defaultPaper ?? defPaper,
+      defaultFrame: patch.defaultFrame ?? defFrame,
+      defaultInk: patch.defaultInk ?? defInk,
+      defaultFont: patch.defaultFont ?? defFont,
+      defaultStamp: patch.defaultStamp ?? defStamp,
+      defaultSeal: patch.defaultSeal ?? defSeal,
+      defaultWaxColor: patch.defaultWaxColor ?? defWax,
+    };
+    if (patch.defaultPaper !== undefined) setDefPaper(patch.defaultPaper);
+    if (patch.defaultFrame !== undefined) setDefFrame(patch.defaultFrame);
+    if (patch.defaultInk !== undefined) setDefInk(patch.defaultInk);
+    if (patch.defaultFont !== undefined) setDefFont(patch.defaultFont);
+    if (patch.defaultStamp !== undefined) setDefStamp(patch.defaultStamp);
+    if (patch.defaultSeal !== undefined) setDefSeal(patch.defaultSeal);
+    if (patch.defaultWaxColor !== undefined) setDefWax(patch.defaultWaxColor);
+    onSaveDefaults(next);
+    setStationerySaved(true);
+  }
 
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
-  const [setupMode, setSetupMode] = useState<'quick' | 'custom'>('quick');
+  const [setupMode, setSetupMode] = useState<'pin' | 'quick' | 'custom'>('pin');
+  const [privacyPin, setPrivacyPin] = useState('');
+  const [confirmPrivacyPin, setConfirmPrivacyPin] = useState('');
   const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState<string | null>(null);
   const [unlockSecret, setUnlockSecret] = useState('');
   const [e2eeToggleBusy, setE2eeToggleBusy] = useState(false);
@@ -364,7 +402,9 @@ export function SettingsView({
       return;
     }
     if (nextEnabled && !e2eeConfigured) {
-      setSetupMode('quick');
+      setSetupMode('pin');
+      setPrivacyPin('');
+      setConfirmPrivacyPin('');
       setGeneratedRecoveryKey(null);
       setKeyStatus(null);
       setActiveModal('vault_keys');
@@ -389,8 +429,8 @@ export function SettingsView({
       });
       onToast(
         nextEnabled
-          ? 'End-to-end encryption enabled'
-          : 'Encryption turned off (existing encrypted letters remain readable)'
+          ? 'Private Mail turned on'
+          : 'Private Mail turned off (past private letters stay readable)'
       );
     } catch {
       onToast('Could not reach key server.');
@@ -411,7 +451,17 @@ export function SettingsView({
     }
 
     let secretToUse = '';
-    if (setupMode === 'quick') {
+    if (setupMode === 'pin') {
+      if (!/^\d{6}$/.test(privacyPin)) {
+        setKeyStatus({ text: 'Enter a 6-digit numeric Privacy PIN.', tone: 'error' });
+        return;
+      }
+      if (privacyPin !== confirmPrivacyPin) {
+        setKeyStatus({ text: 'PINs do not match.', tone: 'error' });
+        return;
+      }
+      secretToUse = privacyPin;
+    } else if (setupMode === 'quick') {
       secretToUse = generateDeviceRecoveryKey();
     } else {
       if (passphrase.length < 10) {
@@ -461,17 +511,20 @@ export function SettingsView({
       if (setupMode === 'quick') {
         setGeneratedRecoveryKey(secretToUse);
         setKeyStatus({
-          text: 'Encryption is active and unlocked on this device. Save your recovery key below for new devices.',
+          text: 'Private Mail is on and unlocked here. Save this recovery key for new devices.',
           tone: 'success',
         });
       } else {
         setGeneratedRecoveryKey(null);
+        setActiveModal(null);
         setKeyStatus({
-          text: 'Encryption is active and unlocked on this device. Future letters will open automatically.',
+          text: 'Private Mail is on and unlocked on this device.',
           tone: 'success',
         });
       }
-      onToast('End-to-end encryption enabled & unlocked on this device');
+      onToast('Private Mail is on — letters open automatically here');
+      setPrivacyPin('');
+      setConfirmPrivacyPin('');
       setPassphrase('');
       setConfirmPassphrase('');
     } catch {
@@ -486,7 +539,7 @@ export function SettingsView({
     if (!currentUserId) return;
     const secret = unlockSecret.trim();
     if (!secret) {
-      setKeyStatus({ text: 'Enter your recovery key or vault passphrase.', tone: 'error' });
+      setKeyStatus({ text: 'Enter your 6-digit Privacy PIN or existing key.', tone: 'error' });
       return;
     }
     setKeyBusy(true);
@@ -526,7 +579,7 @@ export function SettingsView({
         }
       }
       if (!unlockedAny) {
-        setKeyStatus({ text: 'Incorrect recovery key or passphrase.', tone: 'error' });
+        setKeyStatus({ text: 'That PIN or key did not match.', tone: 'error' });
         return;
       }
       onE2eeStateChange?.({
@@ -536,7 +589,7 @@ export function SettingsView({
       });
       setUnlockSecret('');
       setActiveModal(null);
-      onToast('Vault unlocked on this device — letters will open automatically');
+      onToast('Private Mail unlocked on this device');
     } catch {
       setKeyStatus({ text: 'Could not unlock vault right now.', tone: 'error' });
     } finally {
@@ -741,37 +794,42 @@ export function SettingsView({
                     onChange={(e) => onUpdatePrefs({ compactMode: e.target.checked })}
                   />
                 </label>
-              </div>
-            </div>
-          </div>
 
-          <div className="registry-card settings-card">
-            <div className="registry-inner">
-              <div className="section-heading">
-                <span>Push notifications</span>
-              </div>
+                <div className="settings-group-divider" />
 
-              <div className="settings-list">
-                <label className="setting-toggle-row">
+                <div className="setting-toggle-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Push notifications</div>
+                    <div className="setting-title setting-title-inline">
+                      <span>Push notifications</span>
+                      {pushEnabled && user && (
+                        <button
+                          type="button"
+                          className="push-inline-test-btn"
+                          disabled={pushTestBusy}
+                          onClick={() => void handleSendTestPush()}
+                        >
+                          {pushTestBusy ? 'Sending...' : 'Send test'}
+                        </button>
+                      )}
+                    </div>
                     <div className="setting-desc">
                       {!pushSupported
                         ? 'Web Push is not supported in this browser.'
                         : !user
-                          ? 'Sign in to enable background push notifications when mail arrives.'
+                          ? 'Sign in to get notified when letters arrive.'
                           : pushLoading
-                            ? 'Checking push notification availability...'
+                            ? 'Checking availability...'
                             : pushCheckFailed
-                              ? 'Unable to check push status right now. Refresh to try again.'
+                              ? 'Unable to check push status right now.'
                               : !pushConfigured
-                                ? 'Push notifications are temporarily unavailable on the server.'
-                                : 'Receive notifications on Android and desktop when letters arrive in your waiting stack.'}
+                                ? 'Push notifications are temporarily unavailable.'
+                                : 'Get notified on mobile and desktop when new letters arrive.'}
                       {pushMsg ? ` ${pushMsg}` : ''}
                     </div>
                   </div>
                   <input
                     type="checkbox"
+                    aria-label="Push notifications"
                     className="vintage-switch"
                     checked={pushEnabled}
                     disabled={!pushSupported || !user || pushLoading || !pushConfigured || pushBusy}
@@ -779,26 +837,7 @@ export function SettingsView({
                       void handleTogglePush(e.target.checked);
                     }}
                   />
-                </label>
-
-                {pushEnabled && user && (
-                  <div className="setting-action-row">
-                    <div className="setting-copy">
-                      <div className="setting-title">Test notification</div>
-                      <div className="setting-desc">
-                        Send a sample notification to verify Android or desktop delivery.
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      disabled={pushTestBusy}
-                      onClick={() => void handleSendTestPush()}
-                    >
-                      {pushTestBusy ? 'Sending...' : 'Send test notification'}
-                    </button>
-                  </div>
-                )}
+                </div>
               </div>
             </div>
           </div>
@@ -814,35 +853,29 @@ export function SettingsView({
           className="settings-tab-panel"
         >
         <div className="registry-card settings-card">
-          <form
-            className="registry-inner"
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSaveDefaults({
-                defaultPaper: defPaper,
-                defaultFrame: defFrame,
-                defaultInk: defInk,
-                defaultFont: defFont,
-                defaultStamp: defStamp,
-                defaultSeal: defSeal,
-                defaultWaxColor: defWax,
-              });
-            }}
-          >
+          <div className="registry-inner">
             <div className="section-heading">
               <span className="field-caption-inline">
                 <span>Default stationery &amp; script</span>
                 <InfoTip
                   align="left"
                   label="About default stationery"
-                  text="Each new letter starts with a random stationery style. Select Use default on the Writing Desk to apply these saved defaults."
+                  text="Changes save automatically. Select Use default on the Writing Desk to apply these saved defaults."
                 />
               </span>
+              {stationerySaved && (
+                <span className="settings-saved-pill" role="status">
+                  Saved
+                </span>
+              )}
             </div>
 
             <div className="auth-field">
               <span className="field-caption">Default letter script (English &amp; বাংলা)</span>
-              <FontPicker value={defFont} onChange={setDefFont} />
+              <FontPicker
+                value={defFont}
+                onChange={(nextFont) => applyStationeryDefault({ defaultFont: nextFont })}
+              />
             </div>
 
             <div className="form-grid-2 auth-field">
@@ -855,7 +888,7 @@ export function SettingsView({
                       type="button"
                       className={`choice-chip style-chip-preview${defPaper === p.id ? ' active' : ''}`}
                       aria-pressed={defPaper === p.id}
-                      onClick={() => setDefPaper(p.id)}
+                      onClick={() => applyStationeryDefault({ defaultPaper: p.id })}
                     >
                       <span className={`mini-paper-swatch preview-${p.id}`} aria-hidden="true" />
                       <span className="style-chip-label">{p.label}</span>
@@ -872,7 +905,7 @@ export function SettingsView({
                       type="button"
                       className={`choice-chip style-chip-preview${defInk === i.id ? ' active' : ''}`}
                       aria-pressed={defInk === i.id}
-                      onClick={() => setDefInk(i.id)}
+                      onClick={() => applyStationeryDefault({ defaultInk: i.id })}
                     >
                       <span
                         className="mini-ink-swatch"
@@ -897,7 +930,7 @@ export function SettingsView({
                     type="button"
                     className={`choice-chip style-chip-preview${defFrame === f.id ? ' active' : ''}`}
                     aria-pressed={defFrame === f.id}
-                    onClick={() => setDefFrame(f.id)}
+                    onClick={() => applyStationeryDefault({ defaultFrame: f.id })}
                   >
                     <span className={`mini-frame-swatch preview-${f.id}`} aria-hidden="true" />
                     <span className="style-chip-label">{f.label}</span>
@@ -915,7 +948,7 @@ export function SettingsView({
                     type="button"
                     aria-pressed={defStamp === s.id}
                     className={`stamp-btn${defStamp === s.id ? ' active' : ''}`}
-                    onClick={() => setDefStamp(s.id)}
+                    onClick={() => applyStationeryDefault({ defaultStamp: s.id })}
                   >
                     <StampSvg stampId={s.id} size={32} />
                     <span className="stamp-caption">{s.label}</span>
@@ -933,7 +966,7 @@ export function SettingsView({
                     type="button"
                     aria-pressed={defSeal === s.id}
                     className={`seal-btn${defSeal === s.id ? ' active' : ''}`}
-                    onClick={() => setDefSeal(s.id)}
+                    onClick={() => applyStationeryDefault({ defaultSeal: s.id })}
                   >
                     <WaxSealSvg
                       sealId={s.id}
@@ -956,7 +989,7 @@ export function SettingsView({
                     type="button"
                     className={`choice-chip style-chip-preview${defWax === w.id ? ' active' : ''}`}
                     aria-pressed={defWax === w.id}
-                    onClick={() => setDefWax(w.id)}
+                    onClick={() => applyStationeryDefault({ defaultWaxColor: w.id })}
                   >
                     <span
                       className="mini-wax-swatch"
@@ -968,11 +1001,7 @@ export function SettingsView({
                 ))}
               </div>
             </div>
-
-            <button type="submit" className="primary-dispatch-btn settings-save-btn">
-              Save default style
-            </button>
-          </form>
+          </div>
         </div>
         </div>
       )}
@@ -1053,23 +1082,29 @@ export function SettingsView({
               </div>
 
               <div className="settings-list">
-                <label className="setting-toggle-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Accept anonymous mail</div>
-                    <div className="setting-desc">
-                      {prefs.receivingPolicy === 'EVERYONE'
-                        ? 'When off, anonymous letters are placed in Held mail.'
-                        : 'Disabled because your rule above does not accept anonymous mail. Anonymous letters go to Held mail.'}
+                {prefs.receivingPolicy === 'EVERYONE' && (
+                  <label className="setting-toggle-row">
+                    <div className="setting-copy">
+                      <div className="setting-title setting-title-inline">
+                        <span>Accept anonymous mail</span>
+                        <InfoTip
+                          align="left"
+                          label="Anonymous mail limit"
+                          text="Each account can receive up to 1,000 anonymous letters per day."
+                        />
+                      </div>
+                      <div className="setting-desc">
+                        When off, anonymous letters go to Held mail.
+                      </div>
                     </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="vintage-switch"
-                    checked={prefs.receivingPolicy === 'EVERYONE' && prefs.allowAnonymousMail}
-                    disabled={prefs.receivingPolicy !== 'EVERYONE'}
-                    onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
-                  />
-                </label>
+                    <input
+                      type="checkbox"
+                      className="vintage-switch"
+                      checked={prefs.allowAnonymousMail}
+                      onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
+                    />
+                  </label>
+                )}
 
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
@@ -1083,11 +1118,6 @@ export function SettingsView({
                     onChange={(e) => onUpdatePrefs({ defaultAnonymous: e.target.checked })}
                   />
                 </label>
-
-                <div className="setting-info-note" role="note">
-                  <strong>Anonymous limit:</strong> Each account can receive up to{' '}
-                  <strong>1,000 anonymous letters per day</strong>.
-                </div>
               </div>
             </div>
           </div>
@@ -1095,24 +1125,19 @@ export function SettingsView({
           <div className="registry-card settings-card">
             <div className="registry-inner">
               <div className="section-heading">
-                <span>Held mail &amp; encryption</span>
-                <span className="e2ee-badge">
-                  <ShieldLockIcon className="pobox-copy-ico" />
-                  <span>RSA-2048 · AES-GCM</span>
-                </span>
+                <span>Held mail &amp; Private Mail</span>
               </div>
 
-              <div className="vault-box">
+              <div className={`vault-box${quarantinedLetters.length === 0 ? ' is-compact' : ''}`}>
               <div className="vault-box-head">
                 <div className="setting-title">
-                  Held mail ({quarantinedLetters.length})
+                  Held mail
                 </div>
+                <span className="vault-compact-count">
+                  {quarantinedLetters.length === 0 ? 'None' : quarantinedLetters.length}
+                </span>
               </div>
-              {quarantinedLetters.length === 0 ? (
-                <p className="setting-desc" style={{ margin: 0 }}>
-                  No letters are currently held by your receiving rules.
-                </p>
-              ) : (
+              {quarantinedLetters.length === 0 ? null : (
                 <div className="quarantine-list">
                   {quarantinedLetters.map((ltr) => (
                     <div key={ltr.id} className="quarantine-item">
@@ -1151,10 +1176,10 @@ export function SettingsView({
               )}
             </div>
 
-            <div className="vault-box">
+            <div className={`vault-box${blockedSenders.length === 0 ? ' is-compact' : ''}`}>
               <div className="vault-box-head">
                 <div className="setting-title">
-                  Blocked senders ({blockedSenders.length})
+                  Blocked senders{blockedSenders.length > 0 ? ` (${blockedSenders.length})` : ''}
                 </div>
                 <button
                   type="button"
@@ -1164,9 +1189,6 @@ export function SettingsView({
                   + Block PO Box
                 </button>
               </div>
-              <p className="setting-desc" style={{ margin: 0 }}>
-                Mail from blocked senders is placed in Held mail without notifying the sender.
-              </p>
               {blockedSenders.length > 0 && (
                 <div className="blocked-list">
                   {blockedSenders.map((entry) => (
@@ -1194,7 +1216,7 @@ export function SettingsView({
               <label className="setting-toggle-row e2ee-master-toggle">
                 <div className="setting-copy">
                   <div className="setting-title">
-                    End-to-end encryption
+                    Private Mail
                     <span
                       className={`e2ee-state-pill ${
                         e2eeEnabled
@@ -1206,13 +1228,13 @@ export function SettingsView({
                     >
                       {e2eeEnabled
                         ? deviceVaultUnlocked
-                          ? 'Active · Unlocked on device'
-                          : 'Active · Unlock needed here'
+                          ? 'On'
+                          : 'On · Needs PIN here'
                         : 'Off'}
                     </span>
                   </div>
                   <div className="setting-desc">
-                    Optional zero-knowledge encryption. When turned on, letters unlock silently on this device with no repeated prompts.
+                    Automatically seals your letters privately and keeps them unlocked on this device.
                   </div>
                 </div>
                 <input
@@ -1224,43 +1246,52 @@ export function SettingsView({
                 />
               </label>
 
-              {e2eeConfigured && (
+              {e2eeConfigured && !deviceVaultUnlocked && (
                 <div className="e2ee-device-actions">
-                  {deviceVaultUnlocked ? (
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson"
+                    onClick={() => {
+                      setUnlockSecret('');
+                      setKeyStatus(null);
+                      setActiveModal('vault_unlock');
+                    }}
+                  >
+                    <ShieldLockIcon />
+                    <span>Enter Privacy PIN</span>
+                  </button>
+                </div>
+              )}
+
+              {e2eeConfigured && (
+                <details className="e2ee-advanced-details">
+                  <summary className="e2ee-advanced-summary">Advanced options</summary>
+                  <div className="e2ee-device-actions e2ee-advanced-actions">
+                    {deviceVaultUnlocked && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => void handleLockThisDevice()}
+                      >
+                        Lock this device
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="icon-btn"
-                      onClick={() => void handleLockThisDevice()}
-                    >
-                      Lock on this device
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="icon-btn btn-crimson"
                       onClick={() => {
-                        setUnlockSecret('');
+                        setSetupMode('pin');
+                        setPrivacyPin('');
+                        setConfirmPrivacyPin('');
+                        setGeneratedRecoveryKey(null);
                         setKeyStatus(null);
-                        setActiveModal('vault_unlock');
+                        setActiveModal('vault_keys');
                       }}
                     >
-                      <ShieldLockIcon />
-                      <span>Unlock this device once</span>
+                      Change Privacy PIN / key
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => {
-                      setSetupMode('quick');
-                      setGeneratedRecoveryKey(null);
-                      setKeyStatus(null);
-                      setActiveModal('vault_keys');
-                    }}
-                  >
-                    Rotate vault key
-                  </button>
-                </div>
+                  </div>
+                </details>
               )}
             </div>
 
@@ -1304,8 +1335,8 @@ export function SettingsView({
                 setActiveModal(null);
                 setGeneratedRecoveryKey(null);
               }}
-              title={e2eeConfigured ? 'Rotate Vault Key' : 'Enable End-to-End Encryption'}
-              subtitle="Your private key is stored non-extractably in this browser so letters open automatically. Previous keys are archived so older letters stay readable."
+              title={e2eeConfigured ? 'Update Privacy PIN' : 'Turn On Private Mail'}
+              subtitle="Pick a 6-digit PIN you will remember. You only enter it once when signing in on a new device."
               size="sm"
               footer={
                 generatedRecoveryKey ? (
@@ -1333,10 +1364,12 @@ export function SettingsView({
                       <ShieldLockIcon />
                       <span>
                         {keyBusy
-                          ? 'Setting up...'
-                          : setupMode === 'quick'
-                            ? 'Enable Seamlessly'
-                            : 'Save & Unlock Device'}
+                          ? 'Saving...'
+                          : setupMode === 'pin'
+                            ? 'Turn On Private Mail'
+                            : setupMode === 'quick'
+                              ? 'Generate Recovery Key'
+                              : 'Save & Unlock'}
                       </span>
                     </button>
                   </>
@@ -1376,36 +1409,44 @@ export function SettingsView({
                 </div>
               ) : (
                 <form id="vaultKeysModalForm" className="modal-sheet-form-stack" onSubmit={handleSetupEncryptionKey}>
-                  <div className="e2ee-mode-tabs" role="tablist" aria-label="Vault setup mode">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={setupMode === 'quick'}
-                      className={`e2ee-mode-tab${setupMode === 'quick' ? ' active' : ''}`}
-                      onClick={() => {
-                        setSetupMode('quick');
-                        setKeyStatus(null);
-                      }}
-                    >
-                      Quick Enable (Recommended)
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={setupMode === 'custom'}
-                      className={`e2ee-mode-tab${setupMode === 'custom' ? ' active' : ''}`}
-                      onClick={() => {
-                        setSetupMode('custom');
-                        setKeyStatus(null);
-                      }}
-                    >
-                      Custom Passphrase
-                    </button>
-                  </div>
-
-                  {setupMode === 'quick' ? (
+                  {setupMode === 'pin' ? (
+                    <>
+                      <div>
+                        <label className="field-caption" htmlFor="privacyPinInput">
+                          6-Digit Privacy PIN
+                        </label>
+                        <input
+                          id="privacyPinInput"
+                          type="password"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          className="panel-input e2ee-pin-input"
+                          placeholder="••••••"
+                          value={privacyPin}
+                          onChange={(e) => setPrivacyPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        />
+                      </div>
+                      <div>
+                        <label className="field-caption" htmlFor="privacyPinConfirm">
+                          Confirm PIN
+                        </label>
+                        <input
+                          id="privacyPinConfirm"
+                          type="password"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={6}
+                          className="panel-input e2ee-pin-input"
+                          placeholder="••••••"
+                          value={confirmPrivacyPin}
+                          onChange={(e) => setConfirmPrivacyPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        />
+                      </div>
+                    </>
+                  ) : setupMode === 'quick' ? (
                     <p className="setting-desc" style={{ margin: 0 }}>
-                      Generates a secure recovery key automatically and unlocks this browser immediately—just like WhatsApp or Signal. You only need the recovery key if you sign in on another device.
+                      Generates a one-time recovery code automatically and unlocks this device immediately.
                     </p>
                   ) : (
                     <>
@@ -1437,6 +1478,48 @@ export function SettingsView({
                       </div>
                     </>
                   )}
+
+                  <details className="e2ee-advanced-details">
+                    <summary className="e2ee-advanced-summary">Use passphrase or recovery key instead</summary>
+                    <div className="e2ee-mode-tabs e2ee-advanced-tabs" role="tablist" aria-label="Backup method">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={setupMode === 'pin'}
+                        className={`e2ee-mode-tab${setupMode === 'pin' ? ' active' : ''}`}
+                        onClick={() => {
+                          setSetupMode('pin');
+                          setKeyStatus(null);
+                        }}
+                      >
+                        6-Digit PIN
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={setupMode === 'custom'}
+                        className={`e2ee-mode-tab${setupMode === 'custom' ? ' active' : ''}`}
+                        onClick={() => {
+                          setSetupMode('custom');
+                          setKeyStatus(null);
+                        }}
+                      >
+                        Passphrase
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={setupMode === 'quick'}
+                        className={`e2ee-mode-tab${setupMode === 'quick' ? ' active' : ''}`}
+                        onClick={() => {
+                          setSetupMode('quick');
+                          setKeyStatus(null);
+                        }}
+                      >
+                        Recovery Key
+                      </button>
+                    </div>
+                  </details>
                   {keyStatus && (
                     <div
                       role={keyStatus.tone === 'error' ? 'alert' : 'status'}
@@ -1452,8 +1535,8 @@ export function SettingsView({
             <ModalSheet
               open={activeModal === 'vault_unlock'}
               onClose={() => setActiveModal(null)}
-              title="Unlock Vault on This Device"
-              subtitle="Enter your recovery key or passphrase once. Future letters on this browser will open automatically."
+              title="Unlock Private Mail"
+              subtitle="Enter your 6-digit Privacy PIN once. Future letters on this device will open automatically."
               size="sm"
               footer={
                 <>
@@ -1474,13 +1557,13 @@ export function SettingsView({
               <form id="vaultUnlockModalForm" className="modal-sheet-form-stack" onSubmit={handleUnlockThisDevice}>
                 <div>
                   <label className="field-caption" htmlFor="vaultUnlockSecretInput">
-                    Recovery Key or Vault Passphrase
+                    Privacy PIN or existing key
                   </label>
                   <input
                     id="vaultUnlockSecretInput"
                     type="password"
                     className="panel-input"
-                    placeholder="DAK-XXXX-XXXX-XXXX-XXXX or passphrase"
+                    placeholder="6-digit PIN or existing key"
                     value={unlockSecret}
                     onChange={(e) => setUnlockSecret(e.target.value)}
                   />
@@ -1527,38 +1610,38 @@ export function SettingsView({
                   </button>
                 </div>
 
-                <div className="setting-action-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Mobile Web App</div>
-                    <div className="setting-desc">
-                      {isInstalled
-                        ? 'Installed on your home screen in standalone mode.'
-                        : isIos
-                          ? 'In Safari, tap Share → Add to Home Screen for the native app experience.'
-                          : 'Install Dakbaksho for full-screen mobile access.'}
+                {!isInstalled && (canPrompt || isIos) && (
+                  <div className="setting-action-row">
+                    <div className="setting-copy">
+                      <div className="setting-title">Install App</div>
+                      <div className="setting-desc">
+                        {isIos
+                          ? 'In Safari, tap Share → Add to Home Screen.'
+                          : 'Add Dakbaksho to your home screen for full-screen access.'}
+                      </div>
                     </div>
+                    {canPrompt && (
+                      <button
+                        type="button"
+                        className="icon-btn btn-crimson"
+                        onClick={async () => {
+                          const outcome = await triggerInstall();
+                          if (outcome === 'accepted') {
+                            onToast('Installing Dakbaksho');
+                          }
+                        }}
+                      >
+                        Install
+                      </button>
+                    )}
                   </div>
-                  {!isInstalled && canPrompt && (
-                    <button
-                      type="button"
-                      className="icon-btn btn-crimson"
-                      onClick={async () => {
-                        const outcome = await triggerInstall();
-                        if (outcome === 'accepted') {
-                          onToast('Installing Dakbaksho');
-                        }
-                      }}
-                    >
-                      Install App
-                    </button>
-                  )}
-                </div>
+                )}
 
                 <div className="setting-action-row">
                   <div className="setting-copy">
                     <div className="setting-title">Export Local Ledger</div>
                     <div className="setting-desc">
-                      Download all {letters.length} local letters as a JSON archive.
+                      Download all {letters.length} local letters as JSON.
                     </div>
                   </div>
                   <button type="button" className="icon-btn" onClick={handleExportLedger}>
@@ -1566,34 +1649,27 @@ export function SettingsView({
                   </button>
                 </div>
 
-                <div className="setting-action-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Notices</div>
-                    <div className="setting-desc">
-                      {unreadCount > 0 ? `${unreadCount} unread notice${unreadCount === 1 ? '' : 's'}.` : 'All notices are read.'}{' '}
-                      Contact requests stay until accepted or declined.
+                {unreadCount > 0 && (
+                  <div className="setting-action-row">
+                    <div className="setting-copy">
+                      <div className="setting-title">Notices</div>
+                      <div className="setting-desc">
+                        {unreadCount} unread notice{unreadCount === 1 ? '' : 's'}.
+                      </div>
                     </div>
+                    <button type="button" className="icon-btn" onClick={onClearNotifications}>
+                      Clear notices
+                    </button>
                   </div>
-                  <button type="button" className="icon-btn" onClick={onClearNotifications}>
-                    Clear notices
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+                )}
 
-          <div className="registry-card settings-card">
-            <div className="registry-inner">
-              <div className="section-heading">
-                <span>Charter &amp; Session</span>
-              </div>
+                <div className="settings-group-divider" />
 
-              <div className="settings-list">
                 <div className="setting-action-row">
                   <div className="setting-copy">
-                    <div className="setting-title">About &amp; Privacy Charter</div>
+                    <div className="setting-title">About &amp; Privacy</div>
                     <div className="setting-desc">
-                      Read how transit, encryption, and correspondence privacy work.
+                      How transit, Private Mail, and correspondence privacy work.
                     </div>
                   </div>
                   <div className="legal-inline-actions">
@@ -1610,7 +1686,7 @@ export function SettingsView({
                   <div className="setting-action-row">
                     <div className="setting-copy">
                       <div className="setting-title">Session</div>
-                      <div className="setting-desc">Sign out or switch to another account.</div>
+                      <div className="setting-desc">Sign out or switch accounts.</div>
                     </div>
                     <button
                       type="button"

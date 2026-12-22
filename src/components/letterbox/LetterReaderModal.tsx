@@ -70,7 +70,8 @@ export function LetterReaderModal({
   const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
   const [decryptedContent, setDecryptedContent] = useState<PlaintextLetterContent | null>(null);
   const [vaultPassphrase, setVaultPassphrase] = useState('');
-  const [rememberOnDevice, setRememberOnDevice] = useState(true);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
+  const [hasKeyMismatch, setHasKeyMismatch] = useState(false);
   const [autoUnlocking, setAutoUnlocking] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
@@ -111,6 +112,8 @@ export function LetterReaderModal({
     setVaultPassphrase('');
     setUnlockBusy(false);
     setUnlockError(null);
+    setShowForgotHelp(false);
+    setHasKeyMismatch(false);
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -152,8 +155,9 @@ export function LetterReaderModal({
       } catch (err) {
         if (!cancelled) {
           if (err instanceof VaultUnlockError && err.code === 'KEY_MISMATCH') {
+            setHasKeyMismatch(true);
             setUnlockError(
-              'This letter was sealed with an older vault key. Enter your recovery key to sync archived keys.'
+              'This older letter was locked with a previous PIN or key.'
             );
           }
         }
@@ -234,7 +238,7 @@ export function LetterReaderModal({
     }
     const secret = vaultPassphrase.trim();
     if (!secret) {
-      setUnlockError('Enter your recovery key or passphrase to unlock this device.');
+      setUnlockError('Enter your 6-digit Privacy PIN or existing key to unlock.');
       return;
     }
     setUnlockBusy(true);
@@ -260,7 +264,7 @@ export function LetterReaderModal({
         !data.privateKeySalt ||
         !data.privateKeyIv
       ) {
-        setUnlockError('No vault key backup was found for this account. Open Settings to enable encryption.');
+        setUnlockError('No Private Mail backup was found for this account. Check Settings to set one up.');
         return;
       }
       const backups: EncryptedPrivateKeyBackup[] = [
@@ -281,7 +285,7 @@ export function LetterReaderModal({
           const privateKey = await unwrapPrivateKeyWithPassphrase(backup, secret);
           passphraseMatchedAny = true;
           unlockedEntries.push({ keyVersion: backup.keyVersion ?? 1, privateKey });
-          if (rememberOnDevice && currentUserId) {
+          if (currentUserId) {
             await persistVaultKeyForUser(currentUserId, privateKey, backup.keyVersion ?? 1);
           } else {
             addCachedVaultPrivateKey(privateKey, backup.keyVersion ?? 1);
@@ -292,7 +296,7 @@ export function LetterReaderModal({
       }
 
       if (!passphraseMatchedAny || unlockedEntries.length === 0) {
-        setUnlockError('Incorrect recovery key or passphrase. Please check and try again.');
+        setUnlockError('That PIN or key did not match. Please try again.');
         return;
       }
 
@@ -312,11 +316,12 @@ export function LetterReaderModal({
       setPageIdx(0);
     } catch (err) {
       if (err instanceof VaultUnlockError && err.code === 'KEY_MISMATCH') {
+        setHasKeyMismatch(true);
         setUnlockError(
-          'Your vault unlocked on this device, but this older letter was sealed with a different key that is no longer in your backup.'
+          'Private Mail is unlocked, but this older letter used a previous PIN or key that is no longer in your backup.'
         );
       } else {
-        setUnlockError('Could not unlock letter. Check your recovery key or passphrase and try again.');
+        setUnlockError('Could not open this letter. Check your PIN or key and try again.');
       }
     } finally {
       setUnlockBusy(false);
@@ -448,43 +453,34 @@ export function LetterReaderModal({
 
           {isLockedEncrypted ? (
             <div className="e2ee-unlock-panel">
-              <span className="e2ee-unlock-eyebrow">End-to-end encrypted</span>
+              <span className="e2ee-unlock-eyebrow">Private mail</span>
               <h3 className="e2ee-unlock-title">
-                {autoUnlocking ? 'Unlocking from this device...' : 'One-time device unlock'}
+                {autoUnlocking ? 'Opening private letter...' : 'Unlock private letters'}
               </h3>
               <p className="e2ee-unlock-desc">
                 {autoUnlocking
-                  ? 'Checking your secure browser vault key...'
-                  : 'Enter your recovery key or passphrase once on this browser. Future letters will open automatically without prompting.'}
+                  ? 'Unlocking automatically on this device...'
+                  : 'Enter your 6-digit Privacy PIN once on this device. Future letters will open automatically.'}
               </p>
               {!wrappedKey ? (
                 <p className="e2ee-unlock-error" role="alert">
-                  No key copy was wrapped for this account when the letter was dispatched.
+                  This letter does not include a readable copy for your account.
                 </p>
               ) : autoUnlocking ? null : (
                 <form className="e2ee-unlock-form" onSubmit={handleUnlockLetter}>
                   <label htmlFor="readerVaultPassphrase" className="field-caption">
-                    Recovery Key or Vault Passphrase
+                    Privacy PIN or existing key
                   </label>
                   <input
                     id="readerVaultPassphrase"
                     type="password"
                     className="e2ee-unlock-input"
-                    placeholder="DAK-XXXX-XXXX-XXXX-XXXX or passphrase"
+                    placeholder="6-digit PIN or existing key"
                     autoComplete="current-password"
                     value={vaultPassphrase}
                     onChange={(e) => setVaultPassphrase(e.target.value)}
                     disabled={unlockBusy}
                   />
-                  <label className="e2ee-remember-row">
-                    <input
-                      type="checkbox"
-                      checked={rememberOnDevice}
-                      onChange={(e) => setRememberOnDevice(e.target.checked)}
-                      disabled={unlockBusy}
-                    />
-                    <span>Stay unlocked on this device (recommended)</span>
-                  </label>
                   {unlockError && (
                     <p className="e2ee-unlock-error" role="alert">
                       {unlockError}
@@ -495,8 +491,34 @@ export function LetterReaderModal({
                     className="icon-btn btn-crimson e2ee-unlock-btn"
                     disabled={unlockBusy}
                   >
-                    {unlockBusy ? 'Unlocking...' : 'Unlock Vault & Read'}
+                    {unlockBusy ? 'Unlocking...' : 'Unlock'}
                   </button>
+                  <button
+                    type="button"
+                    className="e2ee-forgot-toggle"
+                    onClick={() => setShowForgotHelp((v) => !v)}
+                  >
+                    {hasKeyMismatch ? 'Can’t open this old letter?' : 'Forgot old PIN or key?'}
+                  </button>
+                  {showForgotHelp && (
+                    <div className="e2ee-forgot-box">
+                      <p className="e2ee-forgot-text">
+                        Only you and the sender hold the keys to private letters, so there is no server reset. Check if it still opens on another browser or device, or ask {originHidden ? 'the sender' : letter.senderName} to resend it.
+                      </p>
+                      <div className="e2ee-forgot-actions">
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          onClick={() => {
+                            onToggleArchive(letter);
+                            handleClose();
+                          }}
+                        >
+                          Archive letter
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </form>
               )}
             </div>
