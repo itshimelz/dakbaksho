@@ -29,7 +29,8 @@ export type LetterFontId =
   | 'font-bn-serif'
   | 'font-bn-official'
   | 'font-bn-classic'
-  | 'font-bn-calligraphy';
+  | 'font-bn-calligraphy'
+  | 'font-bn-nobin';
 
 export type StampId = 'bengal' | 'packet' | 'rail' | 'imperial';
 export type SealEmblemId = 'rose' | 'compass' | 'owl' | 'anchor' | 'monogram';

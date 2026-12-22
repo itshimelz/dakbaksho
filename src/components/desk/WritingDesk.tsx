@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
+  FONT_MAP,
   FRAMES,
   INKS,
   isSameStationeryTheme,
@@ -891,8 +892,9 @@ export const WritingDesk = React.memo(function WritingDesk({
       draft.recipientName.trim() ||
       draft.recipientIdentifier.trim() ||
       'Correspondent';
-    const effectiveSalutation = draft.salutation.trim() || 'Dear Correspondent,';
-    const effectiveClosing = draft.closing.trim() || 'Yours faithfully,';
+    const isBn = FONT_MAP[draft.font]?.lang === 'bn';
+    const effectiveSalutation = draft.salutation.trim() || (isBn ? 'প্রিয় সুহৃদ,' : 'Dear Correspondent,');
+    const effectiveClosing = draft.closing.trim() || (isBn ? 'ইতি আপনার,' : 'Yours faithfully,');
     const clientDispatchId = crypto.randomUUID();
     const now = Date.now();
     const effectiveRecipientCity = resolvedRecipientCity;
@@ -1377,7 +1379,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   className="vintage-input salutation-input"
                   value={draft.salutation}
                   onChange={(e) => onDraftChange({ salutation: e.target.value })}
-                  placeholder="My Dearest Friend,"
+                  placeholder={FONT_MAP[draft.font]?.lang === 'bn' ? 'প্রিয় সুহৃদ,' : 'My Dearest Friend,'}
                 />
               </div>
 
@@ -1397,7 +1399,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                       className="icon-btn compact-chip-btn"
                       onClick={() =>
                         onDraftChange({
-                          body: 'I write this note by candlelight to send warm regards across the miles. I hope this letter finds you in good health and spirits.',
+                          body:
+                            FONT_MAP[draft.font]?.lang === 'bn'
+                              ? 'মোমবাতির আলোয় দূর থেকে আপনার জন্য উষ্ণ শুভেচ্ছা পাঠাচ্ছি। আশা করি এই চিঠি আপনাকে সুস্থ ও আনন্দে পাবে।'
+                              : 'I write this note by candlelight to send warm regards across the miles. I hope this letter finds you in good health and spirits.',
                         })
                       }
                     >
@@ -1425,7 +1430,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                   contentEditable
                   suppressContentEditableWarning
                   className="vintage-textarea letter-rich-editor"
-                  data-placeholder="Write your letter here..."
+                  data-placeholder={
+                    FONT_MAP[draft.font]?.lang === 'bn'
+                      ? 'এখানে আপনার চিঠি লিখুন...'
+                      : 'Write your letter here...'
+                  }
                   data-empty={!stripInlineFormat(draft.body) ? 'true' : 'false'}
                   onKeyDown={(e) => {
                     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && stripInlineFormat(draft.body).trim()) {
@@ -1483,7 +1492,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     className="vintage-input closing-input"
                     value={draft.closing}
                     onChange={(e) => onDraftChange({ closing: e.target.value })}
-                    placeholder="Yours faithfully,"
+                    placeholder={FONT_MAP[draft.font]?.lang === 'bn' ? 'ইতি আপনার,' : 'Yours faithfully,'}
                   />
                   <div id="signaturePreview" className="signature-preview">
                     {draft.anonymous

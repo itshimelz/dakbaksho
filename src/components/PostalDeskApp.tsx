@@ -150,7 +150,7 @@ import {
   stripDevTestLetters,
 } from '@/lib/postal/dev-fixtures';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
-import { formatPostalEmail } from '@/lib/postal/handles';
+import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
 import { usePostalLocation } from '@/lib/location/use-postal-location';
 import { hydrateVaultKeyringForUser, lockVaultForUser } from '@/lib/security/e2ee';
@@ -254,6 +254,7 @@ function PostalDeskAppInner() {
   const [seenTransitIds, setSeenTransitIds] = useState<string[]>([]);
   const [dismissedStackIds, setDismissedStackIds] = useState<string[]>([]);
   const [dismissedContactReqIds, setDismissedContactReqIds] = useState<string[]>([]);
+  const [dismissedClaimBanner, setDismissedClaimBanner] = useState(false);
   const [openContactsSignal, setOpenContactsSignal] = useState(0);
   const [openClaimSignal, setOpenClaimSignal] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -311,12 +312,15 @@ function PostalDeskAppInner() {
           setDismissedStackIds(parsed.filter((id): id is string => typeof id === 'string'));
         }
       }
-      const rawDismissedContacts = window.sessionStorage.getItem('postal_desk_dismissed_contact_banner_v1');
+      const rawDismissedContacts = window.localStorage.getItem('postal_desk_dismissed_contact_banner_v1');
       if (rawDismissedContacts) {
         const parsed = JSON.parse(rawDismissedContacts) as unknown;
         if (Array.isArray(parsed)) {
           setDismissedContactReqIds(parsed.filter((id): id is string => typeof id === 'string'));
         }
+      }
+      if (window.localStorage.getItem('postal_desk_dismissed_claim_banner_v1') === '1') {
+        setDismissedClaimBanner(true);
       }
     } catch {}
     const initialDraft = loadDraft(null, loadedPrefs);
@@ -973,13 +977,20 @@ function PostalDeskAppInner() {
     setDismissedContactReqIds((prev) => {
       const merged = Array.from(new Set([...prev, ...ids])).slice(-200);
       try {
-        window.sessionStorage.setItem(
+        window.localStorage.setItem(
           'postal_desk_dismissed_contact_banner_v1',
           JSON.stringify(merged)
         );
       } catch {}
       return merged;
     });
+  }, []);
+
+  const dismissClaimHandleBanner = useCallback(() => {
+    setDismissedClaimBanner(true);
+    try {
+      window.localStorage.setItem('postal_desk_dismissed_claim_banner_v1', '1');
+    } catch {}
   }, []);
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
@@ -2674,6 +2685,7 @@ function PostalDeskAppInner() {
 
       <DispatchBannerStack
         items={(() => {
+          if (!hydrated) return [];
           const items: DispatchBannerItem[] = [];
           if (showStackBanner && !stackOpen) {
             items.push({
@@ -2752,12 +2764,33 @@ function PostalDeskAppInner() {
               onDismiss: () => dismissContactRequestBanner(unseenContactReqIds),
             });
           }
+          if (user && !user.handle && !dismissedClaimBanner) {
+            items.push({
+              id: 'claim-handle',
+              tone: 'info',
+              tag: 'Handle',
+              message: `Claim your @${POSTAL_EMAIL_DOMAIN} handle.`,
+              actions: [
+                {
+                  label: 'Claim',
+                  primary: true,
+                  onClick: () => {
+                    dismissClaimHandleBanner();
+                    setActiveTab('profile');
+                    setOpenClaimSignal((n) => n + 1);
+                  },
+                },
+              ],
+              onDismiss: dismissClaimHandleBanner,
+            });
+          }
           return items;
         })()}
         onDismissAll={() => {
           if (showStackBanner) dismissStackBanner();
           if (showIncomingAlert) dismissIncomingTransitBanner(unseenIncomingTransitIds);
           if (unseenContactReqIds.length > 0) dismissContactRequestBanner(unseenContactReqIds);
+          if (user && !user.handle && !dismissedClaimBanner) dismissClaimHandleBanner();
         }}
       />
     </div>

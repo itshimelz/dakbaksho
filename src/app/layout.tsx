@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import {
   Atma,
   Caveat,
@@ -110,6 +111,15 @@ const atma = Atma({
   preload: false,
 });
 
+const alinurNobin = localFont({
+  src: '../../public/fonts/AlinurNobin.woff2',
+  weight: '400',
+  style: 'normal',
+  variable: '--font-bn-nobin-next',
+  display: 'swap',
+  preload: false,
+});
+
 const FONT_VARIABLES = [
   cormorant.variable,
   ebGaramond.variable,
@@ -123,6 +133,7 @@ const FONT_VARIABLES = [
   hindSiliguri.variable,
   tiroBangla.variable,
   atma.variable,
+  alinurNobin.variable,
 ].join(' ');
 
 export const metadata: Metadata = {
@@ -141,8 +152,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: '/og-image.jpg',
-        width: 1200,
-        height: 630,
+        width: 1024,
+        height: 1024,
         alt: 'Dakbaksho — Slow letters across distance & time.',
       },
     ],

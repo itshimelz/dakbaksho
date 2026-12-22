@@ -130,6 +130,14 @@ export const FONTS: readonly FontMeta[] = [
     sample: 'স্নেহের চিঠি',
     cssFamily: 'var(--font-bn-calligraphy)',
   },
+  {
+    id: 'font-bn-nobin',
+    label: 'আলিনূর নবীন',
+    lang: 'bn',
+    category: 'handwritten',
+    sample: 'প্রিয় সম্ভাষণ',
+    cssFamily: 'var(--font-bn-nobin)',
+  },
 ];
 
 export const STAMPS: readonly {

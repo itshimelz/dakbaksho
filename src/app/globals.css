@@ -31,6 +31,7 @@
       --font-bn-official: var(--font-bn-official-next), 'Hind Siliguri', var(--font-body-next), sans-serif;
       --font-bn-classic: var(--font-bn-classic-next), 'Tiro Bangla', var(--font-body-next), Georgia, serif;
       --font-bn-calligraphy: var(--font-bn-calligraphy-next), 'Atma', var(--font-hand-next), cursive;
+      --font-bn-nobin: var(--font-bn-nobin-next), var(--font-bn-calligraphy-next), var(--font-bengali-next), serif;
       --type-display: clamp(1.35rem, 2.6vw, 1.75rem);
       --type-page-title: clamp(1.65rem, 3.8vw, 2.25rem);
       --type-h2: clamp(1.12rem, 1.6vw, 1.32rem);
@@ -6985,6 +6986,17 @@
       line-height: 32px;
     }
 
+    .font-bn-nobin .salutation-input,
+    .font-bn-nobin .closing-input,
+    .font-bn-nobin .vintage-textarea,
+    .font-bn-nobin .reader-salutation,
+    .font-bn-nobin .reader-body-text,
+    .font-bn-nobin .reader-closing {
+      font-family: var(--font-bn-nobin);
+      font-size: 1.14rem;
+      line-height: 32px;
+    }
+
     /* =====================================================================
        FONT PICKER (ENGLISH & BENGALI LIVE PREVIEW CARDS)
        ===================================================================== */
@@ -13016,6 +13028,17 @@
       --sheet-sig-size: 1.4rem;
     }
 
+    .letter-sheet.font-bn-nobin {
+      --sheet-font: var(--font-bn-nobin);
+      --sheet-size: 1.14rem;
+      --sheet-line: 1.68;
+      --sheet-greeting-size: 1.2rem;
+      --sheet-closing-size: 1.1rem;
+      --sheet-greeting-style: normal;
+      --sheet-sig-font: var(--font-bn-nobin);
+      --sheet-sig-size: 1.42rem;
+    }
+
     .letter-sheet .salutation-input,
     .letter-sheet .reader-salutation,
     .letter-sheet .reader-clean-salutation {
@@ -14630,6 +14653,8 @@
         min-width: 0;
         flex: 1 1 auto;
         margin-left: auto;
+        padding-right: 16px;
+        padding-bottom: 10px;
       }
 
       #letterSheet.letter-sheet .signoff-left-group {

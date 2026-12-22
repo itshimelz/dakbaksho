@@ -238,8 +238,6 @@ export function ProfileView({
   }, [openClaimSignal]);
 
   const [copiedPoBox, setCopiedPoBox] = useState(false);
-  const [claimBannerDismissed, setClaimBannerDismissed] = useState(false);
-  const [contactBannerDismissed, setContactBannerDismissed] = useState(false);
   const [copiedFriendAddr, setCopiedFriendAddr] = useState<string | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveProfileModal>(null);
   const [claimInput, setClaimInput] = useState('');
@@ -773,73 +771,6 @@ export function ProfileView({
           </button>
         </div>
       </div>
-
-      {((subTab !== 'contacts' && contactRequests.length > 0 && !contactBannerDismissed) ||
-        (!user.handle && !claimBannerDismissed)) && (
-        <div className="floating-banner-stack" aria-live="polite">
-          {subTab !== 'contacts' && contactRequests.length > 0 && !contactBannerDismissed && (
-            <div className="incoming-alert-banner stack-alert-banner visible" role="status">
-              <div className="stack-alert-main">
-                <div className="incoming-alert-text">
-                  <span className="incoming-alert-tag">Contact request</span>
-                  <span>
-                    {contactRequests.length} incoming contact{' '}
-                    {contactRequests.length === 1 ? 'request' : 'requests'} waiting.
-                  </span>
-                </div>
-                <div className="stack-alert-actions">
-                  <button
-                    type="button"
-                    className="icon-btn btn-crimson stack-alert-btn"
-                    onClick={() => setSubTab('contacts')}
-                  >
-                    Open Contacts
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="stack-alert-dismiss"
-                aria-label="Dismiss contact request notice"
-                onClick={() => setContactBannerDismissed(true)}
-              >
-                <CloseIcon className="btn-svg-ico btn-ico-xs" />
-              </button>
-            </div>
-          )}
-
-          {!user.handle && !claimBannerDismissed && (
-            <div className="incoming-alert-banner stack-alert-banner visible" role="status">
-              <div className="stack-alert-main">
-                <div className="incoming-alert-text">
-                  <span className="incoming-alert-tag">Postal handle</span>
-                  <span>Claim your @{POSTAL_EMAIL_DOMAIN} handle.</span>
-                </div>
-                <div className="stack-alert-actions">
-                  <button
-                    type="button"
-                    className="icon-btn btn-crimson stack-alert-btn"
-                    onClick={() => {
-                      setClaimMsg(null);
-                      setActiveModal('claim_handle');
-                    }}
-                  >
-                    Claim handle
-                  </button>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="stack-alert-dismiss"
-                aria-label="Dismiss claim handle notice"
-                onClick={() => setClaimBannerDismissed(true)}
-              >
-                <CloseIcon className="btn-svg-ico btn-ico-xs" />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
 
       {subTab === 'overview' && (
         <div

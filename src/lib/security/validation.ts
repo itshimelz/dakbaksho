@@ -34,6 +34,7 @@ export const stationerySpecSchema = z.object({
     'font-bn-official',
     'font-bn-classic',
     'font-bn-calligraphy',
+    'font-bn-nobin',
   ]),
   stamp: z.enum(['bengal', 'packet', 'rail', 'imperial']),
   seal: z.enum(['rose', 'compass', 'owl', 'anchor', 'monogram']),
