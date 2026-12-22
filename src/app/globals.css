@@ -9926,8 +9926,8 @@
       }
 
       .desk-subtab {
-        padding: 8px 10px !important;
-        font-size: 0.66rem !important;
+        padding: 6px 8px !important;
+        font-size: 0.62rem !important;
       }
 
       /* Mobile Reader as Centered Transparent-Backdrop Modal */
@@ -14572,20 +14572,36 @@
 
     @media (max-width: 720px) {
       .desk-toolbar {
-        padding: 6px 8px;
+        padding: 4px 6px;
       }
 
       .desk-toolbar .popover-group {
         width: 100%;
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+
+      .desk-toolbar .popover-anchor {
+        min-width: 0;
       }
 
       .desk-toolbar .popover-trigger {
         width: 100%;
+        min-width: 0;
         justify-content: center;
-        min-height: 36px;
+        min-height: 30px;
+        padding: 4px 5px;
+        font-size: 0.54rem;
+        letter-spacing: 0.03em;
+        gap: 3px;
+        white-space: nowrap;
+      }
+
+      .desk-toolbar .popover-trigger > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .desk-sheet-statusbar {
@@ -16434,9 +16450,12 @@
         z-index: 260 !important;
       }
 
-      .popover-panel.always-popover .notif-list {
-        max-height: min(56dvh, 320px);
+      .popover-panel.always-popover .notif-list,
+      .popover-panel.always-popover .style-popover-stack,
+      .popover-panel.always-popover .music-picker-body {
+        max-height: min(60dvh, 420px);
         overflow-y: auto;
+        overscroll-behavior: contain;
       }
 
       .popover-panel.always-popover.open {

@@ -11,6 +11,35 @@ export const receivingPolicySchema = z.enum([
 
 export const nameVisibilitySchema = z.enum(['ONLY_ME', 'CONTACTS', 'EVERYONE']);
 
+const isAllowedAudioPreviewUrl = (val: string): boolean => {
+  try {
+    const u = new URL(val);
+    if (u.protocol !== 'https:') return false;
+    const h = u.hostname.toLowerCase();
+    return h.endsWith('.itunes.apple.com') || h.endsWith('.mzstatic.com');
+  } catch {
+    return false;
+  }
+};
+
+const isAllowedArtworkUrl = (val: string): boolean => {
+  try {
+    const u = new URL(val);
+    return u.protocol === 'https:' && u.hostname.toLowerCase().endsWith('.mzstatic.com');
+  } catch {
+    return false;
+  }
+};
+
+export const attachedMusicTrackSchema = z.object({
+  trackId: z.string().trim().min(1).max(40),
+  title: z.string().trim().min(1).max(160),
+  artist: z.string().trim().min(1).max(160),
+  artworkUrl: z.string().url().max(500).refine(isAllowedArtworkUrl, 'Invalid artwork host.'),
+  previewUrl: z.string().url().max(500).refine(isAllowedAudioPreviewUrl, 'Invalid audio preview host.'),
+  durationMs: z.number().int().min(1000).max(60000).optional(),
+});
+
 export const stationerySpecSchema = z.object({
   paper: z.enum([
     'stock-cream',
@@ -50,6 +79,7 @@ export const stationerySpecSchema = z.object({
       'ivory-post',
     ])
     .optional(),
+  attachedTrack: attachedMusicTrackSchema.nullable().optional(),
 });
 
 const base64Regex = /^[A-Za-z0-9+/]+=*$/;

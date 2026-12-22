@@ -42,6 +42,8 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
+import { MusicPickerPopover } from '@/components/music/MusicPickerPopover';
+import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
@@ -314,7 +316,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   onRequestDispatch: (letter: LetterRecord) => void;
   senderE2eeEnabled?: boolean;
 }) {
-  const [openPopover, setOpenPopover] = useState<'stationery' | 'stamp' | 'address' | null>(null);
+  const [openPopover, setOpenPopover] = useState<'stationery' | 'stamp' | 'music' | 'address' | null>(null);
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
   const [draftPill, setDraftPill] = useState('Draft Saved');
   const [submitting, setSubmitting] = useState(false);
@@ -936,6 +938,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       seal: draft.seal,
       waxColor: draft.waxColor,
       postcardVariant: dispatchedPostcardVariant,
+      attachedTrack: draft.attachedTrack ?? null,
       sentAtMs: now,
       arrivesAtMs: now + effectiveTransit.durationMs,
       distanceKm: draft.anonymous ? 0 : effectiveTransit.distanceKm,
@@ -979,6 +982,7 @@ export const WritingDesk = React.memo(function WritingDesk({
           seal: draft.seal,
           waxColor: draft.waxColor,
           postcardVariant: dispatchedPostcardVariant,
+          ...(draft.attachedTrack ? { attachedTrack: draft.attachedTrack } : {}),
         },
       };
 
@@ -1131,6 +1135,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClose={() => setOpenPopover(null)}
                   title="Stationery & script"
                   triggerRef={stationeryTriggerRef}
+                  alwaysPopover
                 >
                   <div className="style-popover-stack">
                     <div className="popover-section style-group-box">
@@ -1218,6 +1223,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClose={() => setOpenPopover(null)}
                   title="Stamp & wax seal"
                   triggerRef={stampTriggerRef}
+                  alwaysPopover
                 >
                   <div className="style-popover-stack">
                     <div className="style-live-strip" aria-label="Selected stamp and wax seal preview">
@@ -1307,6 +1313,14 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                 </Popover>
               </div>
+
+              <MusicPickerPopover
+                open={openPopover === 'music'}
+                onToggle={() => setOpenPopover(openPopover === 'music' ? null : 'music')}
+                onClose={() => setOpenPopover(null)}
+                selectedTrack={draft.attachedTrack ?? null}
+                onSelectTrack={(track) => onDraftChange({ attachedTrack: track })}
+              />
             </div>
             {onToggleFocusMode && (
               <button
@@ -1322,6 +1336,14 @@ export const WritingDesk = React.memo(function WritingDesk({
               </button>
             )}
           </div>
+
+          {draft.attachedTrack && (
+            <LetterGramophoneBar
+              track={draft.attachedTrack}
+              compact
+              onRemove={() => onDraftChange({ attachedTrack: null })}
+            />
+          )}
 
           <div className="letter-sheet-frame">
             <div

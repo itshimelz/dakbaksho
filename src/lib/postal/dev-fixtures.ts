@@ -54,6 +54,7 @@ function makeFixture(
     deliveryState: LetterRecord['deliveryState'];
     recalledAtMs?: number | null;
     postcardVariant?: LetterRecord['postcardVariant'];
+    attachedTrack?: LetterRecord['attachedTrack'];
     senderPostalAddress?: string;
     recipientPoBoxCode?: string;
     recipientPostalAddress?: string;
@@ -83,6 +84,7 @@ function makeFixture(
     seal: spec.seal,
     waxColor: spec.waxColor,
     postcardVariant: spec.postcardVariant,
+    attachedTrack: spec.attachedTrack ?? null,
     sentAtMs: nowMs - spec.sentAgoMs,
     arrivesAtMs: nowMs + spec.arrivesInMs,
     distanceKm: transit.distanceKm,
@@ -111,6 +113,40 @@ export function buildDevTestLetters(nowMs = Date.now()): LetterRecord[] {
   const day = 24 * hour;
 
   return [
+    makeFixture(nowMs, {
+      id: 'gramophone-pal',
+      direction: 'incoming',
+      senderName: 'Afifa Tasnim',
+      senderCity: 'bogra',
+      recipientName: 'Desk Correspondent',
+      recipientCity: 'dhaka',
+      salutation: 'প্রিয় বন্ধু,',
+      body: 'বৃষ্টির বিকেলে এই গানটা শুনতে শুনতে চিঠিটা লিখলাম। খোলার পর উপরের গ্রামোফোন বারে Play চাপলেই গানটা বাজবে।',
+      closing: 'ইতি,',
+      paper: 'stock-cream',
+      frame: 'frame-airmail',
+      ink: 'ink-sepia',
+      font: 'font-bn-nobin',
+      stamp: 'bengal',
+      seal: 'rose',
+      waxColor: '#7A1F1F',
+      sentAgoMs: 2 * hour,
+      arrivesInMs: -15 * min,
+      collected: true,
+      opened: false,
+      deliveryState: 'COLLECTED',
+      postcardVariant: 'airmail-frame',
+      attachedTrack: {
+        trackId: '1435917781',
+        title: 'Pal (From "Jalebi")',
+        artist: 'Javed Mohsin, Arijit Singh & Shreya Ghoshal',
+        artworkUrl:
+          'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/91/79/fc/9179fc5e-e60b-221a-9b61-62fa5a77f165/886447322208.jpg/100x100bb.jpg',
+        previewUrl:
+          'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b0/45/3a/b0453aba-4aa3-6d10-e70f-367a7e559e84/mzaf_6465472741528865032.plus.aac.p.m4a',
+        durationMs: 30000,
+      },
+    }),
     makeFixture(nowMs, {
       id: 'stack-lined',
       direction: 'incoming',

@@ -22,6 +22,7 @@ import {
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
 import { StampSvg } from '@/components/postal/StampSvg';
+import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import {
   addCachedVaultPrivateKey,
@@ -524,6 +525,9 @@ export function LetterReaderModal({
             </div>
           ) : (
             <>
+              {effectiveLetter.attachedTrack && (
+                <LetterGramophoneBar track={effectiveLetter.attachedTrack} />
+              )}
               <div
                 key={`${effectiveLetter.id}-${pageIdx}`}
                 className={`letter-sheet-frame reader-sheet-frame${

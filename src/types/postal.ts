@@ -90,6 +90,16 @@ export interface StationerySpec {
   seal: SealEmblemId;
   waxColor: string;
   postcardVariant?: PostcardVariantId;
+  attachedTrack?: AttachedMusicTrack | null;
+}
+
+export interface AttachedMusicTrack {
+  trackId: string;
+  title: string;
+  artist: string;
+  artworkUrl: string;
+  previewUrl: string;
+  durationMs?: number;
 }
 
 export interface LetterRecord {
@@ -119,6 +129,7 @@ export interface LetterRecord {
   seal: SealEmblemId;
   waxColor: string;
   postcardVariant?: PostcardVariantId;
+  attachedTrack?: AttachedMusicTrack | null;
   sentAtMs: number;
   arrivesAtMs: number;
   distanceKm: number;

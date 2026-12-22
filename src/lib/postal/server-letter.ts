@@ -1,4 +1,5 @@
 import type {
+  AttachedMusicTrack,
   CarrierMode,
   ContactStatus,
   DeliveryState,
@@ -51,6 +52,7 @@ export interface ServerLetterRow {
     seal?: string;
     waxColor?: string;
     postcardVariant?: string;
+    attachedTrack?: AttachedMusicTrack | null;
   } | null;
   deliveryState: string;
   version: number;
@@ -111,6 +113,7 @@ export function mapServerLetterToRecord(
     seal: (spec.seal as SealEmblemId) || 'rose',
     waxColor: spec.waxColor || '#7A1F1F',
     postcardVariant: spec.postcardVariant as PostcardVariantId | undefined,
+    attachedTrack: spec.attachedTrack ?? null,
     sentAtMs: toMs(row.sentAt, now),
     arrivesAtMs: toMs(row.arrivesAt, now),
     distanceKm: Number(row.distanceKm) || 0,

@@ -1,4 +1,5 @@
 import type {
+  AttachedMusicTrack,
   FrameStyleId,
   InkColorId,
   LetterFontId,
@@ -113,6 +114,7 @@ export interface DeskDraft {
   replyToId: string | null;
   replyViaCoupon?: boolean;
   expressDelivery?: boolean;
+  attachedTrack?: AttachedMusicTrack | null;
 }
 
 export interface DeskPersistedState {

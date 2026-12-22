@@ -217,6 +217,15 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
                 <span>{letter.carrier}</span>
               </span>
             )}
+            {letter.attachedTrack && (
+              <span
+                className="env-music-pill"
+                title={`Attached song: ${letter.attachedTrack.title} — ${letter.attachedTrack.artist}`}
+                aria-label={`Includes song ${letter.attachedTrack.title}`}
+              >
+                ♪
+              </span>
+            )}
             {(mode === 'letterbox' || mode === 'keepsakes') &&
               isIncoming &&
               (contactState === 'connected' || contactState === 'pending') && (
