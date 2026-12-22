@@ -16,8 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ['social', 'lifestyle', 'utilities'],
     icons: [
       {
-        src: '/icon',
-        sizes: '192x192',
+        src: '/icon.png',
+        sizes: '512x512',
         type: 'image/png',
         purpose: 'any',
       },
