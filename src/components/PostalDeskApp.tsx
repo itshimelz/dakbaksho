@@ -1878,49 +1878,6 @@ function PostalDeskAppInner() {
           </div>
         </header>
 
-        {showIncomingAlert && (
-          <div id="incomingAlertBanner" className="incoming-alert-banner visible" role="status">
-            <div className="incoming-alert-text">
-              <span className="incoming-alert-tag">Mail on the way</span>
-              <span id="incomingAlertMsg">A letter is in transit to you.</span>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ padding: '6px 10px' }}
-                onClick={() => {
-                  dismissIncomingTransitBanner(unseenIncomingTransitIds);
-                  setActiveTab('transit');
-                }}
-              >
-                Track progress
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                style={{ padding: '6px 10px' }}
-                onMouseEnter={prewarmAtlas}
-                onFocus={prewarmAtlas}
-                onClick={() => {
-                  dismissIncomingTransitBanner(unseenIncomingTransitIds);
-                  setActiveTab('atlas');
-                }}
-              >
-                View on Route Atlas
-              </button>
-              <button
-                type="button"
-                className="popover-close"
-                aria-label="Dismiss banner"
-                onClick={() => dismissIncomingTransitBanner(unseenIncomingTransitIds)}
-              >
-                <CloseIcon className="btn-svg-ico btn-ico-xs" />
-              </button>
-            </div>
-          </div>
-        )}
-
         <nav className="nav-bar" aria-label="Primary navigation">
           <button type="button" className={`nav-tab${activeTab === 'desk' ? ' active' : ''}`} onClick={() => setActiveTab('desk')}>
             <QuillIcon className="nav-tab-ico" />
@@ -2002,45 +1959,6 @@ function PostalDeskAppInner() {
 
         {activeTab === 'letterbox' && (
           <section id="view-letterbox" className="view-panel active" aria-label="Delivered Letterbox">
-            {showStackBanner && (
-              <div className="incoming-alert-banner stack-alert-banner visible" role="status">
-                <div className="stack-alert-main">
-                  <div className="incoming-alert-text">
-                    <span className="incoming-alert-tag">Arrived</span>
-                    <span>
-                      {buckets.uncollected.length === 1
-                        ? '1 new letter ready to collect.'
-                        : `${buckets.uncollected.length} new letters ready to collect.`}
-                    </span>
-                  </div>
-                  <div className="stack-alert-actions">
-                    <button
-                      type="button"
-                      className="icon-btn stack-alert-btn"
-                      onClick={() => setStackOpen(true)}
-                    >
-                      Open stack
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn btn-crimson stack-alert-btn"
-                      disabled={collectBusy}
-                      onClick={() => void handleCollectAll()}
-                    >
-                      {collectBusy ? 'Collecting...' : 'Collect all'}
-                    </button>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="stack-alert-dismiss"
-                  aria-label="Dismiss arrived mail notice"
-                  onClick={dismissStackBanner}
-                >
-                  <CloseIcon className="btn-svg-ico btn-ico-xs" />
-                </button>
-              </div>
-            )}
             <LetterGridView
               letters={buckets.inbox}
               mode="letterbox"
@@ -2709,6 +2627,93 @@ function PostalDeskAppInner() {
           </div>
         )}
       </ModalSheet>
+
+      {(showIncomingAlert || (activeTab === 'letterbox' && showStackBanner)) && (
+        <div className="floating-banner-stack" aria-live="polite">
+          {showIncomingAlert && (
+            <div id="incomingAlertBanner" className="incoming-alert-banner stack-alert-banner visible" role="status">
+              <div className="stack-alert-main">
+                <div className="incoming-alert-text">
+                  <span className="incoming-alert-tag">Mail on the way</span>
+                  <span id="incomingAlertMsg">A letter is in transit to you.</span>
+                </div>
+                <div className="stack-alert-actions">
+                  <button
+                    type="button"
+                    className="icon-btn stack-alert-btn"
+                    onClick={() => {
+                      dismissIncomingTransitBanner(unseenIncomingTransitIds);
+                      setActiveTab('transit');
+                    }}
+                  >
+                    Track progress
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson stack-alert-btn"
+                    onMouseEnter={prewarmAtlas}
+                    onFocus={prewarmAtlas}
+                    onClick={() => {
+                      dismissIncomingTransitBanner(unseenIncomingTransitIds);
+                      setActiveTab('atlas');
+                    }}
+                  >
+                    Route Atlas
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="stack-alert-dismiss"
+                aria-label="Dismiss banner"
+                onClick={() => dismissIncomingTransitBanner(unseenIncomingTransitIds)}
+              >
+                <CloseIcon className="btn-svg-ico btn-ico-xs" />
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'letterbox' && showStackBanner && (
+            <div className="incoming-alert-banner stack-alert-banner visible" role="status">
+              <div className="stack-alert-main">
+                <div className="incoming-alert-text">
+                  <span className="incoming-alert-tag">Arrived</span>
+                  <span>
+                    {buckets.uncollected.length === 1
+                      ? '1 new letter ready to collect.'
+                      : `${buckets.uncollected.length} new letters ready to collect.`}
+                  </span>
+                </div>
+                <div className="stack-alert-actions">
+                  <button
+                    type="button"
+                    className="icon-btn stack-alert-btn"
+                    onClick={() => setStackOpen(true)}
+                  >
+                    Open stack
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn btn-crimson stack-alert-btn"
+                    disabled={collectBusy}
+                    onClick={() => void handleCollectAll()}
+                  >
+                    {collectBusy ? 'Collecting...' : 'Collect all'}
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="stack-alert-dismiss"
+                aria-label="Dismiss arrived mail notice"
+                onClick={dismissStackBanner}
+              >
+                <CloseIcon className="btn-svg-ico btn-ico-xs" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

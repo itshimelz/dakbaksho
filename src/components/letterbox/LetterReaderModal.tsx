@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
@@ -74,6 +74,25 @@ export function LetterReaderModal({
   const [autoUnlocking, setAutoUnlocking] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const handleClose = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      onClose();
+    }, 180);
+  }, [closing, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   const isEncrypted =
     letter?.encryptionVersion === 1 && Boolean(letter.encryptedPayload && letter.payloadIv);
@@ -92,6 +111,11 @@ export function LetterReaderModal({
     setVaultPassphrase('');
     setUnlockBusy(false);
     setUnlockError(null);
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setClosing(false);
   }, [letter?.id]);
 
   useEffect(() => {
@@ -182,7 +206,7 @@ export function LetterReaderModal({
         if (moreOpen) {
           setMoreOpen(false);
         } else {
-          onClose();
+          handleClose();
         }
       }
       if (e.key === 'ArrowRight' && pageIdx < pages.length - 1) {
@@ -196,7 +220,7 @@ export function LetterReaderModal({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [letter, moreOpen, pageIdx, pages.length, onClose]);
+  }, [letter, moreOpen, pageIdx, pages.length, handleClose]);
 
   if (!letter || !effectiveLetter) return null;
 
@@ -318,12 +342,12 @@ export function LetterReaderModal({
   return (
     <div
       id="readerModal"
-      className="modal-backdrop open reader-sheet-backdrop"
+      className={`modal-backdrop open reader-sheet-backdrop${closing ? ' is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="readerTitle"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       <div className="modal-card reader-sheet-card">
@@ -367,7 +391,7 @@ export function LetterReaderModal({
               id="readerCloseBtn"
               className="icon-btn reader-close-icon"
               aria-label="Close letter"
-              onClick={onClose}
+              onClick={handleClose}
             >
               <CloseIcon />
             </button>

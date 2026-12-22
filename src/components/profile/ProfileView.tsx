@@ -136,6 +136,7 @@ export function ProfileView({
   const [showSignupConfirmPassword, setShowSignupConfirmPassword] = useState(false);
   const [signupBio, setSignupBio] = useState('');
   const [signupCity, setSignupCity] = useState(postalLocation.city.id);
+  const [contactBannerDismissed, setContactBannerDismissed] = useState(false);
 
   useEffect(() => {
     setSignupCity(postalLocation.city.id);
@@ -783,18 +784,36 @@ export function ProfileView({
         </div>
       </div>
 
-      {subTab !== 'contacts' && contactRequests.length > 0 && (
-        <div className="contact-req-banner" role="status">
-          <span>
-            {contactRequests.length} incoming contact {contactRequests.length === 1 ? 'request' : 'requests'} waiting
-          </span>
-          <button
-            type="button"
-            className="icon-btn btn-crimson compact-chip-btn"
-            onClick={() => setSubTab('contacts')}
-          >
-            Open Contacts
-          </button>
+      {subTab !== 'contacts' && contactRequests.length > 0 && !contactBannerDismissed && (
+        <div className="floating-banner-stack" aria-live="polite">
+          <div className="incoming-alert-banner stack-alert-banner visible" role="status">
+            <div className="stack-alert-main">
+              <div className="incoming-alert-text">
+                <span className="incoming-alert-tag">Contact request</span>
+                <span>
+                  {contactRequests.length} incoming contact{' '}
+                  {contactRequests.length === 1 ? 'request' : 'requests'} waiting.
+                </span>
+              </div>
+              <div className="stack-alert-actions">
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson stack-alert-btn"
+                  onClick={() => setSubTab('contacts')}
+                >
+                  Open Contacts
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="stack-alert-dismiss"
+              aria-label="Dismiss contact request notice"
+              onClick={() => setContactBannerDismissed(true)}
+            >
+              <CloseIcon className="btn-svg-ico btn-ico-xs" />
+            </button>
+          </div>
         </div>
       )}
 

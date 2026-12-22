@@ -9586,13 +9586,49 @@
       }
     }
 
+    @keyframes backdropFadeOut {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+      }
+    }
+
+    @keyframes readerCenterFadeIn {
+      from {
+        opacity: 0;
+        transform: scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes readerCenterFadeOut {
+      from {
+        opacity: 1;
+        transform: scale(1);
+      }
+      to {
+        opacity: 0;
+        transform: scale(0.97);
+      }
+    }
+
     /* Redesigned Uncluttered Letter Reader */
     #readerModal.reader-sheet-backdrop {
       display: flex !important;
       align-items: center;
       justify-content: center;
       padding: 20px 16px;
-      animation: backdropFadeIn 0.2s ease both;
+      animation: backdropFadeIn 0.2s ease both !important;
+    }
+
+    #readerModal.reader-sheet-backdrop.is-closing {
+      animation: backdropFadeOut 0.18s ease forwards !important;
+      pointer-events: none;
     }
 
     #readerModal .reader-sheet-card {
@@ -9605,7 +9641,11 @@
       padding: 0 !important;
       background-color: var(--parchment);
       border: 2px solid var(--ink-primary);
-      animation: sheetSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: readerCenterFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+
+    #readerModal.reader-sheet-backdrop.is-closing .reader-sheet-card {
+      animation: readerCenterFadeOut 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
     }
 
     .reader-sheet-handle {
@@ -9865,39 +9905,32 @@
         font-size: 0.66rem !important;
       }
 
-      /* Mobile Reader as True Bottom Sheet */
+      /* Mobile Reader as Centered Transparent-Backdrop Modal */
       #readerModal.reader-sheet-backdrop {
-        align-items: flex-end !important;
-        justify-content: stretch !important;
-        padding: 0 !important;
-        overflow: hidden !important;
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 14px 10px !important;
+        background-color: rgba(16, 11, 8, 0.72) !important;
+        backdrop-filter: blur(2px);
+        overflow-y: auto !important;
       }
 
       #readerModal .reader-sheet-card {
-        max-width: 100% !important;
+        max-width: 540px !important;
         width: 100% !important;
-        max-height: 92dvh !important;
+        max-height: 88dvh !important;
         height: auto !important;
-        margin: 0 !important;
-        border-inline: none !important;
-        border-bottom: none !important;
-        border-top: 3px solid var(--wax-red) !important;
-        border-radius: 14px 14px 0 0 !important;
+        margin: auto !important;
+        border: 2px solid var(--ink-primary) !important;
+        border-radius: 0 !important;
       }
 
       .reader-sheet-handle {
-        display: block;
-        width: 38px;
-        height: 4px;
-        border-radius: 2px;
-        background-color: var(--rule-dark);
-        opacity: 0.55;
-        margin: 8px auto 2px;
-        flex-shrink: 0;
+        display: none !important;
       }
 
       .reader-sheet-topbar {
-        padding: 6px 12px 9px;
+        padding: 10px 12px;
       }
 
       .reader-topbar-sender {
@@ -12647,7 +12680,7 @@
       #readerModal .reader-bottom-bar {
         justify-content: stretch;
         gap: 8px;
-        padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+        padding: 10px 12px;
       }
 
       #readerModal .reader-bar-reply,
@@ -16197,6 +16230,24 @@
       }
     }
 
+    .floating-banner-stack {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 230;
+      width: min(400px, calc(100vw - 32px));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .floating-banner-stack .incoming-alert-banner {
+      pointer-events: auto;
+      margin-bottom: 0;
+      box-shadow: 0 12px 28px rgba(20, 14, 8, 0.28);
+    }
+
     .incoming-alert-banner.stack-alert-banner {
       position: relative;
       display: flex;
@@ -16298,6 +16349,13 @@
     }
 
     @media (max-width: 720px) {
+      .floating-banner-stack {
+        top: calc(56px + env(safe-area-inset-top, 0px));
+        right: 10px;
+        left: 10px;
+        width: auto;
+      }
+
       .incoming-alert-banner.stack-alert-banner {
         align-items: flex-start;
         padding: 8px 32px 8px 10px;
