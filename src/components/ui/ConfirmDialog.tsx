@@ -1,6 +1,8 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 
 export interface ConfirmOptions {
   title: string;
@@ -24,6 +26,7 @@ export function useConfirm(): ConfirmFn {
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<ConfirmOptions | null>(null);
+  useModalLock(Boolean(pending));
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -68,7 +71,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      {pending && (
+      {pending && typeof document !== 'undefined' && createPortal(
         <div
           className="confirm-backdrop"
           role="alertdialog"
@@ -76,7 +79,11 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
           aria-labelledby="confirmDialogTitle"
           aria-describedby="confirmDialogMessage"
           onClick={(e) => {
-            if (e.target === e.currentTarget) settle(false);
+            e.stopPropagation();
+            if (e.target === e.currentTarget) {
+              e.preventDefault();
+              settle(false);
+            }
           }}
         >
           <div className="confirm-card">
@@ -107,7 +114,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </ConfirmContext.Provider>
   );

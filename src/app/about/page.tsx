@@ -3,9 +3,18 @@ import Link from 'next/link';
 import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 
 export const metadata: Metadata = {
-  title: 'About — Dakbaksho',
+  title: 'About',
   description:
     'The story and craft behind Dakbaksho: slow correspondence, distance-calculated transit, wax seals, and encrypted letters.',
+  alternates: {
+    canonical: '/about',
+  },
+  openGraph: {
+    title: 'About — Dakbaksho',
+    description:
+      'The story and craft behind Dakbaksho: slow correspondence, distance-calculated transit, wax seals, and encrypted letters.',
+    url: '/about',
+  },
 };
 
 export default function AboutPage() {

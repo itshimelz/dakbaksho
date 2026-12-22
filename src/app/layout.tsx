@@ -136,15 +136,65 @@ const FONT_VARIABLES = [
   alinurNobin.variable,
 ].join(' ');
 
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || 'https://dakbaksho.org').replace(/\/+$/, '');
+
+const APP_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Dakbaksho',
+  alternateName: 'Dakbaksho — Vintage Letter Post',
+  url: APP_URL,
+  applicationCategory: 'CommunicationApplication',
+  operatingSystem: 'Any',
+  inLanguage: ['en', 'bn'],
+  description:
+    'Compose, stamp, wax-seal, and dispatch authentic 1886 slow correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
+  },
+};
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://dakbaksho.org'),
+  metadataBase: new URL(APP_URL),
   applicationName: 'Dakbaksho',
-  title: 'Dakbaksho — Vintage Letter Post',
+  title: {
+    default: 'Dakbaksho — Vintage Letter Post',
+    template: '%s — Dakbaksho',
+  },
   description:
     'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
+  keywords: [
+    'Dakbaksho',
+    'slow mail',
+    'vintage letter post',
+    'online letter writing',
+    'Bangladesh post office',
+    'wax seal letter',
+    'encrypted letters',
+    'pen pal',
+    'Bengali letter',
+  ],
+  category: 'Communication',
+  alternates: {
+    canonical: '/',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
   manifest: '/manifest.webmanifest',
   openGraph: {
     type: 'website',
+    url: APP_URL,
+    locale: 'en_US',
     siteName: 'Dakbaksho',
     title: 'Dakbaksho — Vintage Letter Post',
     description:
@@ -195,6 +245,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={FONT_VARIABLES}>
       <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_JSON_LD) }}
+        />
         <PwaBootstrap />
         {children}
       </body>

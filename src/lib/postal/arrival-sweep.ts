@@ -153,7 +153,7 @@ export async function deliverDueLetters(options?: {
               arrival.cnt === 1
                 ? 'A letter is ready to collect in your Postbox on dakbaksho.org.'
                 : `${arrival.cnt} letters are ready to collect in your Postbox on dakbaksho.org.`,
-            url: '/?tab=letterbox',
+            url: '/letterbox',
             tag: 'dakbaksho-arrival',
             kind: 'arrival',
             count: arrival.cnt,
@@ -179,7 +179,7 @@ export async function deliverDueLetters(options?: {
               delivered.cnt === 1
                 ? `Your letter to ${delivered.lastRecipient} is ready to collect on dakbaksho.org.`
                 : `${delivered.cnt} of your letters have arrived on dakbaksho.org.`,
-            url: '/?tab=atlas',
+            url: '/atlas',
             tag: 'dakbaksho-delivered',
             kind: 'delivered',
             count: delivered.cnt,

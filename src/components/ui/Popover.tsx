@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 
 interface PopoverProps {
   open: boolean;
@@ -27,9 +28,12 @@ export function Popover({
   const useSheet = isMobile && !alwaysPopover;
   const panelRef = useRef<HTMLDivElement | null>(null);
 
+  useModalLock(open && useSheet);
+
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
+      if (useSheet) return;
       const panel = panelRef.current;
       const trigger = triggerRef?.current;
       const t = e.target as Node;
@@ -41,16 +45,9 @@ export function Popover({
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
-    const addedScrollLock = useSheet && !document.body.classList.contains('modal-scroll-lock');
-    if (addedScrollLock) {
-      document.body.classList.add('modal-scroll-lock');
-    }
     return () => {
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
-      if (addedScrollLock) {
-        document.body.classList.remove('modal-scroll-lock');
-      }
     };
   }, [open, onClose, triggerRef, useSheet]);
 
@@ -108,7 +105,14 @@ export function Popover({
   if (useSheet && typeof document !== 'undefined') {
     return createPortal(
       <>
-        <div className="mobile-sheet-backdrop visible" onClick={onClose} />
+        <div
+          className="mobile-sheet-backdrop visible"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }}
+        />
         {panel}
       </>,
       document.body

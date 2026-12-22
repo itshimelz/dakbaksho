@@ -34,11 +34,10 @@ export function PublicPostcardFlip({
 
   return (
     <div className="public-flip-shell">
-      <div className="postcard-flip-controls" role="tablist" aria-label="Postcard side">
+      <div className="postcard-flip-controls postcard-flip-segmented" role="group" aria-label="Postcard side">
         <button
           type="button"
-          role="tab"
-          aria-selected={!flipped}
+          aria-pressed={!flipped}
           className={`postcard-side-btn${!flipped ? ' active' : ''}`}
           onClick={() => setFlipped(false)}
         >
@@ -46,8 +45,7 @@ export function PublicPostcardFlip({
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={flipped}
+          aria-pressed={flipped}
           className={`postcard-side-btn${flipped ? ' active' : ''}`}
           onClick={() => setFlipped(true)}
         >

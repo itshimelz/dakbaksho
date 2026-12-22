@@ -166,7 +166,16 @@ function getPool(): Pool {
     }
 
     const nextPool = new Pool(poolConfig);
-    nextPool.on('error', () => {});
+    nextPool.on('error', (err) => {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          component: 'pg-pool',
+          message: err instanceof Error ? err.message : String(err),
+          ts: new Date().toISOString(),
+        })
+      );
+    });
     globalForDb.pgPool = nextPool;
     registerGracefulPoolDrain();
   }
@@ -189,3 +198,38 @@ function lazy<T extends object>(resolve: () => T): T {
 
 export const db = lazy(getDb);
 export const pool = lazy(getPool);
+
+export async function checkDbHealth(): Promise<{
+  configured: boolean;
+  ok: boolean;
+  latencyMs: number;
+}> {
+  if (!isDbConfigured()) {
+    return { configured: false, ok: true, latencyMs: 0 };
+  }
+  const startedAt = Date.now();
+  try {
+    await withDbSession(async () => {
+      await pool.query('SELECT 1');
+    });
+    return {
+      configured: true,
+      ok: true,
+      latencyMs: Date.now() - startedAt,
+    };
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        component: 'db-health',
+        message: err instanceof Error ? err.message : String(err),
+        ts: new Date().toISOString(),
+      })
+    );
+    return {
+      configured: true,
+      ok: false,
+      latencyMs: Date.now() - startedAt,
+    };
+  }
+}

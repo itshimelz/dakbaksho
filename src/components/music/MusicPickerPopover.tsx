@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Popover } from '@/components/ui/Popover';
-import { ChevronDownIcon, CloseIcon } from '@/components/icons/PostalIcons';
+import { ChevronDownIcon, CloseIcon, MusicNoteIcon } from '@/components/icons/PostalIcons';
 import type { AttachedMusicTrack } from '@/types/postal';
 
 const PREVIEW_BAR_COUNT = 24;
@@ -178,7 +178,7 @@ export function MusicPickerPopover({
         aria-expanded={open}
         onClick={onToggle}
       >
-        <span className="music-note-glyph" aria-hidden="true">♪</span>
+        <MusicNoteIcon className="btn-svg-ico btn-ico-sm" />
         <span>{selectedTrack ? 'Music attached' : 'Music'}</span>
         <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
       </button>

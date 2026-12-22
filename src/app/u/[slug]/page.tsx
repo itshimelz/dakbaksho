@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import React from 'react';
 import { notFound } from 'next/navigation';
 import { and, eq, or, sql } from 'drizzle-orm';
@@ -12,21 +13,14 @@ import { PublicPostcardFlip } from '@/components/profile/PublicPostcardFlip';
 
 export const dynamic = 'force-dynamic';
 
-export default async function PublicCallingCardPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
+async function findPublicCorrespondent(slug: string) {
   const raw = decodeURIComponent(slug || '').trim();
-  if (!raw || raw.length > 100) {
-    notFound();
-  }
+  if (!raw || raw.length > 100) return null;
 
   const normalizedHandle = raw.toLowerCase().replace(/^@/, '').replace(/@dakbaksho\.org$/i, '');
   const normalizedPoBox = raw.toUpperCase();
 
-  const row = await withDbSession(async () => {
+  return withDbSession(async () => {
     const [found] = await db
       .select({
         name: users.name,
@@ -56,6 +50,54 @@ export default async function PublicCallingCardPage({
       .limit(1);
     return found ?? null;
   });
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const row = await findPublicCorrespondent(slug);
+  if (!row) {
+    return {
+      title: 'Calling Card Not Found',
+      robots: { index: false, follow: false },
+    };
+  }
+  const city = getCityById(row.homeCitySlug || 'dhaka');
+  const displayName = row.nameVisibility === 'ONLY_ME' ? 'PO Box Correspondent' : row.name;
+  const visibleHandle = row.handle && !row.hideHandle ? formatPostalEmail(row.handle) : null;
+  const addressLabel = visibleHandle ? `${visibleHandle} · ${row.poBoxCode}` : row.poBoxCode;
+  const description = `Write a slow letter to ${displayName} (${addressLabel}) in ${city.name} via Dakbaksho.`;
+  const canonicalPath = `/u/${encodeURIComponent(row.poBoxCode)}`;
+  return {
+    title: `${displayName} (${row.poBoxCode})`,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: 'profile',
+      title: `${displayName} — Dakbaksho Calling Card`,
+      description,
+      url: canonicalPath,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${displayName} — Dakbaksho Calling Card`,
+      description,
+    },
+  };
+}
+
+export default async function PublicCallingCardPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const row = await findPublicCorrespondent(slug);
 
   if (!row) {
     notFound();

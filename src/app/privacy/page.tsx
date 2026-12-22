@@ -3,9 +3,18 @@ import Link from 'next/link';
 import { POSTAL_EMAIL_DOMAIN, PROVISIONAL_HOLD_DAYS } from '@/lib/postal/handles';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — Dakbaksho',
+  title: 'Privacy Policy',
   description:
     'How Dakbaksho handles correspondence, end-to-end encryption, guest sessions, and your personal data.',
+  alternates: {
+    canonical: '/privacy',
+  },
+  openGraph: {
+    title: 'Privacy Policy — Dakbaksho',
+    description:
+      'How Dakbaksho handles correspondence, end-to-end encryption, guest sessions, and your personal data.',
+    url: '/privacy',
+  },
 };
 
 export default function PrivacyPolicyPage() {

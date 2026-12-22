@@ -37,6 +37,8 @@ import {
   ArrowRightIcon,
   ChevronDownIcon,
   CornerFiligreeSvg,
+  StampSealIcon,
+  StationeryIcon,
 } from '@/components/icons/PostalIcons';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -1036,9 +1038,16 @@ export const WritingDesk = React.memo(function WritingDesk({
         }
       }
 
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `dsp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const res = await fetch('/api/letters/dispatch', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         signal: controller.signal,
         body: JSON.stringify(requestBody),
       });
@@ -1083,28 +1092,61 @@ export const WritingDesk = React.memo(function WritingDesk({
 
   return (
     <main id="view-desk" className="view-panel active" style={{ display: 'contents' }}>
-      <div id="deskMobileSubtabs" className="desk-mobile-subtabs" role="tablist" aria-label="Compose steps">
-        <button
-          type="button"
-          className={`desk-subtab${mobilePane === 'write' ? ' active' : ''}`}
-          data-desk-pane="write"
-          role="tab"
-          aria-selected={mobilePane === 'write'}
-          onClick={() => setMobilePane('write')}
-        >
-          <span>1. Write letter</span>
-        </button>
-        <button
-          type="button"
-          className={`desk-subtab${mobilePane === 'dispatch' ? ' active' : ''}`}
-          data-desk-pane="dispatch"
-          role="tab"
-          aria-selected={mobilePane === 'dispatch'}
-          onClick={() => setMobilePane('dispatch')}
-        >
-          <span>2. Address &amp; dispatch</span>
-        </button>
-      </div>
+      <nav
+        id="deskMobileSubtabs"
+        className={`desk-stepper${mobilePane === 'dispatch' ? ' is-step-2' : ''}`}
+        aria-label="Compose steps"
+      >
+        <ol className="desk-stepper-list">
+          <li
+            className={`desk-step-item${
+              mobilePane === 'write' ? ' is-active' : ' is-complete'
+            }`}
+          >
+            <button
+              type="button"
+              className="desk-step-btn"
+              data-desk-pane="write"
+              aria-current={mobilePane === 'write' ? 'step' : undefined}
+              onClick={() => setMobilePane('write')}
+            >
+              <span className="desk-step-node" aria-hidden="true">
+                {mobilePane === 'dispatch' ? '✓' : '1'}
+              </span>
+              <span className="desk-step-copy">
+                <span className="desk-step-title">Write letter</span>
+                <span className="desk-step-meta">
+                  {mobilePane === 'dispatch' ? 'Done · Edit draft' : 'Draft & stationery'}
+                </span>
+              </span>
+            </button>
+          </li>
+          <li className="desk-step-connector" aria-hidden="true">
+            <span className="desk-step-track" />
+          </li>
+          <li
+            className={`desk-step-item${
+              mobilePane === 'dispatch' ? ' is-active' : ' is-upcoming'
+            }`}
+          >
+            <button
+              type="button"
+              className="desk-step-btn"
+              data-desk-pane="dispatch"
+              aria-current={mobilePane === 'dispatch' ? 'step' : undefined}
+              onClick={() => setMobilePane('dispatch')}
+            >
+              <span className="desk-step-node" aria-hidden="true">
+                2
+              </span>
+              <span className="desk-step-copy">
+                <span className="desk-step-title">Address &amp; dispatch</span>
+                <span className="desk-step-meta">Recipient &amp; post</span>
+              </span>
+            </button>
+          </li>
+        </ol>
+      </nav>
 
       <div id="deskGrid" className="desk-grid" data-mobile-pane={mobilePane}>
         <section id="deskWritePane" aria-label="Letter Composition Desk">
@@ -1127,6 +1169,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   aria-expanded={openPopover === 'stationery'}
                   onClick={() => setOpenPopover(openPopover === 'stationery' ? null : 'stationery')}
                 >
+                  <StationeryIcon className="btn-svg-ico btn-ico-sm" />
                   <span>Stationery &amp; ink</span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
@@ -1215,6 +1258,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   aria-expanded={openPopover === 'stamp'}
                   onClick={() => setOpenPopover(openPopover === 'stamp' ? null : 'stamp')}
                 >
+                  <StampSealIcon className="btn-svg-ico btn-ico-sm" />
                   <span>Stamp &amp; wax seal</span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>

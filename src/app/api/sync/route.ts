@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
@@ -371,9 +372,25 @@ export async function GET(request: NextRequest) {
     }
 
     const payload = await pending;
-    return NextResponse.json(payload, {
+    const serialized = JSON.stringify(payload);
+    const etag = `W/"${crypto.createHash('sha256').update(serialized).digest('base64url').slice(0, 24)}"`;
+    const ifNoneMatch = request.headers.get('if-none-match');
+    if (ifNoneMatch && ifNoneMatch.trim() === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          'Cache-Control': 'private, no-cache',
+        },
+      });
+    }
+
+    return new NextResponse(serialized, {
+      status: 200,
       headers: {
-        'Cache-Control': 'private, no-store',
+        'Content-Type': 'application/json; charset=utf-8',
+        ETag: etag,
+        'Cache-Control': 'private, no-cache',
       },
     });
   });

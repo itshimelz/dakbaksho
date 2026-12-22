@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 import { FolioDividerSvg } from '@/components/icons/PostalIcons';
 
 const INTRO_SEEN_KEY = 'vintage_post_1886_intro_seen_v1';
 
 export function OpeningCurtain() {
   const [phase, setPhase] = useState<'checking' | 'shown' | 'parting' | 'done'>('checking');
+  useModalLock(phase === 'shown');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -54,9 +57,9 @@ export function OpeningCurtain() {
     return () => window.clearTimeout(t);
   }, [phase]);
 
-  if (phase === 'checking' || phase === 'done') return null;
+  if (phase === 'checking' || phase === 'done' || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <>
       <div
         id="introBlurVeil"
@@ -100,6 +103,7 @@ export function OpeningCurtain() {
           <div className="intro-sub">Opening Mail Desk · 1/2 oz Single-Sheet Post</div>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 }

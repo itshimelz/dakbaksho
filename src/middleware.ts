@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isSameOriginRequest, MAX_API_BODY_BYTES } from '@/lib/security/http';
+import { isWorkspaceTab, WORKSPACE_TAB_PATHS } from '@/lib/postal/routes';
 
 const JSON_API_PREFIXES = ['/api/letters', '/api/users', '/api/address', '/api/handles', '/api/ai'];
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
@@ -49,6 +50,16 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+
+  if (request.method === 'GET' && pathname === '/') {
+    const legacyTab = request.nextUrl.searchParams.get('tab');
+    if (isWorkspaceTab(legacyTab)) {
+      const target = request.nextUrl.clone();
+      target.pathname = WORKSPACE_TAB_PATHS[legacyTab];
+      target.searchParams.delete('tab');
+      return applySecurityHeaders(NextResponse.redirect(target));
+    }
+  }
 
   const isMutating = MUTATING_METHODS.has(request.method);
   const isApi = pathname.startsWith('/api/');

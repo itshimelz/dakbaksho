@@ -6512,7 +6512,7 @@
       background-image:
         radial-gradient(ellipse at 50% 0%, rgba(175, 142, 75, 0.08) 0%, transparent 56%),
         linear-gradient(180deg, rgba(16, 11, 8, 0.62) 0%, rgba(20, 14, 10, 0.48) 46%, rgba(12, 8, 6, 0.74) 100%),
-        url('/assets/images/mahogany-desk-surface.jpg');
+        url('/assets/images/mahogany-desk-surface.webp');
       background-size: cover, cover, cover;
       background-position: center top, center center, center center;
       background-attachment: fixed, fixed, fixed;
@@ -6523,7 +6523,7 @@
       background-image:
         radial-gradient(ellipse at 50% 10%, rgba(214, 154, 62, 0.2) 0%, rgba(134, 66, 24, 0.08) 42%, transparent 70%),
         linear-gradient(180deg, rgba(22, 13, 7, 0.62) 0%, rgba(28, 16, 8, 0.45) 48%, rgba(12, 7, 4, 0.78) 100%),
-        url('/assets/images/mahogany-desk-surface.jpg');
+        url('/assets/images/mahogany-desk-surface.webp');
     }
 
     @media (max-width: 900px), (hover: none) {
@@ -9519,9 +9519,49 @@
     /* =====================================================================
        OFFLINE INDICATOR, COMPOSE UTILITIES, SLICK MOTION & CLEAN READER
        ===================================================================== */
-    body.modal-scroll-lock {
+    html.modal-scroll-lock {
       overflow: hidden !important;
       overscroll-behavior: none;
+    }
+
+    body.modal-scroll-lock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      width: 100%;
+      overflow: hidden !important;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    body.modal-scroll-lock .app-shell,
+    body.modal-scroll-lock .desk-page-shell {
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .modal-backdrop,
+    .modal-sheet-backdrop,
+    .confirm-backdrop,
+    .mobile-sheet-backdrop,
+    .mail-stack-overlay {
+      overscroll-behavior: contain;
+      touch-action: none;
+    }
+
+    .modal-sheet-body,
+    .reader-sheet-scroll,
+    .popover-panel.mobile-fixed,
+    .dropdown-list,
+    .share-modal-body {
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .envelope-card,
+    .transit-card {
+      contain: layout style;
     }
 
     .offline-status-banner {

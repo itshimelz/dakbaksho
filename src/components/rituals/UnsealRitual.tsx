@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
@@ -36,6 +37,7 @@ export function UnsealRitual({
   const [phase, setPhase] = useState<Phase>('idle');
   const [subText, setSubText] = useState('Select the wax seal to break it and open the envelope.');
   const [mounted, setMounted] = useState(false);
+  useModalLock(Boolean(open && letter));
   const timersRef = useRef<number[]>([]);
   const patternUid = useId().replace(/:/g, '');
 
@@ -196,7 +198,9 @@ export function UnsealRitual({
       aria-modal="true"
       aria-labelledby="unsealHeading"
       onClick={(e) => {
+        e.stopPropagation();
         if (e.target === e.currentTarget && phase === 'idle') {
+          e.preventDefault();
           clearTimers();
           onCancel();
         }

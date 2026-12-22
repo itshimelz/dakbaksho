@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
@@ -35,6 +37,7 @@ export function MailStackOverlay({
   onCollectAll: () => void;
 }) {
   const [leaving, setLeaving] = useState<LeavingState>(null);
+  useModalLock(Boolean(open && letters.length > 0));
   const [activeDotIdx, setActiveDotIdx] = useState(0);
   const timerRef = useRef<number | null>(null);
   const touchStartXRef = useRef<number | null>(null);
@@ -104,7 +107,9 @@ export function MailStackOverlay({
 
   const visibleCards = letters.slice(0, 4);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       id="mailStackOverlay"
       className="mail-stack-overlay open"
@@ -112,7 +117,11 @@ export function MailStackOverlay({
       aria-modal="true"
       aria-label="Newly Arrived Letters Stack"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !leaving) onClose();
+        e.stopPropagation();
+        if (e.target === e.currentTarget && !leaving) {
+          e.preventDefault();
+          onClose();
+        }
       }}
     >
       <div className="mail-stack-shell">
@@ -268,6 +277,7 @@ export function MailStackOverlay({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

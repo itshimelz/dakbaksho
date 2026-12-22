@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import type { LetterRecord } from '@/types/postal';
 import {
@@ -69,6 +69,9 @@ export const LetterGridView = React.memo(function LetterGridView({
   onOpenLetterbox?: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
+  const deferredQuery = useDeferredValue(query);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [letterboxFilter, setLetterboxFilter] = useState<LetterboxFilter>('all');
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -152,7 +155,7 @@ export const LetterGridView = React.memo(function LetterGridView({
       }
       return filtered;
     }
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (q) {
       filtered = filtered.filter((l) => {
         const origin = getCityById(l.senderCity).name.toLowerCase();
@@ -163,7 +166,35 @@ export const LetterGridView = React.memo(function LetterGridView({
       });
     }
     return filtered;
-  }, [baseList, getContactState, letterboxFilter, mode, query, selectedDateKey]);
+  }, [baseList, getContactState, letterboxFilter, mode, deferredQuery, selectedDateKey]);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [mode, letterboxFilter, selectedDateKey, deferredQuery]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || visibleCount >= list.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisibleCount(list.length);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(list.length, prev + 24));
+        }
+      },
+      { rootMargin: '400px 0px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, list.length]);
+
+  const visibleList = useMemo(
+    () => (visibleCount >= list.length ? list : list.slice(0, visibleCount)),
+    [list, visibleCount]
+  );
 
   const hasActiveFilter = letterboxFilter !== 'all' || selectedDateKey !== null;
 
@@ -418,18 +449,23 @@ export const LetterGridView = React.memo(function LetterGridView({
           )}
         </div>
       ) : (
-        <div className={`envelope-grid${list.length === 1 ? ' single-item' : ''}`}>
-          {list.map((l) => (
-            <EnvelopeCard
-              key={l.id}
-              letter={l}
-              mode={mode}
-              eraMs={eraMs}
-              contactState={getContactState ? getContactState(l) : undefined}
-              onOpen={onOpen}
-            />
-          ))}
-        </div>
+        <>
+          <div className={`envelope-grid${list.length === 1 ? ' single-item' : ''}`}>
+            {visibleList.map((l) => (
+              <EnvelopeCard
+                key={l.id}
+                letter={l}
+                mode={mode}
+                eraMs={eraMs}
+                contactState={getContactState ? getContactState(l) : undefined}
+                onOpen={onOpen}
+              />
+            ))}
+          </div>
+          {visibleCount < list.length && (
+            <div ref={loadMoreRef} aria-hidden="true" style={{ height: 1, width: '100%' }} />
+          )}
+        </>
       )}
     </>
   );

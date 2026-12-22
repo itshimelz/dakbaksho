@@ -62,7 +62,7 @@ function getFriendAvatarTone(seed: string): FriendAvatarTone {
   return FRIEND_AVATAR_TONES[hash % FRIEND_AVATAR_TONES.length];
 }
 
-export function ProfileView({
+export const ProfileView = React.memo(function ProfileView({
   user,
   letters,
   contacts,
@@ -368,14 +368,14 @@ export function ProfileView({
     return (
       <div id="authSection" className="auth-shell">
         <div className="registry-inner">
-          <div className="auth-tabs" role="tablist">
+          <div className="auth-tabs auth-segmented" role="radiogroup" aria-label="Account action">
             <button
               type="button"
               id="tabLoginBtn"
               className={`auth-tab-btn${authMode === 'login' ? ' active' : ''}`}
               data-auth-mode="login"
-              role="tab"
-              aria-selected={authMode === 'login'}
+              role="radio"
+              aria-checked={authMode === 'login'}
               disabled={authBusy}
               onClick={() => {
                 setAuthMode('login');
@@ -392,8 +392,8 @@ export function ProfileView({
               id="tabSignupBtn"
               className={`auth-tab-btn${authMode === 'signup' ? ' active' : ''}`}
               data-auth-mode="signup"
-              role="tab"
-              aria-selected={authMode === 'signup'}
+              role="radio"
+              aria-checked={authMode === 'signup'}
               disabled={authBusy}
               onClick={() => {
                 setAuthMode('signup');
@@ -1750,4 +1750,4 @@ export function ProfileView({
       />
     </div>
   );
-}
+});

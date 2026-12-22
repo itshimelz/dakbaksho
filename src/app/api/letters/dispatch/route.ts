@@ -46,6 +46,12 @@ import {
   verifyTurnstileToken,
 } from '@/lib/security/human-verify';
 import { checkPersistentRateLimit, checkRateLimit } from '@/lib/security/rate-limit';
+import {
+  getCachedIdempotentResponse,
+  getInFlightIdempotentRequest,
+  normalizeIdempotencyKey,
+  trackIdempotentExecution,
+} from '@/lib/security/idempotency';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
 
@@ -72,6 +78,27 @@ export async function POST(request: NextRequest) {
     const input = parsed.data;
     const session = await auth.api.getSession({ headers: request.headers });
     const isAnon = input.anonymous || !session?.user;
+    const rawIdemKey = normalizeIdempotencyKey(request.headers.get('idempotency-key'));
+    const idemScope = rawIdemKey
+      ? `dispatch:${session?.user?.id ?? getClientIp(request)}:${rawIdemKey}`
+      : null;
+    if (idemScope) {
+      const cached = getCachedIdempotentResponse(idemScope);
+      if (cached) {
+        return NextResponse.json(cached.body, {
+          status: cached.status,
+          headers: { 'X-Idempotent-Replay': 'true' },
+        });
+      }
+      const inFlight = getInFlightIdempotentRequest(idemScope);
+      if (inFlight) {
+        const replayed = await inFlight;
+        return NextResponse.json(replayed.body, {
+          status: replayed.status,
+          headers: { 'X-Idempotent-Replay': 'true' },
+        });
+      }
+    }
 
     const ip = getClientIp(request);
     const ua = request.headers.get('user-agent') || 'unknown';
@@ -596,7 +623,7 @@ export async function POST(request: NextRequest) {
                   : isAnon
                     ? `${transit.carrier} · Origin Hidden · ETA ${formatDurationMinutes(transit.totalMinutes)}`
                     : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
-                url: '/?tab=transit',
+                url: '/transit',
                 tag: 'dakbaksho-dispatch',
                 kind: 'dispatch',
                 timestamp: Date.now(),
@@ -615,10 +642,9 @@ export async function POST(request: NextRequest) {
       await constantTimePadding(startedAt, 150);
     }
 
-    const res = NextResponse.json(
-      {
-        status: 'accepted',
-        letterId: created?.letterId ?? null,
+    const responsePayload: Record<string, unknown> = {
+      status: 'accepted',
+      letterId: created?.letterId ?? null,
         deliveryState: isAnon ? 'QUEUED' : deliveryState,
         destinationCitySlug: effectiveRecipientCity,
         senderPostalAddress: input.anonymous ? null : senderPostalAddress,
@@ -633,9 +659,14 @@ export async function POST(request: NextRequest) {
         postage: transit.postage,
         arrivesAt: arrivesAt.toISOString(),
         recallUntil: !isAnon && deliveryState === 'QUEUED' ? recallUntil.toISOString() : null,
-      },
-      { status: 202 }
-    );
+    };
+    if (idemScope) {
+      void trackIdempotentExecution(
+        idemScope,
+        Promise.resolve({ status: 202, body: responsePayload })
+      );
+    }
+    const res = NextResponse.json(responsePayload, { status: 202 });
 
     if (newGuestCookieValue) {
       res.cookies.set(GUEST_SESSION_COOKIE_NAME, newGuestCookieValue, {

@@ -2,15 +2,30 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
+const OpeningCurtain = dynamic(
+  () => import('@/components/intro/OpeningCurtain').then((m) => m.OpeningCurtain),
+  { ssr: false }
+);
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
+import { PostalHeaderClock } from '@/components/ui/PostalHeaderClock';
 import { DispatchBannerStack, type DispatchBannerItem } from '@/components/ui/DispatchBannerStack';
-import { TransitView } from '@/components/mail/TransitView';
-import { LetterGridView } from '@/components/mail/LetterGridView';
+const TransitView = dynamic(
+  () => import('@/components/mail/TransitView').then((m) => m.TransitView),
+  { ssr: false }
+);
+const LetterGridView = dynamic(
+  () => import('@/components/mail/LetterGridView').then((m) => m.LetterGridView),
+  { ssr: false }
+);
 import { loadWorldAtlasGeometry } from '@/lib/atlas/world-data';
+import {
+  isWorkspaceTab,
+  pathnameToWorkspaceTab,
+  WORKSPACE_TAB_PATHS,
+} from '@/lib/postal/routes';
 
 function loadAtlasModule() {
   return import('@/components/atlas/RouteAtlasCanvas')
@@ -121,7 +136,6 @@ import {
   defaultDraft,
   defaultPrefs,
   formatClockTime,
-  formatEraClockLabel,
   letterBuckets,
   loadBlockedSenders,
   loadContacts,
@@ -166,39 +180,30 @@ import type {
 } from '@/types/desk';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
-const VALID_TABS = new Set<ActiveTab>([
-  'desk',
-  'transit',
-  'letterbox',
-  'keepsakes',
-  'atlas',
-  'profile',
-  'settings',
-]);
-
 function readTabFromUrl(): ActiveTab | null {
   if (typeof window === 'undefined') return null;
   const raw = new URLSearchParams(window.location.search).get('tab');
-  if (raw && VALID_TABS.has(raw as ActiveTab)) return raw as ActiveTab;
-  return null;
+  if (isWorkspaceTab(raw)) return raw;
+  return pathnameToWorkspaceTab(window.location.pathname);
 }
 
-export function PostalDeskApp() {
+export function PostalDeskApp({ initialTab = 'desk' }: { initialTab?: ActiveTab } = {}) {
   return (
     <ConfirmProvider>
-      <PostalDeskAppInner />
+      <PostalDeskAppInner initialTab={initialTab} />
     </ConfirmProvider>
   );
 }
 
-function PostalDeskAppInner() {
+function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab }) {
   const confirm = useConfirm();
   const { data: authSession, isPending: authPending, refetch: refetchSession } = useSession();
   const postalLocation = usePostalLocation();
   const postalLocationRef = useRef(postalLocation);
   postalLocationRef.current = postalLocation;
   const [hydrated, setHydrated] = useState(false);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('desk');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
+  const popstateNavRef = useRef(false);
   const [focusMode, setFocusMode] = useState(false);
   const [keepsakeQuery, setKeepsakeQuery] = useState('');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
@@ -260,6 +265,7 @@ function PostalDeskAppInner() {
   const [toast, setToast] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const lastSyncMsRef = useRef(0);
+  const lastSyncEtagRef = useRef<string | null>(null);
   const mutationEpochRef = useRef(0);
   const syncInFlightRef = useRef<Promise<boolean> | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -395,11 +401,10 @@ function PostalDeskAppInner() {
   useEffect(() => {
     if (!hydrated) return;
     const url = new URL(window.location.href);
-    if (activeTab === 'desk') {
-      url.searchParams.delete('tab');
-    } else {
-      url.searchParams.set('tab', activeTab);
-    }
+    const targetPath = WORKSPACE_TAB_PATHS[activeTab];
+    const pathChanged = url.pathname !== targetPath;
+    url.pathname = targetPath;
+    url.searchParams.delete('tab');
     if (activeTab !== 'settings') {
       url.searchParams.delete('section');
     }
@@ -409,12 +414,18 @@ function PostalDeskAppInner() {
     const next = `${url.pathname}${url.search}${url.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) {
-      window.history.replaceState(null, '', next);
+      if (pathChanged && !popstateNavRef.current) {
+        window.history.pushState(null, '', next);
+      } else {
+        window.history.replaceState(null, '', next);
+      }
     }
+    popstateNavRef.current = false;
   }, [hydrated, activeTab]);
 
   useEffect(() => {
     const onPopState = () => {
+      popstateNavRef.current = true;
       const next = readTabFromUrl();
       setActiveTab(next ?? 'desk');
     };
@@ -620,8 +631,20 @@ function PostalDeskAppInner() {
       const startEpoch = mutationEpochRef.current;
       const task = (async () => {
         try {
-          const res = await fetch('/api/sync', { cache: 'no-store' });
+          const headers: HeadersInit = {};
+          if (!opts?.force && lastSyncEtagRef.current) {
+            headers['If-None-Match'] = lastSyncEtagRef.current;
+          }
+          const res = await fetch('/api/sync', { cache: 'no-store', headers });
+          if (res.status === 304) {
+            lastSyncMsRef.current = Date.now();
+            return true;
+          }
           if (!res.ok) return false;
+          const nextEtag = res.headers.get('etag');
+          if (nextEtag) {
+            lastSyncEtagRef.current = nextEtag;
+          }
           const data = (await res.json()) as {
             preferences?: {
               name?: string;
@@ -906,20 +929,45 @@ function PostalDeskAppInner() {
     }
   }, [stackOpen, buckets.uncollected.length]);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const locked = Boolean(
-      readerLetter || stackVisible || issuedCoupon || couponView || unsealLetter || ritualLetter
-    );
-    document.body.classList.toggle('modal-scroll-lock', locked);
-    return () => {
-      document.body.classList.remove('modal-scroll-lock');
-    };
-  }, [readerLetter, stackVisible, issuedCoupon, couponView, unsealLetter, ritualLetter]);
+
+
+  const hasActiveTransit = buckets.inTransit.length > 0;
 
   useEffect(() => {
-    const id = window.setInterval(() => setEraTick(Date.now()), 30000);
-    return () => window.clearInterval(id);
+    if (!hasActiveTransit) return;
+    const tick = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        setEraTick(Date.now());
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setEraTick(Date.now());
+      }
+    };
+    const id = window.setInterval(tick, 30000);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [hasActiveTransit]);
+
+  const handleToggleFocusMode = useCallback(() => {
+    setFocusMode((prev) => !prev);
+  }, []);
+
+  const handleTrackOnAtlas = useCallback((id: string) => {
+    setAtlasLetterId(id);
+    setActiveTab('atlas');
+  }, []);
+
+  const handleJumpDesk = useCallback(() => {
+    setActiveTab('desk');
+  }, []);
+
+  const handleJumpLetterbox = useCallback(() => {
+    setActiveTab('letterbox');
   }, []);
 
   useEffect(() => {
@@ -1635,6 +1683,9 @@ function PostalDeskAppInner() {
                   className="brand-crest-art"
                   src="/assets/images/brass-posthorn-crest.webp"
                   alt=""
+                  width={40}
+                  height={40}
+                  decoding="async"
                 />
               </div>
               <div>
@@ -1644,14 +1695,7 @@ function PostalDeskAppInner() {
               </div>
             </div>
             <div className="clock-and-tools">
-              <div className="era-clock" aria-live="polite">
-                <div id="eraDateDisplay" className="era-date">
-                  {format1886Date(nowEra)}
-                </div>
-                <div id="eraTimeDisplay" className="era-time">
-                  {formatEraClockLabel(nowEra)}
-                </div>
-              </div>
+              <PostalHeaderClock almanacOffsetMs={almanacOffsetMs} />
               <div className="popover-anchor">
                 <button
                   ref={notifTriggerRef}
@@ -1996,7 +2040,7 @@ function PostalDeskAppInner() {
             savedDefaultTheme={savedDefaultTheme}
             postalLocation={postalLocation}
             focusMode={focusMode}
-            onToggleFocusMode={() => setFocusMode((prev) => !prev)}
+            onToggleFocusMode={handleToggleFocusMode}
             onPreviewAtlas={handlePreviewAtlas}
             onRequestDispatch={handleDispatched}
           />
@@ -2007,12 +2051,9 @@ function PostalDeskAppInner() {
             <TransitView
               letters={letters}
               eraMs={nowEra}
-              onTrack={(id) => {
-                setAtlasLetterId(id);
-                setActiveTab('atlas');
-              }}
+              onTrack={handleTrackOnAtlas}
               onRecall={handleRecallLetter}
-              onJumpDesk={() => setActiveTab('desk')}
+              onJumpDesk={handleJumpDesk}
               onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
             />
           </section>
@@ -2026,7 +2067,7 @@ function PostalDeskAppInner() {
               eraMs={nowEra}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
-              onWriteLetter={() => setActiveTab('desk')}
+              onWriteLetter={handleJumpDesk}
               onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
             />
           </section>
@@ -2041,8 +2082,8 @@ function PostalDeskAppInner() {
               initialQuery={keepsakeQuery}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
-              onWriteLetter={() => setActiveTab('desk')}
-              onOpenLetterbox={() => setActiveTab('letterbox')}
+              onWriteLetter={handleJumpDesk}
+              onOpenLetterbox={handleJumpLetterbox}
             />
           </section>
         )}
@@ -2509,9 +2550,7 @@ function PostalDeskAppInner() {
           setUnsealLetter(null);
           setMenuOpen(false);
           setNotifOpen(false);
-          if (typeof document !== 'undefined') {
-            document.body.classList.remove('modal-scroll-lock');
-          }
+
           const hasHandleOrBox = Boolean(ltr.senderPostalAddress);
           const useCoupon = !hasHandleOrBox && Boolean(ltr.hasReplyCoupon);
           setDraft((d) => ({

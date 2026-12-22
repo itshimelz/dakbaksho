@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { stripInlineFormat } from '@/lib/postal/inline-format';
@@ -50,6 +51,7 @@ export function FoldDispatchRitual({
   const [corner, setCorner] = useState<CornerSide>('corner-right');
   const [flyingActive, setFlyingActive] = useState(false);
   const [mounted, setMounted] = useState(false);
+  useModalLock(Boolean(open && letter && modalOpen));
 
   const foldStageRef = useRef<HTMLDivElement | null>(null);
   const pillarSlotRef = useRef<HTMLDivElement | null>(null);
@@ -268,6 +270,7 @@ export function FoldDispatchRitual({
           role="dialog"
           aria-modal="true"
           aria-labelledby="ritualTitle"
+          onClick={(e) => e.stopPropagation()}
         >
           <div className="ritual-box">
             <div className="ritual-header-row">

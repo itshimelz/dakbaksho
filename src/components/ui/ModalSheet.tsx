@@ -3,6 +3,7 @@
 import React, { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/icons/PostalIcons';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 
 export interface ModalSheetProps {
   open: boolean;
@@ -25,12 +26,10 @@ export function ModalSheet({
 }: ModalSheetProps) {
   const titleId = useId();
 
+  useModalLock(open);
+
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
-
-    const currentCount = Number(document.body.dataset.modalSheetCount || '0');
-    document.body.dataset.modalSheetCount = String(currentCount + 1);
-    document.body.classList.add('modal-scroll-lock');
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -42,13 +41,6 @@ export function ModalSheet({
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      const nextCount = Math.max(0, Number(document.body.dataset.modalSheetCount || '1') - 1);
-      if (nextCount === 0) {
-        delete document.body.dataset.modalSheetCount;
-        document.body.classList.remove('modal-scroll-lock');
-      } else {
-        document.body.dataset.modalSheetCount = String(nextCount);
-      }
     };
   }, [open, onClose]);
 
@@ -61,7 +53,11 @@ export function ModalSheet({
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        e.stopPropagation();
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          onClose();
+        }
       }}
     >
       <div className={`modal-sheet-card size-${size}`}>

@@ -203,7 +203,8 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   /* Focus / Candlelight Writing Mode */
   .app-shell[data-focus-mode="true"] .masthead,
   .app-shell[data-focus-mode="true"] .nav-tabs,
-  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs {
+  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs,
+  .app-shell[data-focus-mode="true"] .desk-stepper {
     opacity: 0.24;
     transition: opacity 0.22s ease;
   }
@@ -213,7 +214,9 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   .app-shell[data-focus-mode="true"] .nav-tabs:hover,
   .app-shell[data-focus-mode="true"] .nav-tabs:focus-within,
   .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:hover,
-  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:focus-within {
+  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:focus-within,
+  .app-shell[data-focus-mode="true"] .desk-stepper:hover,
+  .app-shell[data-focus-mode="true"] .desk-stepper:focus-within {
     opacity: 1;
   }
 

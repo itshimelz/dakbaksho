@@ -157,8 +157,8 @@ export function CallingCardModal({
       }
     >
       <div
-        className="postcard-flip-controls"
-        role="tablist"
+        className="postcard-flip-controls postcard-flip-segmented"
+        role="group"
         aria-label="Postcard side"
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -169,8 +169,7 @@ export function CallingCardModal({
       >
         <button
           type="button"
-          role="tab"
-          aria-selected={!flipped}
+          aria-pressed={!flipped}
           className={`postcard-side-btn${!flipped ? ' active' : ''}`}
           onClick={() => setFlipped(false)}
         >
@@ -178,8 +177,7 @@ export function CallingCardModal({
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={flipped}
+          aria-pressed={flipped}
           className={`postcard-side-btn${flipped ? ' active' : ''}`}
           onClick={() => setFlipped(true)}
         >

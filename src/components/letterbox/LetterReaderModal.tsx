@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
@@ -11,13 +13,20 @@ import {
   getInitials,
   paginateLetterText,
 } from '@/lib/postal/transit';
-import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
+import {
+  exportLetterAsPng,
+  renderLetterPngBlob,
+} from '@/lib/postal/export-letter-png';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  CheckIcon,
   CloseIcon,
+  CopyIcon,
+  DownloadIcon,
   KeepsakeIcon,
   ReplyIcon,
+  ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
@@ -63,6 +72,12 @@ export function LetterReaderModal({
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareBlob, setShareBlob] = useState<Blob | null>(null);
+  const [sharePreviewUrl, setSharePreviewUrl] = useState<string | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [copiedImage, setCopiedImage] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
@@ -77,6 +92,7 @@ export function LetterReaderModal({
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  useModalLock(Boolean(letter));
   const closeTimerRef = useRef<number | null>(null);
 
   const handleClose = useCallback(() => {
@@ -107,6 +123,9 @@ export function LetterReaderModal({
     setPageIdx(0);
     setTurnDir('');
     setMoreOpen(false);
+    setShareOpen(false);
+    setShareStatus(null);
+    setCopiedImage(false);
     setShowDetails(false);
     setCopiedText(false);
     setDecryptedContent(null);
@@ -205,10 +224,53 @@ export function LetterReaderModal({
   }, [effectiveLetter, isEncrypted, decryptedContent]);
 
   useEffect(() => {
+    if (!shareOpen || !effectiveLetter || (isEncrypted && !decryptedContent)) {
+      setShareBlob(null);
+      setSharePreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setShareBusy(true);
+    setShareStatus(null);
+
+    void renderLetterPngBlob(effectiveLetter, sheetRef.current)
+      .then((blob) => {
+        if (cancelled) return;
+        setShareBlob(blob);
+        setSharePreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return blob ? URL.createObjectURL(blob) : null;
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setShareBusy(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shareOpen, effectiveLetter, isEncrypted, decryptedContent]);
+
+  useEffect(() => {
+    return () => {
+      setSharePreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    };
+  }, []);
+
+  useEffect(() => {
     if (!letter) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (moreOpen) {
+        if (shareOpen) {
+          setShareOpen(false);
+        } else if (moreOpen) {
           setMoreOpen(false);
         } else {
           handleClose();
@@ -225,7 +287,7 @@ export function LetterReaderModal({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [letter, moreOpen, pageIdx, pages.length, handleClose]);
+  }, [letter, shareOpen, moreOpen, pageIdx, pages.length, handleClose]);
 
   if (!letter || !effectiveLetter) return null;
 
@@ -345,7 +407,9 @@ export function LetterReaderModal({
       ? 'AN'
       : getInitials(letter.senderName);
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       id="readerModal"
       className={`modal-backdrop open reader-sheet-backdrop${closing ? ' is-closing' : ''}`}
@@ -353,7 +417,11 @@ export function LetterReaderModal({
       aria-modal="true"
       aria-labelledby="readerTitle"
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        e.stopPropagation();
+        if (e.target === e.currentTarget) {
+          e.preventDefault();
+          handleClose();
+        }
       }}
     >
       <div className="modal-card reader-sheet-card">
@@ -718,19 +786,15 @@ export function LetterReaderModal({
                   type="button"
                   role="menuitem"
                   className="reader-more-item"
-                  onClick={async () => {
+                  disabled={isLockedEncrypted}
+                  onClick={() => {
                     setMoreOpen(false);
-                    const ok = await confirm({
-                      title: 'Print letter?',
-                      message: `Open print dialog for this letter from "${letter.senderName}"?`,
-                      confirmLabel: 'Print',
-                      tone: 'primary',
-                    });
-                    if (!ok) return;
-                    window.print();
+                    setShareStatus(null);
+                    setCopiedImage(false);
+                    setShareOpen(true);
                   }}
                 >
-                  Print letter
+                  Share post / story
                 </button>
                 {letter.direction === 'incoming' && onBlockSender && (
                   <button
@@ -749,7 +813,137 @@ export function LetterReaderModal({
             )}
           </div>
         </div>
+
+        {shareOpen && !isLockedEncrypted && (
+          <div
+            className="reader-share-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Share letter as post or story"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShareOpen(false);
+            }}
+          >
+            <div className="reader-share-dialog">
+              <div className="reader-share-head">
+                <div>
+                  <h3 className="reader-share-title">Share letter image</h3>
+                  <p className="reader-share-sub">Exact letter PNG · Ready for post or story</p>
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn reader-close-icon"
+                  aria-label="Close share dialog"
+                  onClick={() => setShareOpen(false)}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+
+              <div className="reader-share-preview-stage">
+                {shareBusy || !sharePreviewUrl ? (
+                  <div className="reader-share-loading">Preparing image...</div>
+                ) : (
+                  <img
+                    src={sharePreviewUrl}
+                    alt="Letter share preview"
+                    className="reader-share-preview-img"
+                  />
+                )}
+              </div>
+
+              {shareStatus && (
+                <div className="reader-share-status" role="status">
+                  {shareStatus}
+                </div>
+              )}
+
+              <div className="reader-share-actions">
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson reader-share-primary"
+                  disabled={shareBusy || !shareBlob}
+                  onClick={async () => {
+                    if (!shareBlob) return;
+                    const filename = `dakbaksho-letter-${effectiveLetter.id}.png`;
+                    const file = new File([shareBlob], filename, { type: 'image/png' });
+                    const nav = typeof navigator !== 'undefined' ? navigator : null;
+                    if (nav && typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+                      try {
+                        await nav.share({
+                          files: [file],
+                          title: `Letter from ${effectiveLetter.senderName}`,
+                          text: effectiveLetter.attachedTrack
+                            ? `A letter via Dakbaksho · ♪ ${effectiveLetter.attachedTrack.title}`
+                            : 'A letter via Dakbaksho',
+                        });
+                        setShareStatus('Shared successfully.');
+                        return;
+                      } catch (err) {
+                        if (err instanceof DOMException && err.name === 'AbortError') {
+                          return;
+                        }
+                      }
+                    }
+                    const url = URL.createObjectURL(shareBlob);
+                    const a = document.createElement('a');
+                    a.download = filename;
+                    a.href = url;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    setShareStatus('Saved PNG — ready to upload to your post or story.');
+                  }}
+                >
+                  <ShareIcon className="btn-svg-ico btn-ico-sm" />
+                  <span>Share image</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="icon-btn reader-share-secondary"
+                  disabled={shareBusy || !shareBlob}
+                  onClick={async () => {
+                    await exportLetterAsPng(effectiveLetter, sheetRef.current);
+                    setShareStatus('Saved PNG to your device.');
+                  }}
+                >
+                  <DownloadIcon className="btn-svg-ico btn-ico-sm" />
+                  <span>Save</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="icon-btn reader-share-secondary"
+                  disabled={shareBusy || !shareBlob}
+                  onClick={async () => {
+                    if (!shareBlob) return;
+                    try {
+                      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+                        await navigator.clipboard.write([
+                          new ClipboardItem({ 'image/png': shareBlob }),
+                        ]);
+                        setCopiedImage(true);
+                        setShareStatus('Image copied — paste directly into any post or chat.');
+                        window.setTimeout(() => setCopiedImage(false), 2000);
+                        return;
+                      }
+                    } catch {}
+                    setShareStatus('Direct image copy is not supported in this browser — use Save.');
+                  }}
+                >
+                  {copiedImage ? (
+                    <CheckIcon className="btn-svg-ico btn-ico-sm" />
+                  ) : (
+                    <CopyIcon className="btn-svg-ico btn-ico-sm" />
+                  )}
+                  <span>{copiedImage ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

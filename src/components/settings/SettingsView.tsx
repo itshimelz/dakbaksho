@@ -74,7 +74,7 @@ const RECEIVING_POLICIES: ReadonlyArray<{
   { id: 'PAUSED', label: 'Paused', hint: 'Stops new mail from registered senders. Anonymous mail goes to Held mail.' },
 ];
 
-export function SettingsView({
+export const SettingsView = React.memo(function SettingsView({
   user,
   prefs,
   letters,
@@ -687,7 +687,7 @@ export function SettingsView({
   return (
     <div id="settingsSection" className="settings-shell">
       <div
-        className="profile-subtabs settings-subtabs"
+        className="settings-section-nav"
         role="tablist"
         aria-label="Settings Categories"
         onKeyDown={handleSubtabKeyDown}
@@ -1481,42 +1481,45 @@ export function SettingsView({
 
                   <details className="e2ee-advanced-details">
                     <summary className="e2ee-advanced-summary">Use passphrase or recovery key instead</summary>
-                    <div className="e2ee-mode-tabs e2ee-advanced-tabs" role="tablist" aria-label="Backup method">
+                    <div className="e2ee-mode-choices" role="radiogroup" aria-label="Backup method">
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={setupMode === 'pin'}
-                        className={`e2ee-mode-tab${setupMode === 'pin' ? ' active' : ''}`}
+                        role="radio"
+                        aria-checked={setupMode === 'pin'}
+                        className={`e2ee-mode-choice${setupMode === 'pin' ? ' active' : ''}`}
                         onClick={() => {
                           setSetupMode('pin');
                           setKeyStatus(null);
                         }}
                       >
-                        6-Digit PIN
+                        <span className="e2ee-choice-dot" aria-hidden="true" />
+                        <span>6-Digit PIN</span>
                       </button>
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={setupMode === 'custom'}
-                        className={`e2ee-mode-tab${setupMode === 'custom' ? ' active' : ''}`}
+                        role="radio"
+                        aria-checked={setupMode === 'custom'}
+                        className={`e2ee-mode-choice${setupMode === 'custom' ? ' active' : ''}`}
                         onClick={() => {
                           setSetupMode('custom');
                           setKeyStatus(null);
                         }}
                       >
-                        Passphrase
+                        <span className="e2ee-choice-dot" aria-hidden="true" />
+                        <span>Passphrase</span>
                       </button>
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={setupMode === 'quick'}
-                        className={`e2ee-mode-tab${setupMode === 'quick' ? ' active' : ''}`}
+                        role="radio"
+                        aria-checked={setupMode === 'quick'}
+                        className={`e2ee-mode-choice${setupMode === 'quick' ? ' active' : ''}`}
                         onClick={() => {
                           setSetupMode('quick');
                           setKeyStatus(null);
                         }}
                       >
-                        Recovery Key
+                        <span className="e2ee-choice-dot" aria-hidden="true" />
+                        <span>Recovery Key</span>
                       </button>
                     </div>
                   </details>
@@ -1705,4 +1708,4 @@ export function SettingsView({
       )}
     </div>
   );
-}
+});

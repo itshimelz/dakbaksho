@@ -334,7 +334,7 @@ export async function POST(request: NextRequest) {
         await sendPushToUser(target.id, {
           title: 'Dakbaksho · Contact Added',
           body: `${requesterMutualLabel} accepted your contact request on dakbaksho.org.`,
-          url: '/?tab=profile',
+          url: '/profile',
           tag: 'dakbaksho-contact',
           kind: 'contact',
           timestamp: Date.now(),
@@ -392,7 +392,7 @@ export async function POST(request: NextRequest) {
       await sendPushToUser(targetUser.id, {
         title: 'Dakbaksho · Contact Request',
         body: `${requesterPublicLabel} wants to exchange addresses on dakbaksho.org.`,
-        url: '/?tab=profile',
+        url: '/profile',
         tag: 'dakbaksho-contact',
         kind: 'contact',
         timestamp: Date.now(),
@@ -514,7 +514,7 @@ export async function PATCH(request: NextRequest) {
     await sendPushToUser(requester.id, {
       title: 'Dakbaksho · Contact Added',
       body: `${targetMutualLabel} accepted your contact request on dakbaksho.org.`,
-      url: '/?tab=profile',
+      url: '/profile',
       tag: 'dakbaksho-contact',
       kind: 'contact',
       timestamp: Date.now(),

@@ -138,7 +138,7 @@ export async function PATCH(request: NextRequest) {
           const result = await sendWebPushNotification(sub, {
             title: 'Dakbaksho · Alerts Ready',
             body: 'Notifications are active for dakbaksho.org on this device.',
-            url: '/?tab=settings',
+            url: '/settings',
             tag: 'dakbaksho-test',
             kind: 'test',
             timestamp: Date.now(),

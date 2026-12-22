@@ -204,3 +204,27 @@ export const FolioDividerSvg = ({ className = 'folio-divider-svg' }: IconProps) 
     <circle cx="176" cy="10" r="1.2" fill="currentColor" opacity="0.65" />
   </svg>
 );
+
+export const StationeryIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M5 2.8H12.2L15.5 6.1V17.2H5V2.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M12 2.8V6.3H15.5" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+    <path d="M7.4 10H13.1M7.4 13.2H11.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+export const StampSealIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <circle cx="10" cy="8.8" r="5" stroke="currentColor" strokeWidth="1.5" />
+    <circle cx="10" cy="8.8" r="2.2" stroke="currentColor" strokeWidth="1.3" />
+    <path d="M7.6 13.2L6.6 17.4L10 15.7L13.4 17.4L12.4 13.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const MusicNoteIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M8 14.5V5.4L16 3.8V12.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="5.8" cy="14.7" r="2.2" stroke="currentColor" strokeWidth="1.5" />
+    <circle cx="13.8" cy="13" r="2.2" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);

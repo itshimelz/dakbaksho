@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CITIES, getCityById } from '@/lib/constants/cities';
 import { ChevronDownIcon } from '@/components/icons/PostalIcons';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useModalLock } from '@/lib/hooks/useModalLock';
 
 const SEARCH_INDEX = CITIES.map((city) => ({
   city,
@@ -22,7 +23,9 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(48);
   const isMobile = useIsMobile();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
@@ -30,20 +33,29 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
 
   const matches = useMemo(() => {
     if (!open) return [];
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return CITIES;
     return SEARCH_INDEX.filter((entry) => entry.haystack.includes(q)).map((e) => e.city);
-  }, [open, query]);
+  }, [open, deferredQuery]);
+
+  const visibleMatches = useMemo(
+    () => (visibleCount >= matches.length ? matches : matches.slice(0, visibleCount)),
+    [matches, visibleCount]
+  );
 
   const close = useCallback(() => {
     setOpen(false);
     setQuery('');
     setActiveIdx(0);
+    setVisibleCount(48);
   }, []);
+
+  useModalLock(open && isMobile);
 
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
+      if (isMobile) return;
       if (!rootRef.current?.contains(e.target as Node)) {
         const menu = document.getElementById(listId + '-menu');
         if (menu?.contains(e.target as Node)) return;
@@ -59,12 +71,18 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open, listId, close]);
+  }, [open, listId, close, isMobile]);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(matches.length - 1, i + 1));
+      setActiveIdx((i) => {
+        const next = Math.min(matches.length - 1, i + 1);
+        if (next >= visibleCount - 4 && visibleCount < matches.length) {
+          setVisibleCount((v) => Math.min(matches.length, v + 48));
+        }
+        return next;
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((i) => Math.max(0, i - 1));
@@ -86,13 +104,26 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
           onChange={(e) => {
             setQuery(e.target.value);
             setActiveIdx(0);
+            setVisibleCount(48);
           }}
           onKeyDown={handleSearchKeyDown}
           aria-label={`Search ${label}`}
           autoFocus
         />
       </div>
-      <ul id={listId} className="dropdown-list" role="listbox" aria-label={label}>
+      <ul
+        id={listId}
+        className="dropdown-list"
+        role="listbox"
+        aria-label={label}
+        onScroll={(e) => {
+          if (visibleCount >= matches.length) return;
+          const el = e.currentTarget;
+          if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) {
+            setVisibleCount((v) => Math.min(matches.length, v + 48));
+          }
+        }}
+      >
         {matches.length === 0 && (
           <li
             className="dropdown-item"
@@ -103,7 +134,7 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
             No post office, upazila, or post code found
           </li>
         )}
-        {matches.map((c, idx) => (
+        {visibleMatches.map((c, idx) => (
           <li
             key={c.id}
             role="option"
@@ -146,7 +177,14 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
       {isMobile && open && typeof document !== 'undefined'
         ? createPortal(
             <>
-              <div className="mobile-sheet-backdrop visible" onClick={close} />
+              <div
+                className="mobile-sheet-backdrop visible"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  close();
+                }}
+              />
               {menu}
             </>,
             document.body
