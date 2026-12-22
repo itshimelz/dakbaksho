@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dakbaksho-v3';
+const CACHE_NAME = 'dakbaksho-v4';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -8,7 +8,7 @@ const STATIC_ASSETS = [
   '/icons/icon-maskable.svg',
   '/icons/notification-badge.png',
   '/icons/notification-icon.png',
-  '/icon',
+  '/icon.png',
   '/assets/images/brass-posthorn-crest.webp',
   '/assets/images/pillar-postbox.webp',
 ];
