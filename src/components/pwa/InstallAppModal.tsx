@@ -29,7 +29,6 @@ export function InstallAppModal() {
       setOpen(false);
       return;
     }
-    if (!canPrompt && !isIos) return;
 
     try {
       if (window.localStorage.getItem(INSTALL_MODAL_STORAGE_KEY) === '1') {
@@ -77,6 +76,10 @@ export function InstallAppModal() {
   async function handleInstall() {
     if (isIos && !canPrompt) {
       setManualHint('In Safari, tap the Share button and choose "Add to Home Screen".');
+      return;
+    }
+    if (!canPrompt) {
+      setManualHint('Open your browser menu (⋮) and choose "Install app" or "Add to Home screen".');
       return;
     }
     setBusy(true);

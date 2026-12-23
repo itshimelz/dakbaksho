@@ -21,6 +21,8 @@ function notifyInstallListeners() {
 function syncThemeColorMeta() {
   if (typeof document === 'undefined') return;
   const isGaslamp =
+    document.body.classList.contains('gaslamp-mode') ||
+    document.documentElement.classList.contains('gaslamp-mode') ||
     document.body.classList.contains('gaslamp') ||
     document.documentElement.classList.contains('gaslamp');
   const nextColor = isGaslamp ? THEME_GASLAMP : THEME_DAYLIGHT;
