@@ -8212,18 +8212,21 @@
       .brand-block {
         flex: 1 1 auto !important;
         min-width: 0 !important;
-        gap: 8px !important;
+        align-items: center !important;
+        gap: 10px !important;
       }
 
       .brand-crest {
-        width: 30px !important;
-        height: 30px !important;
+        width: 36px !important;
+        height: 36px !important;
         padding: 2px !important;
+        flex-shrink: 0 !important;
       }
 
       .brand-title {
-        font-size: 0.94rem !important;
-        letter-spacing: 0.03em !important;
+        font-size: 0.96rem !important;
+        letter-spacing: 0.04em !important;
+        line-height: 1 !important;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -8240,8 +8243,14 @@
         width: auto !important;
         flex: 0 0 auto !important;
         flex-wrap: nowrap !important;
+        align-items: center !important;
         justify-content: flex-end !important;
-        gap: 6px !important;
+        gap: 8px !important;
+      }
+
+      .clock-and-tools .popover-anchor {
+        display: inline-flex !important;
+        align-items: center !important;
       }
 
       #notifNavBtn,
@@ -8251,27 +8260,37 @@
         min-height: 36px !important;
         max-width: 36px !important;
         padding: 0 !important;
+        display: inline-flex !important;
         justify-content: center !important;
         align-items: center !important;
+        line-height: 1 !important;
         position: relative !important;
         border: 1.5px solid var(--ink-primary) !important;
+        box-sizing: border-box !important;
       }
 
       #notifNavBtn .btn-svg-ico,
       #deskMenuBtn .btn-svg-ico {
-        width: 16px !important;
-        height: 16px !important;
+        width: 17px !important;
+        height: 17px !important;
+        display: block !important;
       }
 
       #badgeNotif {
         position: absolute !important;
-        top: -5px !important;
-        right: -5px !important;
-        min-width: 16px;
-        height: 16px;
+        top: -6px !important;
+        right: -6px !important;
+        min-width: 18px;
+        height: 18px;
         padding: 0 4px !important;
-        font-size: 0.56rem !important;
-        line-height: 16px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 0.58rem !important;
+        font-variant-numeric: tabular-nums;
+        line-height: 1 !important;
+        border: 1.5px solid var(--parchment) !important;
+        box-sizing: border-box !important;
         text-align: center;
       }
 

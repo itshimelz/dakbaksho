@@ -1277,3 +1277,76 @@ body.gaslamp-mode .ui-switch-track.is-checked {
     animation: none;
   }
 }
+
+.masthead-inner {
+  align-items: center;
+}
+
+.masthead .brand-block {
+  display: flex;
+  align-items: center;
+}
+
+.masthead .clock-and-tools {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.masthead .clock-and-tools .popover-anchor {
+  display: inline-flex;
+  align-items: center;
+}
+
+.masthead .clock-and-tools .era-clock,
+.masthead .clock-and-tools #notifNavBtn,
+.masthead .clock-and-tools #deskMenuBtn {
+  height: 40px;
+  min-height: 40px;
+  border: 1.5px solid var(--ink-primary);
+  box-sizing: border-box;
+}
+
+.masthead .clock-and-tools #notifNavBtn,
+.masthead .clock-and-tools #deskMenuBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.masthead .clock-and-tools #notifNavBtn:active,
+.masthead .clock-and-tools #deskMenuBtn:active {
+  transform: scale(0.96);
+}
+
+.masthead .clock-and-tools #notifNavBtn:focus-visible,
+.masthead .clock-and-tools #deskMenuBtn:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 2px;
+}
+
+@media (min-width: 769px) {
+  .masthead .clock-and-tools #notifNavBtn {
+    padding: 0 13px;
+    gap: 7px;
+  }
+
+  .masthead .clock-and-tools #deskMenuBtn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .masthead .clock-and-tools #badgeNotif {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+}
