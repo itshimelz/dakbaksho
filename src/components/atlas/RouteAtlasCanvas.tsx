@@ -1764,7 +1764,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           id="atlasCanvas"
           ref={canvasRef}
           className="atlas-canvas"
-          style={{ touchAction: 'none' }}
+          className="atlas-canvas-interactive"
           tabIndex={0}
           role="img"
           aria-label={`Interactive 1886 ${dim === '3d' ? '3D Globe' : '2D Atlas'} showing ${shortCityName(endpoints.from)} to ${shortCityName(endpoints.to)}`}
@@ -1843,13 +1843,13 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         >
           {tooltip && (
             <>
-              <div style={{ fontWeight: 700, fontSize: '0.72rem' }}>
+              <div className="atlas-tooltip-title">
                 {tooltip.city.name} ({tooltip.city.postCode})
               </div>
-              <div style={{ color: 'var(--ink-secondary)' }}>
+              <div className="atlas-tooltip-meta">
                 {tooltip.city.district ? `${tooltip.city.district}, ${tooltip.city.region}` : tooltip.city.region} · {formatLatLng(tooltip.city.lng, tooltip.city.lat)}
               </div>
-              <div style={{ color: 'var(--wax-red)', marginTop: 2 }}>
+              <div className="atlas-tooltip-role">
                 {tooltip.role === 'origin'
                   ? 'Origin Post Office · Click to focus'
                   : tooltip.role === 'destination'
@@ -1861,7 +1861,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         </div>
 
         <div id="atlasScalebar" className="atlas-scalebar" aria-hidden="true">
-          <span id="scalebarRule" ref={scalebarRuleDomRef} className="scalebar-rule" style={{ width: 72 }} />
+          <span id="scalebarRule" ref={scalebarRuleDomRef} className="scalebar-rule scalebar-rule-default" />
           <span id="scalebarLabel" ref={scalebarLabelDomRef}>
             1,000 km
           </span>
@@ -1970,7 +1970,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
       {hasActiveRoute && !isAllInTransit && (
         <div className="atlas-scrubber-bar">
-          <span className="field-caption" style={{ margin: 0 }}>
+          <span className="field-caption caption-flush">
             Voyage Scrubber
           </span>
           <input
@@ -1995,7 +1995,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
       {hasActiveRoute && (
         <div className="transit-log-card">
-        <h3 className="section-heading" style={{ marginBottom: 4 }}>
+        <h3 className="section-heading transit-log-heading">
           <span>1886 Historical Transit Log</span>
           <span className="word-count">{endpoints.postage}</span>
         </h3>
@@ -2004,8 +2004,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
             <button
               key={step.id}
               type="button"
-              className={`log-step ${step.status}`}
-              style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}
+              className={`log-step log-step-btn ${step.status}`}
               onClick={() => jumpToProgress(step.threshold)}
             >
               <div className="log-step-status">
@@ -2016,7 +2015,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
                     : 'Scheduled'}
               </div>
               <div className="log-step-title">{step.title}</div>
-              <div style={{ color: 'var(--ink-secondary)', fontSize: '0.8rem', marginTop: 3 }}>
+              <div className="log-step-detail">
                 {step.detail}
               </div>
             </button>

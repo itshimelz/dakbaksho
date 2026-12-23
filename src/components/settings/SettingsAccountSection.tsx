@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Button, SectionHeader } from '@/components/ui/primitives';
+import { ActiveSessionsCard } from '@/components/settings/ActiveSessionsCard';
 import type { DeskUser } from '@/types/desk';
 
 export function SettingsAccountSection({
@@ -127,6 +128,8 @@ export function SettingsAccountSection({
                 </Link>
               </div>
             </div>
+
+            {user && <ActiveSessionsCard onToast={onToast} />}
 
             {user && (
               <div className="setting-action-row">

@@ -1141,7 +1141,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   }
 
   return (
-    <main id="view-desk" className="view-panel active" style={{ display: 'contents' }}>
+    <main id="view-desk" className="view-panel active view-panel-contents">
       <nav
         id="deskMobileSubtabs"
         className={`desk-stepper${mobilePane === 'dispatch' ? ' is-step-2' : ''}`}
@@ -1500,16 +1500,15 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
 
               <div className="letter-body-field">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div className="letter-body-head">
                   <label
                     htmlFor="letterBody"
-                    className="field-caption"
-                    style={{ marginBottom: 0, cursor: 'text' }}
+                    className="field-caption letter-body-caption"
                     onClick={() => bodyEditorRef.current?.focus()}
                   >
                     Correspondence
                   </label>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <div className="letter-body-tools">
                     {canInsertRandomNote && (
                       <button
                         type="button"
@@ -1610,7 +1609,7 @@ export const WritingDesk = React.memo(function WritingDesk({
 
               <div className="letter-signoff-block">
                 <div className="signoff-right">
-                  <label htmlFor="letterClosing" className="field-caption" style={{ textAlign: 'right' }}>
+                  <label htmlFor="letterClosing" className="field-caption closing-caption">
                     Closing
                   </label>
                   <input
@@ -1795,8 +1794,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       {isSignedIn && !draft.anonymous && !draft.senderName.trim() && userName && (
                         <button
                           type="button"
-                          className="icon-btn compact-chip-btn"
-                          style={{ marginTop: 6 }}
+                          className="icon-btn compact-chip-btn sender-name-chip"
                           onClick={() => onDraftChange({ senderName: userName })}
                         >
                           Use account name
@@ -1807,7 +1805,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       {draft.anonymous ? (
                         <div className="anon-origin-sealed-box" role="status">
                           <div className="anon-origin-sealed-head">
-                            <span className="field-caption" style={{ margin: 0 }}>
+                            <span className="field-caption caption-flush">
                               Origin post office
                             </span>
                             <span className="anon-origin-sealed-tag">Hidden</span>
@@ -1829,12 +1827,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                     </div>
                   </div>
                   {isSignedIn && publicSenderAddress && !draft.anonymous && (
-                    <div className="addr-resolve-pill tone-ok" style={{ marginTop: 8 }}>
+                    <div className="addr-resolve-pill tone-ok desk-top-gap">
                       From: {publicSenderAddress}
                     </div>
                   )}
                   {!isSignedIn && !draft.anonymous && (
-                    <div style={{ marginTop: 8 }}>
+                    <div className="desk-top-gap">
                       {!showGuestHandle ? (
                         <button
                           type="button"
@@ -1846,14 +1844,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                         </button>
                       ) : (
                         <>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                            <label htmlFor="guestHandleInput" className="field-caption" style={{ marginBottom: 0 }}>
+                          <div className="guest-handle-head">
+                            <label htmlFor="guestHandleInput" className="field-caption caption-flush">
                               Guest handle (7-day hold)
                             </label>
                             <button
                               type="button"
-                              className="icon-btn"
-                              style={{ padding: '2px 7px', fontSize: '0.58rem' }}
+                              className="icon-btn guest-handle-remove-btn"
                               onClick={() => {
                                 setShowGuestHandle(false);
                                 onDraftChange({ guestHandle: '' });
@@ -1862,7 +1859,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                               Remove
                             </button>
                           </div>
-                          <div className="handle-input-row" style={{ marginTop: 4 }}>
+                          <div className="handle-input-row guest-handle-input-row">
                             <input
                               id="guestHandleInput"
                               type="text"
@@ -1889,7 +1886,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         aria-hidden="true"
                         value={honeypot}
                         onChange={(e) => setHoneypot(e.target.value)}
-                        style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                        className="sr-honeypot"
                       />
                     </div>
                   )}
@@ -1898,7 +1895,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <div className="dispatch-slip postcard-calc" aria-live="polite">
                   <div className="dispatch-slip-header">
                     <span className="field-caption-inline">
-                      <span className="field-caption" style={{ margin: 0, color: 'var(--ink-primary)' }}>
+                      <span className="field-caption caption-flush estimate-caption">
                         Postal Estimate
                       </span>
                       <InfoTip
@@ -1907,7 +1904,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         text="Transit time, carrier, and tariff are calculated from great-circle distance using 1886 postal routes."
                       />
                     </span>
-                    <span className={`dispatch-tag${useExpress ? ' is-express' : ''}`} style={{ whiteSpace: 'nowrap' }}>
+                    <span className={`dispatch-tag dispatch-tag-nowrap${useExpress ? ' is-express' : ''}`}>
                       {useExpress ? 'Express' : 'Auto'}
                     </span>
                   </div>
@@ -1989,8 +1986,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <button
                     type="button"
                     id="previewOnAtlasBtn"
-                    className="icon-btn"
-                    style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}
+                    className="icon-btn desk-full-btn preview-atlas-btn"
                     disabled={!dest || draft.anonymous}
                     onClick={onPreviewAtlas}
                   >
@@ -2008,8 +2004,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     <button
                       ref={addressTriggerRef}
                       type="button"
-                      className={`popover-trigger${openPopover === 'address' ? ' open' : ''}`}
-                      style={{ padding: '3px 8px', fontSize: '0.64rem' }}
+                      className={`popover-trigger contacts-popover-trigger${openPopover === 'address' ? ' open' : ''}`}
                       aria-expanded={openPopover === 'address'}
                       onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
                     >
@@ -2110,8 +2105,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                           <button
                             type="button"
                             id="saveCurrentContactBtn"
-                            className="icon-btn"
-                            style={{ width: '100%', justifyContent: 'center' }}
+                            className="icon-btn desk-full-btn"
                             disabled={btnDisabled}
                             title={
                               isMutualContact
@@ -2173,14 +2167,14 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                   <div>
                     {isCouponReply ? (
-                      <div className="anon-notice-box" role="status" style={{ marginTop: 4 }}>
+                      <div className="anon-notice-box coupon-reply-notice" role="status">
                         <strong>Private reply.</strong> Sender identity stays hidden.
                       </div>
                     ) : (
                       <>
                         <div className="field-caption-row">
                           <span className="field-caption-inline">
-                            <label htmlFor="recipientIdentifier" className="field-caption" style={{ marginBottom: 0 }}>
+                            <label htmlFor="recipientIdentifier" className="field-caption caption-flush">
                               Recipient Address
                             </label>
                             <InfoTip
@@ -2404,7 +2398,7 @@ export const WritingDesk = React.memo(function WritingDesk({
 
               <div className="dispatch-actions-stack">{!isSignedIn && <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />}
                 {dispatchError ? (
-                  <div className="addr-resolve-pill tone-err" role="alert" style={{ textAlign: 'center' }}>
+                  <div className="addr-resolve-pill tone-err dispatch-error-pill" role="alert">
                     {dispatchError}
                   </div>
                 ) : (

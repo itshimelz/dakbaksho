@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { PostalDeskApp } from '@/components/PostalDeskApp';
+import { getInitialDeskUser } from '@/lib/auth-server';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Route Atlas',
@@ -14,6 +17,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AtlasPage() {
-  return <PostalDeskApp initialTab="atlas" />;
+export default async function AtlasPage() {
+  const initialUser = await getInitialDeskUser();
+  return <PostalDeskApp initialTab="atlas" initialUser={initialUser} />;
 }

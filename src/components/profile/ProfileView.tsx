@@ -10,7 +10,8 @@ import {
   type StationeryTheme,
 } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
-import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
+import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
+
 import {
   buildPostmarkPassport,
   getPostalRank,
@@ -23,7 +24,7 @@ import { AuthGateCard } from '@/components/profile/AuthGateCard';
 import { CallingCardModal } from '@/components/profile/CallingCardModal';
 import { ClaimHandleModal } from '@/components/profile/ProfileModals';
 import { Badge, Button } from '@/components/ui/primitives';
-import type { DeskUser } from '@/types/desk';
+import type { DeskMailboxCounters, DeskUser } from '@/types/desk';
 import type { LetterRecord, NameVisibility, ReceivingPolicy } from '@/types/postal';
 
 type ActiveProfileModal = null | 'claim_handle' | 'calling_card';
@@ -40,6 +41,7 @@ function formatPostmarkShortDate(ms: number): string {
 export const ProfileView = React.memo(function ProfileView({
   user,
   letters,
+  mailboxCounters = null,
   contactsCount = 0,
   hideHandle = false,
   receivingPolicy = 'EVERYONE',
@@ -61,6 +63,7 @@ export const ProfileView = React.memo(function ProfileView({
 }: {
   user: DeskUser | null;
   letters: LetterRecord[];
+  mailboxCounters?: DeskMailboxCounters | null;
   contactsCount?: number;
   hideHandle?: boolean;
   receivingPolicy?: ReceivingPolicy;
@@ -113,12 +116,18 @@ export const ProfileView = React.memo(function ProfileView({
   const postmarkPassport = useMemo(() => buildPostmarkPassport(letters), [letters]);
 
   const stats = useMemo(() => {
-    const sent = letters.filter((l) => l.direction === 'outgoing').length;
-    const received = letters.filter((l) => l.direction === 'incoming').length;
-    const keepsakes = letters.filter((l) => l.direction === 'incoming' && l.archived).length;
-    const km = letters.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
-    return { sent, received, keepsakes, km, cities: postmarkPassport.length };
-  }, [letters, postmarkPassport.length]);
+    const localSent = letters.filter((l) => l.direction === 'outgoing').length;
+    const localReceived = letters.filter((l) => l.direction === 'incoming').length;
+    const localKeepsakes = letters.filter((l) => l.direction === 'incoming' && l.archived).length;
+    const localKm = letters.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
+    return {
+      sent: mailboxCounters ? Math.max(mailboxCounters.sentCount, localSent) : localSent,
+      received: mailboxCounters ? Math.max(mailboxCounters.receivedCount, localReceived) : localReceived,
+      keepsakes: mailboxCounters ? Math.max(mailboxCounters.keepsakeCount, localKeepsakes) : localKeepsakes,
+      km: mailboxCounters ? Math.max(mailboxCounters.totalDistanceKm, localKm) : localKm,
+      cities: postmarkPassport.length,
+    };
+  }, [letters, mailboxCounters, postmarkPassport.length]);
 
   const postalRank = useMemo(
     () => getPostalRank(stats.sent + stats.received, stats.km),
@@ -141,7 +150,7 @@ export const ProfileView = React.memo(function ProfileView({
   }
 
   const city = getCityById(user.homeCity);
-  const fullHandle = user.handle ? `${user.handle}@${POSTAL_EMAIL_DOMAIN}` : null;
+  const fullHandle = user.handle ? formatPostalEmail(user.handle) : null;
   const postmarkDate = formatPostmarkShortDate(user.joinedMs);
   const kitPaperLabel = defaultStationery ? PAPER_MAP[defaultStationery.paper]?.label || 'Cream Laid' : null;
   const kitInkLabel = defaultStationery ? INK_MAP[defaultStationery.ink]?.label || 'Sepia' : null;
@@ -220,7 +229,7 @@ export const ProfileView = React.memo(function ProfileView({
                       title={`Copy handle (${fullHandle})`}
                       onClick={() => void handleCopyHandle()}
                     >
-                      <span>{copiedHandle ? 'Copied' : `@${fullHandle}`}</span>
+                      <span>{copiedHandle ? 'Copied' : fullHandle}</span>
                       {copiedHandle ? (
                         <CheckIcon className="pobox-copy-ico" />
                       ) : (

@@ -503,9 +503,17 @@ function drawGramophoneBar(
   ctx.restore();
 }
 
+export const LETTER_EXPORT_WIDTH_2K = 2048;
+
+export interface LetterRenderOptions {
+  mode?: 'preview' | 'export';
+  scale?: number;
+}
+
 async function renderLetterCardCanvas(
   letter: LetterRecord,
-  sheetElement: HTMLElement | null
+  sheetElement: HTMLElement | null,
+  options?: LetterRenderOptions
 ): Promise<HTMLCanvasElement | null> {
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready;
@@ -569,8 +577,15 @@ async function renderLetterCardCanvas(
   const closingSize = parsePx(liveClosingStyle?.fontSize, Math.round(bodyFontSize * 0.96));
   const sigSize = parsePx(liveSigStyle?.fontSize, closingSize);
 
-  const scale = 2;
   const outerW = 760;
+  const mode = options?.mode ?? 'export';
+  const dpr =
+    typeof window !== 'undefined'
+      ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 2)
+      : 1;
+  const previewScale = Math.min(1520, Math.max(Math.round(580 * dpr * 1.25), 900)) / outerW;
+  const scale =
+    options?.scale ?? (mode === 'preview' ? previewScale : LETTER_EXPORT_WIDTH_2K / outerW);
   const outerPad = 24;
   const track = letter.attachedTrack ?? null;
   const gramophoneH = track ? 66 : 0;
@@ -859,9 +874,10 @@ async function renderLetterCardCanvas(
 
 export async function renderLetterPngBlob(
   letter: LetterRecord,
-  sheetElement: HTMLElement | null
+  sheetElement: HTMLElement | null,
+  options?: LetterRenderOptions
 ): Promise<Blob | null> {
-  const canvas = await renderLetterCardCanvas(letter, sheetElement);
+  const canvas = await renderLetterCardCanvas(letter, sheetElement, options);
   if (!canvas) return null;
 
   return await new Promise<Blob | null>((resolve) => {
@@ -873,7 +889,7 @@ export async function exportLetterAsPng(
   letter: LetterRecord,
   sheetElement: HTMLElement | null
 ): Promise<void> {
-  const blob = await renderLetterPngBlob(letter, sheetElement);
+  const blob = await renderLetterPngBlob(letter, sheetElement, { mode: 'export' });
   if (!blob) return;
   const a = document.createElement('a');
   a.download = `dakbaksho-letter-${letter.id}.png`;

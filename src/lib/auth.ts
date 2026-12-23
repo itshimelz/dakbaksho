@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { nextCookies } from 'better-auth/next-js';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -147,4 +148,5 @@ export const auth = betterAuth({
   advanced: {
     useSecureCookies: process.env.NODE_ENV === 'production',
   },
+  plugins: [nextCookies()],
 });

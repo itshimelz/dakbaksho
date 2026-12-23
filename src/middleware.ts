@@ -1,12 +1,39 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { getSessionCookie } from 'better-auth/cookies';
 import { isSameOriginRequest, MAX_API_BODY_BYTES } from '@/lib/security/http';
+import { sanitizeRedirectPath } from '@/lib/security/session-sync';
 import { isWorkspaceTab, WORKSPACE_TAB_PATHS } from '@/lib/postal/routes';
 
 const JSON_API_PREFIXES = ['/api/letters', '/api/users', '/api/address', '/api/handles', '/api/ai'];
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+const AUTH_PROTECTED_PREFIXES = [
+  '/profile',
+  '/letterbox',
+  '/transit',
+  '/keepsakes',
+  '/contacts',
+  '/collection',
+  '/settings',
+];
+const AUTH_ENTRY_PATHS = new Set(['/login', '/signup']);
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
+function isProtectedPath(pathname: string): boolean {
+  return AUTH_PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function isPrivateNoStorePath(pathname: string): boolean {
+  return (
+    isProtectedPath(pathname) ||
+    AUTH_ENTRY_PATHS.has(pathname) ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/')
+  );
+}
+
+function applySecurityHeaders(response: NextResponse, noStore = false): NextResponse {
   const isProd = process.env.NODE_ENV === 'production';
 
   response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -18,6 +45,10 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
     'Permissions-Policy',
     'camera=(), microphone=(), geolocation=(self), interest-cohort=()'
   );
+  if (noStore) {
+    response.headers.set('Cache-Control', 'private, no-store, max-age=0');
+    response.headers.set('Vary', 'Cookie');
+  }
   if (isProd) {
     response.headers.set(
       'Strict-Transport-Security',
@@ -50,6 +81,30 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const noStore = isPrivateNoStorePath(pathname);
+
+  if (request.method === 'GET') {
+    const hasSessionCookie = Boolean(getSessionCookie(request));
+
+    if ((pathname === '/admin' || pathname.startsWith('/admin/')) && !hasSessionCookie) {
+      return applySecurityHeaders(NextResponse.redirect(new URL('/', request.url)), true);
+    }
+
+    if (isProtectedPath(pathname) && !hasSessionCookie) {
+      const target = request.nextUrl.clone();
+      const nextUrl = `${pathname}${request.nextUrl.search}`;
+      target.pathname = '/login';
+      target.search = '';
+      target.searchParams.set('next', sanitizeRedirectPath(nextUrl, '/profile'));
+      return applySecurityHeaders(NextResponse.redirect(target), true);
+    }
+
+    if (AUTH_ENTRY_PATHS.has(pathname) && hasSessionCookie) {
+      const safeNext = sanitizeRedirectPath(request.nextUrl.searchParams.get('next'), '/profile');
+      const target = new URL(safeNext, request.url);
+      return applySecurityHeaders(NextResponse.redirect(target), true);
+    }
+  }
 
   if (request.method === 'GET' && (pathname === '/' || pathname === '/profile')) {
     const legacyProfileTab = request.nextUrl.searchParams.get('profileTab');
@@ -58,7 +113,7 @@ export function middleware(request: NextRequest) {
       target.pathname = WORKSPACE_TAB_PATHS[legacyProfileTab];
       target.searchParams.delete('profileTab');
       target.searchParams.delete('tab');
-      return applySecurityHeaders(NextResponse.redirect(target));
+      return applySecurityHeaders(NextResponse.redirect(target), true);
     }
     if (pathname === '/') {
       const legacyTab = request.nextUrl.searchParams.get('tab');
@@ -66,7 +121,7 @@ export function middleware(request: NextRequest) {
         const target = request.nextUrl.clone();
         target.pathname = WORKSPACE_TAB_PATHS[legacyTab];
         target.searchParams.delete('tab');
-        return applySecurityHeaders(NextResponse.redirect(target));
+        return applySecurityHeaders(NextResponse.redirect(target), true);
       }
     }
   }
@@ -78,7 +133,8 @@ export function middleware(request: NextRequest) {
   if (isApi && isMutating && !isCron) {
     if (!isSameOriginRequest(request)) {
       return applySecurityHeaders(
-        NextResponse.json({ error: 'Cross-origin mutation rejected.' }, { status: 403 })
+        NextResponse.json({ error: 'Cross-origin mutation rejected.' }, { status: 403 }),
+        true
       );
     }
 
@@ -87,7 +143,8 @@ export function middleware(request: NextRequest) {
       const bytes = Number(declaredLen);
       if (Number.isFinite(bytes) && bytes > MAX_API_BODY_BYTES) {
         return applySecurityHeaders(
-          NextResponse.json({ error: 'Request payload too large.' }, { status: 413 })
+          NextResponse.json({ error: 'Request payload too large.' }, { status: 413 }),
+          true
         );
       }
     }
@@ -101,12 +158,13 @@ export function middleware(request: NextRequest) {
     const ct = request.headers.get('content-type') || '';
     if (!ct.includes('application/json')) {
       return applySecurityHeaders(
-        NextResponse.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+        NextResponse.json({ error: 'Content-Type must be application/json' }, { status: 415 }),
+        true
       );
     }
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  return applySecurityHeaders(NextResponse.next(), noStore);
 }
 
 export const config = {

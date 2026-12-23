@@ -126,10 +126,9 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
       >
         {matches.length === 0 && (
           <li
-            className="dropdown-item"
+            className="dropdown-item is-empty"
             role="option"
             aria-disabled="true"
-            style={{ cursor: 'default', color: 'var(--ink-muted)' }}
           >
             No post office, upazila, or post code found
           </li>

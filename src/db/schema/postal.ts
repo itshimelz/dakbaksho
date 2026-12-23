@@ -72,6 +72,14 @@ export const letters = pgTable(
   (t) => [
     uniqueIndex('idx_letters_client_dispatch_id').on(t.clientDispatchId),
     index('idx_letters_recipient_state_arrives').on(t.recipientUserId, t.deliveryState, t.arrivesAt),
+    index('idx_letters_recipient_sent')
+      .on(t.recipientUserId, t.sentAt)
+      .where(sql`${t.recipientUserId} IS NOT NULL AND ${t.deliveryState} <> 'RECALLED'`),
+    index('idx_letters_recipient_inbox_arrives')
+      .on(t.recipientUserId, t.arrivesAt)
+      .where(
+        sql`${t.recipientUserId} IS NOT NULL AND ${t.deliveryState} IN ('ARRIVED_AT_POSTBOX', 'COLLECTED', 'OPENED')`
+      ),
     index('idx_letters_recipient_archived')
       .on(t.recipientUserId, t.archivedAt)
       .where(sql`${t.deliveryState} = 'ARCHIVED'`),
@@ -174,6 +182,10 @@ export const userMailboxCounters = pgTable('user_mailbox_counters', {
   uncollectedCount: integer('uncollected_count').notNull().default(0),
   unreadInboxCount: integer('unread_inbox_count').notNull().default(0),
   keepsakeCount: integer('keepsake_count').notNull().default(0),
+  sentCount: integer('sent_count').notNull().default(0),
+  receivedCount: integer('received_count').notNull().default(0),
+  unreadNotifCount: integer('unread_notif_count').notNull().default(0),
+  totalDistanceKm: integer('total_distance_km').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -284,6 +296,7 @@ export const notifications = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index('idx_notif_user_created').on(t.userId, t.createdAt),
     index('idx_notif_user_unread')
       .on(t.userId, t.createdAt)
       .where(sql`${t.isRead} = false`),

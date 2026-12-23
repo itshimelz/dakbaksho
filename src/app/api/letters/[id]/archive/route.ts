@@ -72,22 +72,35 @@ export async function PATCH(
         )
         .returning();
 
-      if (updated && existing.deliveryState === 'ARRIVED_AT_POSTBOX') {
-        await tx
-          .update(userMailboxCounters)
-          .set({
-            uncollectedCount: sql`GREATEST(0, ${userMailboxCounters.uncollectedCount} - 1)`,
-            updatedAt: now,
-          })
-          .where(eq(userMailboxCounters.userId, session.user.id));
-      } else if (updated && existing.deliveryState === 'COLLECTED') {
-        await tx
-          .update(userMailboxCounters)
-          .set({
-            unreadInboxCount: sql`GREATEST(0, ${userMailboxCounters.unreadInboxCount} - 1)`,
-            updatedAt: now,
-          })
-          .where(eq(userMailboxCounters.userId, session.user.id));
+      if (updated) {
+        const wasArchived = existing.deliveryState === 'ARCHIVED';
+        const nowArchived = parsed.data.archived;
+        const keepsakeDelta = !wasArchived && nowArchived ? 1 : wasArchived && !nowArchived ? -1 : 0;
+        const uncollectedDelta = existing.deliveryState === 'ARRIVED_AT_POSTBOX' ? -1 : 0;
+        const unreadDelta = existing.deliveryState === 'COLLECTED' ? -1 : 0;
+
+        if (keepsakeDelta !== 0 || uncollectedDelta !== 0 || unreadDelta !== 0) {
+          await tx
+            .update(userMailboxCounters)
+            .set({
+              uncollectedCount:
+                uncollectedDelta < 0
+                  ? sql`GREATEST(0, ${userMailboxCounters.uncollectedCount} - 1)`
+                  : userMailboxCounters.uncollectedCount,
+              unreadInboxCount:
+                unreadDelta < 0
+                  ? sql`GREATEST(0, ${userMailboxCounters.unreadInboxCount} - 1)`
+                  : userMailboxCounters.unreadInboxCount,
+              keepsakeCount:
+                keepsakeDelta > 0
+                  ? sql`${userMailboxCounters.keepsakeCount} + 1`
+                  : keepsakeDelta < 0
+                    ? sql`GREATEST(0, ${userMailboxCounters.keepsakeCount} - 1)`
+                    : userMailboxCounters.keepsakeCount,
+              updatedAt: now,
+            })
+            .where(eq(userMailboxCounters.userId, session.user.id));
+        }
       }
 
       return updated ?? null;

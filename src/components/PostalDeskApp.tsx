@@ -10,6 +10,7 @@ import {
   type DeskSyncPayload,
   type DeskSyncScope,
 } from '@/lib/queries/use-desk-queries';
+import Link from 'next/link';
 import dynamic from 'next/dynamic';
 const OpeningCurtain = dynamic(
   () => import('@/components/intro/OpeningCurtain').then((m) => m.OpeningCurtain),
@@ -57,8 +58,8 @@ const RouteAtlasCanvas = dynamic(loadAtlasModule, {
   ssr: false,
   loading: () => (
     <div className="atlas-shell">
-      <div className="atlas-stage" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="atlas-overlay-badge" style={{ position: 'static' }}>
+      <div className="atlas-stage atlas-stage-state">
+        <div className="atlas-overlay-badge is-static">
           Unrolling 1886 Cartographic Atlas...
         </div>
       </div>
@@ -83,11 +84,8 @@ class AtlasErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="atlas-shell">
-          <div
-            className="atlas-stage"
-            style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center' }}
-          >
-            <div className="atlas-overlay-badge" style={{ position: 'static' }}>
+          <div className="atlas-stage atlas-stage-state is-error">
+            <div className="atlas-overlay-badge is-static">
               The Route Atlas chunk went out of date after a local rebuild.
             </div>
             <button
@@ -156,6 +154,11 @@ import { playVintageSound } from '@/lib/audio/vintage-sound';
 import { PullToRefresh } from '@/components/ui/PullToRefresh';
 import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
+  broadcastAuthEvent,
+  notifyServiceWorkerAuthCleared,
+  subscribeAuthEvents,
+} from '@/lib/security/session-sync';
+import {
   defaultDraft,
   formatClockTime,
   hasLetterArrived,
@@ -196,6 +199,7 @@ import type {
   DeskContact,
   DeskContactRequest,
   DeskDraft,
+  DeskMailboxCounters,
   DeskNotification,
   DeskOutgoingContactRequest,
   DeskPrefs,
@@ -212,15 +216,27 @@ function readTabFromUrl(): ActiveTab | null {
   return pathnameToWorkspaceTab(window.location.pathname);
 }
 
-export function PostalDeskApp({ initialTab = 'desk' }: { initialTab?: ActiveTab } = {}) {
+export function PostalDeskApp({
+  initialTab = 'desk',
+  initialUser = null,
+}: {
+  initialTab?: ActiveTab;
+  initialUser?: DeskUser | null;
+} = {}) {
   return (
     <ConfirmProvider>
-      <PostalDeskAppInner initialTab={initialTab} />
+      <PostalDeskAppInner initialTab={initialTab} initialUser={initialUser} />
     </ConfirmProvider>
   );
 }
 
-function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab }) {
+function PostalDeskAppInner({
+  initialTab = 'desk',
+  initialUser = null,
+}: {
+  initialTab?: ActiveTab;
+  initialUser?: DeskUser | null;
+}) {
   const confirm = useConfirm();
   const { data: authSession, isPending: authPending, refetch: refetchSession } = useSession();
   const postalLocation = usePostalLocation();
@@ -236,12 +252,13 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const [keepsakeQuery, setKeepsakeQuery] = useState('');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
-  const [user, setUser] = useState<DeskUser | null>(null);
+  const [user, setUser] = useState<DeskUser | null>(initialUser);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
   const [incomingContactRequests, setIncomingContactRequests] = useState<DeskContactRequest[]>([]);
   const [outgoingContactRequests, setOutgoingContactRequests] = useState<DeskOutgoingContactRequest[]>([]);
   const [pendingContactLetterIds, setPendingContactLetterIds] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
+  const [mailboxCounters, setMailboxCounters] = useState<DeskMailboxCounters | null>(null);
   const prefs = useDeskStore((s) => s.prefs);
   const setPrefs = useDeskStore((s) => s.setPrefs);
   const [blockedSenders, setBlockedSenders] = useState<BlockedSenderEntry[]>([]);
@@ -291,7 +308,9 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const [openClaimSignal, setOpenClaimSignal] = useState(0);
   const toast = useDeskStore((s) => s.toast);
   const setToast = useDeskStore((s) => s.setToast);
-  const [isOffline, setIsOffline] = useState(false);
+  const [hasSyncedOnce, setHasSyncedOnce] = useState(false);
+  const [syncFetching, setSyncFetching] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const mutationEpochRef = useRef(0);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -470,25 +489,62 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
         })
       | undefined;
 
+    if (authPending) {
+      return;
+    }
+
     if (!sessionUser) {
       setUser(null);
       return;
     }
 
-    const baseUser: DeskUser = {
+    setUser((prev) => ({
       id: sessionUser.id,
-      name: sessionUser.name || 'Correspondent',
+      name: sessionUser.name || prev?.name || 'Correspondent',
       email: sessionUser.email,
-      homeCity: sessionUser.homeCitySlug || 'dhaka',
-      bio: 'A correspondent of the 1886 postal world.',
-      poBox: sessionUser.poBoxCode || buildCanonicalPoBoxCode(sessionUser.homeCitySlug || 'dhaka'),
-      handle: sessionUser.handle || undefined,
-      defaultSeal: 'rose',
-      defaultWaxColor: '#7A1F1F',
-      joinedMs: sessionUser.createdAt ? new Date(sessionUser.createdAt).getTime() : Date.now(),
-    };
-    setUser(baseUser);
-  }, [authSession?.user]);
+      homeCity: sessionUser.homeCitySlug || prev?.homeCity || 'dhaka',
+      bio: prev?.bio || 'A correspondent of the 1886 postal world.',
+      poBox:
+        sessionUser.poBoxCode ||
+        prev?.poBox ||
+        buildCanonicalPoBoxCode(sessionUser.homeCitySlug || 'dhaka'),
+      handle: sessionUser.handle || prev?.handle || undefined,
+      defaultSeal: prev?.defaultSeal || 'rose',
+      defaultWaxColor: prev?.defaultWaxColor || '#7A1F1F',
+      defaultPaper: prev?.defaultPaper,
+      defaultFrame: prev?.defaultFrame,
+      defaultInk: prev?.defaultInk,
+      defaultFont: prev?.defaultFont,
+      defaultStamp: prev?.defaultStamp,
+      isAdmin: prev?.isAdmin,
+      joinedMs: sessionUser.createdAt
+        ? new Date(sessionUser.createdAt).getTime()
+        : prev?.joinedMs ?? Date.now(),
+    }));
+  }, [authPending, authSession?.user]);
+
+  useEffect(() => {
+    return subscribeAuthEvents((eventType) => {
+      if (eventType === 'SIGNED_OUT') {
+        clearDeskSyncEtags();
+        queryClient.clear();
+        notifyServiceWorkerAuthCleared();
+        setUser(null);
+        setLetters([]);
+        setNotifications([]);
+        setContacts([]);
+        setBlockedSenders([]);
+        setMailboxCounters(null);
+        void refetchSession();
+        if (window.location.pathname !== '/' && window.location.pathname !== '/atlas') {
+          window.location.assign('/login');
+        }
+      } else if (eventType === 'SIGNED_IN' || eventType === 'SESSIONS_REVOKED') {
+        clearDeskSyncEtags();
+        void refetchSession();
+      }
+    });
+  }, [queryClient, refetchSession]);
 
   useEffect(() => {
     if (!hydrated || authPending || authSession?.user) return;
@@ -650,6 +706,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
       const queryKey = DESK_QUERY_KEYS.sync(uid, scope);
       const startEpoch = mutationEpochRef.current;
 
+      setSyncFetching(true);
       try {
         const previousData = queryClient.getQueryData<DeskSyncPayload>(queryKey);
         const data = await queryClient.fetchQuery<DeskSyncPayload>({
@@ -665,6 +722,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
         });
         const syncedAt = Date.now();
         setEraTick(syncedAt);
+        setSyncError(null);
+        setHasSyncedOnce(true);
         if (data.notModified) {
           return true;
         }
@@ -673,6 +732,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
             scope: 'live',
             serverNowMs: data.serverNowMs,
             letters: data.letters,
+            counters: data.counters,
             notifications: data.notifications,
           });
           queryClient.setQueryData<DeskSyncPayload>(DESK_QUERY_KEYS.sync(uid, 'meta'), {
@@ -684,6 +744,10 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
             contactRequests: data.contactRequests,
           });
         }
+
+          if (data.counters) {
+            setMailboxCounters(data.counters);
+          }
 
           const p = data.preferences;
           if (p) {
@@ -699,6 +763,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                     defaultFrame: p.defaultFrame || prev.defaultFrame,
                     defaultInk: p.defaultInk || prev.defaultInk,
                     defaultFont: p.defaultFont || prev.defaultFont,
+                    isAdmin: Boolean(p.isAdmin),
                   }
                 : prev
             );
@@ -792,14 +857,25 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
           }
         return true;
       } catch {
+        setSyncError('Could not reach the post office. Showing your saved mail.');
         return false;
+      } finally {
+        setSyncFetching(false);
       }
     },
     [authSession?.user?.id, queryClient]
   );
 
+  const syncInitialLoading = Boolean(authSession?.user?.id) && !hasSyncedOnce && syncFetching;
+
+  const handleManualRefresh = useCallback(() => {
+    void syncFromServer({ force: true, scope: 'live' });
+  }, [syncFromServer]);
+
   useEffect(() => {
     clearDeskSyncEtags();
+    setHasSyncedOnce(false);
+    setSyncError(null);
     if (!hydrated || !authSession?.user?.id) return;
     void syncFromServer({ force: true, scope: 'all' });
   }, [hydrated, authSession?.user?.id, syncFromServer]);
@@ -815,10 +891,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    setIsOffline(navigator.onLine === false);
-    const onOffline = () => setIsOffline(true);
     const onOnline = () => {
-      setIsOffline(false);
       void syncFromServer({ force: true });
     };
     const onVisibility = () => {
@@ -827,7 +900,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
         void syncFromServer({ scope: 'live' });
       }
     };
-    window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisibility);
     const onSwMessage = (event: MessageEvent) => {
@@ -849,7 +921,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
       }
     }, 60000);
     return () => {
-      window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisibility);
       sw?.removeEventListener('message', onSwMessage);
@@ -1677,7 +1748,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   );
 
   if (!hydrated) {
-    return <div className="app-shell" style={{ minHeight: '100vh' }} />;
+    return <div className="app-shell app-shell-boot" />;
   }
 
   return (
@@ -1697,11 +1768,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
       />
 
       <div className="app-shell" data-focus-mode={focusMode && activeTab === 'desk' ? 'true' : undefined}>
-        {isOffline && (
-          <div className="offline-status-banner" role="status" aria-live="polite">
-            Offline mode — viewing cached letters. Changes will sync once reconnected.
-          </div>
-        )}
         <header className="masthead">
           <div className="masthead-inner">
             <div className="brand-block">
@@ -1868,16 +1934,26 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                       <button
                         type="button"
                         id="markAllReadBtn"
-                        className="icon-btn"
-                        style={{ fontSize: '0.66rem' }}
+                        className="icon-btn notif-mark-read-btn"
                         onClick={() => {
+                          const previous = notifications;
                           setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
                           if (authSession?.user) {
                             void fetch('/api/notifications', {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({ markAllRead: true }),
-                            }).catch(() => {});
+                            })
+                              .then((res) => {
+                                if (!res.ok) {
+                                  setNotifications(previous);
+                                  showToast('Could not mark notifications read');
+                                }
+                              })
+                              .catch(() => {
+                                setNotifications(previous);
+                                showToast('Could not mark notifications read');
+                              });
                           }
                         }}
                       >
@@ -1913,22 +1989,38 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                   triggerRef={menuTriggerRef}
                 >
                   <div className="desk-menu-list" role="menu" aria-label="Menu">
-                    <button
-                      type="button"
-                      id="profileNavBtn"
-                      role="menuitem"
-                      className={`desk-menu-item${activeTab === 'profile' || activeTab === 'profile_edit' ? ' active' : ''}`}
-                      onClick={() => {
-                        setActiveTab('profile');
-                        setMenuOpen(false);
-                      }}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
-                        <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      </svg>
-                      <span id="profileNavLabel">{user?.name || 'Sign in or register'}</span>
-                    </button>
+                    {user ? (
+                      <button
+                        type="button"
+                        id="profileNavBtn"
+                        role="menuitem"
+                        className={`desk-menu-item${activeTab === 'profile' || activeTab === 'profile_edit' ? ' active' : ''}`}
+                        onClick={() => {
+                          setActiveTab('profile');
+                          setMenuOpen(false);
+                        }}
+                      >
+                        <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
+                          <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        </svg>
+                        <span id="profileNavLabel">{user.name}</span>
+                      </button>
+                    ) : (
+                      <Link
+                        href="/login"
+                        id="profileNavBtn"
+                        role="menuitem"
+                        className="desk-menu-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <circle cx="10" cy="6.8" r="3.2" stroke="currentColor" strokeWidth="1.5" />
+                          <path d="M3.8 16.5C4.5 13.4 6.9 11.8 10 11.8C13.1 11.8 15.5 13.4 16.2 16.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        </svg>
+                        <span id="profileNavLabel">Sign in or register</span>
+                      </Link>
+                    )}
                     <button
                       type="button"
                       id="contactsNavBtn"
@@ -1949,13 +2041,12 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                       {incomingContactRequests.length > 0 ? (
                         <span
                           className="subtab-count alert"
-                          style={{ marginInlineStart: 'auto' }}
                           aria-label={`${incomingContactRequests.length} incoming contact requests`}
                         >
                           {incomingContactRequests.length}
                         </span>
                       ) : user ? (
-                        <span className="subtab-count" style={{ marginInlineStart: 'auto' }}>
+                        <span className="subtab-count">
                           {contacts.length}
                         </span>
                       ) : null}
@@ -1976,7 +2067,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                       </svg>
                       <span>Collection</span>
                       {user && (
-                        <span className="subtab-count" style={{ marginInlineStart: 'auto' }}>
+                        <span className="subtab-count">
                           {collectedStampCount}/{STAMPS.length}
                         </span>
                       )}
@@ -1997,7 +2088,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                         <span
                           id="badgeKeepsakes"
                           className="subtab-count"
-                          style={{ marginInlineStart: 'auto' }}
                         >
                           {buckets.keepsakes.length}
                         </span>
@@ -2031,6 +2121,24 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                       <SettingsIcon />
                       <span id="settingsNavLabel">Settings</span>
                     </button>
+                    {user?.isAdmin && (
+                      <Link
+                        href="/admin"
+                        id="adminNavBtn"
+                        role="menuitem"
+                        className="desk-menu-item"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                          <path d="M10 2.6L16.2 5.2V9.8C16.2 13.6 13.6 16.5 10 17.6C6.4 16.5 3.8 13.6 3.8 9.8V5.2L10 2.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          <path d="M7.6 10.2L9.3 11.9L12.6 8.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <span>Admin Stats</span>
+                        <span className="subtab-count">
+                          ADMIN
+                        </span>
+                      </Link>
+                    )}
                     <div className="desk-menu-divider" />
                     <button
                       type="button"
@@ -2136,6 +2244,10 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
             <TransitView
               letters={letters}
               eraMs={nowEra}
+              loading={syncInitialLoading}
+              refreshing={syncFetching}
+              error={syncError}
+              onRetry={authSession?.user ? handleManualRefresh : undefined}
               onTrack={handleTrackOnAtlas}
               onRecall={handleRecallLetter}
               onJumpDesk={handleJumpDesk}
@@ -2150,6 +2262,10 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               letters={buckets.inbox}
               mode="letterbox"
               eraMs={nowEra}
+              loading={syncInitialLoading}
+              refreshing={syncFetching}
+              error={syncError}
+              onRetry={authSession?.user ? handleManualRefresh : undefined}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
@@ -2165,6 +2281,10 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               mode="keepsakes"
               eraMs={nowEra}
               initialQuery={keepsakeQuery}
+              loading={syncInitialLoading}
+              refreshing={syncFetching}
+              error={syncError}
+              onRetry={authSession?.user ? handleManualRefresh : undefined}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
@@ -2193,6 +2313,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
             <ProfileView
               user={user}
               letters={letters}
+              mailboxCounters={mailboxCounters}
               contactsCount={contacts.length}
               openClaimSignal={openClaimSignal}
               hideHandle={prefs.hideHandle}
@@ -2597,9 +2718,11 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 setOutgoingContactRequests([]);
                 setPendingContactLetterIds([]);
                 clearDeskSyncEtags();
-                queryClient.removeQueries({ queryKey: ['desk'] });
+                queryClient.clear();
+                notifyServiceWorkerAuthCleared();
+                broadcastAuthEvent('SIGNED_OUT');
                 await refetchSession();
-                setActiveTab('profile');
+                window.location.assign('/login');
               }}
               onOpenProfile={() => setActiveTab('profile')}
               onToast={showToast}
@@ -2833,7 +2956,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
       >
         {issuedCoupon && (
           <div className="coupon-voucher-box">
-            <span className="field-caption" style={{ marginBottom: 4 }}>
+            <span className="field-caption coupon-voucher-caption">
               Private reply link
             </span>
             <div className="coupon-url-text">{issuedCoupon.url}</div>
@@ -2869,7 +2992,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
         {couponView?.loading ? (
           <p className="confirm-message">Checking the General Post Office for replies...</p>
         ) : couponView?.error ? (
-          <p className="confirm-message" style={{ color: 'var(--wax-red)' }}>
+          <p className="confirm-message is-error">
             {couponView.error}
           </p>
         ) : !couponView || couponView.replies.length === 0 ? (

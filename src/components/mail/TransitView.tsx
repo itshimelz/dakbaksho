@@ -12,6 +12,11 @@ import {
 } from '@/components/icons/PostalIcons';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
 import { Button } from '@/components/ui/primitives';
+import {
+  InlineErrorBanner,
+  RefreshButton,
+  SkeletonEnvelopeGrid,
+} from '@/components/ui/AsyncPrimitives';
 import { InfoTip } from '@/components/ui/InfoTip';
 
 type TransitFilter = 'all' | 'incoming' | 'outgoing' | 'recalled';
@@ -23,6 +28,10 @@ export const TransitView = React.memo(function TransitView({
   onRecall,
   onJumpDesk,
   onCopyPoBox,
+  loading = false,
+  refreshing = false,
+  error = null,
+  onRetry,
 }: {
   letters: LetterRecord[];
   eraMs: number;
@@ -30,6 +39,10 @@ export const TransitView = React.memo(function TransitView({
   onRecall?: (letter: LetterRecord) => void;
   onJumpDesk?: () => void;
   onCopyPoBox?: () => void;
+  loading?: boolean;
+  refreshing?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
   const [filter, setFilter] = useState<TransitFilter>('all');
 
@@ -81,7 +94,12 @@ export const TransitView = React.memo(function TransitView({
 
   return (
     <>
-      {!hasAny ? (
+      {error && (
+        <InlineErrorBanner message={error} onRetry={onRetry} retrying={refreshing} />
+      )}
+      {loading && !hasAny ? (
+        <SkeletonEnvelopeGrid count={4} />
+      ) : !hasAny ? (
         <div className="empty-ledger">
           <h3>No dispatches in transit</h3>
           <p>
@@ -102,6 +120,7 @@ export const TransitView = React.memo(function TransitView({
         </div>
       ) : (
         <div className="transit-view-wrap">
+          <div className="transit-bar-row">
           <div className="transit-filter-bar" role="tablist" aria-label="Filter transit mail">
             <button
               type="button"
@@ -159,6 +178,8 @@ export const TransitView = React.memo(function TransitView({
               </span>
               <span className="transit-filter-label">Recalled</span>
             </button>
+          </div>
+          {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
           </div>
 
           {filter === 'all' ? (

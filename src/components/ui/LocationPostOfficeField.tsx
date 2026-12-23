@@ -69,7 +69,7 @@ export function LocationPostOfficeField({
     <div className={`location-po-box${compact ? ' compact' : ''}`}>
       <div className="location-po-head">
         <span className="field-caption-inline">
-          <span className="field-caption" style={{ marginBottom: 0 }}>
+          <span className="field-caption caption-flush">
             {label}
           </span>
           {compact && <InfoTip text={tipText} label={`${label} details`} align="left" />}

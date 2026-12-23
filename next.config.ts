@@ -43,6 +43,15 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['d3-geo', 'topojson-client'],
   },
+  webpack(config, { dev }) {
+    if (dev) {
+      config.cache = {
+        type: 'memory',
+        maxGenerations: 1,
+      };
+    }
+    return config;
+  },
 };
 
 export default nextConfig;

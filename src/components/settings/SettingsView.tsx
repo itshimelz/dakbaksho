@@ -19,6 +19,7 @@ import {
   type EncryptedPrivateKeyBackup,
 } from '@/lib/security/e2ee';
 import { ShieldLockIcon } from '@/components/icons/PostalIcons';
+import { Badge, SectionHeader } from '@/components/ui/primitives';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { StampSvg } from '@/components/postal/StampSvg';
@@ -696,6 +697,7 @@ export const SettingsView = React.memo(function SettingsView({
           id="settings-tab-desk"
           type="button"
           role="tab"
+          tabIndex={section === 'desk' ? 0 : -1}
           aria-selected={section === 'desk'}
           aria-controls="settings-panel-desk"
           className={`profile-subtab${section === 'desk' ? ' active' : ''}`}
@@ -707,6 +709,7 @@ export const SettingsView = React.memo(function SettingsView({
           id="settings-tab-stationery"
           type="button"
           role="tab"
+          tabIndex={section === 'stationery' ? 0 : -1}
           aria-selected={section === 'stationery'}
           aria-controls="settings-panel-stationery"
           className={`profile-subtab${section === 'stationery' ? ' active' : ''}`}
@@ -718,6 +721,7 @@ export const SettingsView = React.memo(function SettingsView({
           id="settings-tab-security"
           type="button"
           role="tab"
+          tabIndex={section === 'security' ? 0 : -1}
           aria-selected={section === 'security'}
           aria-controls="settings-panel-security"
           className={`profile-subtab${section === 'security' ? ' active' : ''}`}
@@ -732,6 +736,7 @@ export const SettingsView = React.memo(function SettingsView({
           id="settings-tab-account"
           type="button"
           role="tab"
+          tabIndex={section === 'account' ? 0 : -1}
           aria-selected={section === 'account'}
           aria-controls="settings-panel-account"
           className={`profile-subtab${section === 'account' ? ' active' : ''}`}
@@ -751,9 +756,7 @@ export const SettingsView = React.memo(function SettingsView({
         >
           <div className="registry-card settings-card">
             <div className="registry-inner">
-              <div className="section-heading">
-                <span>Display &amp; atmosphere</span>
-              </div>
+              <SectionHeader title="Display & atmosphere" />
 
               <div className="settings-list">
                 <label className="setting-toggle-row">
@@ -854,21 +857,23 @@ export const SettingsView = React.memo(function SettingsView({
         >
         <div className="registry-card settings-card">
           <div className="registry-inner">
-            <div className="section-heading">
-              <span className="field-caption-inline">
-                <span>Default stationery &amp; script</span>
+            <SectionHeader
+              title="Default stationery & script"
+              meta={
                 <InfoTip
                   align="left"
                   label="About default stationery"
                   text="Changes save automatically. Select Use default on the Writing Desk to apply these saved defaults."
                 />
-              </span>
-              {stationerySaved && (
-                <span className="settings-saved-pill" role="status">
-                  Saved
-                </span>
-              )}
-            </div>
+              }
+              actions={
+                stationerySaved ? (
+                  <Badge tone="success" role="status">
+                    Saved
+                  </Badge>
+                ) : undefined
+              }
+            />
 
             <div className="auth-field">
               <span className="field-caption">Default letter script (English &amp; বাংলা)</span>
@@ -1016,11 +1021,9 @@ export const SettingsView = React.memo(function SettingsView({
         >
           <div className="registry-card settings-card">
             <div className="registry-inner">
-              <div className="section-heading">
-                <span>Identity &amp; visibility</span>
-              </div>
+              <SectionHeader title="Identity & visibility" />
 
-              <div className="auth-field" style={{ marginBottom: 14 }}>
+              <div className="auth-field settings-field-block">
                 <span className="field-caption">Who can see your account name</span>
                 <div className="policy-grid policy-grid-3">
                   {NAME_VISIBILITY_OPTIONS.map((opt) => (
@@ -1059,11 +1062,9 @@ export const SettingsView = React.memo(function SettingsView({
 
           <div className="registry-card settings-card">
             <div className="registry-inner">
-              <div className="section-heading">
-                <span>Receiving &amp; anonymous mail</span>
-              </div>
+              <SectionHeader title="Receiving & anonymous mail" />
 
-              <div className="auth-field" style={{ marginBottom: 14 }}>
+              <div className="auth-field settings-field-block">
                 <span className="field-caption">Who can send mail to your PO Box</span>
                 <div className="policy-grid">
                   {RECEIVING_POLICIES.map((pol) => (
@@ -1124,9 +1125,7 @@ export const SettingsView = React.memo(function SettingsView({
 
           <div className="registry-card settings-card">
             <div className="registry-inner">
-              <div className="section-heading">
-                <span>Held mail &amp; Private Mail</span>
-              </div>
+              <SectionHeader title="Held mail & Private Mail" />
 
               <div className={`vault-box${quarantinedLetters.length === 0 ? ' is-compact' : ''}`}>
               <div className="vault-box-head">
@@ -1195,7 +1194,7 @@ export const SettingsView = React.memo(function SettingsView({
                     <div key={entry.id} className="blocked-item">
                       <div>
                         <strong>{entry.label}</strong>
-                        <span className="setting-desc" style={{ display: 'block' }}>
+                        <span className="setting-desc blocked-subline">
                           {entry.poBoxCode || (entry.isAnonymous ? 'Anonymous Fingerprint' : 'Registered User')}
                         </span>
                       </div>
@@ -1257,7 +1256,7 @@ export const SettingsView = React.memo(function SettingsView({
                       setActiveModal('vault_unlock');
                     }}
                   >
-                    <ShieldLockIcon />
+                    <ShieldLockIcon aria-hidden="true" />
                     <span>Enter Privacy PIN</span>
                   </button>
                 </div>
@@ -1361,7 +1360,7 @@ export const SettingsView = React.memo(function SettingsView({
                       className="icon-btn btn-crimson"
                       disabled={keyBusy}
                     >
-                      <ShieldLockIcon />
+                      <ShieldLockIcon aria-hidden="true" />
                       <span>
                         {keyBusy
                           ? 'Saving...'
@@ -1445,7 +1444,7 @@ export const SettingsView = React.memo(function SettingsView({
                       </div>
                     </>
                   ) : setupMode === 'quick' ? (
-                    <p className="setting-desc" style={{ margin: 0 }}>
+                    <p className="setting-desc e2ee-mode-note">
                       Generates a one-time recovery code automatically and unlocks this device immediately.
                     </p>
                   ) : (

@@ -9,9 +9,11 @@ import {
   letters,
   notifications,
   userBlockedSenders,
+  userMailboxCounters,
   users,
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 import {
   formatBlockedSenderForClient,
   RECALLED_RETENTION_MS,
@@ -60,7 +62,9 @@ function shouldRunThrottledTask(
 
 async function buildSyncPayload(
   userId: string,
-  scope: SyncScope
+  userEmail: string | null | undefined,
+  scope: SyncScope,
+  beforeSentAt?: Date
 ): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
   const includeLive = scope === 'all' || scope === 'live';
@@ -83,8 +87,17 @@ async function buildSyncPayload(
     }
   }
 
-  const [userRows, letterRows, notifRows, contactRows, blockedRows, incomingContactReqs, outgoingContactReqs] =
-    await Promise.all([
+  const [
+    userRows,
+    receivedLetterRows,
+    sentLetterRows,
+    counterRows,
+    notifRows,
+    contactRows,
+    blockedRows,
+    incomingContactReqs,
+    outgoingContactReqs,
+  ] = await Promise.all([
       includeMeta
         ? db
             .select({
@@ -115,19 +128,51 @@ async function buildSyncPayload(
             })
             .from(letters)
             .where(
-              or(
-                and(eq(letters.recipientUserId, userId), ne(letters.deliveryState, 'RECALLED')),
-                and(
-                  eq(letters.senderUserId, userId),
-                  or(
-                    ne(letters.deliveryState, 'RECALLED'),
-                    sql`${letters.sentAt} >= ${recalledCutoff}`
-                  )
-                )
+              and(
+                eq(letters.recipientUserId, userId),
+                ne(letters.deliveryState, 'RECALLED'),
+                ...(beforeSentAt ? [lt(letters.sentAt, beforeSentAt)] : [])
               )
             )
             .orderBy(desc(letters.sentAt))
             .limit(120)
+        : Promise.resolve([]),
+      includeLive
+        ? db
+            .select({
+              ...clientLetterColumns,
+              hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
+              canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
+            })
+            .from(letters)
+            .where(
+              and(
+                eq(letters.senderUserId, userId),
+                or(
+                  ne(letters.deliveryState, 'RECALLED'),
+                  sql`${letters.sentAt} >= ${recalledCutoff}`
+                ),
+                ...(beforeSentAt ? [lt(letters.sentAt, beforeSentAt)] : [])
+              )
+            )
+            .orderBy(desc(letters.sentAt))
+            .limit(120)
+        : Promise.resolve([]),
+      includeLive
+        ? db
+            .select({
+              inTransitCount: userMailboxCounters.inTransitCount,
+              uncollectedCount: userMailboxCounters.uncollectedCount,
+              unreadInboxCount: userMailboxCounters.unreadInboxCount,
+              keepsakeCount: userMailboxCounters.keepsakeCount,
+              sentCount: userMailboxCounters.sentCount,
+              receivedCount: userMailboxCounters.receivedCount,
+              unreadNotifCount: userMailboxCounters.unreadNotifCount,
+              totalDistanceKm: userMailboxCounters.totalDistanceKm,
+            })
+            .from(userMailboxCounters)
+            .where(eq(userMailboxCounters.userId, userId))
+            .limit(1)
         : Promise.resolve([]),
       includeLive
         ? db
@@ -224,6 +269,7 @@ async function buildSyncPayload(
       ? {
           ...userRow,
           postalEmail: userRow.handle ? formatPostalEmail(userRow.handle) : null,
+          isAdmin: Boolean(resolveAdminRoleForEmail(userEmail)),
         }
       : null;
     payload.contacts = contactRows.map((r) => ({
@@ -278,6 +324,24 @@ async function buildSyncPayload(
   }
 
   if (includeLive) {
+    const mergedLetterMap = new Map<string, (typeof receivedLetterRows)[number]>();
+    for (const row of receivedLetterRows) {
+      mergedLetterMap.set(row.letterId, row);
+    }
+    for (const row of sentLetterRows) {
+      if (!mergedLetterMap.has(row.letterId)) {
+        mergedLetterMap.set(row.letterId, row);
+      }
+    }
+    const letterRows = Array.from(mergedLetterMap.values())
+      .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())
+      .slice(0, 120);
+
+    const counterRow = counterRows[0];
+    if (counterRow) {
+      payload.counters = counterRow;
+    }
+
     const incomingSenderIds = Array.from(
       new Set(
         letterRows
@@ -375,16 +439,19 @@ export async function GET(request: NextRequest) {
 
     const userId = session.user.id;
     const scope = parseSyncScope(request.nextUrl.searchParams.get('scope'));
+    const rawBefore = Number(request.nextUrl.searchParams.get('beforeSentAt'));
+    const beforeSentAt =
+      Number.isFinite(rawBefore) && rawBefore > 0 ? new Date(rawBefore) : undefined;
     const rl = await checkRateLimit(`rl:sync:${userId}`, 60, 1);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many sync requests.' }, { status: 429 });
     }
 
-    const inFlightKey = `${userId}:${scope}`;
+    const inFlightKey = `${userId}:${scope}:${beforeSentAt ? beforeSentAt.getTime() : 'head'}`;
     const inFlight = (globalSyncState.syncInFlight ??= new Map());
     let pending = inFlight.get(inFlightKey);
     if (!pending) {
-      pending = buildSyncPayload(userId, scope).finally(() => {
+      pending = buildSyncPayload(userId, session.user.email, scope, beforeSentAt).finally(() => {
         if (inFlight.get(inFlightKey) === pending) {
           inFlight.delete(inFlightKey);
         }

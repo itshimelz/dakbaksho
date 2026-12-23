@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { SEALS, SEAL_MAP, WAX_COLORS } from '@/lib/constants/stationery';
-import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
+import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 import { getReceivingPolicyMeta } from '@/lib/postal/profile-utils';
 import { getInitials } from '@/lib/postal/transit';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
@@ -169,7 +169,7 @@ export const EditProfileView = React.memo(function EditProfileView({
     );
   }
 
-  const fullHandle = user.handle ? `${user.handle}@${POSTAL_EMAIL_DOMAIN}` : null;
+  const fullHandle = user.handle ? formatPostalEmail(user.handle) : null;
   const previewName = name.trim() || user.name;
   const previewSealLabel = SEAL_MAP[seal]?.label ?? 'Rose';
 
@@ -267,7 +267,7 @@ export const EditProfileView = React.memo(function EditProfileView({
                 <div className="edit-preview-addr">
                   {fullHandle && !nextHideHandle && (
                     <>
-                      <span>@{fullHandle}</span>
+                      <span>{fullHandle}</span>
                       <span aria-hidden="true">·</span>
                     </>
                   )}
@@ -375,7 +375,7 @@ export const EditProfileView = React.memo(function EditProfileView({
                   <div className="edit-handle-head">
                     <div className="edit-handle-copy">
                       <span className="field-caption">Postal Handle</span>
-                      <div className="edit-handle-value">@{fullHandle}</div>
+                      <div className="edit-handle-value">{fullHandle}</div>
                     </div>
                     <Badge tone="neutral" size="sm">
                       Permanent

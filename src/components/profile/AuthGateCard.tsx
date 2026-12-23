@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/primitives';
 
 export interface AuthGateCardProps {
+  initialMode?: 'login' | 'signup';
+  onModeChange?: (mode: 'login' | 'signup') => void;
   postalLocation: PostalLocationState;
   onSignIn: (email: string, password: string) => Promise<string | null>;
   onSignUp: (data: {
@@ -35,8 +37,14 @@ const AUTH_OPTIONS = [
   { value: 'signup', label: 'Create account', id: 'tabSignupBtn' },
 ] as const;
 
-export function AuthGateCard({ postalLocation, onSignIn, onSignUp }: AuthGateCardProps) {
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+export function AuthGateCard({
+  initialMode = 'login',
+  onModeChange,
+  postalLocation,
+  onSignIn,
+  onSignUp,
+}: AuthGateCardProps) {
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>(initialMode);
   const [authBusy, setAuthBusy] = useState(false);
   const [authStatus, setAuthStatus] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
@@ -118,6 +126,7 @@ export function AuthGateCard({ postalLocation, onSignIn, onSignUp }: AuthGateCar
           onChange={(next) => {
             setAuthMode(next);
             setAuthStatus(null);
+            onModeChange?.(next);
           }}
           ariaLabel="Account action"
           fullWidth
@@ -128,8 +137,7 @@ export function AuthGateCard({ postalLocation, onSignIn, onSignUp }: AuthGateCar
         {authStatus && (
           <div
             id="authErrorBox"
-            className={`addr-resolve-pill tone-${authStatus.tone === 'info' ? 'warn' : authStatus.tone}`}
-            style={{ marginBottom: 12, padding: '8px 10px', fontSize: '0.82rem' }}
+            className={`addr-resolve-pill auth-status-pill tone-${authStatus.tone === 'info' ? 'warn' : authStatus.tone}`}
             role={authStatus.tone === 'err' ? 'alert' : 'status'}
           >
             {authStatus.text}

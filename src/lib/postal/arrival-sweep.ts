@@ -45,7 +45,8 @@ export async function deliverDueLetters(options?: {
         l.recipient_user_id,
         l.sender_user_id,
         l.recipient_display_name,
-        l.recipient_po_box_code
+        l.recipient_po_box_code,
+        l.distance_km
     ),
     recipient_arrival_notifs AS (
       INSERT INTO notifications (user_id, letter_id, title, message)
@@ -69,18 +70,13 @@ export async function deliverDueLetters(options?: {
         AND (a.recipient_user_id IS NULL OR a.sender_user_id <> a.recipient_user_id)
     ),
     per_recipient AS (
-      SELECT recipient_user_id, COUNT(*)::int AS cnt
+      SELECT
+        recipient_user_id,
+        COUNT(*)::int AS cnt,
+        COALESCE(SUM(distance_km), 0)::int AS dist_km
       FROM arrived
       WHERE recipient_user_id IS NOT NULL
       GROUP BY recipient_user_id
-    ),
-    counters AS (
-      UPDATE user_mailbox_counters c
-      SET in_transit_count = GREATEST(0, c.in_transit_count - p.cnt),
-          uncollected_count = c.uncollected_count + p.cnt,
-          updated_at = NOW()
-      FROM per_recipient p
-      WHERE c.user_id = p.recipient_user_id
     ),
     per_sender AS (
       SELECT
@@ -91,6 +87,59 @@ export async function deliverDueLetters(options?: {
       WHERE sender_user_id IS NOT NULL
         AND (recipient_user_id IS NULL OR sender_user_id <> recipient_user_id)
       GROUP BY sender_user_id
+    ),
+    counter_deltas AS (
+      SELECT
+        user_id,
+        SUM(uncollected_delta)::int AS uncollected_delta,
+        SUM(received_delta)::int AS received_delta,
+        SUM(notif_delta)::int AS notif_delta,
+        SUM(dist_delta)::int AS dist_delta
+      FROM (
+        SELECT
+          recipient_user_id AS user_id,
+          cnt AS uncollected_delta,
+          cnt AS received_delta,
+          cnt AS notif_delta,
+          dist_km AS dist_delta
+        FROM per_recipient
+        UNION ALL
+        SELECT
+          sender_user_id AS user_id,
+          0 AS uncollected_delta,
+          0 AS received_delta,
+          cnt AS notif_delta,
+          0 AS dist_delta
+        FROM per_sender
+      ) combined
+      GROUP BY user_id
+    ),
+    counters AS (
+      INSERT INTO user_mailbox_counters (
+        user_id,
+        in_transit_count,
+        uncollected_count,
+        received_count,
+        unread_notif_count,
+        total_distance_km,
+        updated_at
+      )
+      SELECT
+        d.user_id,
+        0,
+        d.uncollected_delta,
+        d.received_delta,
+        d.notif_delta,
+        d.dist_delta,
+        NOW()
+      FROM counter_deltas d
+      ON CONFLICT (user_id) DO UPDATE SET
+        in_transit_count = GREATEST(0, user_mailbox_counters.in_transit_count - EXCLUDED.uncollected_count),
+        uncollected_count = user_mailbox_counters.uncollected_count + EXCLUDED.uncollected_count,
+        received_count = user_mailbox_counters.received_count + EXCLUDED.received_count,
+        unread_notif_count = user_mailbox_counters.unread_notif_count + EXCLUDED.unread_notif_count,
+        total_distance_km = user_mailbox_counters.total_distance_km + EXCLUDED.total_distance_km,
+        updated_at = NOW()
     )
     SELECT
       (SELECT COUNT(*)::int FROM arrived) AS arrived_count,

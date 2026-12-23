@@ -58,14 +58,26 @@ export async function POST(
       )
       .returning();
 
-    if (row?.recipientUserId) {
+    if (row) {
+      const recalledKm = row.distanceKm ?? 0;
       await tx
         .update(userMailboxCounters)
         .set({
-          inTransitCount: sql`GREATEST(0, ${userMailboxCounters.inTransitCount} - 1)`,
+          sentCount: sql`GREATEST(0, ${userMailboxCounters.sentCount} - 1)`,
+          totalDistanceKm: sql`GREATEST(0, ${userMailboxCounters.totalDistanceKm} - ${recalledKm})`,
           updatedAt: new Date(),
         })
-        .where(eq(userMailboxCounters.userId, row.recipientUserId));
+        .where(eq(userMailboxCounters.userId, session.user.id));
+
+      if (row.recipientUserId) {
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            inTransitCount: sql`GREATEST(0, ${userMailboxCounters.inTransitCount} - 1)`,
+            updatedAt: new Date(),
+          })
+          .where(eq(userMailboxCounters.userId, row.recipientUserId));
+      }
     }
 
     return row;

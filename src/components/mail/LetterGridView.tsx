@@ -15,6 +15,11 @@ import {
 } from '@/components/icons/PostalIcons';
 import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
 import { Button, EmptyState } from '@/components/ui/primitives';
+import {
+  InlineErrorBanner,
+  RefreshButton,
+  SkeletonEnvelopeGrid,
+} from '@/components/ui/AsyncPrimitives';
 import { Popover } from '@/components/ui/Popover';
 
 type LetterboxFilter = 'all' | 'unread' | 'contacts' | 'anonymous';
@@ -59,6 +64,10 @@ export const LetterGridView = React.memo(function LetterGridView({
   onWriteLetter,
   onCopyPoBox,
   onOpenLetterbox,
+  loading = false,
+  refreshing = false,
+  error = null,
+  onRetry,
 }: {
   letters: LetterRecord[];
   mode: 'letterbox' | 'keepsakes';
@@ -69,6 +78,10 @@ export const LetterGridView = React.memo(function LetterGridView({
   onWriteLetter?: () => void;
   onCopyPoBox?: () => void;
   onOpenLetterbox?: () => void;
+  loading?: boolean;
+  refreshing?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const deferredQuery = useDeferredValue(query);
@@ -209,6 +222,9 @@ export const LetterGridView = React.memo(function LetterGridView({
 
   return (
     <>
+      {error && (
+        <InlineErrorBanner message={error} onRetry={onRetry} retrying={refreshing} />
+      )}
       {mode === 'letterbox' && baseList.length > 0 && (
         <div className="filter-bar letterbox-filter-bar">
           <div className="letterbox-filter-pills" role="tablist" aria-label="Filter letterbox">
@@ -240,7 +256,9 @@ export const LetterGridView = React.memo(function LetterGridView({
             })}
           </div>
 
-          <div className="popover-anchor letterbox-cal-anchor">
+          <div className="letterbox-toolbar-actions">
+            {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
+            <div className="popover-anchor letterbox-cal-anchor">
             <button
               ref={calendarTriggerRef}
               type="button"
@@ -355,6 +373,7 @@ export const LetterGridView = React.memo(function LetterGridView({
                 </div>
               </div>
             </Popover>
+            </div>
           </div>
         </div>
       )}
@@ -372,10 +391,13 @@ export const LetterGridView = React.memo(function LetterGridView({
           <span id="keepsakeCountLabel" className="word-count">
             {list.length} archived
           </span>
+          {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
         </div>
       )}
 
-      {list.length === 0 ? (
+      {loading && baseList.length === 0 ? (
+        <SkeletonEnvelopeGrid count={6} />
+      ) : list.length === 0 ? (
         <div className="empty-ledger">
           {mode === 'letterbox' ? (
             hasActiveFilter ? (
@@ -465,7 +487,7 @@ export const LetterGridView = React.memo(function LetterGridView({
             ))}
           </div>
           {visibleCount < list.length && (
-            <div ref={loadMoreRef} aria-hidden="true" style={{ height: 1, width: '100%' }} />
+            <div ref={loadMoreRef} aria-hidden="true" className="scroll-sentinel" />
           )}
         </>
       )}

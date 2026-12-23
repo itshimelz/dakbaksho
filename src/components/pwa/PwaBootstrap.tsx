@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { InstallAppModal } from '@/components/pwa/InstallAppModal';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -114,5 +115,5 @@ export function PwaBootstrap() {
     };
   }, []);
 
-  return null;
+  return <InstallAppModal />;
 }

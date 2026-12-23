@@ -560,14 +560,43 @@ export async function POST(request: NextRequest) {
         .onConflictDoNothing({ target: letters.clientDispatchId })
         .returning();
 
-      if (inserted && recipientUser && deliveryState === 'QUEUED') {
+      if (inserted && session?.user?.id) {
+        const sentDistanceKm = inserted.distanceKm ?? 0;
         await tx
-          .update(userMailboxCounters)
-          .set({
-            inTransitCount: sql`${userMailboxCounters.inTransitCount} + 1`,
+          .insert(userMailboxCounters)
+          .values({
+            userId: session.user.id,
+            sentCount: 1,
+            totalDistanceKm: sentDistanceKm,
             updatedAt: new Date(),
           })
-          .where(eq(userMailboxCounters.userId, recipientUser.id));
+          .onConflictDoUpdate({
+            target: userMailboxCounters.userId,
+            set: {
+              sentCount: sql`${userMailboxCounters.sentCount} + 1`,
+              totalDistanceKm: sql`${userMailboxCounters.totalDistanceKm} + ${sentDistanceKm}`,
+              updatedAt: new Date(),
+            },
+          });
+      }
+
+      if (inserted && recipientUser && deliveryState === 'QUEUED') {
+        await tx
+          .insert(userMailboxCounters)
+          .values({
+            userId: recipientUser.id,
+            inTransitCount: 1,
+            unreadNotifCount: 1,
+            updatedAt: new Date(),
+          })
+          .onConflictDoUpdate({
+            target: userMailboxCounters.userId,
+            set: {
+              inTransitCount: sql`${userMailboxCounters.inTransitCount} + 1`,
+              unreadNotifCount: sql`${userMailboxCounters.unreadNotifCount} + 1`,
+              updatedAt: new Date(),
+            },
+          });
 
         await tx.insert(outboxEvents).values({
           aggregateType: 'LETTER',

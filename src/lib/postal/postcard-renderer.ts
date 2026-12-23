@@ -17,6 +17,21 @@ import type {
 export const POSTCARD_W = 2400;
 export const POSTCARD_H = 1600;
 
+export interface PostcardRenderOptions {
+  scale?: number;
+}
+
+export function getPostcardPreviewScale(canvas: HTMLCanvasElement): number {
+  if (typeof window === 'undefined') return 1;
+  const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2);
+  const cssWidth = canvas.getBoundingClientRect().width || 680;
+  const targetWidth = Math.min(
+    POSTCARD_W,
+    Math.max(Math.round(cssWidth * dpr * 1.25), 900)
+  );
+  return targetWidth / POSTCARD_W;
+}
+
 const STAMP_IMAGE_PATHS: Record<StampId, string> = {
   bengal: '/stamps/bengal.webp',
   packet: '/stamps/packet.webp',
@@ -234,7 +249,7 @@ function drawLinedCorrespondenceRules(ctx: CanvasRenderingContext2D): void {
   const leftX = 112;
   const rightX = 1105;
   const marginX = 132;
-  const ruleYs = [536, 646, 722, 798, 874, 950, 1026];
+  const ruleYs = [536, 668, 770, 872, 974, 1076];
 
   ctx.strokeStyle = 'rgba(110, 126, 144, 0.30)';
   ctx.lineWidth = 2.2;
@@ -725,18 +740,18 @@ function paintFront(
   ctx.fillStyle = inkHex;
   ctx.font =
     fonts.lang === 'bn'
-      ? `700 62px ${fonts.letter}`
-      : `italic 700 64px ${fonts.letter}`;
+      ? `700 70px ${fonts.letter}`
+      : `italic 700 70px ${fonts.letter}`;
   const salutation =
     fonts.lang === 'bn' ? 'প্রিয় সুহৃদ,' : `Hello from ${spec.cityLabel},`;
-  ctx.fillText(salutation, textLeftX, 520);
+  ctx.fillText(salutation, textLeftX, 514);
 
   const randomPostcardNote = pickPostcardLeftNote(spec, fonts.lang);
   ctx.fillStyle = inkHex;
-  ctx.font = fonts.lang === 'bn' ? `500 48px ${fonts.letter}` : `500 50px ${fonts.letter}`;
+  ctx.font = fonts.lang === 'bn' ? `400 62px ${fonts.letter}` : `400 60px ${fonts.letter}`;
   const lines = wrapTextLines(ctx, randomPostcardNote, textMaxW, 5);
   lines.forEach((line, idx) => {
-    ctx.fillText(line, textLeftX, 630 + idx * 76);
+    ctx.fillText(line, textLeftX, 646 + idx * 102);
   });
 
   drawWaxSeal(
@@ -833,10 +848,12 @@ function paintFront(
 
 export async function renderPostcardFrontCanvas(
   canvas: HTMLCanvasElement,
-  spec: PostcardRenderSpec
+  spec: PostcardRenderSpec,
+  options?: PostcardRenderOptions
 ): Promise<void> {
-  canvas.width = POSTCARD_W;
-  canvas.height = POSTCARD_H;
+  const scale = Math.min(1, Math.max(0.25, options?.scale ?? 1));
+  canvas.width = Math.round(POSTCARD_W * scale);
+  canvas.height = Math.round(POSTCARD_H * scale);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
@@ -847,11 +864,13 @@ export async function renderPostcardFrontCanvas(
   const cachedSrc = STAMP_IMAGE_PATHS[stampId] ?? STAMP_IMAGE_PATHS.bengal;
   const cachedImg = stampImageCache.get(cachedSrc) ?? null;
 
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   paintFront(ctx, spec, cachedImg, fonts);
 
   if (!cachedImg) {
     const loaded = await loadStampImage(stampId);
     if (loaded) {
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
       paintFront(ctx, spec, loaded, fonts);
     }
   }
@@ -859,12 +878,16 @@ export async function renderPostcardFrontCanvas(
 
 export async function renderPostcardQrBackCanvas(
   canvas: HTMLCanvasElement,
-  spec: PostcardRenderSpec
+  spec: PostcardRenderSpec,
+  options?: PostcardRenderOptions
 ): Promise<void> {
-  canvas.width = POSTCARD_W;
-  canvas.height = POSTCARD_H;
+  const scale = Math.min(1, Math.max(0.25, options?.scale ?? 1));
+  canvas.width = Math.round(POSTCARD_W * scale);
+  canvas.height = Math.round(POSTCARD_H * scale);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
   await waitForWebFonts();
   const fonts = resolveCanvasFonts(spec.fontId);

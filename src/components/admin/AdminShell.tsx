@@ -1,0 +1,91 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+import type { AdminPermission, AdminPrincipal } from '@/lib/admin/rbac';
+
+interface AdminNavItem {
+  href: string;
+  label: string;
+  exact?: boolean;
+  permission?: AdminPermission;
+  icon: 'overview' | 'health';
+}
+
+const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
+  { href: '/admin', label: 'Site Overview', exact: true, permission: 'overview:read', icon: 'overview' },
+  { href: '/admin/health', label: 'DB & System Health', permission: 'system:read', icon: 'health' },
+];
+
+export function AdminShell({
+  principal,
+  children,
+}: {
+  principal: AdminPrincipal;
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const visibleItems = ADMIN_NAV_ITEMS.filter(
+    (item) => !item.permission || principal.permissions.includes(item.permission)
+  );
+
+  return (
+    <div className="admin-root">
+      <aside className="admin-sidebar" aria-label="Admin control navigation">
+        <div>
+          <div className="admin-brand">
+            <span className="admin-brand-eyebrow">Dakbaksho Control</span>
+            <h1 className="admin-brand-title">Postmaster Ledger</h1>
+          </div>
+
+          <nav className="admin-nav">
+            <div className="admin-nav-label">Control</div>
+            {visibleItems.map((item) => {
+              const isActive = item.exact
+                ? pathname === item.href
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`admin-nav-link${isActive ? ' active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  {item.icon === 'overview' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <rect x="3" y="3" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
+                      <rect x="11" y="3" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
+                      <rect x="3" y="11" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
+                      <rect x="11" y="11" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  ) : (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <ellipse cx="10" cy="5" rx="6.5" ry="2.4" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M3.5 5V10C3.5 11.3 6.4 12.4 10 12.4C13.6 12.4 16.5 11.3 16.5 10V5" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M3.5 10V15C3.5 16.3 6.4 17.4 10 17.4C13.6 17.4 16.5 16.3 16.5 15V10" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  )}
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="admin-sidebar-footer">
+          <div className="admin-principal">
+            <span className="admin-role-pill">{principal.role.replace('_', ' ')}</span>
+            <span className="admin-principal-name">{principal.name}</span>
+            <span className="admin-principal-email">{principal.email}</span>
+          </div>
+          <Link href="/" className="admin-back-link">
+            Return to Desk
+          </Link>
+        </div>
+      </aside>
+
+      <main className="admin-main">{children}</main>
+    </div>
+  );
+}

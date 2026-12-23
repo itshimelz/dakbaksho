@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
-import { notifications } from '@/db/schema';
+import { notifications, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -69,23 +69,42 @@ export async function PATCH(request: NextRequest) {
   }
 
   if (parsed.data.markAllRead) {
-    await db
-      .update(notifications)
-      .set({ isRead: true })
-      .where(and(eq(notifications.userId, session.user.id), eq(notifications.isRead, false)));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(notifications)
+        .set({ isRead: true })
+        .where(and(eq(notifications.userId, session.user.id), eq(notifications.isRead, false)));
+      await tx
+        .update(userMailboxCounters)
+        .set({ unreadNotifCount: 0, updatedAt: new Date() })
+        .where(eq(userMailboxCounters.userId, session.user.id));
+    });
     return NextResponse.json({ ok: true });
   }
 
   if (parsed.data.id && isValidUuid(parsed.data.id)) {
-    await db
-      .update(notifications)
-      .set({ isRead: true })
-      .where(
-        and(
-          eq(notifications.notificationId, parsed.data.id),
-          eq(notifications.userId, session.user.id)
+    await db.transaction(async (tx) => {
+      const updated = await tx
+        .update(notifications)
+        .set({ isRead: true })
+        .where(
+          and(
+            eq(notifications.notificationId, parsed.data.id!),
+            eq(notifications.userId, session.user.id),
+            eq(notifications.isRead, false)
+          )
         )
-      );
+        .returning({ id: notifications.notificationId });
+      if (updated.length > 0) {
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            unreadNotifCount: sql`GREATEST(0, ${userMailboxCounters.unreadNotifCount} - 1)`,
+            updatedAt: new Date(),
+          })
+          .where(eq(userMailboxCounters.userId, session.user.id));
+      }
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -100,7 +119,13 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    await db.delete(notifications).where(eq(notifications.userId, session.user.id));
+    await db.transaction(async (tx) => {
+      await tx.delete(notifications).where(eq(notifications.userId, session.user.id));
+      await tx
+        .update(userMailboxCounters)
+        .set({ unreadNotifCount: 0, updatedAt: new Date() })
+        .where(eq(userMailboxCounters.userId, session.user.id));
+    });
     return NextResponse.json({ ok: true });
   });
 }

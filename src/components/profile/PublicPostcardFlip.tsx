@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   POSTCARD_H,
   POSTCARD_W,
+  getPostcardPreviewScale,
   renderPostcardFrontCanvas,
   renderPostcardQrBackCanvas,
   type PostcardRenderSpec,
@@ -27,10 +28,12 @@ export function PublicPostcardFlip({
 
   useEffect(() => {
     if (frontCanvasRef.current) {
-      void renderPostcardFrontCanvas(frontCanvasRef.current, spec);
+      const scale = getPostcardPreviewScale(frontCanvasRef.current);
+      void renderPostcardFrontCanvas(frontCanvasRef.current, spec, { scale });
     }
     if (backCanvasRef.current) {
-      void renderPostcardQrBackCanvas(backCanvasRef.current, spec);
+      const scale = getPostcardPreviewScale(backCanvasRef.current);
+      void renderPostcardQrBackCanvas(backCanvasRef.current, spec, { scale });
     }
   }, [spec]);
 

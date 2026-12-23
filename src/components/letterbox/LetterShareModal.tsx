@@ -29,6 +29,7 @@ export function LetterShareModal({
   const [shareBlob, setShareBlob] = useState<Blob | null>(null);
   const [sharePreviewUrl, setSharePreviewUrl] = useState<string | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [copiedImage, setCopiedImage] = useState(false);
 
@@ -49,7 +50,7 @@ export function LetterShareModal({
     setShareStatus(null);
     setCopiedImage(false);
 
-    void renderLetterPngBlob(letter, sheetRef.current)
+    void renderLetterPngBlob(letter, sheetRef.current, { mode: 'preview' })
       .then((blob) => {
         if (cancelled) return;
         setShareBlob(blob);
@@ -92,7 +93,7 @@ export function LetterShareModal({
         <div className="reader-share-head">
           <div>
             <h3 className="reader-share-title">Share letter image</h3>
-            <p className="reader-share-sub">Exact letter PNG · Ready for post or story</p>
+            <p className="reader-share-sub">Exact letter PNG · Exports in 2K</p>
           </div>
           <IconButton
             variant="ghost"
@@ -128,37 +129,45 @@ export function LetterShareModal({
             variant="primary"
             size="sm"
             className="reader-share-primary"
-            disabled={shareBusy || !shareBlob}
+            disabled={shareBusy || exportBusy || !shareBlob}
             leftIcon={<ShareIcon className="btn-svg-ico btn-ico-sm" />}
             onClick={async () => {
               if (!shareBlob) return;
-              const filename = `dakbaksho-letter-${letter.id}.png`;
-              const file = new File([shareBlob], filename, { type: 'image/png' });
-              const nav = typeof navigator !== 'undefined' ? navigator : null;
-              if (nav && typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
-                try {
-                  await nav.share({
-                    files: [file],
-                    title: `Letter from ${letter.senderName}`,
-                    text: letter.attachedTrack
-                      ? `A letter via Dakbaksho · ♪ ${letter.attachedTrack.title}`
-                      : 'A letter via Dakbaksho',
-                  });
-                  setShareStatus('Shared successfully.');
-                  return;
-                } catch (err) {
-                  if (err instanceof DOMException && err.name === 'AbortError') {
+              setExportBusy(true);
+              try {
+                const exportBlob =
+                  (await renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })) ??
+                  shareBlob;
+                const filename = `dakbaksho-letter-${letter.id}.png`;
+                const file = new File([exportBlob], filename, { type: 'image/png' });
+                const nav = typeof navigator !== 'undefined' ? navigator : null;
+                if (nav && typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+                  try {
+                    await nav.share({
+                      files: [file],
+                      title: `Letter from ${letter.senderName}`,
+                      text: letter.attachedTrack
+                        ? `A letter via Dakbaksho · ♪ ${letter.attachedTrack.title}`
+                        : 'A letter via Dakbaksho',
+                    });
+                    setShareStatus('Shared 2K PNG successfully.');
                     return;
+                  } catch (err) {
+                    if (err instanceof DOMException && err.name === 'AbortError') {
+                      return;
+                    }
                   }
                 }
+                const url = URL.createObjectURL(exportBlob);
+                const a = document.createElement('a');
+                a.download = filename;
+                a.href = url;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                setShareStatus('Saved 2K PNG — ready to upload to your post or story.');
+              } finally {
+                setExportBusy(false);
               }
-              const url = URL.createObjectURL(shareBlob);
-              const a = document.createElement('a');
-              a.download = filename;
-              a.href = url;
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(url), 1000);
-              setShareStatus('Saved PNG — ready to upload to your post or story.');
             }}
           >
             Share image
@@ -168,11 +177,16 @@ export function LetterShareModal({
             variant="secondary"
             size="sm"
             className="reader-share-secondary"
-            disabled={shareBusy || !shareBlob}
+            disabled={shareBusy || exportBusy || !shareBlob}
             leftIcon={<DownloadIcon className="btn-svg-ico btn-ico-sm" />}
             onClick={async () => {
-              await exportLetterAsPng(letter, sheetRef.current);
-              setShareStatus('Saved PNG to your device.');
+              setExportBusy(true);
+              try {
+                await exportLetterAsPng(letter, sheetRef.current);
+                setShareStatus('Saved 2K PNG to your device.');
+              } finally {
+                setExportBusy(false);
+              }
             }}
           >
             Save
@@ -182,7 +196,7 @@ export function LetterShareModal({
             variant="secondary"
             size="sm"
             className="reader-share-secondary"
-            disabled={shareBusy || !shareBlob}
+            disabled={shareBusy || exportBusy || !shareBlob}
             leftIcon={
               copiedImage ? (
                 <CheckIcon className="btn-svg-ico btn-ico-sm" />
@@ -192,17 +206,23 @@ export function LetterShareModal({
             }
             onClick={async () => {
               if (!shareBlob) return;
+              setExportBusy(true);
               try {
                 if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+                  const exportBlob =
+                    (await renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })) ??
+                    shareBlob;
                   await navigator.clipboard.write([
-                    new ClipboardItem({ 'image/png': shareBlob }),
+                    new ClipboardItem({ 'image/png': exportBlob }),
                   ]);
                   setCopiedImage(true);
-                  setShareStatus('Image copied — paste directly into any post or chat.');
+                  setShareStatus('2K image copied — paste directly into any post or chat.');
                   window.setTimeout(() => setCopiedImage(false), 2000);
                   return;
                 }
-              } catch {}
+              } catch {} finally {
+                setExportBusy(false);
+              }
               setShareStatus('Direct image copy is not supported in this browser — use Save.');
             }}
           >

@@ -227,7 +227,7 @@ export function MailStackOverlay({
                 </div>
 
                 <div className="stack-card-bottom">
-                  <span className="envelope-mode-badge" style={{ margin: 0 }}>{letter.carrier}</span>
+                  <span className="envelope-mode-badge is-flush">{letter.carrier}</span>
                   <WaxSealSvg sealId={letter.seal} initials={initials} size={30} color={letter.waxColor} />
                 </div>
               </div>

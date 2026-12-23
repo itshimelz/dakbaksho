@@ -1,10 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   BlockedSenderEntry,
   DeskContact,
   DeskContactRequest,
+  DeskMailboxCounters,
   DeskNotification,
   DeskOutgoingContactRequest,
   DeskPrefs,
@@ -47,8 +48,10 @@ export interface DeskSyncPayload {
     defaultFrame?: DeskUser['defaultFrame'];
     defaultInk?: DeskUser['defaultInk'];
     defaultFont?: DeskUser['defaultFont'];
+    isAdmin?: boolean;
   } | null;
   letters?: ServerLetterRow[];
+  counters?: DeskMailboxCounters;
   notifications?: DeskNotification[];
   contacts?: DeskContact[];
   blockedSenders?: BlockedSenderEntry[];
@@ -84,7 +87,7 @@ export async function fetchDeskSync(params: {
   if (res.status === 304) {
     const serverNowHeader = Number(res.headers.get('x-server-now-ms'));
     return {
-      ...(params.previousData ?? {}),
+      ...params.previousData,
       scope: params.scope,
       serverNowMs: Number.isFinite(serverNowHeader) && serverNowHeader > 0 ? serverNowHeader : Date.now(),
       notModified: true,
@@ -170,4 +173,14 @@ export function useUpdatePreferencesMutation() {
       }
     },
   });
+}
+
+export function useDeskSyncActivity() {
+  const fetching = useIsFetching({ queryKey: ['desk'] });
+  const mutating = useIsMutating();
+  return {
+    isFetching: fetching > 0,
+    isMutating: mutating > 0,
+    isBusy: fetching > 0 || mutating > 0,
+  };
 }

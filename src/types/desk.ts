@@ -70,6 +70,7 @@ export interface DeskUser {
   defaultInk?: InkColorId;
   defaultFont?: LetterFontId;
   defaultStamp?: StampId;
+  isAdmin?: boolean;
   joinedMs: number;
 }
 
@@ -115,6 +116,17 @@ export interface DeskDraft {
   replyViaCoupon?: boolean;
   expressDelivery?: boolean;
   attachedTrack?: AttachedMusicTrack | null;
+}
+
+export interface DeskMailboxCounters {
+  inTransitCount: number;
+  uncollectedCount: number;
+  unreadInboxCount: number;
+  keepsakeCount: number;
+  sentCount: number;
+  receivedCount: number;
+  unreadNotifCount: number;
+  totalDistanceKm: number;
 }
 
 export interface DeskPersistedState {

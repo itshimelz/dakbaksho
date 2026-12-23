@@ -10,6 +10,7 @@ import { getReceivingPolicyMeta, type PostalRankInfo } from '@/lib/postal/profil
 import {
   POSTCARD_H,
   POSTCARD_W,
+  getPostcardPreviewScale,
   renderPostcardFrontCanvas,
   renderPostcardQrBackCanvas,
   type PostcardRenderSpec,
@@ -120,10 +121,12 @@ export function CallingCardModal({
   useEffect(() => {
     if (!open) return;
     if (frontCanvasRef.current) {
-      void renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec);
+      const scale = getPostcardPreviewScale(frontCanvasRef.current);
+      void renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec, { scale });
     }
     if (backCanvasRef.current) {
-      void renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec);
+      const scale = getPostcardPreviewScale(backCanvasRef.current);
+      void renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec, { scale });
     }
   }, [open, renderSpec]);
 
@@ -153,16 +156,13 @@ export function CallingCardModal({
     if (downloadingSide) return;
     setDownloadingSide(side);
     try {
-      const targetCanvas =
-        side === 'front'
-          ? frontCanvasRef.current ?? document.createElement('canvas')
-          : backCanvasRef.current ?? document.createElement('canvas');
+      const exportCanvas = document.createElement('canvas');
       if (side === 'front') {
-        await renderPostcardFrontCanvas(targetCanvas, renderSpec);
+        await renderPostcardFrontCanvas(exportCanvas, renderSpec, { scale: 1 });
       } else {
-        await renderPostcardQrBackCanvas(targetCanvas, renderSpec);
+        await renderPostcardQrBackCanvas(exportCanvas, renderSpec, { scale: 1 });
       }
-      const url = targetCanvas.toDataURL('image/png');
+      const url = exportCanvas.toDataURL('image/png');
       const a = document.createElement('a');
       const safeName = user.poBox.replace(/[^a-zA-Z0-9_-]/g, '-');
       a.href = url;
