@@ -4562,7 +4562,7 @@
         top: auto !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 82dvh !important;
+        max-height: 82vh !important;
         overflow-y: auto;
         overscroll-behavior: contain;
         z-index: 260 !important;
@@ -4614,7 +4614,7 @@
         top: auto !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 76dvh !important;
+        max-height: 76vh !important;
         overscroll-behavior: contain;
         z-index: 270 !important;
         border-inline: none !important;
@@ -4642,7 +4642,7 @@
       }
 
       .dropdown-list {
-        max-height: 54dvh !important;
+        max-height: 54vh !important;
         display: flex;
         flex-direction: column;
         gap: 4px;
@@ -4667,7 +4667,7 @@
       .modal-backdrop.open .unseal-stage {
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 88dvh !important;
+        max-height: 88vh !important;
         overflow-y: auto;
         overscroll-behavior: contain;
         margin: 0 !important;
@@ -8731,7 +8731,7 @@
         top: auto !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 82dvh !important;
+        max-height: 82vh !important;
         overflow-y: auto !important;
         overscroll-behavior: contain;
         z-index: 260 !important;
@@ -8763,7 +8763,7 @@
       .atlas-route-select .dropdown-menu,
       .profile-dropdown-wrap .dropdown-menu {
         z-index: 270 !important;
-        max-height: 76dvh !important;
+        max-height: 76vh !important;
         border-top: 3px solid var(--wax-red) !important;
         border-radius: 12px 12px 0 0 !important;
       }
@@ -10119,7 +10119,7 @@
       #readerModal .reader-sheet-card {
         max-width: 540px !important;
         width: 100% !important;
-        max-height: 88dvh !important;
+        max-height: 88vh !important;
         height: auto !important;
         margin: auto !important;
         border: 2px solid var(--ink-primary) !important;
@@ -11083,11 +11083,24 @@
     }
 
     .location-po-btn {
-      font-size: 0.58rem !important;
-      min-height: 30px !important;
-      padding: 4px 9px !important;
+      font-size: 0.64rem;
+      height: 32px;
+      min-height: 32px;
+      padding: 0 10px;
+      line-height: 1;
+      letter-spacing: 0.06em;
+      background-color: var(--parchment-alt);
+      border-color: var(--rule-dark);
+      color: var(--ink-secondary);
       white-space: nowrap;
       flex-shrink: 0;
+      box-sizing: border-box;
+    }
+
+    .location-po-btn:hover:not(:disabled) {
+      background-color: var(--parchment);
+      border-color: var(--ink-primary);
+      color: var(--ink-primary);
     }
 
     .location-po-manual-picker {
@@ -17056,7 +17069,7 @@
       .popover-panel.always-popover .notif-list,
       .popover-panel.always-popover .style-popover-stack,
       .popover-panel.always-popover .music-picker-body {
-        max-height: min(60dvh, 420px);
+        max-height: min(60vh, 420px);
         overflow-y: auto;
         overscroll-behavior: contain;
       }

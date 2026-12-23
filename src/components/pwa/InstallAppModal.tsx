@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 
 const INSTALL_MODAL_STORAGE_KEY = 'dakbaksho_install_modal_seen_v1';
 const SHOW_DELAY_MS = 2400;
@@ -19,11 +20,18 @@ function isSuppressedPath(pathname: string | null): boolean {
 
 export function InstallAppModal() {
   const pathname = usePathname();
+  const isMobileViewport = useIsMobile();
   const { canPrompt, isInstalled, isIos, triggerInstall } = usePwaInstall();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [manualHint, setManualHint] = useState<string | null>(null);
   const [isNativeAndroid, setIsNativeAndroid] = useState(false);
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
+
+  useEffect(() => {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+    setIsMobileDevice(/android|iphone|ipad|ipod|mobile/i.test(ua));
+  }, []);
 
   useEffect(() => {
     const nativeBridge = (window as Window & { DakbakshoNative?: { isNativeApp?: () => boolean } }).DakbakshoNative;
@@ -105,6 +113,9 @@ export function InstallAppModal() {
 
   if (!open || isInstalled || isNativeAndroid) return null;
 
+  const isMobile = isMobileViewport || isMobileDevice;
+  const showDownloadOnly = isMobile && !isIos;
+
   return (
     <div
       className="pwa-install-backdrop"
@@ -131,7 +142,7 @@ export function InstallAppModal() {
         </button>
 
         <h2 id="pwaInstallModalTitle" className="pwa-install-title">
-          PUT DAKBAKSHO ON YOUR HOME SCREEN
+          {showDownloadOnly ? 'GET THE DAKBAKSHO APP' : 'PUT DAKBAKSHO ON YOUR HOME SCREEN'}
         </h2>
 
         <p className="pwa-install-copy">
@@ -140,24 +151,37 @@ export function InstallAppModal() {
 
         {manualHint && <p className="pwa-install-hint">{manualHint}</p>}
 
-        <button
-          type="button"
-          className="pwa-install-cta"
-          disabled={busy}
-          onClick={() => void handleInstall()}
-        >
-          {busy ? 'OPENING INSTALLER…' : 'INSTALL DAKBAKSHO'}
-        </button>
-
-        {!isIos && (
+        {showDownloadOnly ? (
           <a
             href="/downloads/dakbaksho.apk"
             download="dakbaksho.apk"
-            className="pwa-install-later"
-            onClick={markSeen}
+            className="pwa-install-cta"
+            onClick={dismissModal}
           >
-            DOWNLOAD ANDROID APK
+            DOWNLOAD APP
           </a>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="pwa-install-cta"
+              disabled={busy}
+              onClick={() => void handleInstall()}
+            >
+              {busy ? 'OPENING INSTALLER…' : 'INSTALL DAKBAKSHO'}
+            </button>
+
+            {!isIos && (
+              <a
+                href="/downloads/dakbaksho.apk"
+                download="dakbaksho.apk"
+                className="pwa-install-later"
+                onClick={dismissModal}
+              >
+                DOWNLOAD ANDROID APK
+              </a>
+            )}
+          </>
         )}
 
         <button

@@ -1,0 +1,86 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
+
+interface AndroidReleaseManifest {
+  latestVersionCode: number;
+  latestVersionName: string;
+  minSupportedVersionCode: number;
+  downloadUrl: string;
+  releaseNotes: string;
+}
+
+const DEFAULT_MANIFEST: AndroidReleaseManifest = {
+  latestVersionCode: 1,
+  latestVersionName: '1.0.0',
+  minSupportedVersionCode: 1,
+  downloadUrl: 'https://dakbaksho.org/downloads/dakbaksho.apk',
+  releaseNotes: 'Performance and reliability improvements.',
+};
+
+async function readStaticManifest(): Promise<AndroidReleaseManifest> {
+  try {
+    const filePath = path.join(process.cwd(), 'public', 'downloads', 'android-release.json');
+    const raw = await readFile(filePath, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<AndroidReleaseManifest>;
+    return {
+      latestVersionCode:
+        typeof parsed.latestVersionCode === 'number' && parsed.latestVersionCode > 0
+          ? Math.floor(parsed.latestVersionCode)
+          : DEFAULT_MANIFEST.latestVersionCode,
+      latestVersionName:
+        typeof parsed.latestVersionName === 'string' && parsed.latestVersionName.trim()
+          ? parsed.latestVersionName.trim()
+          : DEFAULT_MANIFEST.latestVersionName,
+      minSupportedVersionCode:
+        typeof parsed.minSupportedVersionCode === 'number' && parsed.minSupportedVersionCode > 0
+          ? Math.floor(parsed.minSupportedVersionCode)
+          : DEFAULT_MANIFEST.minSupportedVersionCode,
+      downloadUrl:
+        typeof parsed.downloadUrl === 'string' && parsed.downloadUrl.startsWith('https://')
+          ? parsed.downloadUrl.trim()
+          : DEFAULT_MANIFEST.downloadUrl,
+      releaseNotes:
+        typeof parsed.releaseNotes === 'string' && parsed.releaseNotes.trim()
+          ? parsed.releaseNotes.trim()
+          : DEFAULT_MANIFEST.releaseNotes,
+    };
+  } catch {
+    return DEFAULT_MANIFEST;
+  }
+}
+
+export async function GET() {
+  const fileManifest = await readStaticManifest();
+
+  const envVersionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE);
+  const envMinCode = Number(process.env.ANDROID_MIN_SUPPORTED_VERSION_CODE);
+  const envVersionName = process.env.ANDROID_LATEST_VERSION_NAME?.trim();
+  const envDownloadUrl = process.env.ANDROID_APK_URL?.trim();
+  const envReleaseNotes = process.env.ANDROID_RELEASE_NOTES?.trim();
+
+  const payload: AndroidReleaseManifest = {
+    latestVersionCode:
+      Number.isFinite(envVersionCode) && envVersionCode > 0
+        ? Math.floor(envVersionCode)
+        : fileManifest.latestVersionCode,
+    latestVersionName: envVersionName || fileManifest.latestVersionName,
+    minSupportedVersionCode:
+      Number.isFinite(envMinCode) && envMinCode > 0
+        ? Math.floor(envMinCode)
+        : fileManifest.minSupportedVersionCode,
+    downloadUrl:
+      envDownloadUrl && envDownloadUrl.startsWith('https://')
+        ? envDownloadUrl
+        : fileManifest.downloadUrl,
+    releaseNotes: envReleaseNotes || fileManifest.releaseNotes,
+  };
+
+  return NextResponse.json(payload, {
+    headers: {
+      'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+    },
+  });
+}

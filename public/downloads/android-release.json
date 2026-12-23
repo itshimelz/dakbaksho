@@ -1,0 +1,7 @@
+{
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0.0",
+  "minSupportedVersionCode": 1,
+  "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
+  "releaseNotes": "Faster native WebView, fixed popovers and push notifications, and built-in app updates."
+}

@@ -1,17 +1,23 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { FolioDividerSvg } from '@/components/icons/PostalIcons';
 
 const INTRO_SEEN_KEY = 'vintage_post_1886_intro_seen_v1';
 
+function clearPendingIntroAttr() {
+  if (typeof document !== 'undefined') {
+    document.documentElement.removeAttribute('data-intro-pending');
+  }
+}
+
 export function OpeningCurtain() {
   const [phase, setPhase] = useState<'checking' | 'shown' | 'parting' | 'done'>('checking');
   useModalLock(phase === 'shown');
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const autostart = params.get('autostart') === '1';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,6 +28,7 @@ export function OpeningCurtain() {
     }
 
     if (autostart || reduced || seen) {
+      clearPendingIntroAttr();
       setPhase('done');
       return;
     }
@@ -39,6 +46,12 @@ export function OpeningCurtain() {
       window.clearTimeout(t2);
     };
   }, []);
+
+  useEffect(() => {
+    if (phase === 'shown' || phase === 'parting' || phase === 'done') {
+      clearPendingIntroAttr();
+    }
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'shown') return;

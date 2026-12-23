@@ -299,8 +299,28 @@ export const SettingsView = React.memo(function SettingsView({
         }
       }
     })();
+    const onPermissionResult = (event: Event) => {
+      const granted = Boolean((event as CustomEvent<{ granted?: boolean }>).detail?.granted);
+      if (!granted || !nativeBridge) return;
+      const token = nativeBridge.getFcmToken?.() || '';
+      if (!token) return;
+      void registerFcmTokenWithServer(token).then((ok) => {
+        if (!cancelled && ok) {
+          setPushEnabled(true);
+          setPushMsg('Native Android push alerts enabled.');
+        }
+      });
+    };
+
+    if (nativeBridge) {
+      window.addEventListener('dakbaksho:notification-permission', onPermissionResult);
+    }
+
     return () => {
       cancelled = true;
+      if (nativeBridge) {
+        window.removeEventListener('dakbaksho:notification-permission', onPermissionResult);
+      }
     };
   }, [user?.id]);
 

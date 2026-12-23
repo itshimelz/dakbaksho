@@ -228,3 +228,10 @@ export const MusicNoteIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
     <circle cx="13.8" cy="13" r="2.2" stroke="currentColor" strokeWidth="1.5" />
   </svg>
 );
+
+export const RefreshIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M16.5 3.4V7.6H12.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);

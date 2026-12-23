@@ -211,28 +211,66 @@
 .admin-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  padding: 0.48rem 0.85rem;
-  border: 1px solid #3B2F26;
-  background: var(--parchment);
-  color: var(--ink-primary);
+  height: 34px;
+  min-height: 34px;
+  padding: 0 0.85rem;
+  border: 1px solid var(--rule-dark);
+  background: var(--parchment-alt);
+  color: var(--ink-secondary);
   font-family: var(--font-stamp);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  line-height: 1;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
-  min-height: 36px;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
 }
 
 .admin-btn:hover:not(:disabled) {
-  background: #211914;
-  color: #F6EFE0;
+  background: var(--parchment);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.admin-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.admin-btn:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: 2px;
 }
 
 .admin-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.62;
   cursor: wait;
+}
+
+.admin-btn-ico {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: block;
+}
+
+@keyframes adminSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.admin-btn.is-fetching .admin-btn-ico {
+  animation: adminSpin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-btn.is-fetching .admin-btn-ico {
+    animation: none;
+  }
 }
 
 .admin-alert {
@@ -794,6 +832,7 @@
   }
 
   .admin-btn {
+    height: 42px;
     min-height: 42px;
   }
 
@@ -947,6 +986,11 @@
 
 .admin-poll-btn:last-child {
   border-right: 0;
+}
+
+.admin-poll-btn:focus-visible {
+  outline: 2px solid var(--wax-red);
+  outline-offset: -2px;
 }
 
 .admin-poll-btn.active {

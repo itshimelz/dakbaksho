@@ -228,6 +228,7 @@ body.gaslamp-mode .env-contact-pill.is-pending {
 /* Letterbox Filter Pills */
 .letterbox-filter-bar {
   gap: 10px;
+  align-items: center;
 }
 
 .letterbox-filter-pills {
@@ -241,22 +242,33 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
   border: 1px solid var(--rule-dark);
   background-color: var(--parchment-alt);
   color: var(--ink-secondary);
   font-family: var(--font-stamp);
   font-size: 0.64rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  line-height: 1;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
 }
 
-.letterbox-filter-pill:hover {
+.letterbox-filter-pill:hover:not(.active) {
+  background-color: var(--parchment);
   border-color: var(--ink-primary);
   color: var(--ink-primary);
+}
+
+.letterbox-filter-pill:active {
+  transform: translateY(1px) scale(0.98);
 }
 
 .letterbox-filter-pill.active {
@@ -271,9 +283,15 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   outline-offset: 2px;
 }
 
+.letterbox-filter-label,
+.letterbox-cal-label {
+  line-height: 1;
+}
+
 .letterbox-filter-count {
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
+  line-height: 1;
+  opacity: 0.82;
 }
 
 .letterbox-filter-ico {
@@ -301,9 +319,10 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   .letterbox-filter-pill {
     border: none;
     background: transparent;
-    padding: 6px 8px;
+    padding: 0 8px;
     gap: 4px;
-    min-height: 32px;
+    height: 34px;
+    min-height: 34px;
     border-bottom: 2px solid transparent;
   }
 
@@ -330,8 +349,9 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   .letterbox-cal-trigger {
     border: none;
     background: transparent;
-    padding: 6px 8px;
-    min-height: 32px;
+    padding: 0 8px;
+    height: 34px;
+    min-height: 34px;
     border-bottom: 2px solid transparent;
   }
 
@@ -350,6 +370,8 @@ body.gaslamp-mode .env-contact-pill.is-pending {
 /* Letterbox Calendar Popover (Notices-style) */
 .letterbox-cal-anchor {
   position: relative;
+  display: inline-flex;
+  align-items: center;
 }
 
 .letterbox-cal-anchor .popover-panel {
@@ -363,21 +385,33 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--ink-primary);
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-dark);
   background-color: var(--parchment-alt);
-  color: var(--ink-primary);
+  color: var(--ink-secondary);
   font-family: var(--font-stamp);
   font-size: 0.64rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  line-height: 1;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  box-sizing: border-box;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
 }
 
-.letterbox-cal-trigger:hover {
+.letterbox-cal-trigger:hover:not(.active) {
   background-color: var(--parchment);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+}
+
+.letterbox-cal-trigger:active {
+  transform: translateY(1px) scale(0.98);
 }
 
 .letterbox-cal-trigger.active {
@@ -409,7 +443,7 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   align-items: center;
   justify-content: center;
   width: 28px;
-  height: 26px;
+  height: 28px;
   padding: 0;
 }
 

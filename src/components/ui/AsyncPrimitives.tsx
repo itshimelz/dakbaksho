@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { onlineManager, useIsFetching, useIsMutating } from '@tanstack/react-query';
+import { RefreshIcon } from '@/components/icons/PostalIcons';
 import { Button } from '@/components/ui/primitives';
 
 export function SkeletonLine({
@@ -190,22 +191,11 @@ export function RefreshButton({
       className={`async-refresh-btn${isFetching ? ' is-fetching' : ''}${className ? ` ${className}` : ''}`}
       onClick={onRefresh}
       disabled={isFetching}
+      aria-busy={isFetching || undefined}
       aria-label={isFetching ? 'Refreshing' : label}
       title={isFetching ? 'Refreshing…' : label}
     >
-      <svg
-        className="async-refresh-ico"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-        <polyline points="21 3 21 9 15 9" />
-      </svg>
+      <RefreshIcon className="async-refresh-ico" />
       <span className="async-refresh-label">{isFetching ? 'Syncing' : label}</span>
     </button>
   );

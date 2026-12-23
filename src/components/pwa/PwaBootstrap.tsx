@@ -13,6 +13,7 @@ const THEME_DAYLIGHT = '#F5EEDD';
 const THEME_GASLAMP = '#17110E';
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+let lastNativeTheme: boolean | null = null;
 const installListeners = new Set<() => void>();
 
 function notifyInstallListeners() {
@@ -34,14 +35,19 @@ function syncThemeColorMeta() {
     meta.name = 'theme-color';
     meta.content = nextColor;
     document.head.appendChild(meta);
-    return;
+  } else {
+    existing.forEach((el) => {
+      if (el.getAttribute('content') !== nextColor) {
+        el.setAttribute('content', nextColor);
+      }
+    });
   }
-  existing.forEach((el) => {
-    el.setAttribute('content', nextColor);
-  });
 
-  const nativeBridge = (window as Window & { DakbakshoNative?: { setTheme?: (dark: boolean) => void } }).DakbakshoNative;
-  nativeBridge?.setTheme?.(isGaslamp);
+  if (lastNativeTheme !== isGaslamp) {
+    lastNativeTheme = isGaslamp;
+    const nativeBridge = (window as Window & { DakbakshoNative?: { setTheme?: (dark: boolean) => void } }).DakbakshoNative;
+    nativeBridge?.setTheme?.(isGaslamp);
+  }
 }
 
 export function usePwaInstall() {
@@ -81,6 +87,11 @@ export function usePwaInstall() {
 
 export function PwaBootstrap() {
   useEffect(() => {
+    const bridge = getNativeBridge();
+    if (bridge?.isNativeApp?.() || /DakbakshoAndroid\//i.test(navigator.userAgent)) {
+      document.documentElement.classList.add('android-webview');
+    }
+
     syncThemeColorMeta();
 
     const observer = new MutationObserver(() => {
@@ -100,25 +111,34 @@ export function PwaBootstrap() {
       notifyInstallListeners();
     };
 
-    const onFcmToken = (event: Event) => {
-      const token = (event as CustomEvent<{ token?: string }>).detail?.token;
-      const bridge = getNativeBridge();
-      if (token && bridge?.isNotificationsEnabled?.()) {
+    const tryRegisterNativeFcm = (explicitToken?: string) => {
+      const nativeBridge = getNativeBridge();
+      const token = explicitToken || nativeBridge?.getFcmToken?.();
+      if (token && nativeBridge?.isNotificationsEnabled?.()) {
         void registerFcmTokenWithServer(token);
       }
     };
 
-    const bridge = getNativeBridge();
-    const cachedFcmToken = bridge?.getFcmToken?.();
-    if (cachedFcmToken && bridge?.isNotificationsEnabled?.()) {
-      void registerFcmTokenWithServer(cachedFcmToken);
-    }
+    const onFcmToken = (event: Event) => {
+      const token = (event as CustomEvent<{ token?: string }>).detail?.token;
+      tryRegisterNativeFcm(token);
+    };
+
+    const onNotificationPermission = (event: Event) => {
+      const granted = Boolean((event as CustomEvent<{ granted?: boolean }>).detail?.granted);
+      if (granted) {
+        tryRegisterNativeFcm();
+      }
+    };
+
+    tryRegisterNativeFcm();
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
     window.addEventListener('dakbaksho:fcm-token', onFcmToken);
+    window.addEventListener('dakbaksho:notification-permission', onNotificationPermission);
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !bridge?.isNativeApp?.()) {
       const registerSw = () => {
         navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
       };
@@ -134,6 +154,7 @@ export function PwaBootstrap() {
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener('dakbaksho:fcm-token', onFcmToken);
+      window.removeEventListener('dakbaksho:notification-permission', onNotificationPermission);
     };
   }, []);
 

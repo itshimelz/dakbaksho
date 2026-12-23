@@ -26,6 +26,8 @@ class DakbakshoBridge(
     private val hostView: () -> View?,
     private val onThemeChange: (Boolean) -> Unit,
     private val onRequestNotificationPermission: () -> Unit,
+    private val onCheckForUpdate: () -> Unit = {},
+    private val onDownloadAndInstallUpdate: (String?) -> Unit = {},
 ) {
     companion object {
         const val CHANNEL_MAIL = "dakbaksho_mail"
@@ -61,6 +63,19 @@ class DakbakshoBridge(
 
     @JavascriptInterface
     fun getAppVersion(): String = BuildConfig.VERSION_NAME
+
+    @JavascriptInterface
+    fun getVersionCode(): Int = BuildConfig.VERSION_CODE
+
+    @JavascriptInterface
+    fun checkForUpdate() {
+        hostView()?.post { onCheckForUpdate() }
+    }
+
+    @JavascriptInterface
+    fun downloadAndInstallUpdate(url: String?) {
+        hostView()?.post { onDownloadAndInstallUpdate(url) }
+    }
 
     @JavascriptInterface
     fun setTheme(isGaslamp: Boolean) {

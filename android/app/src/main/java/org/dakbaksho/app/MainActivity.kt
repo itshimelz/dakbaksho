@@ -2,12 +2,23 @@ package org.dakbaksho.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
@@ -17,68 +28,58 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.messaging.FirebaseMessaging
-import org.dakbaksho.app.ui.theme.DakbakshoTheme
-import org.dakbaksho.app.ui.theme.Gaslamp
-import org.dakbaksho.app.ui.theme.InkPrimary
-import org.dakbaksho.app.ui.theme.Parchment
-import org.dakbaksho.app.ui.theme.WaxRed
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private const val ACTION_FCM_TOKEN_UPDATED = "org.dakbaksho.app.FCM_TOKEN_UPDATED"
+        private const val COLOR_PARCHMENT = "#F5EEDD"
+        private const val COLOR_GASLAMP = "#17110E"
+        private const val COLOR_DESK_BG = "#16100C"
+        private const val COLOR_INK = "#211914"
+        private const val COLOR_WAX_RED = "#86201D"
+    }
+
+    private lateinit var rootContainer: FrameLayout
+    private lateinit var progressBar: ProgressBar
+    private lateinit var offlineOverlay: FrameLayout
+    private lateinit var appUpdater: AppUpdater
     private var webView: WebView? = null
-    private var initialPageReady by mutableStateOf(false)
-    private var isGaslamp by mutableStateOf(false)
-    private var pageProgress by mutableIntStateOf(0)
-    private var hasLoadError by mutableStateOf(false)
+    private var initialPageReady = false
+    private var pageLoadedOnce = false
+    private var isGaslamp = false
+    private var hasLoadError = false
+    private var fcmReceiverRegistered = false
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+
+    private val fcmTokenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val token = intent?.getStringExtra("token")
+                ?: DakbakshoMessagingService.getSavedToken(applicationContext)
+            if (!token.isNullOrBlank()) {
+                pushFcmTokenToWeb(token)
+            }
+        }
+    }
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -88,7 +89,12 @@ class MainActivity : ComponentActivity() {
         }
 
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            dispatchNotificationPermissionEvent(granted)
+            if (granted) {
+                fetchAndSyncFcmToken()
+            }
+        }
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
@@ -106,73 +112,30 @@ class MainActivity : ComponentActivity() {
 
         DakbakshoBridge.ensureNotificationChannels(this)
         updateSystemBars(false)
-        runCatching {
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                if (!token.isNullOrBlank()) {
-                    DakbakshoMessagingService.saveToken(applicationContext, token)
-                    webView?.evaluateJavascript(
-                        "window.dispatchEvent(new CustomEvent('dakbaksho:fcm-token',{detail:{token:${org.json.JSONObject.quote(token)}}}));",
-                        null,
-                    )
-                }
-            }
-        }
+        appUpdater = AppUpdater(this)
 
         val startUrl = resolveAllowedUrl(intent) ?: BuildConfig.APP_URL
+        setContentView(buildRootView(startUrl))
+        rootContainer.postDelayed({ appUpdater.checkForUpdate(silent = true) }, 2500L)
 
-        setContent {
-            LaunchedEffect(isGaslamp) {
-                updateSystemBars(isGaslamp)
-            }
-
-            DakbakshoTheme(gaslampMode = isGaslamp) {
-                BackHandler(enabled = true) { handleBackPressed() }
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing),
-                    ) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { ctx ->
-                                createWebView(ctx).also { wv ->
-                                    webView = wv
-                                    wv.loadUrl(startUrl)
-                                }
-                            },
-                        )
-
-                        if (pageProgress in 1..99 && !hasLoadError) {
-                            LinearProgressIndicator(
-                                progress = { pageProgress / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .align(Alignment.TopCenter),
-                                color = WaxRed,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                        }
-
-                        if (hasLoadError) {
-                            OfflineRetryScreen(
-                                onRetry = {
-                                    hasLoadError = false
-                                    webView?.reload()
-                                },
-                            )
-                        }
-                    }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    handleBackPressed()
                 }
-            }
-        }
+            },
+        )
+
+        ContextCompat.registerReceiver(
+            this,
+            fcmTokenReceiver,
+            IntentFilter(ACTION_FCM_TOKEN_UPDATED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        fcmReceiverRegistered = true
+
+        fetchAndSyncFcmToken()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -185,28 +148,214 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         webView?.onResume()
+        if (::appUpdater.isInitialized) {
+            appUpdater.resumePendingInstallIfPermitted()
+        }
     }
 
     override fun onPause() {
+        CookieManager.getInstance().flush()
         webView?.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
-        webView?.destroy()
+        if (::appUpdater.isInitialized) {
+            appUpdater.destroy()
+        }
+        if (fcmReceiverRegistered) {
+            runCatching { unregisterReceiver(fcmTokenReceiver) }
+            fcmReceiverRegistered = false
+        }
+        webView?.apply {
+            stopLoading()
+            webChromeClient = null
+            removeJavascriptInterface("DakbakshoNative")
+            (parent as? ViewGroup)?.removeView(this)
+            destroy()
+        }
         webView = null
         super.onDestroy()
     }
 
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics,
+        ).toInt()
+
+    private fun buildRootView(startUrl: String): View {
+        rootContainer = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            setBackgroundColor(Color.parseColor(COLOR_DESK_BG))
+        }
+
+        val wv = createWebView(this).also { created ->
+            webView = created
+            created.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        rootContainer.addView(wv)
+
+        progressBar = ProgressBar(
+            this,
+            null,
+            android.R.attr.progressBarStyleHorizontal,
+        ).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+            progressTintList = ColorStateList.valueOf(Color.parseColor(COLOR_WAX_RED))
+            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(2),
+                Gravity.TOP,
+            )
+        }
+        rootContainer.addView(progressBar)
+
+        offlineOverlay = buildOfflineOverlay()
+        rootContainer.addView(offlineOverlay)
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime(),
+            )
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            windowInsets
+        }
+
+        wv.loadUrl(startUrl)
+        return rootContainer
+    }
+
+    private fun buildOfflineOverlay(): FrameLayout {
+        val overlay = FrameLayout(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor(COLOR_PARCHMENT))
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(COLOR_PARCHMENT))
+                setStroke(dp(2), Color.parseColor(COLOR_INK))
+            }
+            setPadding(dp(24), dp(28), dp(24), dp(28))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
+        }
+
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.splash_logo)
+            contentDescription = "Dakbaksho"
+            layoutParams = LinearLayout.LayoutParams(dp(88), dp(88))
+        }
+        card.addView(logo)
+
+        val title = TextView(this).apply {
+            text = "POST OFFICE UNREACHABLE"
+            typeface = Typeface.SERIF
+            setTypeface(typeface, Typeface.BOLD)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setTextColor(Color.parseColor(COLOR_INK))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(8))
+        }
+        card.addView(title)
+
+        val message = TextView(this).apply {
+            text = "Check your internet connection and try again to open Dakbaksho."
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.parseColor("#534438"))
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(18))
+        }
+        card.addView(message)
+
+        val retryButton = Button(this).apply {
+            text = "TRY AGAIN"
+            isAllCaps = true
+            setTextColor(Color.parseColor(COLOR_PARCHMENT))
+            setBackgroundColor(Color.parseColor(COLOR_WAX_RED))
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+            setOnClickListener {
+                hasLoadError = false
+                offlineOverlay.visibility = View.GONE
+                webView?.reload()
+            }
+        }
+        card.addView(retryButton)
+
+        overlay.addView(card)
+        return overlay
+    }
+
     private fun updateSystemBars(dark: Boolean) {
-        val colorInt = if (dark) android.graphics.Color.parseColor("#17110E")
-        else android.graphics.Color.parseColor("#F5EEDD")
+        isGaslamp = dark
+        val colorInt = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
         val style = if (dark) {
             SystemBarStyle.dark(colorInt)
         } else {
             SystemBarStyle.light(colorInt, colorInt)
         }
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        if (::rootContainer.isInitialized) {
+            rootContainer.setBackgroundColor(Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_DESK_BG))
+        }
+    }
+
+    private fun fetchAndSyncFcmToken() {
+        val saved = DakbakshoMessagingService.getSavedToken(applicationContext)
+        if (!saved.isNullOrBlank()) {
+            pushFcmTokenToWeb(saved)
+        }
+        runCatching {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    DakbakshoMessagingService.saveToken(applicationContext, token)
+                    pushFcmTokenToWeb(token)
+                }
+            }
+        }
+    }
+
+    private fun pushFcmTokenToWeb(token: String) {
+        if (!pageLoadedOnce) return
+        val wv = webView ?: return
+        val quoted = JSONObject.quote(token)
+        wv.post {
+            wv.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('dakbaksho:fcm-token',{detail:{token:$quoted}}));",
+                null,
+            )
+        }
+    }
+
+    private fun dispatchNotificationPermissionEvent(granted: Boolean) {
+        val wv = webView ?: return
+        wv.post {
+            wv.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('dakbaksho:notification-permission',{detail:{granted:$granted}}));",
+                null,
+            )
+        }
     }
 
     private fun handleBackPressed() {
@@ -227,12 +376,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            dispatchNotificationPermissionEvent(true)
+            fetchAndSyncFcmToken()
+            return
+        }
         val granted = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
+        if (granted) {
+            dispatchNotificationPermissionEvent(true)
+            fetchAndSyncFcmToken()
+        } else {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
@@ -260,17 +416,22 @@ class MainActivity : ComponentActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun createWebView(context: android.content.Context): WebView {
+    private fun createWebView(context: Context): WebView {
         return WebView(context).apply {
-            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-            setBackgroundColor(android.graphics.Color.parseColor("#16100C"))
-            overScrollMode = WebView.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setBackgroundColor(Color.parseColor(COLOR_DESK_BG))
+            overScrollMode = WebView.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
 
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                databaseEnabled = true
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
                 setGeolocationEnabled(true)
                 allowFileAccess = false
                 allowContentAccess = true
@@ -289,8 +450,14 @@ class MainActivity : ComponentActivity() {
             val bridge = DakbakshoBridge(
                 context = this@MainActivity,
                 hostView = { webView },
-                onThemeChange = { gaslamp -> isGaslamp = gaslamp },
+                onThemeChange = { gaslamp ->
+                    if (isGaslamp != gaslamp) {
+                        updateSystemBars(gaslamp)
+                    }
+                },
                 onRequestNotificationPermission = { requestNotificationPermissionIfNeeded() },
+                onCheckForUpdate = { appUpdater.checkForUpdate(silent = false) },
+                onDownloadAndInstallUpdate = { url -> appUpdater.downloadAndInstall(url) },
             )
             addJavascriptInterface(bridge, "DakbakshoNative")
 
@@ -321,15 +488,18 @@ class MainActivity : ComponentActivity() {
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                     hasLoadError = false
+                    offlineOverlay.visibility = View.GONE
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     initialPageReady = true
-                    pageProgress = 100
+                    pageLoadedOnce = true
+                    progressBar.visibility = View.GONE
                     view?.evaluateJavascript(
-                        "(function(){if(window.DakbakshoNative){window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
+                        "(function(){document.documentElement.classList.add('android-webview');if(window.DakbakshoNative){window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
                     )
+                    fetchAndSyncFcmToken()
                 }
 
                 override fun onReceivedError(
@@ -340,13 +510,20 @@ class MainActivity : ComponentActivity() {
                     if (request?.isForMainFrame == true) {
                         initialPageReady = true
                         hasLoadError = true
+                        progressBar.visibility = View.GONE
+                        offlineOverlay.visibility = View.VISIBLE
                     }
                 }
             }
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    pageProgress = newProgress
+                    if (hasLoadError || newProgress >= 100) {
+                        progressBar.visibility = View.GONE
+                    } else if (newProgress > 0) {
+                        progressBar.visibility = View.VISIBLE
+                        progressBar.progress = newProgress
+                    }
                 }
 
                 override fun onShowFileChooser(
@@ -394,66 +571,6 @@ class MainActivity : ComponentActivity() {
                             ),
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OfflineRetryScreen(onRetry: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Parchment)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            color = Parchment,
-            border = BorderStroke(1.5.dp, InkPrimary),
-            shape = RoundedCornerShape(0.dp),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.splash_logo),
-                    contentDescription = "Dakbaksho",
-                    modifier = Modifier.size(96.dp),
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "POST OFFICE UNREACHABLE",
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = InkPrimary,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Check your internet connection and try again to open Dakbaksho.",
-                    fontSize = 14.sp,
-                    color = InkPrimary.copy(alpha = 0.78f),
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(18.dp))
-                Button(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(0.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = WaxRed,
-                        contentColor = Parchment,
-                    ),
-                ) {
-                    Text(
-                        text = "TRY AGAIN",
-                        letterSpacing = 1.2.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
                 }
             }
         }

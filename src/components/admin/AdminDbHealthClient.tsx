@@ -7,6 +7,7 @@ import {
   useAdminRefreshActions,
   type AdminPollIntervalMs,
 } from '@/lib/admin/use-admin-queries';
+import { RefreshIcon } from '@/components/icons/PostalIcons';
 import { AdminInfoTip, AdminTooltip } from './AdminTooltip';
 
 function formatNumber(value: number): string {
@@ -101,12 +102,13 @@ export function AdminDbHealthClient({
           </span>
           <button
             type="button"
-            className="admin-btn"
+            className={`admin-btn${manualRefreshing ? ' is-fetching' : ''}`}
             onClick={() => void handleRefresh()}
             disabled={manualRefreshing}
             aria-busy={manualRefreshing}
           >
-            {manualRefreshing ? 'Checking…' : 'Check Now'}
+            <RefreshIcon className="admin-btn-ico" />
+            <span>{manualRefreshing ? 'Checking…' : 'Check Now'}</span>
           </button>
         </div>
       </header>

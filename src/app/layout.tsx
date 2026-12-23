@@ -251,10 +251,15 @@ export const viewport: Viewport = {
   ],
 };
 
+const PREPAINT_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;if(window.DakbakshoNative||/DakbakshoAndroid\\//i.test(navigator.userAgent)){d.classList.add('android-webview');}var p=location.pathname||'/';var isDesk=p==='/'||p==='/transit'||p==='/letterbox'||p==='/keepsakes'||p==='/atlas';var seen=false;try{seen=sessionStorage.getItem('vintage_post_1886_intro_seen_v1')==='1';}catch(e){}var auto=/[?&]autostart=1(&|$)/.test(location.search);var red=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(isDesk&&!seen&&!auto&&!red){d.setAttribute('data-intro-pending','1');window.setTimeout(function(){d.removeAttribute('data-intro-pending');},2200);}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={FONT_VARIABLES}>
       <body>
+        <script
+          dangerouslySetInnerHTML={{ __html: PREPAINT_BOOTSTRAP_SCRIPT }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_JSON_LD) }}

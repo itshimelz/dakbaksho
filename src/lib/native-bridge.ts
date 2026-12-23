@@ -1,6 +1,9 @@
 export interface DakbakshoNativeBridge {
   isNativeApp?: () => boolean;
   getAppVersion?: () => string;
+  getVersionCode?: () => number;
+  checkForUpdate?: () => void;
+  downloadAndInstallUpdate?: (url?: string) => void;
   setTheme?: (isGaslamp: boolean) => void;
   haptic?: (kind?: 'tap' | 'confirm' | 'reject') => void;
   share?: (title: string, text: string, url: string) => void;

@@ -12,10 +12,7 @@ import {
 } from '@/lib/queries/use-desk-queries';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-const OpeningCurtain = dynamic(
-  () => import('@/components/intro/OpeningCurtain').then((m) => m.OpeningCurtain),
-  { ssr: false }
-);
+import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
@@ -246,6 +243,16 @@ function PostalDeskAppInner({
   const setHydrated = useDeskStore((s) => s.setHydrated);
   const updatePreferencesMutation = useUpdatePreferencesMutation();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
+  const [visitedTabs, setVisitedTabs] = useState<Set<ActiveTab>>(() => new Set([initialTab]));
+
+  useEffect(() => {
+    setVisitedTabs((prev) => {
+      if (prev.has(activeTab)) return prev;
+      const next = new Set(prev);
+      next.add(activeTab);
+      return next;
+    });
+  }, [activeTab]);
   const popstateNavRef = useRef(false);
   const focusMode = useDeskStore((s) => s.focusMode);
   const setFocusMode = useDeskStore((s) => s.setFocusMode);
@@ -2213,34 +2220,41 @@ function PostalDeskAppInner({
           </button>
         </nav>
 
-        {activeTab === 'desk' && (
-          <WritingDesk
-            senderE2eeEnabled={e2eeEnabled}
-            draft={draft}
-            onDraftChange={patchDraft}
-            contacts={contacts}
-            onRequestContactByAddress={handleSendContactRequestByAddress}
-            outgoingPendingAddresses={outgoingContactRequests.map((r) => r.targetAddress)}
-            soundEnabled={prefs.soundEnabled}
-            replyLabel={draft.replyToId ? `Replying to ${draft.recipientName}` : null}
-            onClearReply={handleClearReply}
-            isSignedIn={Boolean(user)}
-            userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}
-            userEmail={user?.email ?? null}
-            userPoBox={user?.poBox ?? null}
-            userName={user?.name ?? null}
-            hideHandle={prefs.hideHandle}
-            savedDefaultTheme={savedDefaultTheme}
-            postalLocation={postalLocation}
-            focusMode={focusMode}
-            onToggleFocusMode={handleToggleFocusMode}
-            onPreviewAtlas={handlePreviewAtlas}
-            onRequestDispatch={handleDispatched}
-          />
+        {visitedTabs.has('desk') && (
+          <div className={`view-panel${activeTab === 'desk' ? ' active' : ''}`} hidden={activeTab !== 'desk'}>
+            <WritingDesk
+              senderE2eeEnabled={e2eeEnabled}
+              draft={draft}
+              onDraftChange={patchDraft}
+              contacts={contacts}
+              onRequestContactByAddress={handleSendContactRequestByAddress}
+              outgoingPendingAddresses={outgoingContactRequests.map((r) => r.targetAddress)}
+              soundEnabled={prefs.soundEnabled}
+              replyLabel={draft.replyToId ? `Replying to ${draft.recipientName}` : null}
+              onClearReply={handleClearReply}
+              isSignedIn={Boolean(user)}
+              userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}
+              userEmail={user?.email ?? null}
+              userPoBox={user?.poBox ?? null}
+              userName={user?.name ?? null}
+              hideHandle={prefs.hideHandle}
+              savedDefaultTheme={savedDefaultTheme}
+              postalLocation={postalLocation}
+              focusMode={focusMode}
+              onToggleFocusMode={handleToggleFocusMode}
+              onPreviewAtlas={handlePreviewAtlas}
+              onRequestDispatch={handleDispatched}
+            />
+          </div>
         )}
 
-        {activeTab === 'transit' && (
-          <section id="view-transit" className="view-panel active" aria-label="Letters In Transit">
+        {visitedTabs.has('transit') && (
+          <section
+            id="view-transit"
+            className={`view-panel${activeTab === 'transit' ? ' active' : ''}`}
+            hidden={activeTab !== 'transit'}
+            aria-label="Letters In Transit"
+          >
             <TransitView
               letters={letters}
               eraMs={nowEra}
@@ -2256,8 +2270,13 @@ function PostalDeskAppInner({
           </section>
         )}
 
-        {activeTab === 'letterbox' && (
-          <section id="view-letterbox" className="view-panel active" aria-label="Delivered Letterbox">
+        {visitedTabs.has('letterbox') && (
+          <section
+            id="view-letterbox"
+            className={`view-panel${activeTab === 'letterbox' ? ' active' : ''}`}
+            hidden={activeTab !== 'letterbox'}
+            aria-label="Delivered Letterbox"
+          >
             <LetterGridView
               letters={buckets.inbox}
               mode="letterbox"
@@ -2274,8 +2293,13 @@ function PostalDeskAppInner({
           </section>
         )}
 
-        {activeTab === 'keepsakes' && (
-          <section id="view-keepsakes" className="view-panel active" aria-label="Keepsake Archive">
+        {visitedTabs.has('keepsakes') && (
+          <section
+            id="view-keepsakes"
+            className={`view-panel${activeTab === 'keepsakes' ? ' active' : ''}`}
+            hidden={activeTab !== 'keepsakes'}
+            aria-label="Keepsake Archive"
+          >
             <LetterGridView
               letters={buckets.keepsakes}
               mode="keepsakes"

@@ -9,6 +9,7 @@ import {
   useAdminRefreshActions,
   type AdminPollIntervalMs,
 } from '@/lib/admin/use-admin-queries';
+import { RefreshIcon } from '@/components/icons/PostalIcons';
 import { AdminInfoTip, AdminTooltip } from './AdminTooltip';
 
 function formatNumber(value: number): string {
@@ -204,12 +205,13 @@ export function AdminOverviewClient({
           </span>
           <button
             type="button"
-            className="admin-btn"
+            className={`admin-btn${manualRefreshing ? ' is-fetching' : ''}`}
             onClick={() => void handleRefresh()}
             disabled={manualRefreshing}
             aria-busy={manualRefreshing}
           >
-            {manualRefreshing ? 'Refreshing…' : 'Refresh'}
+            <RefreshIcon className="admin-btn-ico" />
+            <span>{manualRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
