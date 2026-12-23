@@ -1,7 +1,88 @@
+import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
+import {
+  getCallingCardNotes,
+  type CallingCardNoteLang,
+} from '@/lib/postal/calling-card-notes';
 import { generateQrMatrix } from '@/lib/postal/qr-matrix';
+import type {
+  FrameStyleId,
+  InkColorId,
+  LetterFontId,
+  NameVisibility,
+  PaperStockId,
+  SealEmblemId,
+  StampId,
+} from '@/types/postal';
 
-export const POSTCARD_W = 1080;
-export const POSTCARD_H = 1350;
+export const POSTCARD_W = 2400;
+export const POSTCARD_H = 1600;
+
+const STAMP_IMAGE_PATHS: Record<StampId, string> = {
+  bengal: '/stamps/bengal.webp',
+  packet: '/stamps/packet.webp',
+  rail: '/stamps/rail.webp',
+  imperial: '/stamps/imperial.webp',
+};
+
+const stampImageCache = new Map<string, HTMLImageElement>();
+
+function loadStampImage(stampId: StampId): Promise<HTMLImageElement | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  const src = STAMP_IMAGE_PATHS[stampId] ?? STAMP_IMAGE_PATHS.bengal;
+  const cached = stampImageCache.get(src);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    return Promise.resolve(cached);
+  }
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      stampImageCache.set(src, img);
+      resolve(img);
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function waitForWebFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    await document.fonts.ready;
+  } catch {}
+}
+
+function resolveCssVarFont(varExpr: string, fallback: string): string {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return fallback;
+  const styles = window.getComputedStyle(document.documentElement);
+  const match = varExpr.match(/var\((--[^)]+)\)/);
+  if (!match) return varExpr || fallback;
+  const resolved = styles.getPropertyValue(match[1]).trim();
+  if (!resolved) return fallback;
+  const nested = resolved.replace(/var\((--[^)]+)\)/g, (_m, name: string) => {
+    const v = styles.getPropertyValue(name).trim();
+    return v || '';
+  });
+  return nested.replace(/,\s*,/g, ',').replace(/^,|,$/g, '').trim() || fallback;
+}
+
+function resolveCanvasFonts(fontId?: LetterFontId): {
+  display: string;
+  stamp: string;
+  letter: string;
+  lang: CallingCardNoteLang;
+} {
+  const fallbackDisplay = '"Newsreader", Georgia, "Times New Roman", serif';
+  const fallbackStamp = '"Special Elite", "Courier New", monospace';
+  const display = resolveCssVarFont('var(--font-display)', fallbackDisplay);
+  const stamp = resolveCssVarFont('var(--font-stamp)', fallbackStamp);
+  const fontMeta = fontId ? FONT_MAP[fontId] : undefined;
+  const letter = fontMeta
+    ? resolveCssVarFont(fontMeta.cssFamily, display)
+    : display;
+  const lang: CallingCardNoteLang = fontMeta?.lang === 'bn' ? 'bn' : 'en';
+  return { display, stamp, letter, lang };
+}
 
 export interface PostcardRenderSpec {
   name: string;
@@ -15,16 +96,19 @@ export interface PostcardRenderSpec {
   policyLabel: string;
   policyTone: 'open' | 'contacts' | 'paused';
   cardUrl: string;
+  stampId?: StampId;
+  paperId?: PaperStockId;
+  frameId?: FrameStyleId;
+  inkId?: InkColorId;
+  fontId?: LetterFontId;
+  sealId?: SealEmblemId;
+  noteText?: string;
+  showFullIdentity?: boolean;
+  allowAnonymousMail?: boolean;
+  nameVisibility?: NameVisibility;
+  e2eeActive?: boolean;
+  hideHandle?: boolean;
 }
-
-const POLICY_COLORS: Record<
-  PostcardRenderSpec['policyTone'],
-  { border: string; bg: string; text: string }
-> = {
-  open: { border: '#244836', bg: 'rgba(36, 72, 54, 0.1)', text: '#244836' },
-  contacts: { border: '#20364F', bg: 'rgba(32, 54, 79, 0.1)', text: '#20364F' },
-  paused: { border: '#8F641B', bg: 'rgba(143, 100, 27, 0.14)', text: '#8F641B' },
-};
 
 function wrapTextLines(
   ctx: CanvasRenderingContext2D,
@@ -61,503 +145,829 @@ function wrapTextLines(
   return lines;
 }
 
-function drawAirmailBorder(ctx: CanvasRenderingContext2D, outer: number, band: number): void {
+function createSeededRandom(seedStr: string): () => number {
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function formatPublicCardDisplayUrl(poBox: string): string {
+  return `dakbaksho.org/u/${poBox}`;
+}
+
+function shiftHexBrightness(hex: string, delta: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return hex;
+  const r = Math.max(0, Math.min(255, parseInt(clean.slice(0, 2), 16) + delta));
+  const g = Math.max(0, Math.min(255, parseInt(clean.slice(2, 4), 16) + delta));
+  const b = Math.max(0, Math.min(255, parseInt(clean.slice(4, 6), 16) + delta));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+function pickPostcardLeftNote(spec: PostcardRenderSpec, lang: CallingCardNoteLang): string {
+  if (spec.noteText && spec.noteText.trim()) return spec.noteText.trim();
+  const list = getCallingCardNotes(lang);
+  if (list.length === 0) return spec.bio.trim();
+  const rand = createSeededRandom(`${spec.poBox}-${lang}-invite`);
+  const idx = Math.floor(rand() * list.length);
+  return list[idx] ?? list[0];
+}
+
+function drawVintagePaper(
+  ctx: CanvasRenderingContext2D,
+  seed: string,
+  paperId?: PaperStockId
+): void {
+  const paper = paperId ? PAPER_MAP[paperId] : undefined;
+  const centerHex = paper?.bgHex ?? '#ECE7DA';
+  const edgeHex = shiftHexBrightness(centerHex, -14);
+
+  const grad = ctx.createRadialGradient(
+    POSTCARD_W * 0.5,
+    POSTCARD_H * 0.45,
+    180,
+    POSTCARD_W * 0.5,
+    POSTCARD_H * 0.5,
+    POSTCARD_W * 0.65
+  );
+  grad.addColorStop(0, centerHex);
+  grad.addColorStop(1, edgeHex);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, POSTCARD_W, POSTCARD_H);
+
+  const rand = createSeededRandom(seed);
+  const speckCount = paperId === 'stock-aged' ? 880 : 560;
+  for (let i = 0; i < speckCount; i++) {
+    const x = rand() * POSTCARD_W;
+    const y = rand() * POSTCARD_H;
+    const r = rand() < 0.86 ? 1 + rand() * 1.8 : 2.5 + rand() * 3.2;
+    const alpha = paperId === 'stock-aged' ? 0.06 + rand() * 0.16 : 0.04 + rand() * 0.12;
+    ctx.fillStyle =
+      rand() < 0.72 ? `rgba(44, 35, 30, ${alpha})` : `rgba(116, 94, 72, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const blotchCount = paperId === 'stock-aged' ? 28 : 16;
+  for (let i = 0; i < blotchCount; i++) {
+    const bx = rand() * POSTCARD_W;
+    const by = rand() * POSTCARD_H;
+    const br = 4 + rand() * 8;
+    ctx.fillStyle = `rgba(54, 43, 37, ${0.05 + rand() * 0.08})`;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, br, br * (0.55 + rand() * 0.5), rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLinedCorrespondenceRules(ctx: CanvasRenderingContext2D): void {
+  ctx.save();
+  const leftX = 112;
+  const rightX = 1105;
+  const marginX = 132;
+  const ruleYs = [536, 646, 722, 798, 874, 950, 1026];
+
+  ctx.strokeStyle = 'rgba(110, 126, 144, 0.30)';
+  ctx.lineWidth = 2.2;
+  for (const ry of ruleYs) {
+    ctx.beginPath();
+    ctx.moveTo(leftX, ry);
+    ctx.lineTo(rightX, ry);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = 'rgba(156, 72, 68, 0.24)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(marginX, 452);
+  ctx.lineTo(marginX, 1042);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawOrganicRule(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  color: string,
+  width: number,
+  seed: string
+): void {
+  const rand = createSeededRandom(seed);
+  const steps = Math.max(12, Math.round(Math.hypot(x2 - x1, y2 - y1) / 36));
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const jx = i === 0 || i === steps ? 0 : (rand() - 0.5) * 2.2;
+    const jy = i === 0 || i === steps ? 0 : (rand() - 0.5) * 2.2;
+    const px = x1 + (x2 - x1) * t + jx;
+    const py = y1 + (y2 - y1) * t + jy;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFourSidedAirmailBorder(
+  ctx: CanvasRenderingContext2D,
+  thickness: number
+): void {
   ctx.save();
   ctx.beginPath();
-  ctx.rect(outer, outer, POSTCARD_W - outer * 2, POSTCARD_H - outer * 2);
-  ctx.rect(
-    outer + band,
-    outer + band,
-    POSTCARD_W - (outer + band) * 2,
-    POSTCARD_H - (outer + band) * 2
-  );
+  ctx.rect(0, 0, POSTCARD_W, POSTCARD_H);
+  ctx.rect(thickness, thickness, POSTCARD_W - thickness * 2, POSTCARD_H - thickness * 2);
   ctx.clip('evenodd');
 
-  ctx.fillStyle = '#FAF5EA';
-  ctx.fillRect(outer, outer, POSTCARD_W - outer * 2, POSTCARD_H - outer * 2);
+  ctx.fillStyle = '#F4ECD8';
+  ctx.fillRect(0, 0, POSTCARD_W, POSTCARD_H);
 
-  const stripeW = 24;
-  const step = 48;
-  let idx = 0;
-  for (let x = -POSTCARD_H; x < POSTCARD_W + POSTCARD_H; x += step) {
-    ctx.fillStyle = idx % 2 === 0 ? '#86201D' : '#20364F';
-    ctx.beginPath();
-    ctx.moveTo(x, outer);
-    ctx.lineTo(x + stripeW, outer);
-    ctx.lineTo(x + stripeW - POSTCARD_H, POSTCARD_H - outer);
-    ctx.lineTo(x - POSTCARD_H, POSTCARD_H - outer);
-    ctx.closePath();
-    ctx.fill();
-    idx += 1;
+  const stripeBands: [number, number, string][] = [
+    [0, 32, '#7A1F1F'],
+    [56, 88, '#22364E'],
+  ];
+  const period = 112;
+  const diag = Math.hypot(POSTCARD_W, POSTCARD_H);
+  ctx.translate(POSTCARD_W / 2, POSTCARD_H / 2);
+  ctx.rotate(-Math.PI / 4);
+
+  for (let pos = -diag; pos < diag; pos += period) {
+    for (const [bStart, bEnd, color] of stripeBands) {
+      ctx.fillStyle = color;
+      ctx.fillRect(pos + bStart, -diag, bEnd - bStart, diag * 2);
+    }
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(42, 34, 28, 0.58)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(
+    thickness + 14,
+    thickness + 14,
+    POSTCARD_W - (thickness + 14) * 2,
+    POSTCARD_H - (thickness + 14) * 2
+  );
+  ctx.restore();
+}
+
+function drawStationeryFrame(
+  ctx: CanvasRenderingContext2D,
+  frameId: FrameStyleId | undefined,
+  inkHex: string,
+  isBackSide: boolean
+): void {
+  if (!isBackSide && (!frameId || frameId === 'frame-plain')) {
+    return;
+  }
+
+  ctx.save();
+  if (frameId === 'frame-airmail') {
+    drawFourSidedAirmailBorder(ctx, 28);
+  } else if (frameId === 'frame-ornate') {
+    const brass = '#8F6A2E';
+    ctx.strokeStyle = inkHex;
+    ctx.lineWidth = 5.5;
+    ctx.strokeRect(36, 36, POSTCARD_W - 72, POSTCARD_H - 72);
+    ctx.strokeStyle = brass;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(56, 56, POSTCARD_W - 112, POSTCARD_H - 112);
+    const corners: Array<[number, number, number, number]> = [
+      [56, 56, 1, 1],
+      [POSTCARD_W - 56, 56, -1, 1],
+      [56, POSTCARD_H - 56, 1, -1],
+      [POSTCARD_W - 56, POSTCARD_H - 56, -1, -1],
+    ];
+    ctx.strokeStyle = brass;
+    ctx.lineWidth = 4.5;
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 12, cy + sy * 54);
+      ctx.lineTo(cx + sx * 12, cy + sy * 12);
+      ctx.lineTo(cx + sx * 54, cy + sy * 12);
+      ctx.stroke();
+    }
+  } else if (frameId === 'frame-classic') {
+    ctx.strokeStyle = inkHex;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(38, 38, POSTCARD_W - 76, POSTCARD_H - 76);
+    ctx.strokeStyle = 'rgba(54, 42, 34, 0.55)';
+    ctx.lineWidth = 2.6;
+    ctx.strokeRect(56, 56, POSTCARD_W - 112, POSTCARD_H - 112);
+  } else if (isBackSide) {
+    const inset = 68;
+    drawOrganicRule(ctx, inset, inset, POSTCARD_W - inset, inset, inkHex, 8.5, 'b-top');
+    drawOrganicRule(
+      ctx,
+      POSTCARD_W - inset,
+      inset,
+      POSTCARD_W - inset,
+      POSTCARD_H - inset,
+      inkHex,
+      8.5,
+      'b-right'
+    );
+    drawOrganicRule(
+      ctx,
+      POSTCARD_W - inset,
+      POSTCARD_H - inset,
+      inset,
+      POSTCARD_H - inset,
+      inkHex,
+      8.5,
+      'b-bottom'
+    );
+    drawOrganicRule(ctx, inset, POSTCARD_H - inset, inset, inset, inkHex, 8.5, 'b-left');
   }
   ctx.restore();
 }
 
-function drawCornerBrackets(
+function drawCircularArcText(
   ctx: CanvasRenderingContext2D,
-  inset: number,
-  len: number,
-  color: string
+  text: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  startAngle: number,
+  endAngle: number,
+  bottomArc: boolean
 ): void {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
-  const corners: Array<[number, number, number, number]> = [
-    [inset, inset, 1, 1],
-    [POSTCARD_W - inset, inset, -1, 1],
-    [inset, POSTCARD_H - inset, 1, -1],
-    [POSTCARD_W - inset, POSTCARD_H - inset, -1, -1],
-  ];
-  for (const [cx, cy, dx, dy] of corners) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + dy * len);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + dx * len, cy);
-    ctx.stroke();
-  }
+  const chars = text.split('');
+  if (chars.length === 0) return;
+  const totalAngle = endAngle - startAngle;
+  const step = chars.length > 1 ? totalAngle / (chars.length - 1) : 0;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  chars.forEach((ch, idx) => {
+    const angle = startAngle + step * idx;
+    ctx.save();
+    ctx.translate(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+    ctx.rotate(bottomArc ? angle - Math.PI / 2 : angle + Math.PI / 2);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
 }
 
-const BD_MAP_POLY: ReadonlyArray<[number, number]> = [
-  [0.24, 0.08],
-  [0.32, 0.11],
-  [0.36, 0.17],
-  [0.44, 0.18],
-  [0.49, 0.27],
-  [0.57, 0.29],
-  [0.67, 0.29],
-  [0.80, 0.30],
-  [0.92, 0.28],
-  [0.95, 0.35],
-  [0.86, 0.42],
-  [0.78, 0.48],
-  [0.75, 0.56],
-  [0.70, 0.61],
-  [0.74, 0.71],
-  [0.80, 0.82],
-  [0.86, 0.92],
-  [0.80, 0.96],
-  [0.74, 0.89],
-  [0.68, 0.79],
-  [0.61, 0.74],
-  [0.54, 0.79],
-  [0.49, 0.85],
-  [0.42, 0.83],
-  [0.37, 0.87],
-  [0.28, 0.85],
-  [0.22, 0.87],
-  [0.16, 0.80],
-  [0.19, 0.71],
-  [0.13, 0.66],
-  [0.16, 0.57],
-  [0.11, 0.52],
-  [0.17, 0.43],
-  [0.12, 0.36],
-  [0.18, 0.28],
-  [0.16, 0.19],
-];
-
-function drawPostageStampAndCancel(
+function drawReferencePostmarkAndStamp(
   ctx: CanvasRenderingContext2D,
   cityLabel: string,
-  _waxColor: string
+  stampImg: HTMLImageElement | null,
+  displayFont: string,
+  stampFont: string
 ): void {
-  const stampX = POSTCARD_W - 236;
-  const stampY = 98;
-  const stampW = 140;
-  const stampH = 168;
-  const stampRed = '#D32128';
-  const paperCream = '#FAF6EE';
+  const maxBoxW = 336;
+  const maxBoxH = 385;
+  const centerX = 2075;
+  const centerY = 344;
+
+  let boxW = 315;
+  let boxH = 385;
+  let drawW = 0;
+  let drawH = 0;
+  const pad = 12;
+
+  if (stampImg && stampImg.complete && stampImg.naturalWidth > 0) {
+    const scale = Math.min(
+      (maxBoxW - pad * 2) / stampImg.naturalWidth,
+      (maxBoxH - pad * 2) / stampImg.naturalHeight
+    );
+    drawW = Math.round(stampImg.naturalWidth * scale);
+    drawH = Math.round(stampImg.naturalHeight * scale);
+    boxW = drawW + pad * 2;
+    boxH = drawH + pad * 2;
+  }
+
+  const stampX = Math.round(centerX - boxW / 2);
+  const stampY = Math.round(centerY - boxH / 2);
 
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(stampX, stampY, stampW, stampH);
-  const perfR = 4.6;
-  const perfStep = 14;
-  for (let x = stampX + 7; x < stampX + stampW; x += perfStep) {
-    ctx.moveTo(x + perfR, stampY);
-    ctx.arc(x, stampY, perfR, 0, Math.PI * 2, true);
-    ctx.moveTo(x + perfR, stampY + stampH);
-    ctx.arc(x, stampY + stampH, perfR, 0, Math.PI * 2, true);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  ctx.strokeStyle = '#5B4342';
+  ctx.lineWidth = 4.5;
+  ctx.strokeRect(stampX, stampY, boxW, boxH);
+
+  if (stampImg && stampImg.complete && stampImg.naturalWidth > 0) {
+    ctx.drawImage(stampImg, stampX + pad, stampY + pad, drawW, drawH);
+  } else {
+    ctx.fillStyle = '#5B4342';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 44px ${displayFont}`;
+    ctx.fillText('PLACE', stampX + boxW / 2, stampY + boxH / 2 - 58);
+    ctx.fillText('STAMP', stampX + boxW / 2, stampY + boxH / 2);
+    ctx.fillText('HERE', stampX + boxW / 2, stampY + boxH / 2 + 58);
   }
-  for (let y = stampY + 7; y < stampY + stampH; y += perfStep) {
-    ctx.moveTo(stampX + perfR, y);
-    ctx.arc(stampX, y, perfR, 0, Math.PI * 2, true);
-    ctx.moveTo(stampX + stampW + perfR, y);
-    ctx.arc(stampX + stampW, y, perfR, 0, Math.PI * 2, true);
+
+  const pmX = 1695;
+  const pmY = 340;
+  const pmR = 148;
+
+  ctx.strokeStyle = 'rgba(28, 24, 21, 0.88)';
+  ctx.lineWidth = 7.5;
+  ctx.lineCap = 'round';
+  for (let w = 0; w < 5; w++) {
+    const wy = pmY - 96 + w * 48;
+    ctx.beginPath();
+    ctx.moveTo(pmX - 270, wy);
+    ctx.bezierCurveTo(pmX - 180, wy - 20, pmX - 110, wy + 18, pmX, wy - 4);
+    ctx.bezierCurveTo(pmX + 120, wy - 24, pmX + 240, wy + 18, pmX + 370, wy - 6);
+    ctx.stroke();
   }
-  ctx.clip('evenodd');
 
-  ctx.fillStyle = stampRed;
-  ctx.fillRect(stampX, stampY, stampW, stampH);
-
-  const winX = stampX + 41;
-  const winY = stampY + 18;
-  const winW = 67;
-  const winH = 84;
-  ctx.fillStyle = paperCream;
-  ctx.fillRect(winX, winY, winW, winH);
-
-  ctx.fillStyle = stampRed;
+  const scallops = 24;
+  ctx.fillStyle = '#221D1A';
   ctx.beginPath();
-  BD_MAP_POLY.forEach(([nx, ny], idx) => {
-    const px = winX + 6 + nx * (winW - 12);
-    const py = winY + 6 + ny * (winH - 12);
-    if (idx === 0) {
-      ctx.moveTo(px, py);
-    } else {
-      ctx.lineTo(px, py);
-    }
-  });
+  for (let i = 0; i <= scallops * 6; i++) {
+    const a = (i * Math.PI * 2) / (scallops * 6);
+    const rad = pmR + Math.sin(a * scallops) * 6.5;
+    const px = pmX + Math.cos(a) * rad;
+    const py = pmY + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = paperCream;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  ctx.save();
-  ctx.translate(stampX + 20, stampY + 38);
-  ctx.rotate(-Math.PI / 2);
-  ctx.font = '900 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('.10', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(stampX + 34, stampY + 96);
-  ctx.rotate(-Math.PI / 2);
-  ctx.font = '700 9.5px system-ui, -apple-system, sans-serif';
-  ctx.fillText('BANGLADESH', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(stampX + 19, stampY + 106);
-  ctx.rotate(-Math.PI / 2);
-  ctx.font = '700 11px sans-serif';
-  ctx.fillText('বাংলাদেশ', 0, 0);
-  ctx.restore();
-
-  ctx.save();
-  ctx.translate(stampX + 123, stampY + 65);
-  ctx.rotate(-Math.PI / 2);
-  ctx.font = '900 23px system-ui, -apple-system, sans-serif';
-  ctx.fillText('DESH', 0, 0);
-  ctx.restore();
-
-  ctx.font = '900 26px system-ui, -apple-system, sans-serif';
-  ctx.fillText('BANGLA', stampX + 80, stampY + 146);
-
-  ctx.restore();
-
-  const cx = stampX - 58;
-  const cy = stampY + 84;
-  ctx.strokeStyle = 'rgba(33, 25, 20, 0.58)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(236, 231, 218, 0.92)';
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.arc(cx, cy, 48, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+  ctx.arc(pmX, pmY, pmR - 50, 0, Math.PI * 2);
   ctx.stroke();
 
-  const cityWord = cityLabel.split(' ')[0].slice(0, 8).toUpperCase();
-  ctx.fillStyle = 'rgba(33, 25, 20, 0.66)';
+  ctx.fillStyle = '#ECE7DA';
+  ctx.font = `700 22px ${stampFont}`;
+  drawCircularArcText(
+    ctx,
+    'OFFICIAL DAKBAKSHO',
+    pmX,
+    pmY,
+    pmR - 25,
+    -Math.PI * 0.88,
+    -Math.PI * 0.12,
+    false
+  );
+  drawCircularArcText(
+    ctx,
+    'POSTCARD · 1886',
+    pmX,
+    pmY,
+    pmR - 25,
+    Math.PI * 0.84,
+    Math.PI * 0.16,
+    true
+  );
+
+  const cityWord = cityLabel.split(/[\s(]/)[0].slice(0, 10).toUpperCase();
+  ctx.fillStyle = '#ECE7DA';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 13px "Courier New", monospace';
-  ctx.fillText(cityWord, cx, cy - 10);
-  ctx.fillText('1886', cx, cy + 12);
-
-  ctx.strokeStyle = 'rgba(33, 25, 20, 0.45)';
-  ctx.lineWidth = 1.8;
-  for (let w = 0; w < 4; w++) {
-    const wy = cy - 22 + w * 14;
-    ctx.beginPath();
-    ctx.moveTo(cx + 50, wy);
-    ctx.quadraticCurveTo(cx + 76, wy - 6, cx + 102, wy);
-    ctx.quadraticCurveTo(cx + 128, wy + 6, cx + 154, wy);
-    ctx.stroke();
-  }
+  ctx.font = `700 28px ${displayFont}`;
+  ctx.fillText(cityWord, pmX, pmY - 12);
+  ctx.font = `700 21px ${stampFont}`;
+  ctx.fillText('★ 1886 ★', pmX, pmY + 24);
+  ctx.restore();
 }
 
-export function renderPostcardFrontCanvas(
-  canvas: HTMLCanvasElement,
-  spec: PostcardRenderSpec
+function drawSealEmblemGlyph(
+  ctx: CanvasRenderingContext2D,
+  sealId: SealEmblemId | undefined,
+  cx: number,
+  cy: number,
+  r: number,
+  initials: string,
+  displayFont: string
 ): void {
-  canvas.width = POSTCARD_W;
-  canvas.height = POSTCARD_H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  ctx.fillStyle = '#1E1713';
-  ctx.fillRect(0, 0, POSTCARD_W, POSTCARD_H);
-
-  const outer = 38;
-  const band = 18;
-  const inner = outer + band + 16;
-  const centerX = POSTCARD_W / 2;
-  const contentW = POSTCARD_W - inner * 2;
-
-  drawAirmailBorder(ctx, outer, band);
-
-  ctx.fillStyle = '#FAF5EA';
-  ctx.fillRect(outer + band, outer + band, POSTCARD_W - (outer + band) * 2, POSTCARD_H - (outer + band) * 2);
-
-  ctx.strokeStyle = '#211914';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(outer, outer, POSTCARD_W - outer * 2, POSTCARD_H - outer * 2);
-
-  ctx.strokeStyle = '#CBB99C';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(inner, inner, contentW, POSTCARD_H - inner * 2);
-
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#86201D';
-  ctx.font = '700 20px "Courier New", monospace';
-  ctx.fillText('CARTE POSTALE · 1886', inner + 34, 142);
-
-  ctx.fillStyle = '#5C4B3E';
-  ctx.font = '700 17px "Courier New", monospace';
-  ctx.fillText('UNIVERSAL POSTAL UNION', inner + 34, 174);
-
-  const pStyle = POLICY_COLORS[spec.policyTone];
-  const badgeText = spec.policyLabel.toUpperCase();
-  ctx.font = '700 17px "Courier New", monospace';
-  const badgeW = Math.max(194, ctx.measureText(badgeText).width + 32);
-  const badgeH = 36;
-  ctx.fillStyle = pStyle.bg;
-  ctx.fillRect(inner + 34, 198, badgeW, badgeH);
-  ctx.strokeStyle = pStyle.border;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(inner + 34, 198, badgeW, badgeH);
-  ctx.fillStyle = pStyle.text;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(badgeText, inner + 34 + badgeW / 2, 198 + badgeH / 2 + 1);
-
-  drawPostageStampAndCancel(ctx, spec.cityLabel, spec.waxColor);
-
-  ctx.strokeStyle = '#CBB99C';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(inner + 34, 290);
-  ctx.lineTo(POSTCARD_W - inner - 34, 290);
-  ctx.stroke();
-
-  const sealY = 408;
-  const sealR = 72;
-  ctx.strokeStyle = '#CBB99C';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(inner + 54, sealY);
-  ctx.lineTo(centerX - sealR - 28, sealY);
-  ctx.moveTo(centerX + sealR + 28, sealY);
-  ctx.lineTo(POSTCARD_W - inner - 54, sealY);
-  ctx.stroke();
-
-  ctx.fillStyle = spec.waxColor || '#86201D';
-  ctx.beginPath();
-  ctx.arc(centerX, sealY, sealR, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.save();
   ctx.strokeStyle = '#FAF5EA';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(centerX, sealY, sealR - 12, 0, Math.PI * 2);
-  ctx.stroke();
-
   ctx.fillStyle = '#FAF5EA';
-  ctx.font = '700 44px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(spec.initials, centerX, sealY + 2);
+  ctx.lineWidth = Math.max(3, r * 0.05);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#211914';
-  const displayName = spec.name.length > 24 ? `${spec.name.slice(0, 22)}...` : spec.name;
-  ctx.font = '700 66px Georgia, serif';
-  ctx.fillText(displayName, centerX, 574);
-
-  ctx.fillStyle = '#534438';
-  ctx.font = 'italic 30px Georgia, serif';
-  ctx.fillText(`${spec.cityLabel}  ·  ${spec.rankTitle}`, centerX, 628);
-
-  if (spec.bio) {
-    ctx.fillStyle = '#5C4B3E';
-    ctx.font = '28px Georgia, serif';
-    const bioLines = wrapTextLines(ctx, spec.bio, contentW - 120, 3);
-    bioLines.forEach((line, idx) => {
-      ctx.fillText(line, centerX, 696 + idx * 40);
-    });
-  }
-
-  const boxX = inner + 48;
-  const boxW = contentW - 96;
-  const boxY = 856;
-  const boxH = spec.visibleHandle ? 228 : 186;
-
-  ctx.fillStyle = '#EFE5D2';
-  ctx.fillRect(boxX, boxY, boxW, boxH);
-  ctx.strokeStyle = '#43352A';
-  ctx.lineWidth = 2.5;
-  ctx.setLineDash([10, 7]);
-  ctx.strokeRect(boxX, boxY, boxW, boxH);
-  ctx.setLineDash([]);
-
-  ctx.fillStyle = '#5C4B3E';
-  ctx.font = '700 20px "Courier New", monospace';
-  ctx.fillText('OFFICIAL POST OFFICE BOX', centerX, boxY + 50);
-
-  ctx.fillStyle = '#211914';
-  ctx.font = '700 56px "Courier New", monospace';
-  ctx.fillText(spec.poBox, centerX, boxY + 122);
-
-  if (spec.visibleHandle) {
-    ctx.strokeStyle = '#CBB99C';
-    ctx.lineWidth = 1.5;
+  if (sealId === 'compass') {
+    const arm = r * 0.48;
     ctx.beginPath();
-    ctx.moveTo(boxX + 42, boxY + 150);
-    ctx.lineTo(boxX + boxW - 42, boxY + 150);
-    ctx.stroke();
-
-    ctx.fillStyle = '#534438';
-    ctx.font = '600 28px "Courier New", monospace';
-    ctx.fillText(spec.visibleHandle, centerX, boxY + 194);
-  }
-
-  ctx.fillStyle = '#5C4B3E';
-  ctx.font = 'italic 24px Georgia, serif';
-  ctx.fillText('Dispatched by overland rail, coach & steamer', centerX, 1144);
-
-  const ribbonH = 70;
-  const ribbonY = POSTCARD_H - inner - ribbonH - 26;
-  ctx.fillStyle = '#86201D';
-  ctx.fillRect(boxX, ribbonY, boxW, ribbonH);
-  ctx.fillStyle = '#FAF5EA';
-  ctx.font = '700 25px "Courier New", monospace';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(spec.cardUrl.replace(/^https?:\/\//, ''), centerX, ribbonY + ribbonH / 2 + 1);
-}
-
-export function renderPostcardQrBackCanvas(
-  canvas: HTMLCanvasElement,
-  spec: PostcardRenderSpec
-): void {
-  canvas.width = POSTCARD_W;
-  canvas.height = POSTCARD_H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  ctx.fillStyle = '#1E1713';
-  ctx.fillRect(0, 0, POSTCARD_W, POSTCARD_H);
-
-  const outer = 42;
-  const inner = 66;
-  const centerX = POSTCARD_W / 2;
-  const contentW = POSTCARD_W - inner * 2;
-
-  ctx.fillStyle = '#FAF5EA';
-  ctx.fillRect(outer, outer, POSTCARD_W - outer * 2, POSTCARD_H - outer * 2);
-
-  ctx.strokeStyle = '#211914';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(outer, outer, POSTCARD_W - outer * 2, POSTCARD_H - outer * 2);
-
-  ctx.strokeStyle = '#AF8E4B';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(inner, inner, contentW, POSTCARD_H - inner * 2);
-
-  drawCornerBrackets(ctx, inner + 14, 28, '#86201D');
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#86201D';
-  ctx.font = '700 22px "Courier New", monospace';
-  ctx.fillText('SCAN TO DISPATCH · DAKBAKSHO 1886', centerX, 146);
-
-  ctx.fillStyle = '#534438';
-  ctx.font = 'italic 26px Georgia, serif';
-  ctx.fillText('Point your camera to write a slow-mail letter', centerX, 190);
-
-  const qrOuterSize = 620;
-  const qrFrameSize = 540;
-  const qrOuterX = centerX - qrOuterSize / 2;
-  const qrOuterY = 236;
-  const qrX = centerX - qrFrameSize / 2;
-  const qrY = qrOuterY + (qrOuterSize - qrFrameSize) / 2;
-
-  ctx.fillStyle = '#EFE5D2';
-  ctx.fillRect(qrOuterX, qrOuterY, qrOuterSize, qrOuterSize);
-  ctx.strokeStyle = '#211914';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(qrOuterX, qrOuterY, qrOuterSize, qrOuterSize);
-
-  ctx.strokeStyle = '#AF8E4B';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(qrOuterX + 14, qrOuterY + 14, qrOuterSize - 28, qrOuterSize - 28);
-
-  const pips: Array<[number, number]> = [
-    [qrOuterX + 20, qrOuterY + 20],
-    [qrOuterX + qrOuterSize - 20, qrOuterY + 20],
-    [qrOuterX + 20, qrOuterY + qrOuterSize - 20],
-    [qrOuterX + qrOuterSize - 20, qrOuterY + qrOuterSize - 20],
-  ];
-  ctx.fillStyle = '#86201D';
-  for (const [px, py] of pips) {
-    ctx.beginPath();
-    ctx.moveTo(px, py - 8);
-    ctx.lineTo(px + 8, py);
-    ctx.lineTo(px, py + 8);
-    ctx.lineTo(px - 8, py);
+    ctx.moveTo(cx, cy - arm);
+    ctx.lineTo(cx + arm * 0.28, cy);
+    ctx.lineTo(cx, cy + arm);
+    ctx.lineTo(cx - arm * 0.28, cy);
     ctx.closePath();
     ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - arm, cy);
+    ctx.lineTo(cx, cy - arm * 0.24);
+    ctx.lineTo(cx + arm, cy);
+    ctx.lineTo(cx, cy + arm * 0.24);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (sealId === 'heart') {
+    const s = r * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s * 0.9);
+    ctx.bezierCurveTo(cx - s * 1.4, cy + s * 0.1, cx - s * 1.1, cy - s * 0.95, cx, cy - s * 0.25);
+    ctx.bezierCurveTo(cx + s * 1.1, cy - s * 0.95, cx + s * 1.4, cy + s * 0.1, cx, cy + s * 0.9);
+    ctx.fill();
+  } else if (sealId === 'anchor') {
+    const s = r * 0.44;
+    ctx.beginPath();
+    ctx.arc(cx, cy - s * 0.62, s * 0.22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s * 0.4);
+    ctx.lineTo(cx, cy + s * 0.72);
+    ctx.moveTo(cx - s * 0.48, cy - s * 0.1);
+    ctx.lineTo(cx + s * 0.48, cy - s * 0.1);
+    ctx.moveTo(cx - s * 0.62, cy + s * 0.28);
+    ctx.quadraticCurveTo(cx, cy + s * 0.98, cx + s * 0.62, cy + s * 0.28);
+    ctx.stroke();
+  } else if (sealId === 'rose') {
+    const s = r * 0.36;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * s * 0.45, cy + Math.sin(a) * s * 0.45, s * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (sealId === 'owl') {
+    const s = r * 0.4;
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.36, cy - s * 0.18, s * 0.28, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.36, cy - s * 0.18, s * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.36, cy - s * 0.18, s * 0.1, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.36, cy - s * 0.18, s * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.14, cy + s * 0.18);
+    ctx.lineTo(cx, cy + s * 0.46);
+    ctx.lineTo(cx + s * 0.14, cy + s * 0.18);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.font = `700 ${Math.round(r * 0.56)}px ${displayFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(initials, cx, cy + 3);
+  }
+  ctx.restore();
+}
+
+function drawWaxSeal(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  waxColor: string,
+  initials: string,
+  displayFont: string,
+  sealId?: SealEmblemId
+): void {
+  ctx.save();
+  const baseColor = waxColor || '#86201D';
+
+  ctx.fillStyle = 'rgba(26, 20, 15, 0.22)';
+  ctx.beginPath();
+  ctx.arc(cx + 5, cy + 7, radius + 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  const lobes = 14;
+  ctx.fillStyle = baseColor;
+  ctx.beginPath();
+  for (let i = 0; i <= lobes * 4; i++) {
+    const angle = (i * Math.PI * 2) / (lobes * 4);
+    const wobble = Math.sin(angle * lobes) * (radius * 0.045);
+    const rad = radius + wobble;
+    const px = cx + Math.cos(angle) * rad;
+    const py = cy + Math.sin(angle) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(248, 243, 232, 0.88)';
+  ctx.lineWidth = Math.max(2.8, radius * 0.038);
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 0.78, 0, Math.PI * 2);
+  ctx.stroke();
+
+  drawSealEmblemGlyph(ctx, sealId, cx, cy, radius, initials, displayFont);
+  ctx.restore();
+}
+
+function paintFront(
+  ctx: CanvasRenderingContext2D,
+  spec: PostcardRenderSpec,
+  stampImg: HTMLImageElement | null,
+  fonts: { display: string; stamp: string; letter: string; lang: CallingCardNoteLang }
+): void {
+  const inkHex = (spec.inkId ? INK_MAP[spec.inkId]?.hex : undefined) ?? '#231A14';
+  const accentInk = spec.inkId === 'ink-indigo' || spec.inkId === 'ink-pine' ? inkHex : '#5B4342';
+
+  drawVintagePaper(ctx, `${spec.poBox}-front-ref`, spec.paperId);
+  drawStationeryFrame(ctx, spec.frameId, inkHex, false);
+
+  const visibleDisplayName =
+    spec.showFullIdentity || spec.nameVisibility !== 'ONLY_ME'
+      ? spec.name
+      : 'PO Box Correspondent';
+  const resolvedHandle =
+    spec.visibleHandle && (spec.showFullIdentity || !spec.hideHandle)
+      ? spec.visibleHandle
+      : null;
+  const publicUrl = formatPublicCardDisplayUrl(spec.poBox);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = accentInk;
+  ctx.font = `700 96px ${fonts.display}`;
+  ctx.fillText('DAKBAKSHO POST CARD', POSTCARD_W / 2, 174);
+
+  drawOrganicRule(ctx, 1200, 260, 1200, 1480, inkHex, 5.2, `${spec.poBox}-div`);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = inkHex;
+  ctx.font = `600 38px ${fonts.display}`;
+  ctx.fillText('This space, as well as the back, may be', 610, 294);
+  ctx.fillText('used for Inland Messages.', 610, 342);
+
+  if (spec.paperId === 'stock-lined') {
+    drawLinedCorrespondenceRules(ctx);
   }
 
-  ctx.fillStyle = '#FCF8F0';
-  ctx.fillRect(qrX, qrY, qrFrameSize, qrFrameSize);
-  ctx.strokeStyle = '#43352A';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(qrX, qrY, qrFrameSize, qrFrameSize);
+  const textLeftX = spec.paperId === 'stock-lined' ? 156 : 136;
+  const textMaxW = spec.paperId === 'stock-lined' ? 925 : 945;
 
-  const qrMatrix = generateQrMatrix(spec.cardUrl);
-  const qrModules = qrMatrix.length;
-  const quiet = 3;
-  const cellSize = qrFrameSize / (qrModules + quiet * 2);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = inkHex;
+  ctx.font =
+    fonts.lang === 'bn'
+      ? `700 62px ${fonts.letter}`
+      : `italic 700 64px ${fonts.letter}`;
+  const salutation =
+    fonts.lang === 'bn' ? 'প্রিয় সুহৃদ,' : `Hello from ${spec.cityLabel},`;
+  ctx.fillText(salutation, textLeftX, 520);
 
-  ctx.fillStyle = '#211914';
-  for (let row = 0; row < qrModules; row++) {
-    for (let col = 0; col < qrModules; col++) {
-      if (qrMatrix[row][col]) {
-        const mx = qrX + (col + quiet) * cellSize;
-        const my = qrY + (row + quiet) * cellSize;
-        ctx.fillRect(Math.floor(mx), Math.floor(my), Math.ceil(cellSize), Math.ceil(cellSize));
+  const randomPostcardNote = pickPostcardLeftNote(spec, fonts.lang);
+  ctx.fillStyle = inkHex;
+  ctx.font = fonts.lang === 'bn' ? `500 48px ${fonts.letter}` : `500 50px ${fonts.letter}`;
+  const lines = wrapTextLines(ctx, randomPostcardNote, textMaxW, 5);
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, textLeftX, 630 + idx * 76);
+  });
+
+  drawWaxSeal(
+    ctx,
+    220,
+    1185,
+    78,
+    spec.waxColor,
+    spec.initials,
+    fonts.display,
+    spec.sealId
+  );
+
+  ctx.fillStyle = inkHex;
+  ctx.font = `italic 600 54px ${fonts.display}`;
+  ctx.fillText('From:', 126, 1418);
+  drawOrganicRule(ctx, 292, 1424, 1085, 1424, inkHex, 4.8, `${spec.poBox}-from`);
+
+  ctx.fillStyle = accentInk;
+  ctx.font = `700 40px ${fonts.stamp}`;
+  let fromText = publicUrl;
+  while (fromText.length > 10 && ctx.measureText(fromText).width > 765) {
+    fromText = `${fromText.slice(0, -4)}...`;
+  }
+  ctx.fillText(fromText, 310, 1400);
+
+  drawReferencePostmarkAndStamp(ctx, spec.cityLabel, stampImg, fonts.display, fonts.stamp);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = inkHex;
+  ctx.font = `600 38px ${fonts.display}`;
+  ctx.fillText('The address only may be written', 1785, 636);
+  ctx.fillText('here.', 1785, 684);
+
+  const addressRows: Array<{ text: string; font: string; color: string }> = [
+    {
+      text: visibleDisplayName,
+      font: `700 64px ${fonts.display}`,
+      color: inkHex,
+    },
+    {
+      text: spec.poBox,
+      font: `700 58px ${fonts.stamp}`,
+      color: inkHex,
+    },
+    ...(resolvedHandle
+      ? [
+          {
+            text: resolvedHandle,
+            font: `700 46px ${fonts.stamp}`,
+            color: accentInk,
+          },
+          {
+            text: `${spec.cityLabel} · General Post Office`,
+            font: `600 46px ${fonts.display}`,
+            color: inkHex,
+          },
+        ]
+      : [
+          {
+            text: `${spec.cityLabel} · General Post Office`,
+            font: `600 48px ${fonts.display}`,
+            color: inkHex,
+          },
+          {
+            text:
+              spec.policyTone === 'paused'
+                ? spec.policyLabel
+                : spec.allowAnonymousMail
+                  ? `${spec.policyLabel} · Anonymous OK`
+                  : spec.policyLabel,
+            font: `700 42px ${fonts.stamp}`,
+            color: accentInk,
+          },
+        ]),
+  ];
+
+  const lineX1 = 1300;
+  const lineX2 = 2265;
+  const maxAddrW = lineX2 - lineX1 - 20;
+  addressRows.forEach((row, idx) => {
+    const ruleY = 855 + idx * 174;
+    drawOrganicRule(ctx, lineX1, ruleY, lineX2, ruleY, inkHex, 4.5, `${spec.poBox}-r-${idx}`);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = row.color;
+    ctx.font = row.font;
+    let text = row.text;
+    while (text.length > 8 && ctx.measureText(text).width > maxAddrW) {
+      text = `${text.slice(0, -4)}...`;
+    }
+    ctx.fillText(text, lineX1 + 10, ruleY - 22);
+  });
+}
+
+export async function renderPostcardFrontCanvas(
+  canvas: HTMLCanvasElement,
+  spec: PostcardRenderSpec
+): Promise<void> {
+  canvas.width = POSTCARD_W;
+  canvas.height = POSTCARD_H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  await waitForWebFonts();
+  const fonts = resolveCanvasFonts(spec.fontId);
+
+  const stampId: StampId = spec.stampId ?? 'bengal';
+  const cachedSrc = STAMP_IMAGE_PATHS[stampId] ?? STAMP_IMAGE_PATHS.bengal;
+  const cachedImg = stampImageCache.get(cachedSrc) ?? null;
+
+  paintFront(ctx, spec, cachedImg, fonts);
+
+  if (!cachedImg) {
+    const loaded = await loadStampImage(stampId);
+    if (loaded) {
+      paintFront(ctx, spec, loaded, fonts);
+    }
+  }
+}
+
+export async function renderPostcardQrBackCanvas(
+  canvas: HTMLCanvasElement,
+  spec: PostcardRenderSpec
+): Promise<void> {
+  canvas.width = POSTCARD_W;
+  canvas.height = POSTCARD_H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  await waitForWebFonts();
+  const fonts = resolveCanvasFonts(spec.fontId);
+  const inkHex = (spec.inkId ? INK_MAP[spec.inkId]?.hex : undefined) ?? '#23332B';
+  const accentInk = spec.inkId === 'ink-indigo' || spec.inkId === 'ink-pine' ? inkHex : '#5B4342';
+
+  drawVintagePaper(ctx, `${spec.poBox}-back-ref`, spec.paperId);
+  drawStationeryFrame(ctx, spec.frameId, inkHex, true);
+
+  const qrSize = 860;
+  const qrX = 215;
+  const qrY = Math.round((POSTCARD_H - qrSize) / 2) - 24;
+  const pad = 42;
+
+  ctx.fillStyle = '#FAF7F0';
+  ctx.fillRect(qrX - pad, qrY - pad, qrSize + pad * 2, qrSize + pad * 2);
+  ctx.strokeStyle = inkHex;
+  ctx.lineWidth = 4.5;
+  ctx.strokeRect(qrX - pad, qrY - pad, qrSize + pad * 2, qrSize + pad * 2);
+
+  const matrix = generateQrMatrix(spec.cardUrl);
+  const quiet = 2;
+  const count = matrix.length + quiet * 2;
+  const cell = Math.floor(qrSize / count);
+  const actualQrW = cell * count;
+  const startX = qrX + Math.floor((qrSize - actualQrW) / 2);
+  const startY = qrY + Math.floor((qrSize - actualQrW) / 2);
+
+  ctx.fillStyle = '#181411';
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < matrix.length; c++) {
+      if (matrix[r][c]) {
+        ctx.fillRect(startX + (c + quiet) * cell, startY + (r + quiet) * cell, cell, cell);
       }
     }
   }
 
-  ctx.fillStyle = '#5C4B3E';
-  ctx.font = '700 19px "Courier New", monospace';
-  ctx.fillText('OFFICIAL POST OFFICE BOX', centerX, 926);
+  const rightCenterX = 1715;
+  const visibleDisplayName =
+    spec.showFullIdentity || spec.nameVisibility !== 'ONLY_ME'
+      ? spec.name
+      : 'PO Box Correspondent';
+  const resolvedHandle =
+    spec.visibleHandle && (spec.showFullIdentity || !spec.hideHandle)
+      ? spec.visibleHandle
+      : null;
+  const publicUrl = formatPublicCardDisplayUrl(spec.poBox);
 
-  ctx.fillStyle = '#211914';
-  ctx.font = '700 54px "Courier New", monospace';
-  ctx.fillText(spec.poBox, centerX, 992);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = inkHex;
+  ctx.font = `700 104px ${fonts.display}`;
+  ctx.fillText('DAKBAKSHO', rightCenterX, 368);
 
-  const displayName = spec.name.length > 28 ? `${spec.name.slice(0, 26)}...` : spec.name;
-  ctx.fillStyle = '#534438';
-  ctx.font = '700 32px Georgia, serif';
-  ctx.fillText(displayName, centerX, 1054);
+  ctx.fillStyle = accentInk;
+  ctx.font = `700 36px ${fonts.stamp}`;
+  ctx.fillText('SLOW MAIL · EST. 1886', rightCenterX, 442);
 
-  ctx.fillStyle = '#5C4B3E';
-  ctx.font = 'italic 24px Georgia, serif';
-  ctx.fillText(`${spec.cityLabel}  ·  ${spec.policyLabel}`, centerX, 1098);
+  drawOrganicRule(ctx, 1415, 498, 2015, 498, inkHex, 3.8, 'b-mid');
 
-  const boxX = inner + 48;
-  const boxW = contentW - 96;
-  const ribbonH = 70;
-  const ribbonY = POSTCARD_H - inner - ribbonH - 26;
-  ctx.fillStyle = '#86201D';
-  ctx.fillRect(boxX, ribbonY, boxW, ribbonH);
-  ctx.fillStyle = '#FAF5EA';
-  ctx.font = '700 25px "Courier New", monospace';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(spec.cardUrl.replace(/^https?:\/\//, ''), centerX, ribbonY + ribbonH / 2 + 1);
+  drawWaxSeal(
+    ctx,
+    rightCenterX,
+    678,
+    102,
+    spec.waxColor,
+    spec.initials,
+    fonts.display,
+    spec.sealId
+  );
+
+  ctx.fillStyle = inkHex;
+  ctx.font = `700 62px ${fonts.display}`;
+  let nameLine = visibleDisplayName;
+  while (nameLine.length > 10 && ctx.measureText(nameLine).width > 860) {
+    nameLine = `${nameLine.slice(0, -4)}...`;
+  }
+  ctx.fillText(nameLine, rightCenterX, 902);
+
+  ctx.fillStyle = inkHex;
+  ctx.font = `700 64px ${fonts.stamp}`;
+  ctx.fillText(spec.poBox, rightCenterX, 1004);
+
+  if (resolvedHandle) {
+    ctx.fillStyle = accentInk;
+    ctx.font = `700 44px ${fonts.stamp}`;
+    let handleLine = resolvedHandle;
+    while (handleLine.length > 10 && ctx.measureText(handleLine).width > 860) {
+      handleLine = `${handleLine.slice(0, -4)}...`;
+    }
+    ctx.fillText(handleLine, rightCenterX, 1094);
+  }
+
+  ctx.fillStyle = inkHex;
+  ctx.font = `700 38px ${fonts.stamp}`;
+  ctx.fillText(publicUrl, rightCenterX, resolvedHandle ? 1178 : 1106);
+
+  ctx.fillStyle = inkHex;
+  ctx.font = `italic 600 38px ${fonts.display}`;
+  ctx.fillText('Scan to dispatch a sealed letter', rightCenterX, resolvedHandle ? 1264 : 1206);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = inkHex;
+  ctx.font = `italic 600 34px ${fonts.display}`;
+  ctx.fillText('Dispatched via Dakbaksho Postal Service · 1886', 118, POSTCARD_H - 108);
 }

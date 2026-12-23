@@ -24,7 +24,7 @@ import { CallingCardModal } from '@/components/profile/CallingCardModal';
 import { ClaimHandleModal } from '@/components/profile/ProfileModals';
 import { Badge, Button } from '@/components/ui/primitives';
 import type { DeskUser } from '@/types/desk';
-import type { LetterRecord, ReceivingPolicy } from '@/types/postal';
+import type { LetterRecord, NameVisibility, ReceivingPolicy } from '@/types/postal';
 
 type ActiveProfileModal = null | 'claim_handle' | 'calling_card';
 
@@ -43,6 +43,8 @@ export const ProfileView = React.memo(function ProfileView({
   contactsCount = 0,
   hideHandle = false,
   receivingPolicy = 'EVERYONE',
+  allowAnonymousMail = true,
+  nameVisibility = 'ONLY_ME',
   defaultStationery,
   e2eeActive = false,
   postalLocation,
@@ -62,6 +64,8 @@ export const ProfileView = React.memo(function ProfileView({
   contactsCount?: number;
   hideHandle?: boolean;
   receivingPolicy?: ReceivingPolicy;
+  allowAnonymousMail?: boolean;
+  nameVisibility?: NameVisibility;
   defaultStationery?: StationeryTheme;
   e2eeActive?: boolean;
   postalLocation: PostalLocationState;
@@ -322,7 +326,7 @@ export const ProfileView = React.memo(function ProfileView({
               variant="primary"
               size="md"
               className="social-action-btn"
-              title="Open your shareable 4:5 Postal Calling Card with QR code"
+              title="Open your shareable Postal Calling Card with QR code"
               leftIcon={<CopyIcon className="btn-svg-ico" />}
               onClick={() => setActiveModal('calling_card')}
             >
@@ -418,7 +422,7 @@ export const ProfileView = React.memo(function ProfileView({
                 className="profile-check-step"
                 onClick={() => setActiveModal('calling_card')}
               >
-                <span>3. Share 4:5 calling card</span>
+                <span>3. Share calling card</span>
               </button>
             </div>
             <Button
@@ -454,6 +458,10 @@ export const ProfileView = React.memo(function ProfileView({
         user={user}
         hideHandle={hideHandle}
         receivingPolicy={receivingPolicy}
+        allowAnonymousMail={allowAnonymousMail}
+        nameVisibility={nameVisibility}
+        e2eeActive={e2eeActive}
+        stampId={defaultStationery?.stamp}
         rank={postalRank}
         onToast={onToast}
       />

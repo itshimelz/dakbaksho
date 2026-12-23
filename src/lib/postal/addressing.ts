@@ -5,6 +5,7 @@ import type { NameVisibility, ReceivingPolicy } from '@/types/postal';
 export const CROCKFORD_POBOX_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 export const RECALL_WINDOW_MS = 5 * 60 * 1000;
 export const RECALLED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+export const CONTACT_DECLINED_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const UNDISCLOSED_ORIGIN_SLUG = 'undisclosed';
 
 export function isRecalledWithinRetention(
@@ -324,4 +325,34 @@ export function resolveVisibleCorrespondentName(input: {
   const publicHandle =
     input.handle && !input.hideHandle ? formatPostalEmail(input.handle) : null;
   return publicHandle || input.poBoxCode || 'Correspondent';
+}
+
+export function formatCooldownRemaining(remainingMs: number): string {
+  const safeMs = Math.max(0, remainingMs);
+  const totalMinutes = Math.max(1, Math.ceil(safeMs / 60_000));
+  if (totalMinutes >= 60) {
+    const hours = Math.ceil(totalMinutes / 60);
+    return hours === 1 ? '1 hour' : `${hours} hours`;
+  }
+  return totalMinutes === 1 ? '1 minute' : `${totalMinutes} minutes`;
+}
+
+export function formatBlockedSenderForClient(row: {
+  id: string;
+  blockedUserId: string | null;
+  hasAnonHash: string | null;
+  reason: string | null;
+  createdAt: Date;
+  blockedName: string | null;
+  blockedPoBox: string | null;
+}) {
+  const isAnonymous = Boolean(row.hasAnonHash) || !row.blockedUserId;
+  return {
+    id: row.id,
+    label: isAnonymous ? 'Anonymous Correspondent' : row.blockedName || 'Correspondent',
+    poBoxCode: isAnonymous ? null : (row.blockedPoBox ?? null),
+    isAnonymous,
+    reason: row.reason ?? null,
+    createdAtMs: row.createdAt.getTime(),
+  };
 }

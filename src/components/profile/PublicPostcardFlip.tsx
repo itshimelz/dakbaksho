@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  POSTCARD_H,
+  POSTCARD_W,
   renderPostcardFrontCanvas,
   renderPostcardQrBackCanvas,
   type PostcardRenderSpec,
@@ -25,34 +27,15 @@ export function PublicPostcardFlip({
 
   useEffect(() => {
     if (frontCanvasRef.current) {
-      renderPostcardFrontCanvas(frontCanvasRef.current, spec);
+      void renderPostcardFrontCanvas(frontCanvasRef.current, spec);
     }
     if (backCanvasRef.current) {
-      renderPostcardQrBackCanvas(backCanvasRef.current, spec);
+      void renderPostcardQrBackCanvas(backCanvasRef.current, spec);
     }
   }, [spec]);
 
   return (
     <div className="public-flip-shell">
-      <div className="postcard-flip-controls postcard-flip-segmented" role="group" aria-label="Postcard side">
-        <button
-          type="button"
-          aria-pressed={!flipped}
-          className={`postcard-side-btn${!flipped ? ' active' : ''}`}
-          onClick={() => setFlipped(false)}
-        >
-          Postcard Side
-        </button>
-        <button
-          type="button"
-          aria-pressed={flipped}
-          className={`postcard-side-btn${flipped ? ' active' : ''}`}
-          onClick={() => setFlipped(true)}
-        >
-          Decorated QR Side
-        </button>
-      </div>
-
       <div
         className="postcard-flip-scene is-public"
         role="button"
@@ -70,6 +53,8 @@ export function PublicPostcardFlip({
           <div className="postcard-flip-face postcard-flip-front">
             <canvas
               ref={frontCanvasRef}
+              width={POSTCARD_W}
+              height={POSTCARD_H}
               className="calling-card-canvas"
               aria-label={`Postcard for ${spec.name} (${spec.poBox})`}
             />
@@ -77,6 +62,8 @@ export function PublicPostcardFlip({
           <div className="postcard-flip-face postcard-flip-back">
             <canvas
               ref={backCanvasRef}
+              width={POSTCARD_W}
+              height={POSTCARD_H}
               className="calling-card-canvas"
               aria-label={`QR Code for ${spec.name} (${spec.poBox})`}
             />

@@ -261,6 +261,12 @@ export const contactRequests = pgTable(
       .where(sql`${t.status} = 'PENDING'`),
     index('idx_contact_req_target_status').on(t.targetUserId, t.status, t.createdAt),
     index('idx_contact_req_requester_status').on(t.requesterUserId, t.status, t.createdAt),
+    index('idx_contact_req_requester_target_status').on(
+      t.requesterUserId,
+      t.targetUserId,
+      t.status,
+      t.respondedAt
+    ),
   ]
 );
 

@@ -13,24 +13,29 @@ import {
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import {
+  formatBlockedSenderForClient,
   RECALLED_RETENTION_MS,
   resolveVisibleCorrespondentName,
   sanitizeLetterForClient,
 } from '@/lib/postal/addressing';
-import { deliverDueLetters } from '@/lib/postal/arrival-sweep';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import type { ContactStatus } from '@/types/postal';
 
-const DELIVER_SWEEP_COOLDOWN_MS = 30_000;
+type SyncScope = 'all' | 'live' | 'meta';
+
 const RECALLED_PRUNE_COOLDOWN_MS = 10 * 60_000;
 const MAX_TRACKED_USERS = 5_000;
 
 const globalSyncState = globalThis as unknown as {
-  syncLastDeliverMs?: Map<string, number>;
   syncLastPruneMs?: Map<string, number>;
   syncInFlight?: Map<string, Promise<Record<string, unknown>>>;
 };
+
+function parseSyncScope(raw: string | null): SyncScope {
+  if (raw === 'live' || raw === 'meta') return raw;
+  return 'all';
+}
 
 function shouldRunThrottledTask(
   store: Map<string, number>,
@@ -53,256 +58,183 @@ function shouldRunThrottledTask(
   return true;
 }
 
-async function buildSyncPayload(userId: string): Promise<Record<string, unknown>> {
+async function buildSyncPayload(
+  userId: string,
+  scope: SyncScope
+): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
-  const deliverMap = (globalSyncState.syncLastDeliverMs ??= new Map());
-  const pruneMap = (globalSyncState.syncLastPruneMs ??= new Map());
-
-  if (shouldRunThrottledTask(deliverMap, userId, nowMs, DELIVER_SWEEP_COOLDOWN_MS)) {
-    await deliverDueLetters({ userId, limit: 20 }).catch(() => undefined);
-  }
-
+  const includeLive = scope === 'all' || scope === 'live';
+  const includeMeta = scope === 'all' || scope === 'meta';
   const recalledCutoff = new Date(nowMs - RECALLED_RETENTION_MS);
-  if (shouldRunThrottledTask(pruneMap, userId, nowMs, RECALLED_PRUNE_COOLDOWN_MS)) {
-    await db
-      .delete(letters)
-      .where(
-        and(
-          eq(letters.senderUserId, userId),
-          eq(letters.deliveryState, 'RECALLED'),
-          lt(letters.sentAt, recalledCutoff)
-        )
-      )
-      .catch(() => undefined);
-  }
 
-  const [userRows, letterRows, notifRows] = await Promise.all([
-    db
-      .select({
-        name: users.name,
-        poBoxCode: users.poBoxCode,
-        handle: users.handle,
-        homeCitySlug: users.homeCitySlug,
-        receivingPolicy: users.receivingPolicy,
-        allowAnonymousMail: users.allowAnonymousMail,
-        hideHandle: users.hideHandle,
-        nameVisibility: users.nameVisibility,
-        anonDailyCap: users.anonDailyCap,
-        defaultPaper: users.defaultPaper,
-        defaultFrame: users.defaultFrame,
-        defaultInk: users.defaultInk,
-        defaultFont: users.defaultFont,
-      })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1),
-    db
-      .select({
-        ...clientLetterColumns,
-        hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
-        canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
-      })
-      .from(letters)
-      .where(
-        or(
-          and(eq(letters.recipientUserId, userId), ne(letters.deliveryState, 'RECALLED')),
+  if (includeLive) {
+    const pruneMap = (globalSyncState.syncLastPruneMs ??= new Map());
+    if (shouldRunThrottledTask(pruneMap, userId, nowMs, RECALLED_PRUNE_COOLDOWN_MS)) {
+      await db
+        .delete(letters)
+        .where(
           and(
             eq(letters.senderUserId, userId),
-            or(ne(letters.deliveryState, 'RECALLED'), sql`${letters.sentAt} >= ${recalledCutoff}`)
+            eq(letters.deliveryState, 'RECALLED'),
+            lt(letters.sentAt, recalledCutoff)
           )
         )
-      )
-      .orderBy(desc(letters.sentAt))
-      .limit(120),
-    db
-      .select({
-        id: notifications.notificationId,
-        letterId: notifications.letterId,
-        title: notifications.title,
-        message: notifications.message,
-        isRead: notifications.isRead,
-        createdAt: notifications.createdAt,
-      })
-      .from(notifications)
-      .where(eq(notifications.userId, userId))
-      .orderBy(desc(notifications.createdAt))
-      .limit(50),
-  ]);
-
-  const userRow = userRows[0];
-
-  const [contactRows, blockedRows, incomingContactReqs] = await Promise.all([
-    db
-      .select({
-        name: contacts.name,
-        citySlug: contacts.citySlug,
-        poBoxCode: contacts.poBoxCode,
-        postalAddress: contacts.postalAddress,
-      })
-      .from(contacts)
-      .where(eq(contacts.userId, userId))
-      .orderBy(desc(contacts.createdAt))
-      .limit(200),
-    db
-      .select({
-        id: userBlockedSenders.id,
-        blockedUserId: userBlockedSenders.blockedUserId,
-        hasAnonHash: userBlockedSenders.blockedAnonFpHash,
-        reason: userBlockedSenders.reason,
-        createdAt: userBlockedSenders.createdAt,
-        blockedName: users.name,
-        blockedPoBox: users.poBoxCode,
-      })
-      .from(userBlockedSenders)
-      .leftJoin(users, eq(userBlockedSenders.blockedUserId, users.id))
-      .where(eq(userBlockedSenders.userId, userId))
-      .orderBy(desc(userBlockedSenders.createdAt))
-      .limit(100),
-    db
-      .select({
-        requestId: contactRequests.requestId,
-        requesterUserId: contactRequests.requesterUserId,
-        letterId: contactRequests.letterId,
-        createdAt: contactRequests.createdAt,
-        requesterName: users.name,
-        requesterNameVisibility: users.nameVisibility,
-        requesterCity: users.homeCitySlug,
-        requesterPoBox: users.poBoxCode,
-        requesterHandle: users.handle,
-        requesterHideHandle: users.hideHandle,
-      })
-      .from(contactRequests)
-      .innerJoin(users, eq(contactRequests.requesterUserId, users.id))
-      .where(and(eq(contactRequests.targetUserId, userId), eq(contactRequests.status, 'PENDING')))
-      .orderBy(desc(contactRequests.createdAt))
-      .limit(50),
-  ]);
-
-  const incomingSenderIds = Array.from(
-    new Set(
-      letterRows
-        .filter(
-          (row) =>
-            row.recipientUserId === userId &&
-            row.senderType === 'USER' &&
-            Boolean(row.senderUserId) &&
-            row.senderUserId !== userId
-        )
-        .map((row) => row.senderUserId as string)
-    )
-  );
-
-  const [outgoingContactReqs, senderRows] = await Promise.all([
-    db
-      .select({
-        requestId: contactRequests.requestId,
-        letterId: contactRequests.letterId,
-        targetUserId: contactRequests.targetUserId,
-        createdAt: contactRequests.createdAt,
-        targetName: users.name,
-        targetNameVisibility: users.nameVisibility,
-        targetCity: users.homeCitySlug,
-        targetPoBox: users.poBoxCode,
-        targetHandle: users.handle,
-        targetHideHandle: users.hideHandle,
-      })
-      .from(contactRequests)
-      .innerJoin(users, eq(contactRequests.targetUserId, users.id))
-      .where(and(eq(contactRequests.requesterUserId, userId), eq(contactRequests.status, 'PENDING')))
-      .orderBy(desc(contactRequests.createdAt))
-      .limit(100),
-    incomingSenderIds.length > 0
-      ? db
-          .select({
-            id: users.id,
-            poBoxCode: users.poBoxCode,
-            handle: users.handle,
-          })
-          .from(users)
-          .where(inArray(users.id, incomingSenderIds))
-      : Promise.resolve([]),
-  ]);
-
-  const senderDirectory = new Map<string, { poBoxCode: string; handle: string | null }>();
-  for (const s of senderRows) {
-    senderDirectory.set(s.id, { poBoxCode: s.poBoxCode, handle: s.handle });
+        .catch(() => undefined);
+    }
   }
 
-  const savedPoBoxes = new Set(
-    contactRows
-      .map((c) => c.poBoxCode?.trim().toUpperCase())
-      .filter((v): v is string => Boolean(v))
-  );
-  const savedPostalEmails = new Set(
-    contactRows
-      .map((c) => c.postalAddress?.trim().toLowerCase())
-      .filter((v): v is string => Boolean(v))
-  );
-  const pendingOutgoingTargets = new Set(outgoingContactReqs.map((r) => r.targetUserId));
+  const [userRows, letterRows, notifRows, contactRows, blockedRows, incomingContactReqs, outgoingContactReqs] =
+    await Promise.all([
+      includeMeta
+        ? db
+            .select({
+              name: users.name,
+              poBoxCode: users.poBoxCode,
+              handle: users.handle,
+              homeCitySlug: users.homeCitySlug,
+              receivingPolicy: users.receivingPolicy,
+              allowAnonymousMail: users.allowAnonymousMail,
+              hideHandle: users.hideHandle,
+              nameVisibility: users.nameVisibility,
+              anonDailyCap: users.anonDailyCap,
+              defaultPaper: users.defaultPaper,
+              defaultFrame: users.defaultFrame,
+              defaultInk: users.defaultInk,
+              defaultFont: users.defaultFont,
+            })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1)
+        : Promise.resolve([]),
+      includeLive
+        ? db
+            .select({
+              ...clientLetterColumns,
+              hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
+              canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
+            })
+            .from(letters)
+            .where(
+              or(
+                and(eq(letters.recipientUserId, userId), ne(letters.deliveryState, 'RECALLED')),
+                and(
+                  eq(letters.senderUserId, userId),
+                  or(
+                    ne(letters.deliveryState, 'RECALLED'),
+                    sql`${letters.sentAt} >= ${recalledCutoff}`
+                  )
+                )
+              )
+            )
+            .orderBy(desc(letters.sentAt))
+            .limit(120)
+        : Promise.resolve([]),
+      includeLive
+        ? db
+            .select({
+              id: notifications.notificationId,
+              letterId: notifications.letterId,
+              title: notifications.title,
+              message: notifications.message,
+              isRead: notifications.isRead,
+              createdAt: notifications.createdAt,
+            })
+            .from(notifications)
+            .where(eq(notifications.userId, userId))
+            .orderBy(desc(notifications.createdAt))
+            .limit(50)
+        : Promise.resolve([]),
+      db
+        .select({
+          name: contacts.name,
+          citySlug: contacts.citySlug,
+          poBoxCode: contacts.poBoxCode,
+          postalAddress: contacts.postalAddress,
+        })
+        .from(contacts)
+        .where(eq(contacts.userId, userId))
+        .orderBy(desc(contacts.createdAt))
+        .limit(200),
+      includeMeta
+        ? db
+            .select({
+              id: userBlockedSenders.id,
+              blockedUserId: userBlockedSenders.blockedUserId,
+              hasAnonHash: userBlockedSenders.blockedAnonFpHash,
+              reason: userBlockedSenders.reason,
+              createdAt: userBlockedSenders.createdAt,
+              blockedName: users.name,
+              blockedPoBox: users.poBoxCode,
+            })
+            .from(userBlockedSenders)
+            .leftJoin(users, eq(userBlockedSenders.blockedUserId, users.id))
+            .where(eq(userBlockedSenders.userId, userId))
+            .orderBy(desc(userBlockedSenders.createdAt))
+            .limit(100)
+        : Promise.resolve([]),
+      includeMeta
+        ? db
+            .select({
+              requestId: contactRequests.requestId,
+              requesterUserId: contactRequests.requesterUserId,
+              letterId: contactRequests.letterId,
+              createdAt: contactRequests.createdAt,
+              requesterName: users.name,
+              requesterNameVisibility: users.nameVisibility,
+              requesterCity: users.homeCitySlug,
+              requesterPoBox: users.poBoxCode,
+              requesterHandle: users.handle,
+              requesterHideHandle: users.hideHandle,
+            })
+            .from(contactRequests)
+            .innerJoin(users, eq(contactRequests.requesterUserId, users.id))
+            .where(
+              and(eq(contactRequests.targetUserId, userId), eq(contactRequests.status, 'PENDING'))
+            )
+            .orderBy(desc(contactRequests.createdAt))
+            .limit(50)
+        : Promise.resolve([]),
+      db
+        .select({
+          requestId: contactRequests.requestId,
+          letterId: contactRequests.letterId,
+          targetUserId: contactRequests.targetUserId,
+          createdAt: contactRequests.createdAt,
+          targetName: users.name,
+          targetNameVisibility: users.nameVisibility,
+          targetCity: users.homeCitySlug,
+          targetPoBox: users.poBoxCode,
+          targetHandle: users.handle,
+          targetHideHandle: users.hideHandle,
+        })
+        .from(contactRequests)
+        .innerJoin(users, eq(contactRequests.targetUserId, users.id))
+        .where(
+          and(eq(contactRequests.requesterUserId, userId), eq(contactRequests.status, 'PENDING'))
+        )
+        .orderBy(desc(contactRequests.createdAt))
+        .limit(100),
+    ]);
 
-  const resolveSenderContactStatus = (row: (typeof letterRows)[number]): ContactStatus => {
-    if (
-      row.recipientUserId !== userId ||
-      row.senderType !== 'USER' ||
-      !row.senderUserId ||
-      row.senderUserId === userId
-    ) {
-      return 'none';
-    }
-    const sender = senderDirectory.get(row.senderUserId);
-    if (sender) {
-      const senderPoBox = sender.poBoxCode?.trim().toUpperCase();
-      const senderEmail = sender.handle ? formatPostalEmail(sender.handle).toLowerCase() : null;
-      if (
-        (senderPoBox && savedPoBoxes.has(senderPoBox)) ||
-        (senderEmail && savedPostalEmails.has(senderEmail))
-      ) {
-        return 'connected';
-      }
-    }
-    if (pendingOutgoingTargets.has(row.senderUserId)) {
-      return 'pending';
-    }
-    return 'can_request';
-  };
+  const payload: Record<string, unknown> = { scope };
 
-  return {
-    preferences: userRow
+  if (includeMeta) {
+    const userRow = userRows[0];
+    payload.preferences = userRow
       ? {
           ...userRow,
           postalEmail: userRow.handle ? formatPostalEmail(userRow.handle) : null,
         }
-      : null,
-    letters: letterRows.map((row) =>
-      sanitizeLetterForClient({
-        ...row,
-        senderContactStatus: resolveSenderContactStatus(row),
-      })
-    ),
-    notifications: notifRows.map((r) => ({
-      id: r.id,
-      letterId: r.letterId ?? '',
-      title: r.title,
-      message: r.message,
-      createdAtMs: r.createdAt.getTime(),
-      read: r.isRead,
-    })),
-    contacts: contactRows.map((r) => ({
+      : null;
+    payload.contacts = contactRows.map((r) => ({
       name: r.name,
       city: r.citySlug,
       poBox: r.postalAddress || r.poBoxCode || '',
       poBoxCode: r.poBoxCode ?? null,
       postalAddress: r.postalAddress ?? null,
-    })),
-    blockedSenders: blockedRows.map((r) => ({
-      id: r.id,
-      label: r.blockedName || 'Anonymous Correspondent',
-      poBoxCode: r.blockedPoBox ?? null,
-      isAnonymous: Boolean(r.hasAnonHash && !r.blockedUserId),
-      reason: r.reason ?? null,
-      createdAtMs: r.createdAt.getTime(),
-    })),
-    contactRequests: {
+    }));
+    payload.blockedSenders = blockedRows.map((r) => formatBlockedSenderForClient(r));
+    payload.contactRequests = {
       incoming: incomingContactReqs.map((r) => ({
         requestId: r.requestId,
         letterId: r.letterId ?? null,
@@ -342,8 +274,96 @@ async function buildSyncPayload(userId: string): Promise<Record<string, unknown>
       outgoingLetterIds: outgoingContactReqs
         .map((r) => r.letterId)
         .filter((id): id is string => Boolean(id)),
-    },
-  };
+    };
+  }
+
+  if (includeLive) {
+    const incomingSenderIds = Array.from(
+      new Set(
+        letterRows
+          .filter(
+            (row) =>
+              row.recipientUserId === userId &&
+              row.senderType === 'USER' &&
+              Boolean(row.senderUserId) &&
+              row.senderUserId !== userId
+          )
+          .map((row) => row.senderUserId as string)
+      )
+    );
+
+    const senderRows =
+      incomingSenderIds.length > 0
+        ? await db
+            .select({
+              id: users.id,
+              poBoxCode: users.poBoxCode,
+              handle: users.handle,
+            })
+            .from(users)
+            .where(inArray(users.id, incomingSenderIds))
+        : [];
+
+    const senderDirectory = new Map<string, { poBoxCode: string; handle: string | null }>();
+    for (const s of senderRows) {
+      senderDirectory.set(s.id, { poBoxCode: s.poBoxCode, handle: s.handle });
+    }
+
+    const savedPoBoxes = new Set(
+      contactRows
+        .map((c) => c.poBoxCode?.trim().toUpperCase())
+        .filter((v): v is string => Boolean(v))
+    );
+    const savedPostalEmails = new Set(
+      contactRows
+        .map((c) => c.postalAddress?.trim().toLowerCase())
+        .filter((v): v is string => Boolean(v))
+    );
+    const pendingOutgoingTargets = new Set(outgoingContactReqs.map((r) => r.targetUserId));
+
+    const resolveSenderContactStatus = (row: (typeof letterRows)[number]): ContactStatus => {
+      if (
+        row.recipientUserId !== userId ||
+        row.senderType !== 'USER' ||
+        !row.senderUserId ||
+        row.senderUserId === userId
+      ) {
+        return 'none';
+      }
+      const sender = senderDirectory.get(row.senderUserId);
+      if (sender) {
+        const senderPoBox = sender.poBoxCode?.trim().toUpperCase();
+        const senderEmail = sender.handle ? formatPostalEmail(sender.handle).toLowerCase() : null;
+        if (
+          (senderPoBox && savedPoBoxes.has(senderPoBox)) ||
+          (senderEmail && savedPostalEmails.has(senderEmail))
+        ) {
+          return 'connected';
+        }
+      }
+      if (pendingOutgoingTargets.has(row.senderUserId)) {
+        return 'pending';
+      }
+      return 'can_request';
+    };
+
+    payload.letters = letterRows.map((row) =>
+      sanitizeLetterForClient({
+        ...row,
+        senderContactStatus: resolveSenderContactStatus(row),
+      })
+    );
+    payload.notifications = notifRows.map((r) => ({
+      id: r.id,
+      letterId: r.letterId ?? '',
+      title: r.title,
+      message: r.message,
+      createdAtMs: r.createdAt.getTime(),
+      read: r.isRead,
+    }));
+  }
+
+  return payload;
 }
 
 export async function GET(request: NextRequest) {
@@ -354,20 +374,22 @@ export async function GET(request: NextRequest) {
     }
 
     const userId = session.user.id;
+    const scope = parseSyncScope(request.nextUrl.searchParams.get('scope'));
     const rl = await checkRateLimit(`rl:sync:${userId}`, 60, 1);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many sync requests.' }, { status: 429 });
     }
 
+    const inFlightKey = `${userId}:${scope}`;
     const inFlight = (globalSyncState.syncInFlight ??= new Map());
-    let pending = inFlight.get(userId);
+    let pending = inFlight.get(inFlightKey);
     if (!pending) {
-      pending = buildSyncPayload(userId).finally(() => {
-        if (inFlight.get(userId) === pending) {
-          inFlight.delete(userId);
+      pending = buildSyncPayload(userId, scope).finally(() => {
+        if (inFlight.get(inFlightKey) === pending) {
+          inFlight.delete(inFlightKey);
         }
       });
-      inFlight.set(userId, pending);
+      inFlight.set(inFlightKey, pending);
     }
 
     const payload = await pending;

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import {
@@ -12,7 +12,12 @@ import {
   users,
 } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { resolveVisibleCorrespondentName } from '@/lib/postal/addressing';
+import {
+  CONTACT_DECLINED_COOLDOWN_MS,
+  formatCooldownRemaining,
+  resolveVisibleCorrespondentName,
+} from '@/lib/postal/addressing';
+import { constantTimePadding } from '@/lib/security/crypto';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import {
   formatPostalEmail,
@@ -20,7 +25,7 @@ import {
   parsePostalAddress,
 } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { isWebPushConfigured, sendWebPushNotification, type WebPushPayload } from '@/lib/security/web-push';
 import type { NameVisibility } from '@/types/postal';
 
@@ -129,12 +134,13 @@ async function upsertMutualContacts(
 
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
+    const startedAt = Date.now();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Sign in to send contact requests.' }, { status: 401 });
     }
 
-    const rl = await checkRateLimit(`rl:contact_req:${session.user.id}`, 20, 20 / 300);
+    const rl = await checkPersistentRateLimit(`rl:contact_req:${session.user.id}`, 20, 300);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many contact requests. Please wait.' }, { status: 429 });
     }
@@ -214,22 +220,41 @@ export async function POST(request: NextRequest) {
       targetUserId = resolved.user.id;
     }
 
-    const [blockedByTarget] = await db
-      .select({ id: userBlockedSenders.id })
+    const blockRows = await db
+      .select({
+        userId: userBlockedSenders.userId,
+        blockedUserId: userBlockedSenders.blockedUserId,
+      })
       .from(userBlockedSenders)
       .where(
-        and(
-          eq(userBlockedSenders.userId, targetUserId),
-          eq(userBlockedSenders.blockedUserId, session.user.id)
+        or(
+          and(
+            eq(userBlockedSenders.userId, targetUserId),
+            eq(userBlockedSenders.blockedUserId, session.user.id)
+          ),
+          and(
+            eq(userBlockedSenders.userId, session.user.id),
+            eq(userBlockedSenders.blockedUserId, targetUserId)
+          )
         )
       )
-      .limit(1);
+      .limit(2);
 
-    if (blockedByTarget) {
+    const blockedByRequester = blockRows.some((r) => r.userId === session.user.id);
+    if (blockedByRequester) {
       return NextResponse.json(
-        { error: 'Unable to send a contact request to this address.' },
-        { status: 403 }
+        {
+          error:
+            'You have blocked this correspondent. Unblock them in Settings before sending a contact request.',
+        },
+        { status: 400 }
       );
+    }
+
+    const blockedByTarget = blockRows.some((r) => r.userId === targetUserId);
+    if (blockedByTarget) {
+      await constantTimePadding(startedAt, 120);
+      return NextResponse.json({ error: 'Correspondent address not found.' }, { status: 404 });
     }
 
     const [targetUser] = await db
@@ -341,6 +366,42 @@ export async function POST(request: NextRequest) {
         });
 
         return NextResponse.json({ status: 'accepted' });
+      }
+    }
+
+    const [recentDeclined] = await db
+      .select({
+        respondedAt: contactRequests.respondedAt,
+        createdAt: contactRequests.createdAt,
+      })
+      .from(contactRequests)
+      .where(
+        and(
+          eq(contactRequests.requesterUserId, session.user.id),
+          eq(contactRequests.targetUserId, targetUser.id),
+          eq(contactRequests.status, 'DECLINED')
+        )
+      )
+      .orderBy(desc(contactRequests.respondedAt), desc(contactRequests.createdAt))
+      .limit(1);
+
+    if (recentDeclined) {
+      const declinedAtMs = (recentDeclined.respondedAt ?? recentDeclined.createdAt).getTime();
+      const remainingMs = declinedAtMs + CONTACT_DECLINED_COOLDOWN_MS - Date.now();
+      if (remainingMs > 0) {
+        const retryAfterSec = Math.max(1, Math.ceil(remainingMs / 1000));
+        const waitLabel = formatCooldownRemaining(remainingMs);
+        return NextResponse.json(
+          {
+            error: `Your previous contact request was declined. You can send another request in ${waitLabel}.`,
+            code: 'CONTACT_REQUEST_COOLDOWN',
+            retryAfterSec,
+          },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(retryAfterSec) },
+          }
+        );
       }
     }
 

@@ -1,6 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  clearDeskSyncEtags,
+  DESK_QUERY_KEYS,
+  DESK_SYNC_STALE_MS,
+  fetchDeskSync,
+  type DeskSyncPayload,
+  type DeskSyncScope,
+} from '@/lib/queries/use-desk-queries';
 import dynamic from 'next/dynamic';
 const OpeningCurtain = dynamic(
   () => import('@/components/intro/OpeningCurtain').then((m) => m.OpeningCurtain),
@@ -283,10 +292,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const toast = useDeskStore((s) => s.toast);
   const setToast = useDeskStore((s) => s.setToast);
   const [isOffline, setIsOffline] = useState(false);
-  const lastSyncMsRef = useRef(0);
-  const lastSyncEtagRef = useRef<string | null>(null);
+  const queryClient = useQueryClient();
   const mutationEpochRef = useRef(0);
-  const syncInFlightRef = useRef<Promise<boolean> | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -634,65 +641,49 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   }, [hydrated, notifications]);
 
   const syncFromServer = useCallback(
-    async (opts?: { force?: boolean }): Promise<boolean> => {
+    async (opts?: { force?: boolean; scope?: DeskSyncScope }): Promise<boolean> => {
       const uid = authSession?.user?.id;
       if (!uid) return false;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-      const now = Date.now();
-      if (!opts?.force && now - lastSyncMsRef.current < 15_000) return true;
-      if (syncInFlightRef.current) {
-        if (!opts?.force) return syncInFlightRef.current;
-        await syncInFlightRef.current.catch(() => false);
-      }
 
+      const scope: DeskSyncScope = opts?.scope ?? 'all';
+      const queryKey = DESK_QUERY_KEYS.sync(uid, scope);
       const startEpoch = mutationEpochRef.current;
-      const task = (async () => {
-        try {
-          const headers: HeadersInit = {};
-          if (!opts?.force && lastSyncEtagRef.current) {
-            headers['If-None-Match'] = lastSyncEtagRef.current;
-          }
-          const res = await fetch('/api/sync', { cache: 'no-store', headers });
-          if (res.status === 304) {
-            const syncedAt = Date.now();
-            lastSyncMsRef.current = syncedAt;
-            setEraTick(syncedAt);
-            return true;
-          }
-          if (!res.ok) return false;
-          const nextEtag = res.headers.get('etag');
-          if (nextEtag) {
-            lastSyncEtagRef.current = nextEtag;
-          }
-          const data = (await res.json()) as {
-            preferences?: {
-              name?: string;
-              poBoxCode?: string;
-              handle?: string | null;
-              homeCitySlug?: string;
-              receivingPolicy?: DeskPrefs['receivingPolicy'];
-              allowAnonymousMail?: boolean;
-              hideHandle?: boolean;
-              nameVisibility?: DeskPrefs['nameVisibility'];
-              anonDailyCap?: number;
-              defaultPaper?: DeskUser['defaultPaper'];
-              defaultFrame?: DeskUser['defaultFrame'];
-              defaultInk?: DeskUser['defaultInk'];
-              defaultFont?: DeskUser['defaultFont'];
-            } | null;
-            letters?: ServerLetterRow[];
-            notifications?: DeskNotification[];
-            contacts?: DeskContact[];
-            blockedSenders?: BlockedSenderEntry[];
-            contactRequests?: {
-              incoming?: DeskContactRequest[];
-              outgoing?: DeskOutgoingContactRequest[];
-              outgoingLetterIds?: string[];
-            };
-          };
-          const syncedAt = Date.now();
-          lastSyncMsRef.current = syncedAt;
-          setEraTick(syncedAt);
+
+      try {
+        const previousData = queryClient.getQueryData<DeskSyncPayload>(queryKey);
+        const data = await queryClient.fetchQuery<DeskSyncPayload>({
+          queryKey,
+          staleTime: opts?.force ? 0 : DESK_SYNC_STALE_MS[scope],
+          queryFn: () =>
+            fetchDeskSync({
+              userId: uid,
+              scope,
+              force: opts?.force,
+              previousData,
+            }),
+        });
+        const syncedAt = Date.now();
+        setEraTick(syncedAt);
+        if (data.notModified) {
+          return true;
+        }
+        if (scope === 'all') {
+          queryClient.setQueryData<DeskSyncPayload>(DESK_QUERY_KEYS.sync(uid, 'live'), {
+            scope: 'live',
+            serverNowMs: data.serverNowMs,
+            letters: data.letters,
+            notifications: data.notifications,
+          });
+          queryClient.setQueryData<DeskSyncPayload>(DESK_QUERY_KEYS.sync(uid, 'meta'), {
+            scope: 'meta',
+            serverNowMs: data.serverNowMs,
+            preferences: data.preferences,
+            contacts: data.contacts,
+            blockedSenders: data.blockedSenders,
+            contactRequests: data.contactRequests,
+          });
+        }
 
           const p = data.preferences;
           if (p) {
@@ -799,30 +790,26 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               return nextContacts;
             });
           }
-          return true;
-        } catch {
-          return false;
-        } finally {
-          syncInFlightRef.current = null;
-        }
-      })();
-
-      syncInFlightRef.current = task;
-      return task;
+        return true;
+      } catch {
+        return false;
+      }
     },
-    [authSession?.user?.id]
+    [authSession?.user?.id, queryClient]
   );
 
   useEffect(() => {
-    lastSyncEtagRef.current = null;
+    clearDeskSyncEtags();
     if (!hydrated || !authSession?.user?.id) return;
-    void syncFromServer({ force: true });
+    void syncFromServer({ force: true, scope: 'all' });
   }, [hydrated, authSession?.user?.id, syncFromServer]);
 
   useEffect(() => {
     if (!hydrated || !authSession?.user?.id) return;
     if (notifOpen || activeTab === 'transit' || activeTab === 'letterbox' || activeTab === 'keepsakes') {
-      void syncFromServer();
+      void syncFromServer({ scope: 'live' });
+    } else if (activeTab === 'contacts' || activeTab === 'settings' || activeTab === 'profile') {
+      void syncFromServer({ scope: 'meta' });
     }
   }, [hydrated, authSession?.user?.id, activeTab, notifOpen, syncFromServer]);
 
@@ -837,7 +824,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         setEraTick(Date.now());
-        void syncFromServer();
+        void syncFromServer({ scope: 'live' });
       }
     };
     window.addEventListener('offline', onOffline);
@@ -858,7 +845,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
     sw?.addEventListener('message', onSwMessage);
     const pollId = window.setInterval(() => {
       if (authSession?.user?.id && document.visibilityState === 'visible') {
-        void syncFromServer();
+        void syncFromServer({ scope: 'live' });
       }
     }, 60000);
     return () => {
@@ -1994,6 +1981,28 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                         </span>
                       )}
                     </button>
+                    <button
+                      type="button"
+                      id="keepsakesNavBtn"
+                      role="menuitem"
+                      className={`desk-menu-item${activeTab === 'keepsakes' ? ' active' : ''}`}
+                      onClick={() => {
+                        setActiveTab('keepsakes');
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <KeepsakeIcon className="btn-svg-ico" />
+                      <span>Keepsakes</span>
+                      {buckets.keepsakes.length > 0 && (
+                        <span
+                          id="badgeKeepsakes"
+                          className="subtab-count"
+                          style={{ marginInlineStart: 'auto' }}
+                        >
+                          {buckets.keepsakes.length}
+                        </span>
+                      )}
+                    </button>
                     {user && !user.handle && (
                       <button
                         type="button"
@@ -2082,11 +2091,6 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 {buckets.inbox.length + buckets.uncollected.length}
               </span>
             )}
-          </button>
-          <button type="button" className={`nav-tab${activeTab === 'keepsakes' ? ' active' : ''}`} onClick={() => setActiveTab('keepsakes')}>
-            <KeepsakeIcon className="nav-tab-ico" />
-            <span className="nav-tab-label" data-short="Keepsakes">Keepsakes</span>
-            {buckets.keepsakes.length > 0 && <span id="badgeKeepsakes" className="tab-badge">{buckets.keepsakes.length}</span>}
           </button>
           <button
             type="button"
@@ -2193,6 +2197,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               openClaimSignal={openClaimSignal}
               hideHandle={prefs.hideHandle}
               receivingPolicy={prefs.receivingPolicy}
+              allowAnonymousMail={prefs.allowAnonymousMail}
+              nameVisibility={prefs.nameVisibility}
               defaultStationery={savedDefaultTheme}
               e2eeActive={e2eeEnabled}
               postalLocation={postalLocation}
@@ -2590,7 +2596,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 setIncomingContactRequests([]);
                 setOutgoingContactRequests([]);
                 setPendingContactLetterIds([]);
-                lastSyncMsRef.current = 0;
+                clearDeskSyncEtags();
+                queryClient.removeQueries({ queryKey: ['desk'] });
                 await refetchSession();
                 setActiveTab('profile');
               }}

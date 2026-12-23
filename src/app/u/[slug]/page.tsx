@@ -10,6 +10,7 @@ import { getInitials } from '@/lib/postal/transit';
 import { getReceivingPolicyMeta } from '@/lib/postal/profile-utils';
 import type { PostcardRenderSpec } from '@/lib/postal/postcard-renderer';
 import { PublicPostcardFlip } from '@/components/profile/PublicPostcardFlip';
+import type { FrameStyleId, InkColorId, LetterFontId, PaperStockId } from '@/types/postal';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,12 @@ async function findPublicCorrespondent(slug: string) {
         handle: users.handle,
         hideHandle: users.hideHandle,
         homeCitySlug: users.homeCitySlug,
+        defaultPaper: users.defaultPaper,
+        defaultFrame: users.defaultFrame,
+        defaultInk: users.defaultInk,
+        defaultFont: users.defaultFont,
         receivingPolicy: users.receivingPolicy,
+        allowAnonymousMail: users.allowAnonymousMail,
         nameVisibility: users.nameVisibility,
         e2eeEnabled: users.e2eeEnabled,
         publicKeyJwk: users.publicKeyJwk,
@@ -124,6 +130,14 @@ export default async function PublicCallingCardPage({
     policyLabel: policyMeta.label,
     policyTone: policyMeta.tone,
     cardUrl: canonicalUrl,
+    paperId: row.defaultPaper as PaperStockId,
+    frameId: row.defaultFrame as FrameStyleId,
+    inkId: row.defaultInk as InkColorId,
+    fontId: row.defaultFont as LetterFontId,
+    allowAnonymousMail: row.allowAnonymousMail,
+    nameVisibility: row.nameVisibility,
+    e2eeActive: hasE2ee,
+    hideHandle: row.hideHandle,
   };
 
   return (

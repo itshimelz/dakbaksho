@@ -2,10 +2,14 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
+import { FONT_MAP } from '@/lib/constants/stationery';
 import { formatPostalEmail } from '@/lib/postal/handles';
+import { pickRandomCallingCardNote } from '@/lib/postal/calling-card-notes';
 import { getInitials } from '@/lib/postal/transit';
 import { getReceivingPolicyMeta, type PostalRankInfo } from '@/lib/postal/profile-utils';
 import {
+  POSTCARD_H,
+  POSTCARD_W,
   renderPostcardFrontCanvas,
   renderPostcardQrBackCanvas,
   type PostcardRenderSpec,
@@ -14,7 +18,7 @@ import { CheckIcon, DownloadIcon, ShareIcon } from '@/components/icons/PostalIco
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Button } from '@/components/ui/primitives';
 import type { DeskUser } from '@/types/desk';
-import type { ReceivingPolicy } from '@/types/postal';
+import type { NameVisibility, ReceivingPolicy, StampId } from '@/types/postal';
 
 export function CallingCardModal({
   open,
@@ -22,6 +26,10 @@ export function CallingCardModal({
   user,
   hideHandle,
   receivingPolicy,
+  allowAnonymousMail = true,
+  nameVisibility = 'ONLY_ME',
+  e2eeActive = false,
+  stampId,
   rank,
   onToast,
 }: {
@@ -30,6 +38,10 @@ export function CallingCardModal({
   user: DeskUser;
   hideHandle: boolean;
   receivingPolicy: ReceivingPolicy;
+  allowAnonymousMail?: boolean;
+  nameVisibility?: NameVisibility;
+  e2eeActive?: boolean;
+  stampId?: StampId;
   rank: PostalRankInfo;
   onToast: (msg: string) => void;
 }) {
@@ -39,8 +51,16 @@ export function CallingCardModal({
   const [sharedCopied, setSharedCopied] = useState(false);
   const [downloadingSide, setDownloadingSide] = useState<'front' | 'back' | null>(null);
 
+  const noteLang = user.defaultFont && FONT_MAP[user.defaultFont]?.lang === 'bn' ? 'bn' : 'en';
+  const [noteText, setNoteText] = useState<string>(() => pickRandomCallingCardNote(noteLang));
+
+  useEffect(() => {
+    if (!open) return;
+    setNoteText((prev) => pickRandomCallingCardNote(noteLang, prev));
+  }, [open, noteLang]);
+
   const city = getCityById(user.homeCity);
-  const visibleHandle = user.handle && !hideHandle ? formatPostalEmail(user.handle) : null;
+  const fullHandle = user.handle ? formatPostalEmail(user.handle) : null;
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://dakbaksho.org';
   const cardLink = `${origin}/u/${encodeURIComponent(user.poBox)}`;
   const policyMeta = getReceivingPolicyMeta(receivingPolicy);
@@ -52,34 +72,58 @@ export function CallingCardModal({
       rankTitle: rank.title,
       bio: user.bio || '',
       poBox: user.poBox,
-      visibleHandle,
+      visibleHandle: fullHandle,
       waxColor: user.defaultWaxColor || '#86201D',
       initials: getInitials(user.name),
       policyLabel: policyMeta.label,
       policyTone: policyMeta.tone,
       cardUrl: cardLink,
+      allowAnonymousMail,
+      nameVisibility,
+      stampId: stampId ?? user.defaultStamp ?? 'bengal',
+      paperId: user.defaultPaper ?? 'stock-cream',
+      frameId: user.defaultFrame ?? 'frame-plain',
+      inkId: user.defaultInk ?? 'ink-sepia',
+      fontId: user.defaultFont ?? 'font-literary',
+      sealId: user.defaultSeal ?? 'monogram',
+      noteText,
+      showFullIdentity: true,
+      e2eeActive,
+      hideHandle,
     }),
     [
       user.name,
       user.bio,
       user.poBox,
       user.defaultWaxColor,
+      user.defaultStamp,
+      user.defaultPaper,
+      user.defaultFrame,
+      user.defaultInk,
+      user.defaultFont,
+      user.defaultSeal,
       city.name,
       rank.title,
-      visibleHandle,
+      fullHandle,
       policyMeta.label,
       policyMeta.tone,
       cardLink,
+      allowAnonymousMail,
+      nameVisibility,
+      stampId,
+      noteText,
+      e2eeActive,
+      hideHandle,
     ]
   );
 
   useEffect(() => {
     if (!open) return;
     if (frontCanvasRef.current) {
-      renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec);
+      void renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec);
     }
     if (backCanvasRef.current) {
-      renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec);
+      void renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec);
     }
   }, [open, renderSpec]);
 
@@ -105,7 +149,7 @@ export function CallingCardModal({
     }
   }
 
-  function handleDownloadPng(side: 'front' | 'back') {
+  async function handleDownloadPng(side: 'front' | 'back') {
     if (downloadingSide) return;
     setDownloadingSide(side);
     try {
@@ -114,9 +158,9 @@ export function CallingCardModal({
           ? frontCanvasRef.current ?? document.createElement('canvas')
           : backCanvasRef.current ?? document.createElement('canvas');
       if (side === 'front') {
-        renderPostcardFrontCanvas(targetCanvas, renderSpec);
+        await renderPostcardFrontCanvas(targetCanvas, renderSpec);
       } else {
-        renderPostcardQrBackCanvas(targetCanvas, renderSpec);
+        await renderPostcardQrBackCanvas(targetCanvas, renderSpec);
       }
       const url = targetCanvas.toDataURL('image/png');
       const a = document.createElement('a');
@@ -127,7 +171,7 @@ export function CallingCardModal({
           ? `dakbaksho-postcard-${safeName}.png`
           : `dakbaksho-qr-${safeName}.png`;
       a.click();
-      onToast(side === 'front' ? 'Postcard PNG (4:5) downloaded' : 'QR Card PNG (4:5) downloaded');
+      onToast(side === 'front' ? 'Postcard 2K PNG downloaded' : 'QR Postcard 2K PNG downloaded');
     } finally {
       setDownloadingSide(null);
     }
@@ -138,7 +182,7 @@ export function CallingCardModal({
       open={open}
       onClose={onClose}
       title="Shareable Postcard"
-      size="md"
+      size="lg"
       footer={
         <div className="calling-card-modal-actions">
           <Button
@@ -154,42 +198,13 @@ export function CallingCardModal({
             size="sm"
             disabled={downloadingSide !== null}
             leftIcon={<DownloadIcon className="btn-svg-ico" />}
-            onClick={() => handleDownloadPng(flipped ? 'back' : 'front')}
+            onClick={() => void handleDownloadPng(flipped ? 'back' : 'front')}
           >
             {downloadingSide ? 'Saving...' : 'Download'}
           </Button>
         </div>
       }
     >
-      <div
-        className="postcard-flip-controls postcard-flip-segmented"
-        role="group"
-        aria-label="Postcard side"
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-            e.preventDefault();
-            setFlipped((prev) => !prev);
-          }
-        }}
-      >
-        <button
-          type="button"
-          aria-pressed={!flipped}
-          className={`postcard-side-btn${!flipped ? ' active' : ''}`}
-          onClick={() => setFlipped(false)}
-        >
-          Postcard
-        </button>
-        <button
-          type="button"
-          aria-pressed={flipped}
-          className={`postcard-side-btn${flipped ? ' active' : ''}`}
-          onClick={() => setFlipped(true)}
-        >
-          QR Code
-        </button>
-      </div>
-
       <div className="calling-card-canvas-stage">
         <div
           className="postcard-flip-scene"
@@ -208,6 +223,8 @@ export function CallingCardModal({
             <div className="postcard-flip-face postcard-flip-front">
               <canvas
                 ref={frontCanvasRef}
+                width={POSTCARD_W}
+                height={POSTCARD_H}
                 className="calling-card-canvas"
                 aria-label={`Postcard front for ${user.name} (${user.poBox})`}
               />
@@ -215,6 +232,8 @@ export function CallingCardModal({
             <div className="postcard-flip-face postcard-flip-back">
               <canvas
                 ref={backCanvasRef}
+                width={POSTCARD_W}
+                height={POSTCARD_H}
                 className="calling-card-canvas"
                 aria-label={`Decorated QR card for ${user.name} (${user.poBox})`}
               />

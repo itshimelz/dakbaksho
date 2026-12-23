@@ -392,26 +392,21 @@ export async function POST(request: NextRequest) {
         const isSelf = Boolean(session?.user && session.user.id === recipientUser.id);
 
         let isBlocked = false;
-        if (isAnon && anonFpHash) {
+        const blockConditions = [];
+        if (session?.user?.id) {
+          blockConditions.push(eq(userBlockedSenders.blockedUserId, session.user.id));
+        }
+        if (anonFpHash) {
+          blockConditions.push(eq(userBlockedSenders.blockedAnonFpHash, anonFpHash));
+        }
+        if (blockConditions.length > 0) {
           const blocked = await db
             .select({ id: userBlockedSenders.id })
             .from(userBlockedSenders)
             .where(
               and(
                 eq(userBlockedSenders.userId, recipientUser.id),
-                eq(userBlockedSenders.blockedAnonFpHash, anonFpHash)
-              )
-            )
-            .limit(1);
-          isBlocked = blocked.length > 0;
-        } else if (!isAnon && session?.user) {
-          const blocked = await db
-            .select({ id: userBlockedSenders.id })
-            .from(userBlockedSenders)
-            .where(
-              and(
-                eq(userBlockedSenders.userId, recipientUser.id),
-                eq(userBlockedSenders.blockedUserId, session.user.id)
+                blockConditions.length === 1 ? blockConditions[0] : or(...blockConditions)
               )
             )
             .limit(1);
@@ -441,13 +436,22 @@ export async function POST(request: NextRequest) {
 
         let withinAnonCap = true;
         if (isAnon && recipientUser.allowAnonymousMail) {
-          const DAILY_ANONYMOUS_ALLOWANCE = 1000;
-          const shield = await checkRateLimit(
-            `rl:inbox:anon_rcpt:${recipientUser.id}`,
-            DAILY_ANONYMOUS_ALLOWANCE,
-            DAILY_ANONYMOUS_ALLOWANCE / 86400
-          );
-          withinAnonCap = shield.allowed;
+          const rawCap =
+            typeof recipientUser.anonDailyCap === 'number' &&
+            Number.isFinite(recipientUser.anonDailyCap)
+              ? Math.floor(recipientUser.anonDailyCap)
+              : 1000;
+          const dailyAllowance = Math.max(0, Math.min(rawCap, 1000));
+          if (dailyAllowance === 0) {
+            withinAnonCap = false;
+          } else {
+            const shield = await checkPersistentRateLimit(
+              `rl:inbox:anon_rcpt:${recipientUser.id}`,
+              dailyAllowance,
+              86400
+            );
+            withinAnonCap = shield.allowed;
+          }
         }
 
         const decision = evaluateReceivingDecision({

@@ -4057,7 +4057,7 @@
         background-color: var(--desk-surface);
         border-top: 2px solid var(--ink-primary);
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(4, 1fr);
         gap: 0;
       }
 

@@ -765,7 +765,7 @@
   color: var(--ink-muted);
 }
 
-/* Unified 4:5 Calling Card Canvas Stage */
+/* Unified 3:2 Calling Card Canvas Stage */
 .calling-card-canvas-stage {
   display: flex;
   justify-content: center;
@@ -774,8 +774,8 @@
 
 .calling-card-canvas {
   width: 100%;
-  max-width: 380px;
-  aspect-ratio: 4 / 5;
+  max-width: 560px;
+  aspect-ratio: 3 / 2;
   height: auto;
   display: block;
   border: 1px solid var(--rule-dark);
@@ -879,7 +879,7 @@
 }
 
 /* ==========================================================================
-   Two-Sided 4:5 Postcard 3D Flip Card (CallingCardModal & /u/[slug])
+   Two-Sided 3:2 Postcard 3D Flip Card (CallingCardModal & /u/[slug])
    ========================================================================== */
 .postcard-flip-controls {
   display: grid;
@@ -920,8 +920,8 @@
 }
 
 .postcard-flip-scene {
-  width: min(100%, 360px);
-  aspect-ratio: 4 / 5;
+  width: min(100%, 560px);
+  aspect-ratio: 3 / 2;
   margin: 0 auto;
   perspective: 1400px;
   cursor: pointer;
@@ -935,7 +935,7 @@
 }
 
 .postcard-flip-scene.is-public {
-  width: min(100%, 400px);
+  width: min(100%, 600px);
 }
 
 .postcard-flip-card {
@@ -970,6 +970,7 @@
   width: 100%;
   height: 100%;
   max-width: none;
+  object-fit: contain;
   display: block;
   border: 1px solid var(--rule-dark);
 }
@@ -984,7 +985,7 @@
 }
 
 .public-flip-shell {
-  width: min(100%, 430px);
+  width: min(100%, 600px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1153,11 +1154,11 @@
   }
 
   .postcard-flip-scene {
-    width: min(100%, 310px);
+    width: 100%;
   }
 
   .postcard-flip-scene.is-public {
-    width: min(100%, 340px);
+    width: 100%;
   }
 
   .public-card-page {

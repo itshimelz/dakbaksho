@@ -9,7 +9,10 @@ import {
 import {
   buildCanonicalPoBoxCode,
   canRecallLetter,
+  CONTACT_DECLINED_COOLDOWN_MS,
   evaluateReceivingDecision,
+  formatBlockedSenderForClient,
+  formatCooldownRemaining,
   formatRecalledRemaining,
   isAcceptedPoBoxCode,
   isCanonicalPoBoxCode,
@@ -935,4 +938,41 @@ test('hasLetterArrived and letterBuckets handle server-arrived states despite st
   assert.deepEqual(buckets.uncollected.map((l) => l.id), ['ltr-arrived']);
   assert.deepEqual(buckets.inbox.map((l) => l.id), ['ltr-collected']);
   assert.deepEqual(buckets.keepsakes.map((l) => l.id), ['ltr-archived']);
+});
+
+test('formatBlockedSenderForClient masks identity on anonymous-origin blocks even when senderUserId exists', () => {
+  const createdAt = new Date('2026-12-23T00:00:00.000Z');
+  const anonFromSignedInUser = formatBlockedSenderForClient({
+    id: 'blk-1',
+    blockedUserId: 'usr-secret',
+    hasAnonHash: 'fp-hash-123',
+    reason: 'Spam',
+    createdAt,
+    blockedName: 'Secret Real Name',
+    blockedPoBox: 'BD-1204-AQ234',
+  });
+  assert.equal(anonFromSignedInUser.isAnonymous, true);
+  assert.equal(anonFromSignedInUser.label, 'Anonymous Correspondent');
+  assert.equal(anonFromSignedInUser.poBoxCode, null);
+
+  const regularUserBlock = formatBlockedSenderForClient({
+    id: 'blk-2',
+    blockedUserId: 'usr-known',
+    hasAnonHash: null,
+    reason: null,
+    createdAt,
+    blockedName: 'Known Sender',
+    blockedPoBox: 'BD-1000-23456',
+  });
+  assert.equal(regularUserBlock.isAnonymous, false);
+  assert.equal(regularUserBlock.label, 'Known Sender');
+  assert.equal(regularUserBlock.poBoxCode, 'BD-1000-23456');
+});
+
+test('formatCooldownRemaining formats 24h declined contact cooldown clearly', () => {
+  assert.equal(CONTACT_DECLINED_COOLDOWN_MS, 24 * 60 * 60 * 1000);
+  assert.equal(formatCooldownRemaining(CONTACT_DECLINED_COOLDOWN_MS), '24 hours');
+  assert.equal(formatCooldownRemaining(60 * 60 * 1000), '1 hour');
+  assert.equal(formatCooldownRemaining(45 * 60 * 1000), '45 minutes');
+  assert.equal(formatCooldownRemaining(10_000), '1 minute');
 });

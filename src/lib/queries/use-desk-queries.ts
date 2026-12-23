@@ -1,7 +1,18 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DeskPrefs } from '@/types/desk';
+import type {
+  BlockedSenderEntry,
+  DeskContact,
+  DeskContactRequest,
+  DeskNotification,
+  DeskOutgoingContactRequest,
+  DeskPrefs,
+  DeskUser,
+} from '@/types/desk';
+import type { ServerLetterRow } from '@/lib/postal/server-letter';
+
+export type DeskSyncScope = 'all' | 'live' | 'meta';
 
 export const DESK_QUERY_KEYS = {
   letters: ['desk', 'letters'] as const,
@@ -9,7 +20,89 @@ export const DESK_QUERY_KEYS = {
   contactRequests: ['desk', 'contact-requests'] as const,
   notifications: ['desk', 'notifications'] as const,
   preferences: ['desk', 'preferences'] as const,
+  sync: (userId: string, scope: DeskSyncScope) => ['desk', 'sync', userId, scope] as const,
 };
+
+export const DESK_SYNC_STALE_MS: Record<DeskSyncScope, number> = {
+  live: 15_000,
+  meta: 5 * 60_000,
+  all: 15_000,
+};
+
+export interface DeskSyncPayload {
+  scope?: DeskSyncScope;
+  serverNowMs?: number;
+  notModified?: boolean;
+  preferences?: {
+    name?: string;
+    poBoxCode?: string;
+    handle?: string | null;
+    homeCitySlug?: string;
+    receivingPolicy?: DeskPrefs['receivingPolicy'];
+    allowAnonymousMail?: boolean;
+    hideHandle?: boolean;
+    nameVisibility?: DeskPrefs['nameVisibility'];
+    anonDailyCap?: number;
+    defaultPaper?: DeskUser['defaultPaper'];
+    defaultFrame?: DeskUser['defaultFrame'];
+    defaultInk?: DeskUser['defaultInk'];
+    defaultFont?: DeskUser['defaultFont'];
+  } | null;
+  letters?: ServerLetterRow[];
+  notifications?: DeskNotification[];
+  contacts?: DeskContact[];
+  blockedSenders?: BlockedSenderEntry[];
+  contactRequests?: {
+    incoming?: DeskContactRequest[];
+    outgoing?: DeskOutgoingContactRequest[];
+    outgoingLetterIds?: string[];
+  };
+}
+
+const syncEtagByScope = new Map<string, string>();
+
+export function clearDeskSyncEtags(): void {
+  syncEtagByScope.clear();
+}
+
+export async function fetchDeskSync(params: {
+  userId: string;
+  scope: DeskSyncScope;
+  force?: boolean;
+  previousData?: DeskSyncPayload;
+}): Promise<DeskSyncPayload> {
+  const etagKey = `${params.userId}:${params.scope}`;
+  const headers: HeadersInit = {};
+  const priorEtag = syncEtagByScope.get(etagKey);
+  if (!params.force && priorEtag) {
+    headers['If-None-Match'] = priorEtag;
+  }
+
+  const url = params.scope === 'all' ? '/api/sync' : `/api/sync?scope=${params.scope}`;
+  const res = await fetch(url, { cache: 'no-store', headers });
+
+  if (res.status === 304) {
+    const serverNowHeader = Number(res.headers.get('x-server-now-ms'));
+    return {
+      ...(params.previousData ?? {}),
+      scope: params.scope,
+      serverNowMs: Number.isFinite(serverNowHeader) && serverNowHeader > 0 ? serverNowHeader : Date.now(),
+      notModified: true,
+    };
+  }
+
+  if (!res.ok) {
+    throw new Error(`Sync failed (${res.status})`);
+  }
+
+  const nextEtag = res.headers.get('etag');
+  if (nextEtag) {
+    syncEtagByScope.set(etagKey, nextEtag);
+  }
+
+  const data = (await res.json()) as DeskSyncPayload;
+  return { ...data, scope: params.scope, notModified: false };
+}
 
 export interface ServerPreferencesResponse {
   preferences?: {

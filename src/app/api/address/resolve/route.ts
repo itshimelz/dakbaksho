@@ -6,7 +6,7 @@ import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
   return withDbSession(async () => {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     const ip = getClientIp(request);
     const ua = request.headers.get('user-agent') || 'unknown';
     const fp = hashAnonFingerprint(ip, ua);
-    const rl = await checkRateLimit(`rl:addr:resolve:${fp}`, 25, 25 / 300);
+    const rl = await checkPersistentRateLimit(`rl:addr:resolve:${fp}`, 25, 300);
     if (!rl.allowed) {
       return NextResponse.json(
         { valid: false, error: 'Too many address verifications. Please wait.' },

@@ -3,10 +3,11 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userBlockedSenders, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
+import { formatBlockedSenderForClient, isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
+import { hashAnonFingerprint } from '@/lib/security/crypto';
 import { severMutualContactsAndPendingRequests } from '@/lib/postal/mutual-contact';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { blockSenderSchema, unblockSenderSchema } from '@/lib/security/validation';
 
 export async function GET(request: NextRequest) {
@@ -33,14 +34,7 @@ export async function GET(request: NextRequest) {
       .limit(100);
 
     return NextResponse.json({
-      blocked: rows.map((r) => ({
-        id: r.id,
-        label: r.blockedName || 'Anonymous Correspondent',
-        poBoxCode: r.blockedPoBox ?? null,
-        isAnonymous: Boolean(r.hasAnonHash && !r.blockedUserId),
-        reason: r.reason ?? null,
-        createdAtMs: r.createdAt.getTime(),
-      })),
+      blocked: rows.map((r) => formatBlockedSenderForClient(r)),
     });
   });
 }
@@ -52,7 +46,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const rl = await checkRateLimit(`rl:block:${session.user.id}`, 20, 20 / 300);
+    const rl = await checkPersistentRateLimit(`rl:block:${session.user.id}`, 20, 300);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many block requests.' }, { status: 429 });
     }
@@ -73,6 +67,7 @@ export async function POST(request: NextRequest) {
     if (parsed.data.letterId) {
       const [letter] = await db
         .select({
+          senderType: letters.senderType,
           senderUserId: letters.senderUserId,
           senderAnonFpHash: letters.senderAnonFpHash,
         })
@@ -89,7 +84,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
       }
       blockedUserId = letter.senderUserId;
-      blockedAnonFpHash = letter.senderAnonFpHash;
+      blockedAnonFpHash =
+        letter.senderAnonFpHash ??
+        (letter.senderType === 'ANONYMOUS'
+          ? hashAnonFingerprint('anon-letter', parsed.data.letterId)
+          : null);
     } else if (parsed.data.poBoxCode) {
       if (!isAcceptedPoBoxCode(parsed.data.poBoxCode)) {
         return NextResponse.json({ error: 'Invalid PO Box code format.' }, { status: 400 });
