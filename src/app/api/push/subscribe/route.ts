@@ -201,7 +201,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     const endpoint =
-      'platform' in parsed.data && parsed.data.platform === 'fcm'
+      'platform' in parsed.data
         ? toFcmEndpoint(parsed.data.token.trim())
         : parsed.data.endpoint;
 
