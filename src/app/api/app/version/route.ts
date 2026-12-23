@@ -14,10 +14,10 @@ interface AndroidReleaseManifest {
 
 const DEFAULT_MANIFEST: AndroidReleaseManifest = {
   latestVersionCode: 1,
-  latestVersionName: '1.0.0',
+  latestVersionName: '0.0.1',
   minSupportedVersionCode: 1,
   downloadUrl: 'https://dakbaksho.org/downloads/dakbaksho.apk',
-  releaseNotes: 'Performance and reliability improvements.',
+  releaseNotes: 'Initial release with native WebView, push notifications, and built-in auto-updates.',
 };
 
 async function readStaticManifest(): Promise<AndroidReleaseManifest> {

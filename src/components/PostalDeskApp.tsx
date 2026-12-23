@@ -2028,78 +2028,80 @@ function PostalDeskAppInner({
                         <span id="profileNavLabel">Sign in or register</span>
                       </Link>
                     )}
-                    <button
-                      type="button"
-                      id="contactsNavBtn"
-                      role="menuitem"
-                      className={`desk-menu-item${activeTab === 'contacts' ? ' active' : ''}`}
-                      onClick={() => {
-                        setActiveTab('contacts');
-                        setMenuOpen(false);
-                      }}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <circle cx="7.5" cy="6.8" r="2.6" stroke="currentColor" strokeWidth="1.5" />
-                        <path d="M2.8 15.8C3.4 13.2 5.2 11.8 7.5 11.8C9.8 11.8 11.6 13.2 12.2 15.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        <circle cx="13.8" cy="7.4" r="2" stroke="currentColor" strokeWidth="1.4" />
-                        <path d="M13.5 11.8C15.3 12 16.7 13.2 17.2 15.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                      </svg>
-                      <span>Contacts</span>
-                      {incomingContactRequests.length > 0 ? (
-                        <span
-                          className="subtab-count alert"
-                          aria-label={`${incomingContactRequests.length} incoming contact requests`}
+                    {user && (
+                      <>
+                        <button
+                          type="button"
+                          id="contactsNavBtn"
+                          role="menuitem"
+                          className={`desk-menu-item${activeTab === 'contacts' ? ' active' : ''}`}
+                          onClick={() => {
+                            setActiveTab('contacts');
+                            setMenuOpen(false);
+                          }}
                         >
-                          {incomingContactRequests.length}
-                        </span>
-                      ) : user ? (
-                        <span className="subtab-count">
-                          {contacts.length}
-                        </span>
-                      ) : null}
-                    </button>
-                    <button
-                      type="button"
-                      id="collectionNavBtn"
-                      role="menuitem"
-                      className={`desk-menu-item${activeTab === 'collection' ? ' active' : ''}`}
-                      onClick={() => {
-                        setActiveTab('collection');
-                        setMenuOpen(false);
-                      }}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <rect x="3.2" y="3.2" width="13.6" height="13.6" rx="1.6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.2 1.6" />
-                        <rect x="6" y="6" width="8" height="8" rx="0.8" stroke="currentColor" strokeWidth="1.4" />
-                      </svg>
-                      <span>Collection</span>
-                      {user && (
-                        <span className="subtab-count">
-                          {collectedStampCount}/{STAMPS.length}
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      id="keepsakesNavBtn"
-                      role="menuitem"
-                      className={`desk-menu-item${activeTab === 'keepsakes' ? ' active' : ''}`}
-                      onClick={() => {
-                        setActiveTab('keepsakes');
-                        setMenuOpen(false);
-                      }}
-                    >
-                      <KeepsakeIcon className="btn-svg-ico" />
-                      <span>Keepsakes</span>
-                      {buckets.keepsakes.length > 0 && (
-                        <span
-                          id="badgeKeepsakes"
-                          className="subtab-count"
+                          <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <circle cx="7.5" cy="6.8" r="2.6" stroke="currentColor" strokeWidth="1.5" />
+                            <path d="M2.8 15.8C3.4 13.2 5.2 11.8 7.5 11.8C9.8 11.8 11.6 13.2 12.2 15.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                            <circle cx="13.8" cy="7.4" r="2" stroke="currentColor" strokeWidth="1.4" />
+                            <path d="M13.5 11.8C15.3 12 16.7 13.2 17.2 15.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                          </svg>
+                          <span>Contacts</span>
+                          {incomingContactRequests.length > 0 ? (
+                            <span
+                              className="subtab-count alert"
+                              aria-label={`${incomingContactRequests.length} incoming contact requests`}
+                            >
+                              {incomingContactRequests.length}
+                            </span>
+                          ) : (
+                            <span className="subtab-count">
+                              {contacts.length}
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          id="collectionNavBtn"
+                          role="menuitem"
+                          className={`desk-menu-item${activeTab === 'collection' ? ' active' : ''}`}
+                          onClick={() => {
+                            setActiveTab('collection');
+                            setMenuOpen(false);
+                          }}
                         >
-                          {buckets.keepsakes.length}
-                        </span>
-                      )}
-                    </button>
+                          <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <rect x="3.2" y="3.2" width="13.6" height="13.6" rx="1.6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.2 1.6" />
+                            <rect x="6" y="6" width="8" height="8" rx="0.8" stroke="currentColor" strokeWidth="1.4" />
+                          </svg>
+                          <span>Collection</span>
+                          <span className="subtab-count">
+                            {collectedStampCount}/{STAMPS.length}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          id="keepsakesNavBtn"
+                          role="menuitem"
+                          className={`desk-menu-item${activeTab === 'keepsakes' ? ' active' : ''}`}
+                          onClick={() => {
+                            setActiveTab('keepsakes');
+                            setMenuOpen(false);
+                          }}
+                        >
+                          <KeepsakeIcon className="btn-svg-ico" />
+                          <span>Keepsakes</span>
+                          {buckets.keepsakes.length > 0 && (
+                            <span
+                              id="badgeKeepsakes"
+                              className="subtab-count"
+                            >
+                              {buckets.keepsakes.length}
+                            </span>
+                          )}
+                        </button>
+                      </>
+                    )}
                     {user && !user.handle && (
                       <button
                         type="button"
