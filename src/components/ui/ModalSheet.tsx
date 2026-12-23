@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/icons/PostalIcons';
 import { IconButton } from '@/components/ui/primitives';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { registerNativeBackHandler } from '@/lib/native-bridge';
 
 export interface ModalSheetProps {
   open: boolean;
@@ -79,6 +80,11 @@ export function ModalSheet({
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;
 
+    const unregisterBack = registerNativeBackHandler(() => {
+      onClose();
+      return true;
+    });
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -88,6 +94,7 @@ export function ModalSheet({
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
+      unregisterBack();
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, onClose]);

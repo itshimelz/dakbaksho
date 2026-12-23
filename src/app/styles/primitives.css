@@ -1834,3 +1834,84 @@ html.android-webview .nav-bar {
 html.android-webview .app-shell {
   padding-bottom: 84px;
 }
+
+.popover-dismiss-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 255;
+  background: transparent;
+  touch-action: manipulation;
+}
+
+.popover-panel.always-popover {
+  position: fixed;
+  top: var(--always-popover-top, 64px);
+  left: var(--always-popover-left, 12px);
+  right: auto;
+  bottom: auto;
+  max-height: var(--always-popover-max-height, calc(100vh - 96px));
+  overflow: visible;
+  z-index: 265;
+  will-change: transform, opacity;
+}
+
+.popover-panel.always-popover.open {
+  display: flex;
+  flex-direction: column;
+}
+
+.popover-panel.always-popover > :not(.popover-header) {
+  min-height: 0;
+  max-height: calc(var(--always-popover-max-height, calc(100vh - 96px)) - 58px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.popover-panel.always-popover[data-placement="top"]::before {
+  top: auto;
+  bottom: -11px;
+  border-bottom: none;
+  border-top: 10px solid var(--ink-primary);
+}
+
+.popover-panel.always-popover[data-placement="top"]::after {
+  top: auto;
+  bottom: -8px;
+  border-bottom: none;
+  border-top: 8px solid var(--parchment);
+}
+
+.postal-tip-bubble.is-measuring {
+  animation: none;
+  visibility: hidden;
+}
+
+html.keyboard-open .nav-bar {
+  display: none;
+}
+
+html.keyboard-open .app-shell {
+  padding-bottom: 16px;
+}
+
+html.android-webview .masthead,
+html.android-webview .nav-bar,
+html.android-webview .popover-trigger,
+html.android-webview .envelope-card,
+html.android-webview .transit-card,
+html.android-webview button {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.android-webview input,
+html.android-webview textarea,
+html.android-webview [contenteditable="true"],
+html.android-webview .letter-body-content,
+html.android-webview .reader-body {
+  -webkit-touch-callout: default;
+  user-select: text;
+  -webkit-user-select: text;
+}

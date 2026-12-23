@@ -82,7 +82,14 @@ export async function fetchDeskSync(params: {
   }
 
   const url = params.scope === 'all' ? '/api/sync' : `/api/sync?scope=${params.scope}`;
-  const res = await fetch(url, { cache: 'no-store', headers });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12_000);
+  let res: Response;
+  try {
+    res = await fetch(url, { cache: 'no-store', headers, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   if (res.status === 304) {
     const serverNowHeader = Number(res.headers.get('x-server-now-ms'));
@@ -145,9 +152,15 @@ export function usePreferencesQuery(enabled: boolean) {
     queryKey: DESK_QUERY_KEYS.preferences,
     enabled,
     queryFn: async () => {
-      const res = await fetch('/api/users/preferences');
-      if (!res.ok) return null;
-      return (await res.json()) as ServerPreferencesResponse;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 10_000);
+      try {
+        const res = await fetch('/api/users/preferences', { signal: controller.signal });
+        if (!res.ok) return null;
+        return (await res.json()) as ServerPreferencesResponse;
+      } finally {
+        window.clearTimeout(timer);
+      }
     },
     staleTime: 2 * 60_000,
   });

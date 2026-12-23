@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -40,19 +41,19 @@ class DakbakshoBridge(
             val channels = listOf(
                 NotificationChannel(
                     CHANNEL_MAIL,
-                    "Mail Arrived",
+                    "Postbox Arrivals",
                     NotificationManager.IMPORTANCE_HIGH,
-                ).apply { description = "Alerts when a new letter arrives in your Postbox." },
+                ).apply { description = "Alerts when a sealed letter arrives in your Postbox." },
                 NotificationChannel(
                     CHANNEL_TRANSIT,
-                    "Mail In Transit",
+                    "Letters In Transit",
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply { description = "Dispatch and delivery updates for your letters." },
                 NotificationChannel(
                     CHANNEL_CONTACTS,
                     "Contacts",
                     NotificationManager.IMPORTANCE_DEFAULT,
-                ).apply { description = "Contact exchange requests and acceptances." },
+                ).apply { description = "Postal address requests and acceptances." },
             )
             manager.createNotificationChannels(channels)
         }
@@ -206,32 +207,81 @@ class DakbakshoBridge(
     @JavascriptInterface
     fun showNotification(title: String?, body: String?, kind: String?, url: String?) {
         if (!isNotificationsEnabled()) return
-        val channel = when (kind) {
+        ensureNotificationChannels(context)
+        val resolvedKind = kind?.ifBlank { "arrival" } ?: "arrival"
+        val channel = when (resolvedKind) {
             "dispatch", "delivered" -> CHANNEL_TRANSIT
             "contact" -> CHANNEL_CONTACTS
             else -> CHANNEL_MAIL
         }
+        val subText = when (resolvedKind) {
+            "dispatch" -> "In Transit"
+            "delivered" -> "Delivered"
+            "contact" -> "Contacts"
+            "test" -> "Postal Alerts"
+            else -> "Postbox"
+        }
+        val actionLabel = when (resolvedKind) {
+            "dispatch" -> "Track Letter"
+            "delivered" -> "View Atlas"
+            "contact" -> "View Contacts"
+            "test" -> "Open Settings"
+            else -> "Open Postbox"
+        }
+        val category = when (resolvedKind) {
+            "contact" -> NotificationCompat.CATEGORY_SOCIAL
+            "dispatch", "delivered", "test" -> NotificationCompat.CATEGORY_STATUS
+            else -> NotificationCompat.CATEGORY_MESSAGE
+        }
+        val resolvedTitle = title?.ifBlank { null } ?: "New letter in your Postbox"
+        val resolvedBody = body?.ifBlank { null }
+            ?: "A sealed letter has arrived and is waiting to be collected."
+        val targetUrl = when {
+            url.isNullOrBlank() -> BuildConfig.APP_URL
+            url.startsWith("http") -> url
+            else -> "${BuildConfig.APP_URL}$url"
+        }
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("target_url", url ?: BuildConfig.APP_URL)
+            putExtra("target_url", targetUrl)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
-            (title ?: "dakbaksho").hashCode(),
+            resolvedTitle.hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, channel)
+        val largeIcon = runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.ic_notification_large)
+        }.getOrNull()
+
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title ?: "Dakbaksho")
-            .setContentText(body ?: "A letter is waiting in your Postbox.")
+            .setColor(ContextCompat.getColor(context, R.color.wax_red))
+            .setSubText(subText)
+            .setContentTitle(resolvedTitle)
+            .setContentText(resolvedBody)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(resolvedTitle)
+                    .bigText(resolvedBody)
+                    .setSummaryText(subText),
+            )
+            .setShowWhen(true)
+            .setCategory(category)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+            .addAction(0, actionLabel, pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
+
+        if (largeIcon != null) {
+            builder.setLargeIcon(largeIcon)
+        }
+
         runCatching {
             NotificationManagerCompat.from(context)
-                .notify((System.currentTimeMillis() and 0xFFFFFF).toInt(), notification)
+                .notify((System.currentTimeMillis() and 0xFFFFFF).toInt(), builder.build())
         }
     }
 }

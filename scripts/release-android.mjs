@@ -1,22 +1,47 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const [, , rawCode, rawName, ...notesParts] = process.argv;
-const versionCode = Number(rawCode);
-const versionName = (rawName || '').trim();
-const releaseNotes = notesParts.join(' ').trim() || 'Performance and reliability improvements.';
-
-if (!Number.isInteger(versionCode) || versionCode <= 0 || !versionName) {
-  console.error('Usage: node scripts/release-android.mjs <versionCode> <versionName> [releaseNotes]');
-  console.error('Example: node scripts/release-android.mjs 2 1.1.0 "Faster WebView and auto updates"');
-  process.exit(1);
-}
-
+const [, , firstArg, secondArg, ...notesParts] = process.argv;
 const root = process.cwd();
 const gradlePath = path.join(root, 'android', 'app', 'build.gradle.kts');
 const manifestPath = path.join(root, 'public', 'downloads', 'android-release.json');
 
 const gradle = await readFile(gradlePath, 'utf8');
+
+let versionCode;
+let versionName;
+let releaseNotes;
+
+if (firstArg === '--bump') {
+  const codeMatch = gradle.match(/versionCode\s*=\s*(\d+)/);
+  const nameMatch = gradle.match(/versionName\s*=\s*"([^"]+)"/);
+  if (!codeMatch || !nameMatch) {
+    console.error('Could not read current versionCode/versionName from android/app/build.gradle.kts');
+    process.exit(1);
+  }
+  const currentCode = Number(codeMatch[1]);
+  const currentName = nameMatch[1].trim();
+  const semverMatch = currentName.match(/^(\d+)\.(\d+)\.(\d+)(.*)$/);
+  if (!semverMatch) {
+    console.error(`Current versionName "${currentName}" is not semver (x.y.z); pass explicit version instead.`);
+    process.exit(1);
+  }
+  versionCode = currentCode + 1;
+  versionName = `${semverMatch[1]}.${semverMatch[2]}.${Number(semverMatch[3]) + 1}${semverMatch[4]}`;
+  releaseNotes = [secondArg, ...notesParts].filter(Boolean).join(' ').trim() || 'Performance and reliability improvements.';
+} else {
+  versionCode = Number(firstArg);
+  versionName = (secondArg || '').trim();
+  releaseNotes = notesParts.join(' ').trim() || 'Performance and reliability improvements.';
+}
+
+if (!Number.isInteger(versionCode) || versionCode <= 0 || !versionName) {
+  console.error('Usage: node scripts/release-android.mjs <versionCode> <versionName> [releaseNotes]');
+  console.error('   or: node scripts/release-android.mjs --bump [releaseNotes]');
+  console.error('Example: node scripts/release-android.mjs 2 1.1.0 "Faster WebView and auto updates"');
+  process.exit(1);
+}
+
 const updatedGradle = gradle
   .replace(/versionCode\s*=\s*\d+/, `versionCode = ${versionCode}`)
   .replace(/versionName\s*=\s*"[^"]+"/, `versionName = "${versionName}"`);

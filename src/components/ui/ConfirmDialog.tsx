@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { registerNativeBackHandler } from '@/lib/native-bridge';
 import { Button } from '@/components/ui/primitives';
 
 export interface ConfirmOptions {
@@ -51,6 +52,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!pending) return;
     cancelBtnRef.current?.focus();
+    const unregisterBack = registerNativeBackHandler(() => {
+      settle(false);
+      return true;
+    });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -59,7 +64,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return () => {
+      unregisterBack();
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
   }, [pending, settle]);
 
   useEffect(() => {

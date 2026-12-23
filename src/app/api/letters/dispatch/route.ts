@@ -647,15 +647,13 @@ export async function POST(request: NextRequest) {
             try {
               const result = await sendWebPushNotification(sub, {
                 title: useExpress
-                  ? 'Dakbaksho · Express Mail'
+                  ? 'Express letter on its way to you'
                   : isAnon
-                    ? 'Dakbaksho · Anonymous Mail'
-                    : 'Dakbaksho · Mail On The Way',
-                body: useExpress
-                  ? `Express · ${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`
-                  : isAnon
-                    ? `${transit.carrier} · Origin Hidden · ETA ${formatDurationMinutes(transit.totalMinutes)}`
-                    : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}`,
+                    ? 'Anonymous letter on its way to you'
+                    : 'A letter is on its way to you',
+                body: isAnon
+                  ? `Dispatched via ${transit.carrier} (origin sealed) · Arrives in ${formatDurationMinutes(transit.totalMinutes)}.`
+                  : `Dispatched via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km) · Arrives in ${formatDurationMinutes(transit.totalMinutes)}.`,
                 url: '/transit',
                 tag: 'dakbaksho-dispatch',
                 kind: 'dispatch',

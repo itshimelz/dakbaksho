@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dakbaksho-v12';
+const CACHE_NAME = 'dakbaksho-v13';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -133,9 +133,9 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Dakbaksho · Mail Arrived',
-    body: 'A letter is waiting in your Postbox on dakbaksho.org.',
-    url: '/',
+    title: 'New letter in your Postbox',
+    body: 'A sealed letter has arrived and is waiting to be collected.',
+    url: '/letterbox',
     tag: 'dakbaksho-arrival',
     kind: 'arrival',
     count: 1,
@@ -167,9 +167,9 @@ self.addEventListener('push', (event) => {
             : 'arrival');
   const actions =
     kind === 'dispatch'
-      ? [{ action: 'open', title: 'Track Mail' }]
+      ? [{ action: 'open', title: 'Track Letter' }]
       : kind === 'delivered'
-        ? [{ action: 'open', title: 'View Route' }]
+        ? [{ action: 'open', title: 'View Atlas' }]
         : kind === 'contact'
           ? [{ action: 'open', title: 'View Contacts' }]
           : kind === 'test'
@@ -192,16 +192,17 @@ self.addEventListener('push', (event) => {
             }, 0);
             count = prevCount + count;
             if (kind === 'dispatch') {
-              title = `Dakbaksho · ${count} Letters In Transit`;
+              title = `${count} letters on their way to you`;
               body = `Latest: ${payload.body}`;
             } else if (kind === 'delivered') {
-              title = `Dakbaksho · ${count} Letters Delivered`;
-              body = 'Waiting in their Postboxes on dakbaksho.org.';
+              title = `${count} of your letters were delivered`;
+              body = "They have reached their recipients' Postboxes.";
             } else if (kind === 'arrival') {
-              title = `Dakbaksho · ${count} Letters Arrived`;
-              body = 'Waiting in your Postbox on dakbaksho.org. Tap to collect.';
+              title = `${count} letters arrived in your Postbox`;
+              body = `${count} sealed letters are waiting to be collected.`;
             } else if (kind === 'contact') {
-              title = `Dakbaksho · ${count} Contact Updates`;
+              title = `${count} new contact updates`;
+              body = `Latest: ${payload.body}`;
             }
           }
         } catch {}

@@ -196,12 +196,12 @@ export async function deliverDueLetters(options?: {
           sendWebPushNotification(sub, {
             title:
               arrival.cnt === 1
-                ? 'Dakbaksho · Mail Arrived'
-                : `Dakbaksho · ${arrival.cnt} Letters Arrived`,
+                ? 'New letter in your Postbox'
+                : `${arrival.cnt} letters arrived in your Postbox`,
             body:
               arrival.cnt === 1
-                ? 'A letter is ready to collect in your Postbox on dakbaksho.org.'
-                : `${arrival.cnt} letters are ready to collect in your Postbox on dakbaksho.org.`,
+                ? 'A sealed letter has arrived and is waiting to be collected.'
+                : `${arrival.cnt} sealed letters are waiting to be collected.`,
             url: '/letterbox',
             tag: 'dakbaksho-arrival',
             kind: 'arrival',
@@ -222,12 +222,12 @@ export async function deliverDueLetters(options?: {
           sendWebPushNotification(sub, {
             title:
               delivered.cnt === 1
-                ? 'Dakbaksho · Letter Delivered'
-                : `Dakbaksho · ${delivered.cnt} Letters Delivered`,
+                ? `Your letter reached ${delivered.lastRecipient}`
+                : `${delivered.cnt} of your letters were delivered`,
             body:
               delivered.cnt === 1
-                ? `Your letter to ${delivered.lastRecipient} is ready to collect on dakbaksho.org.`
-                : `${delivered.cnt} of your letters have arrived on dakbaksho.org.`,
+                ? 'Delivered to their Postbox and waiting to be collected.'
+                : "They have reached their recipients' Postboxes.",
             url: '/atlas',
             tag: 'dakbaksho-delivered',
             kind: 'delivered',

@@ -15,12 +15,15 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -46,6 +49,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -55,8 +59,12 @@ class MainActivity : ComponentActivity() {
         private const val COLOR_DESK_BG = "#16100C"
         private const val COLOR_INK = "#211914"
         private const val COLOR_WAX_RED = "#86201D"
+        private const val SPLASH_FAILSAFE_MS = 6000L
+        private const val PAGE_LOAD_WATCHDOG_MS = 14000L
+        private const val BACK_EVAL_TIMEOUT_MS = 350L
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var rootContainer: FrameLayout
     private lateinit var progressBar: ProgressBar
     private lateinit var offlineOverlay: FrameLayout
@@ -65,11 +73,22 @@ class MainActivity : ComponentActivity() {
     private var initialPageReady = false
     private var pageLoadedOnce = false
     private var isGaslamp = false
+    private var isKeyboardOpen = false
     private var hasLoadError = false
     private var fcmReceiverRegistered = false
+    private var lastKnownUrl: String = BuildConfig.APP_URL
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
+
+    private val loadWatchdogRunnable = Runnable {
+        if (!pageLoadedOnce && !hasLoadError) {
+            initialPageReady = true
+            hasLoadError = true
+            progressBar.visibility = View.GONE
+            offlineOverlay.visibility = View.VISIBLE
+        }
+    }
 
     private val fcmTokenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -115,7 +134,9 @@ class MainActivity : ComponentActivity() {
         appUpdater = AppUpdater(this)
 
         val startUrl = resolveAllowedUrl(intent) ?: BuildConfig.APP_URL
+        lastKnownUrl = startUrl
         setContentView(buildRootView(startUrl))
+        mainHandler.postDelayed({ initialPageReady = true }, SPLASH_FAILSAFE_MS)
         rootContainer.postDelayed({ appUpdater.checkForUpdate(silent = true) }, 2500L)
 
         onBackPressedDispatcher.addCallback(
@@ -142,6 +163,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val nextUrl = resolveAllowedUrl(intent) ?: return
+        lastKnownUrl = nextUrl
         webView?.loadUrl(nextUrl)
     }
 
@@ -160,6 +182,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         if (::appUpdater.isInitialized) {
             appUpdater.destroy()
         }
@@ -167,6 +190,11 @@ class MainActivity : ComponentActivity() {
             runCatching { unregisterReceiver(fcmTokenReceiver) }
             fcmReceiverRegistered = false
         }
+        destroyWebView()
+        super.onDestroy()
+    }
+
+    private fun destroyWebView() {
         webView?.apply {
             stopLoading()
             webChromeClient = null
@@ -175,7 +203,35 @@ class MainActivity : ComponentActivity() {
             destroy()
         }
         webView = null
-        super.onDestroy()
+    }
+
+    private fun recreateWebView(urlToLoad: String) {
+        mainHandler.removeCallbacks(loadWatchdogRunnable)
+        destroyWebView()
+        pageLoadedOnce = false
+        hasLoadError = false
+        offlineOverlay.visibility = View.GONE
+        val recreated = createWebView(this).also { created ->
+            webView = created
+            created.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+        }
+        rootContainer.addView(recreated, 0)
+        armLoadWatchdog()
+        recreated.loadUrl(urlToLoad)
+    }
+
+    private fun armLoadWatchdog() {
+        mainHandler.removeCallbacks(loadWatchdogRunnable)
+        if (!pageLoadedOnce) {
+            mainHandler.postDelayed(loadWatchdogRunnable, PAGE_LOAD_WATCHDOG_MS)
+        }
+    }
+
+    private fun cancelLoadWatchdog() {
+        mainHandler.removeCallbacks(loadWatchdogRunnable)
     }
 
     private fun dp(value: Int): Int =
@@ -229,11 +285,27 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime(),
             )
             view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
+            if (isKeyboardOpen != imeVisible) {
+                isKeyboardOpen = imeVisible
+                syncKeyboardStateToWeb(imeVisible)
+            }
             windowInsets
         }
 
+        armLoadWatchdog()
         wv.loadUrl(startUrl)
         return rootContainer
+    }
+
+    private fun syncKeyboardStateToWeb(open: Boolean) {
+        val wv = webView ?: return
+        wv.post {
+            wv.evaluateJavascript(
+                "document.documentElement.classList.toggle('keyboard-open',$open);",
+                null,
+            )
+        }
     }
 
     private fun buildOfflineOverlay(): FrameLayout {
@@ -298,7 +370,13 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 hasLoadError = false
                 offlineOverlay.visibility = View.GONE
-                webView?.reload()
+                armLoadWatchdog()
+                val current = webView
+                if (current == null) {
+                    recreateWebView(lastKnownUrl)
+                } else {
+                    current.reload()
+                }
             }
         }
         card.addView(retryButton)
@@ -358,20 +436,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleBackPressed() {
-        val wv = webView ?: run {
+    private fun navigateBackOrFinish(wv: WebView?) {
+        if (wv != null && !hasLoadError && wv.canGoBack()) {
+            wv.goBack()
+        } else {
             finish()
+        }
+    }
+
+    private fun handleBackPressed() {
+        val wv = webView
+        if (wv == null || hasLoadError || !pageLoadedOnce) {
+            navigateBackOrFinish(wv)
             return
         }
+        val handled = AtomicBoolean(false)
+        val fallback = Runnable {
+            if (handled.compareAndSet(false, true)) {
+                navigateBackOrFinish(wv)
+            }
+        }
+        mainHandler.postDelayed(fallback, BACK_EVAL_TIMEOUT_MS)
         wv.evaluateJavascript(
             "(function(){return window.__dakbakshoHandleBack ? !!window.__dakbakshoHandleBack() : false;})()",
         ) { result ->
+            mainHandler.removeCallbacks(fallback)
+            if (!handled.compareAndSet(false, true)) return@evaluateJavascript
             if (result == "true") return@evaluateJavascript
-            if (wv.canGoBack()) {
-                wv.goBack()
-            } else {
-                finish()
-            }
+            navigateBackOrFinish(wv)
         }
     }
 
@@ -422,6 +514,9 @@ class MainActivity : ComponentActivity() {
             overScrollMode = WebView.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+            }
 
             settings.apply {
                 javaScriptEnabled = true
@@ -438,6 +533,9 @@ class MainActivity : ComponentActivity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 mediaPlaybackRequiresUserGesture = false
                 cacheMode = WebSettings.LOAD_DEFAULT
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    offscreenPreRaster = true
+                }
                 userAgentString = "$userAgentString DakbakshoAndroid/${BuildConfig.VERSION_NAME}"
             }
 
@@ -489,14 +587,22 @@ class MainActivity : ComponentActivity() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                     hasLoadError = false
                     offlineOverlay.visibility = View.GONE
+                    if (!url.isNullOrBlank() && url.startsWith("https://")) {
+                        lastKnownUrl = url
+                    }
+                    armLoadWatchdog()
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
+                    cancelLoadWatchdog()
                     initialPageReady = true
                     pageLoadedOnce = true
                     progressBar.visibility = View.GONE
+                    if (!url.isNullOrBlank() && url.startsWith("https://")) {
+                        lastKnownUrl = url
+                    }
                     view?.evaluateJavascript(
-                        "(function(){document.documentElement.classList.add('android-webview');if(window.DakbakshoNative){window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
+                        "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
                     )
                     fetchAndSyncFcmToken()
@@ -508,17 +614,29 @@ class MainActivity : ComponentActivity() {
                     error: WebResourceError?,
                 ) {
                     if (request?.isForMainFrame == true) {
+                        cancelLoadWatchdog()
                         initialPageReady = true
                         hasLoadError = true
                         progressBar.visibility = View.GONE
                         offlineOverlay.visibility = View.VISIBLE
                     }
                 }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?,
+                ): Boolean {
+                    if (view === webView) {
+                        recreateWebView(lastKnownUrl)
+                        return true
+                    }
+                    return false
+                }
             }
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    if (hasLoadError || newProgress >= 100) {
+                    if (hasLoadError || pageLoadedOnce || newProgress >= 100) {
                         progressBar.visibility = View.GONE
                     } else if (newProgress > 0) {
                         progressBar.visibility = View.VISIBLE

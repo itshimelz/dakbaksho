@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 1,
-  "latestVersionName": "0.0.1",
+  "latestVersionCode": 2,
+  "latestVersionName": "0.0.2",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Initial release with native WebView, push notifications, and built-in auto-updates."
+  "releaseNotes": "Rich notifications, native back handling, haptics, and mobile sheet polish."
 }

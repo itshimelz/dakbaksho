@@ -2,12 +2,18 @@
 
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { registerNativeBackHandler } from '@/lib/native-bridge';
 
 interface TipPosition {
   left: number;
   top: number;
   arrowX: number;
   placement: 'top' | 'bottom';
+}
+
+function supportsFineHover(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 }
 
 export function InfoTip({
@@ -29,6 +35,12 @@ export function InfoTip({
   const tipId = useId();
 
   const visible = hovered || focused || pinned;
+
+  const dismiss = useCallback(() => {
+    setPinned(false);
+    setFocused(false);
+    setHovered(false);
+  }, []);
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -73,44 +85,51 @@ export function InfoTip({
       return;
     }
     updatePosition();
-    const handleViewportChange = () => updatePosition();
-    window.addEventListener('resize', handleViewportChange);
-    window.addEventListener('scroll', handleViewportChange, true);
+    const handleResize = () => updatePosition();
+    const handleScroll = () => dismiss();
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('scroll', handleScroll, true);
     return () => {
-      window.removeEventListener('resize', handleViewportChange);
-      window.removeEventListener('scroll', handleViewportChange, true);
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', handleScroll, true);
     };
-  }, [visible, updatePosition, text]);
+  }, [visible, updatePosition, dismiss, text]);
 
   useEffect(() => {
-    if (!pinned && !focused) return;
-    const onPointerDown = (event: MouseEvent) => {
+    if (!visible) return;
+    const unregisterBack = registerNativeBackHandler(() => {
+      dismiss();
+      return true;
+    });
+    const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (wrapRef.current?.contains(target) || bubbleRef.current?.contains(target)) return;
-      setPinned(false);
-      setFocused(false);
+      dismiss();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setPinned(false);
-        setFocused(false);
-        setHovered(false);
+        dismiss();
       }
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      unregisterBack();
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [pinned, focused]);
+  }, [visible, dismiss]);
 
   return (
     <span
       ref={wrapRef}
       className={`postal-tip-wrap${visible ? ' is-open' : ''}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={() => {
+        if (supportsFineHover()) setHovered(true);
+      }}
+      onMouseLeave={() => {
+        if (supportsFineHover()) setHovered(false);
+      }}
       onClick={(e) => e.stopPropagation()}
     >
       <button
@@ -120,7 +139,9 @@ export function InfoTip({
         aria-label={label}
         aria-expanded={visible}
         aria-describedby={visible ? tipId : undefined}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          if (supportsFineHover()) setFocused(true);
+        }}
         onBlur={() => setFocused(false)}
         onClick={(e) => {
           e.preventDefault();
@@ -140,7 +161,7 @@ export function InfoTip({
             ref={bubbleRef}
             id={tipId}
             role="tooltip"
-            className="postal-tip-bubble is-visible"
+            className={`postal-tip-bubble${pos ? ' is-visible' : ' is-measuring'}`}
             data-placement={pos?.placement ?? 'top'}
             style={
               pos

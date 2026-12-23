@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { triggerNativeHaptic } from '@/lib/native-bridge';
 
 const TRIGGER_PX = 64;
 const MAX_PULL_PX = 104;
@@ -27,20 +28,11 @@ function hasScrolledAncestor(target: EventTarget | null): boolean {
   let el = target instanceof HTMLElement ? target : null;
   while (el && el !== document.body && el !== document.documentElement) {
     if (el.scrollTop > 0) {
-      const style = window.getComputedStyle(el);
-      const oy = style.overflowY;
-      if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') {
-        return true;
-      }
+      return true;
     }
     el = el.parentElement;
   }
   return false;
-}
-
-function isEligibleViewport(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia('(max-width: 880px), (pointer: coarse)').matches;
 }
 
 interface PullToRefreshProps {
@@ -52,8 +44,9 @@ export const PullToRefresh = React.memo(function PullToRefresh({
   onRefresh,
   disabled = false,
 }: PullToRefreshProps) {
-  const [pullPx, setPullPx] = useState(0);
-  const [refreshing, setRefreshing] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'pulling' | 'ready' | 'refreshing'>('idle');
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const iconRef = useRef<HTMLSpanElement | null>(null);
 
   const onRefreshRef = useRef(onRefresh);
   onRefreshRef.current = onRefresh;
@@ -69,17 +62,35 @@ export const PullToRefresh = React.memo(function PullToRefresh({
   });
 
   useEffect(() => {
+    const applyVisual = (pullPx: number, isRefreshing: boolean) => {
+      const banner = bannerRef.current;
+      if (banner) {
+        const isVisible = pullPx > 4 || isRefreshing;
+        const translateY = isRefreshing ? 12 : Math.max(-56, Math.round(pullPx - 52));
+        banner.style.transform = `translate3d(-50%, ${translateY}px, 0)`;
+        banner.style.opacity = isVisible ? '1' : '0';
+      }
+      const icon = iconRef.current;
+      if (icon && !isRefreshing) {
+        const progress = Math.min(1, pullPx / TRIGGER_PX);
+        icon.style.transform = `rotate(${Math.round(progress * 180)}deg)`;
+      }
+    };
+
     if (disabled) {
       stateRef.current.tracking = false;
       stateRef.current.engaged = false;
       stateRef.current.pullPx = 0;
-      setPullPx(0);
+      applyVisual(0, false);
+      setPhase('idle');
       return;
     }
 
+    const mediaQuery = window.matchMedia('(max-width: 880px), (pointer: coarse)');
+
     const onTouchStart = (e: TouchEvent) => {
       if (stateRef.current.refreshing || e.touches.length !== 1) return;
-      if (!isEligibleViewport()) return;
+      if (!mediaQuery.matches) return;
       if (window.scrollY > 0 || document.documentElement.scrollTop > 0) return;
 
       const target = e.target;
@@ -114,31 +125,37 @@ export const PullToRefresh = React.memo(function PullToRefresh({
           }
           return;
         }
-        if (dy < 8) return;
+        if (dy < 10) return;
         s.engaged = true;
+        setPhase('pulling');
       }
 
       if (dy <= 0) {
         s.pullPx = 0;
-        s.crossedThreshold = false;
-        setPullPx(0);
+        if (s.crossedThreshold) {
+          s.crossedThreshold = false;
+          setPhase('pulling');
+        }
+        applyVisual(0, false);
         return;
-      }
-
-      if (e.cancelable) {
-        e.preventDefault();
       }
 
       const nextPull = Math.min(MAX_PULL_PX, Math.round(dy * DAMPING));
       const crossed = nextPull >= TRIGGER_PX;
-      if (crossed && !s.crossedThreshold) {
-        try {
-          navigator.vibrate?.(12);
-        } catch {}
+      if (crossed !== s.crossedThreshold) {
+        s.crossedThreshold = crossed;
+        if (crossed) {
+          triggerNativeHaptic('tap');
+          try {
+            navigator.vibrate?.(12);
+          } catch {}
+          setPhase('ready');
+        } else {
+          setPhase('pulling');
+        }
       }
-      s.crossedThreshold = crossed;
       s.pullPx = nextPull;
-      setPullPx(nextPull);
+      applyVisual(nextPull, false);
     };
 
     const finishTouch = () => {
@@ -152,14 +169,15 @@ export const PullToRefresh = React.memo(function PullToRefresh({
 
       if (!shouldRefresh) {
         s.pullPx = 0;
-        setPullPx(0);
+        applyVisual(0, false);
+        setPhase('idle');
         return;
       }
 
       s.refreshing = true;
       s.pullPx = TRIGGER_PX;
-      setRefreshing(true);
-      setPullPx(TRIGGER_PX);
+      applyVisual(TRIGGER_PX, true);
+      setPhase('refreshing');
 
       const started = Date.now();
       Promise.resolve()
@@ -171,14 +189,14 @@ export const PullToRefresh = React.memo(function PullToRefresh({
           window.setTimeout(() => {
             stateRef.current.refreshing = false;
             stateRef.current.pullPx = 0;
-            setRefreshing(false);
-            setPullPx(0);
+            applyVisual(0, false);
+            setPhase('idle');
           }, remaining);
         });
     };
 
     window.addEventListener('touchstart', onTouchStart, { passive: true });
-    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('touchend', finishTouch, { passive: true });
     window.addEventListener('touchcancel', finishTouch, { passive: true });
 
@@ -190,37 +208,30 @@ export const PullToRefresh = React.memo(function PullToRefresh({
     };
   }, [disabled]);
 
-  const visible = pullPx > 4 || refreshing;
-  const ready = pullPx >= TRIGGER_PX && !refreshing;
-  const progress = Math.min(1, pullPx / TRIGGER_PX);
+  const visible = phase !== 'idle';
+  const ready = phase === 'ready';
+  const refreshing = phase === 'refreshing';
   const label = refreshing
     ? 'Checking Post Office...'
     : ready
       ? 'Release to Check Mail'
       : 'Pull to Refresh Post';
 
-  const translateY = refreshing
-    ? 12
-    : Math.max(-56, Math.round(pullPx - 52));
-
   return (
     <div
+      ref={bannerRef}
       className={`ptr-banner${visible ? ' visible' : ''}${ready ? ' ready' : ''}${refreshing ? ' refreshing' : ''}`}
       style={{
-        transform: `translate3d(-50%, ${translateY}px, 0)`,
-        opacity: visible ? 1 : 0,
+        transform: 'translate3d(-50%, -56px, 0)',
+        opacity: 0,
       }}
       role="status"
       aria-live="polite"
       aria-hidden={!visible}
     >
       <span
+        ref={iconRef}
         className={`ptr-icon${refreshing ? ' spinning' : ''}`}
-        style={
-          refreshing
-            ? undefined
-            : { transform: `rotate(${Math.round(progress * 180)}deg)` }
-        }
         aria-hidden="true"
       >
         <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="square">

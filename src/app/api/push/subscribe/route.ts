@@ -162,8 +162,8 @@ export async function PATCH(request: NextRequest) {
       subs.map(async (sub) => {
         try {
           const result = await sendWebPushNotification(sub, {
-            title: 'Dakbaksho · Alerts Ready',
-            body: 'Notifications are active for dakbaksho.org on this device.',
+            title: 'Postal alerts are active',
+            body: "You'll be notified here when letters depart, arrive, or get delivered.",
             url: '/settings',
             tag: 'dakbaksho-test',
             kind: 'test',

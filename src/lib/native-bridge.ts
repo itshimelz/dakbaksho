@@ -15,11 +15,53 @@ export interface DakbakshoNativeBridge {
   showNotification?: (title: string, body: string, kind?: string, url?: string) => void;
 }
 
+type NativeBackHandler = () => boolean | void;
+
+const backHandlerStack: NativeBackHandler[] = [];
+
+function ensureNativeBackDispatcher(): void {
+  if (typeof window === 'undefined') return;
+  const win = window as Window & { __dakbakshoHandleBack?: () => boolean };
+  if (win.__dakbakshoHandleBack) return;
+  win.__dakbakshoHandleBack = () => {
+    for (let i = backHandlerStack.length - 1; i >= 0; i -= 1) {
+      const handler = backHandlerStack[i];
+      if (!handler) continue;
+      const result = handler();
+      if (result !== false) {
+        return true;
+      }
+    }
+    return false;
+  };
+}
+
+export function registerNativeBackHandler(handler: NativeBackHandler): () => void {
+  if (typeof window === 'undefined') return () => {};
+  ensureNativeBackDispatcher();
+  backHandlerStack.push(handler);
+  return () => {
+    const idx = backHandlerStack.lastIndexOf(handler);
+    if (idx >= 0) {
+      backHandlerStack.splice(idx, 1);
+    }
+  };
+}
+
 export function getNativeBridge(): DakbakshoNativeBridge | null {
   if (typeof window === 'undefined') return null;
   const bridge = (window as Window & { DakbakshoNative?: DakbakshoNativeBridge }).DakbakshoNative;
   if (!bridge || !bridge.isNativeApp?.()) return null;
   return bridge;
+}
+
+export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' = 'tap'): void {
+  const bridge = getNativeBridge();
+  if (bridge?.haptic) {
+    try {
+      bridge.haptic(kind);
+    } catch {}
+  }
 }
 
 export async function registerFcmTokenWithServer(token: string): Promise<boolean> {

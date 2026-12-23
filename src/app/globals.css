@@ -4553,7 +4553,7 @@
       }
 
       /* ALL POPOVERS -> NATIVE BOTTOM SHEET ON MOBILE */
-      .popover-panel,
+      .popover-panel:not(.always-popover),
       .popover-panel.mobile-fixed,
       .notif-popover {
         position: fixed !important;
@@ -4574,12 +4574,12 @@
         padding-inline: 16px !important;
       }
 
-      .popover-panel.open {
+      .popover-panel:not(.always-popover).open {
         animation: mobileSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
       }
 
       /* Replace top pointer cone with a centered flat grabber handle on mobile bottom sheets */
-      .popover-panel::before {
+      .popover-panel:not(.always-popover)::before {
         top: 8px !important;
         left: 50% !important;
         transform: translateX(-50%) !important;
@@ -4591,7 +4591,7 @@
         opacity: 0.65;
       }
 
-      .popover-panel::after {
+      .popover-panel:not(.always-popover)::after {
         display: none !important;
       }
 
@@ -8722,7 +8722,7 @@
         background-color: rgba(16, 11, 8, 0.64) !important;
       }
 
-      .popover-panel,
+      .popover-panel:not(.always-popover),
       .popover-panel.mobile-fixed,
       .notif-popover {
         position: fixed !important;
@@ -8744,7 +8744,7 @@
         padding-inline: 16px !important;
       }
 
-      .popover-panel::before {
+      .popover-panel:not(.always-popover)::before {
         top: 8px !important;
         width: 38px !important;
         height: 4px !important;
@@ -17047,23 +17047,22 @@
       }
 
       .popover-panel.always-popover {
-        position: fixed !important;
-        inset-inline: auto !important;
-        top: var(--always-popover-top, 64px) !important;
-        bottom: auto !important;
-        left: auto !important;
-        right: 12px !important;
-        width: min(360px, calc(100vw - 24px)) !important;
-        max-width: calc(100vw - 24px) !important;
-        max-height: none !important;
-        overflow: visible !important;
-        background-color: var(--parchment) !important;
-        border: 2px solid var(--ink-primary) !important;
-        outline: 1px solid var(--rule-light) !important;
-        outline-offset: -5px !important;
-        border-radius: 0 !important;
-        padding: 15px !important;
-        z-index: 260 !important;
+        position: fixed;
+        top: var(--always-popover-top, 64px);
+        left: var(--always-popover-left, 12px);
+        right: auto;
+        bottom: auto;
+        width: min(360px, calc(100vw - 24px));
+        max-width: calc(100vw - 24px);
+        max-height: var(--always-popover-max-height, calc(100vh - 140px));
+        overflow: visible;
+        background-color: var(--parchment);
+        border: 2px solid var(--ink-primary);
+        outline: 1px solid var(--rule-light);
+        outline-offset: -5px;
+        border-radius: 0;
+        padding: 15px;
+        z-index: 265;
       }
 
       .popover-panel.always-popover .notif-list,
