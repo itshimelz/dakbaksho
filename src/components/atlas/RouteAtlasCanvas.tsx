@@ -1763,8 +1763,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         <canvas
           id="atlasCanvas"
           ref={canvasRef}
-          className="atlas-canvas"
-          className="atlas-canvas-interactive"
+          className="atlas-canvas atlas-canvas-interactive"
           tabIndex={0}
           role="img"
           aria-label={`Interactive 1886 ${dim === '3d' ? '3D Globe' : '2D Atlas'} showing ${shortCityName(endpoints.from)} to ${shortCityName(endpoints.to)}`}
