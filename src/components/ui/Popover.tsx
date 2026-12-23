@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { Button } from '@/components/ui/primitives';
 
 interface PopoverProps {
   open: boolean;
@@ -94,9 +95,9 @@ export function Popover({
     >
       <div className="popover-header">
         <span className="popover-title">{title}</span>
-        <button type="button" className="popover-close" onClick={onClose}>
+        <Button variant="ghost" size="sm" className="popover-close" onClick={onClose}>
           Done
-        </button>
+        </Button>
       </div>
       {children}
     </div>

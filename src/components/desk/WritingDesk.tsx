@@ -34,6 +34,9 @@ import {
 import { pickPostcardVariant, POSTCARD_THEMES } from '@/lib/postal/postcard-variants';
 import { PostcardCancelWaves } from '@/components/postal/PostcardEmblem';
 import { getDefaultPostcardNote, pickRandomPostcardNote } from '@/lib/postal/postcard-notes';
+import { pickRandomPostcardNote as pickRandomDeskNote } from '@/lib/constants/random-notes';
+import { usePostalPrompts } from '@/lib/queries/use-postal-prompts';
+import type { RandomPostcardNote } from '@/types/random-notes';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -452,6 +455,17 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [fallbackPostcardNote, setFallbackPostcardNote] = useState<string>(() =>
     getDefaultPostcardNote(selectedFontLang)
   );
+  const [activeRandomNote, setActiveRandomNote] = useState<RandomPostcardNote | null>(null);
+  const promptLang = selectedFontLang === 'bn' ? 'bn' : 'en';
+  const { data: randomPromptsPool } = usePostalPrompts(promptLang);
+
+  const trimmedPlainBody = stripInlineFormat(draft.body).trim();
+  const isBodyEmpty = trimmedPlainBody.length === 0;
+  const isUnmodifiedRandomNote =
+    !isBodyEmpty &&
+    activeRandomNote !== null &&
+    trimmedPlainBody === stripInlineFormat(activeRandomNote.body).trim();
+  const canInsertRandomNote = isBodyEmpty || isUnmodifiedRandomNote;
 
   useEffect(() => {
     setFallbackPostcardNote((prev) => pickRandomPostcardNote(selectedFontLang, prev));
@@ -1495,33 +1509,44 @@ export const WritingDesk = React.memo(function WritingDesk({
                   >
                     Correspondence
                   </label>
-                  {!stripInlineFormat(draft.body).trim() ? (
-                    <button
-                      type="button"
-                      className="icon-btn compact-chip-btn"
-                      onClick={() =>
-                        onDraftChange({
-                          body:
-                            FONT_MAP[draft.font]?.lang === 'bn'
-                              ? 'মোমবাতির আলোয় দূর থেকে আপনার জন্য উষ্ণ শুভেচ্ছা পাঠাচ্ছি। আশা করি এই চিঠি আপনাকে সুস্থ ও আনন্দে পাবে।'
-                              : 'I write this note by candlelight to send warm regards across the miles. I hope this letter finds you in good health and spirits.',
-                        })
-                      }
-                    >
-                      Starter note
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="icon-btn compact-chip-btn"
-                      onClick={() => {
-                        onDraftChange({ body: '' });
-                        bodyEditorRef.current?.focus();
-                      }}
-                    >
-                      Clear
-                    </button>
-                  )}
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    {canInsertRandomNote && (
+                      <button
+                        type="button"
+                        className="icon-btn compact-chip-btn"
+                        title={
+                          selectedFontLang === 'bn'
+                            ? 'Insert a random short Bengali postcard note'
+                            : 'Insert a random short English postcard note'
+                        }
+                        onClick={() => {
+                          if (!canInsertRandomNote) return;
+                          const nextNote = pickRandomDeskNote(
+                            promptLang,
+                            activeRandomNote?.id ?? null,
+                            randomPromptsPool
+                          );
+                          setActiveRandomNote(nextNote);
+                          onDraftChange({ body: nextNote.body });
+                        }}
+                      >
+                        Random
+                      </button>
+                    )}
+                    {!isBodyEmpty && (
+                      <button
+                        type="button"
+                        className="icon-btn compact-chip-btn"
+                        onClick={() => {
+                          setActiveRandomNote(null);
+                          onDraftChange({ body: '' });
+                          bodyEditorRef.current?.focus();
+                        }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div
                   id="letterBody"

@@ -20,8 +20,8 @@
       --wax-black: #26211E;
       --brass: #AF8E4B;
       --font-stamp: var(--font-stamp-next), 'Special Elite', var(--font-bn-classic-next), var(--font-bengali-next), 'Courier New', monospace;
-      --font-display: var(--font-stamp);
-      --font-body: var(--font-stamp);
+      --font-display: var(--font-ui-next), 'Newsreader', var(--font-bengali-next), 'Noto Serif Bengali', Georgia, serif;
+      --font-body: var(--font-ui-next), 'Newsreader', var(--font-bengali-next), 'Noto Serif Bengali', Georgia, serif;
       --font-literary: var(--font-body-next), 'EB Garamond', var(--font-bengali-next), 'Noto Serif Bengali', Georgia, serif;
       --font-hand: var(--font-hand-next), 'Caveat', var(--font-bn-calligraphy-next), 'Atma', cursive;
       --font-chancery: var(--font-chancery-next), 'Libre Baskerville', var(--font-bn-classic-next), var(--font-bengali-next), Georgia, serif;
@@ -207,121 +207,125 @@
     .clock-and-tools {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: stretch;
       gap: 10px;
+    }
+
+    .clock-and-tools .icon-btn {
+      height: 40px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .clock-and-tools #deskMenuBtn {
+      width: 40px;
+      padding: 0;
     }
 
     .era-clock {
       display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      border: 1.5px solid var(--ink-primary);
-      border-radius: 6px;
-      background: linear-gradient(180deg, var(--parchment-alt) 0%, var(--parchment) 100%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(34, 22, 12, 0.14);
-      padding: 4px 8px;
+      align-items: stretch;
+      gap: 0;
+      height: 40px;
+      min-height: 40px;
+      border: 1px solid var(--ink-primary);
+      border-radius: 0;
+      background-color: var(--parchment);
+      padding: 0;
       text-align: center;
+      user-select: none;
     }
 
-    .flip-slot {
-      display: flex;
-      flex-direction: column;
+    .era-clock-cell {
+      display: inline-flex;
       align-items: center;
-      gap: 2px;
+      justify-content: center;
+      border-right: 1px solid var(--rule-dark);
+      min-width: 0;
     }
 
-    .flip-slot-label {
+    .era-clock-cell:last-child {
+      border-right: none;
+    }
+
+    .era-clock-day {
+      padding: 0 10px;
+      background-color: var(--parchment-alt);
+    }
+
+    .era-clock-day-text {
       font-family: var(--font-stamp);
-      font-size: 0.48rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
       line-height: 1;
       text-transform: uppercase;
       color: var(--ink-secondary);
     }
 
-    .flip-window {
-      padding: 2px 2px 4px;
-      border-radius: 4px;
-      background-color: var(--ink-primary);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+    .era-clock-date {
+      padding: 0 11px;
+      gap: 5px;
+      background-color: var(--parchment);
     }
 
-    .flip-card {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 38px;
-      height: 29px;
-      padding: 0 5px;
-      border-radius: 2px;
-      background: linear-gradient(
-        180deg,
-        #fcf8ef 0%,
-        #f2e8d4 48.5%,
-        #dfd1b4 50%,
-        #efe4ce 51.5%,
-        #faf4e6 100%
-      );
-      box-shadow:
-        0 1.5px 0 -0.3px #d6c5a3,
-        0 2.6px 0 -0.8px rgba(34, 22, 12, 0.55),
-        0 3.6px 0 -1.2px #cbb894;
-    }
-
-    .flip-card::after {
-      content: '';
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 50%;
-      height: 1px;
-      background: rgba(34, 22, 12, 0.42);
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-      pointer-events: none;
-    }
-
-    .flip-value {
+    .era-clock-date-num {
       font-family: var(--font-display);
       font-weight: 700;
-      font-size: 0.96rem;
+      font-size: 1.04rem;
       line-height: 1;
-      letter-spacing: 0.03em;
       color: var(--ink-primary);
       font-variant-numeric: tabular-nums;
     }
 
-    .analog-dial-wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 44px;
-      height: 44px;
-      flex-shrink: 0;
+    .era-clock-date-mon {
+      font-family: var(--font-stamp);
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .era-clock-dial-cell {
+      width: 40px;
+      padding: 0;
+      background-color: var(--parchment-alt);
       color: var(--ink-primary);
+      flex-shrink: 0;
     }
 
     .analog-dial {
-      width: 100%;
-      height: 100%;
+      width: 26px;
+      height: 26px;
       display: block;
     }
 
-    .analog-numeral {
-      font-family: var(--font-stamp);
-      font-size: 11px;
-      font-weight: 700;
-      fill: var(--ink-primary);
-      font-variant-numeric: tabular-nums;
-    }
-
     .analog-second-hand {
-      stroke: var(--crimson, #8c2d23);
+      stroke: var(--wax-red, #86201D);
     }
 
     .analog-pivot-dot {
-      fill: var(--parchment-alt);
+      fill: var(--parchment);
+    }
+
+    body.gaslamp-mode .era-clock {
+      border-color: var(--rule-dark);
+      background-color: var(--surface-paper);
+    }
+
+    body.gaslamp-mode .era-clock-cell {
+      border-right-color: var(--rule-light);
+    }
+
+    body.gaslamp-mode .era-clock-day,
+    body.gaslamp-mode .era-clock-dial-cell {
+      background-color: var(--surface-cream);
+    }
+
+    body.gaslamp-mode .era-clock-date {
+      background-color: var(--surface-paper);
     }
 
     .masthead-utility-group {
@@ -3990,27 +3994,26 @@
       .era-clock {
         flex: 0 1 auto;
         order: 2;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        padding: 3px 6px;
-        text-align: center;
+        height: 36px;
+        min-height: 36px;
+        padding: 0;
       }
 
-      .flip-card {
-        min-width: 34px;
-        height: 25px;
-        padding: 0 4px;
+      .era-clock-day {
+        padding: 0 8px;
       }
 
-      .flip-value {
-        font-size: 0.84rem;
+      .era-clock-date {
+        padding: 0 9px;
       }
 
-      .analog-dial-wrap {
-        width: 38px;
-        height: 38px;
+      .era-clock-dial-cell {
+        width: 36px;
+      }
+
+      .analog-dial {
+        width: 24px;
+        height: 24px;
       }
 
       .era-date {
@@ -13483,7 +13486,7 @@
     }
 
     .letter-sheet {
-      --sheet-font: var(--font-body);
+      --sheet-font: var(--font-literary);
       --sheet-size: 1.06rem;
       --sheet-line: 1.64;
       --sheet-greeting-size: 1.08rem;

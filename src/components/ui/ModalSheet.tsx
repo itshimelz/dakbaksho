@@ -3,6 +3,7 @@
 import React, { useEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '@/components/icons/PostalIcons';
+import { IconButton } from '@/components/ui/primitives';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 
 export interface ModalSheetProps {
@@ -69,14 +70,15 @@ export function ModalSheet({
             </h2>
             {subtitle && <p className="modal-sheet-subtitle">{subtitle}</p>}
           </div>
-          <button
-            type="button"
-            className="icon-btn modal-sheet-close"
+          <IconButton
+            variant="ghost"
+            size="sm"
+            className="modal-sheet-close"
             aria-label="Close dialog"
             onClick={onClose}
           >
             <CloseIcon />
-          </button>
+          </IconButton>
         </div>
         <div className="modal-sheet-body">{children}</div>
         {footer && <div className="modal-sheet-footer">{footer}</div>}

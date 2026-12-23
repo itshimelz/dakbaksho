@@ -12,6 +12,7 @@ import {
 } from '@/lib/postal/postcard-renderer';
 import { CheckIcon, DownloadIcon, ShareIcon } from '@/components/icons/PostalIcons';
 import { ModalSheet } from '@/components/ui/ModalSheet';
+import { Button } from '@/components/ui/primitives';
 import type { DeskUser } from '@/types/desk';
 import type { ReceivingPolicy } from '@/types/postal';
 
@@ -140,19 +141,23 @@ export function CallingCardModal({
       size="md"
       footer={
         <div className="calling-card-modal-actions">
-          <button type="button" className="icon-btn" onClick={() => void handleShare()}>
-            {sharedCopied ? <CheckIcon className="btn-svg-ico" /> : <ShareIcon className="btn-svg-ico" />}
-            <span>{sharedCopied ? 'Copied link' : 'Share'}</span>
-          </button>
-          <button
-            type="button"
-            className="icon-btn btn-crimson"
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={sharedCopied ? <CheckIcon className="btn-svg-ico" /> : <ShareIcon className="btn-svg-ico" />}
+            onClick={() => void handleShare()}
+          >
+            {sharedCopied ? 'Copied link' : 'Share'}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
             disabled={downloadingSide !== null}
+            leftIcon={<DownloadIcon className="btn-svg-ico" />}
             onClick={() => handleDownloadPng(flipped ? 'back' : 'front')}
           >
-            <DownloadIcon className="btn-svg-ico" />
-            <span>{downloadingSide ? 'Saving...' : 'Download'}</span>
-          </button>
+            {downloadingSide ? 'Saving...' : 'Download'}
+          </Button>
         </div>
       }
     >

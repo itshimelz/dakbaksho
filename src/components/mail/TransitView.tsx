@@ -11,6 +11,7 @@ import {
   ClockIcon,
 } from '@/components/icons/PostalIcons';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
+import { Button } from '@/components/ui/primitives';
 import { InfoTip } from '@/components/ui/InfoTip';
 
 type TransitFilter = 'all' | 'incoming' | 'outgoing' | 'recalled';
@@ -88,14 +89,14 @@ export const TransitView = React.memo(function TransitView({
           </p>
           <div className="empty-ledger-actions">
             {onJumpDesk && (
-              <button type="button" className="icon-btn btn-crimson" onClick={onJumpDesk}>
+              <Button variant="primary" size="sm" onClick={onJumpDesk}>
                 Write a letter
-              </button>
+              </Button>
             )}
             {onCopyPoBox && (
-              <button type="button" className="icon-btn" onClick={onCopyPoBox}>
+              <Button variant="secondary" size="sm" onClick={onCopyPoBox}>
                 Copy PO Box
-              </button>
+              </Button>
             )}
           </div>
         </div>

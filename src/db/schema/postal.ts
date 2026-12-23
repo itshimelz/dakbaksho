@@ -321,3 +321,20 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [index('idx_push_subscriptions_user').on(t.userId)]
 );
+
+export const postalPrompts = pgTable(
+  'postal_prompts',
+  {
+    promptId: uuid('prompt_id').primaryKey().defaultRandom(),
+    slug: text('slug').notNull().unique(),
+    lang: text('lang').notNull(),
+    kind: text('kind').notNull(),
+    mood: text('mood').notNull(),
+    body: text('body').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_postal_prompts_lang_kind_active').on(t.lang, t.kind, t.isActive),
+  ]
+);

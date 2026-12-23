@@ -9,20 +9,30 @@ import {
   Hind_Siliguri,
   Kalam,
   Libre_Baskerville,
+  Newsreader,
   Noto_Serif_Bengali,
   Playfair_Display,
   Special_Elite,
   Tiro_Bangla,
 } from 'next/font/google';
 import { PwaBootstrap } from '@/components/pwa/PwaBootstrap';
+import { QueryProvider } from '@/components/providers/QueryProvider';
 import './globals.css';
 import './styles/web-craft.css';
 import './styles/profile-craft.css';
+import './styles/primitives.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
   style: ['normal', 'italic'],
   variable: '--font-display-next',
+  display: 'swap',
+});
+
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  variable: '--font-ui-next',
   display: 'swap',
 });
 
@@ -120,6 +130,7 @@ const alinurNobin = localFont({
 });
 
 const FONT_VARIABLES = [
+  newsreader.variable,
   cormorant.variable,
   ebGaramond.variable,
   notoBengali.variable,
@@ -249,7 +260,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{ __html: JSON.stringify(APP_JSON_LD) }}
         />
         <PwaBootstrap />
-        {children}
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

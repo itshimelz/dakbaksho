@@ -12,6 +12,7 @@ import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/Postcar
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { ArrowRightIcon, CloseIcon, LetterboxIcon } from '@/components/icons/PostalIcons';
+import { Button } from '@/components/ui/primitives';
 import type { LetterRecord } from '@/types/postal';
 
 type LeavingState = {
@@ -246,34 +247,38 @@ export function MailStackOverlay({
         )}
 
         <div className="mail-stack-controls">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
             className="stack-btn-primary"
             disabled={Boolean(leaving) || collectBusy}
+            leftIcon={<LetterboxIcon />}
             onClick={triggerCollectOne}
           >
-            <LetterboxIcon />
-            <span>Collect to Letterbox</span>
-          </button>
+            Collect to Letterbox
+          </Button>
           {letters.length > 1 && (
             <div className="mail-stack-secondary-row">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
                 className="stack-btn-secondary"
                 disabled={Boolean(leaving) || collectBusy}
+                rightIcon={<ArrowRightIcon className="btn-svg-ico btn-ico-sm" />}
                 onClick={triggerCycle}
               >
-                <span>Next letter</span>
-                <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
-              </button>
-              <button
-                type="button"
+                Next letter
+              </Button>
+              <Button
+                variant="secondary"
+                size="md"
                 className="stack-btn-secondary"
                 disabled={Boolean(leaving) || collectBusy}
                 onClick={onCollectAll}
               >
                 {collectBusy ? 'Collecting...' : `Collect all (${letters.length})`}
-              </button>
+              </Button>
             </div>
           )}
         </div>

@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -24,6 +23,7 @@ import { FontPicker } from '@/components/ui/FontPicker';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { SettingsAccountSection } from '@/components/settings/SettingsAccountSection';
 import type { BlockedSenderEntry, DeskPrefs, DeskUser } from '@/types/desk';
 import type {
   FrameStyleId,
@@ -1587,124 +1587,20 @@ export const SettingsView = React.memo(function SettingsView({
       )}
 
       {section === 'account' && (
-        <div
-          key="account"
-          id="settings-panel-account"
-          role="tabpanel"
-          aria-labelledby="settings-tab-account"
-          className="settings-tab-panel"
-        >
-          <div className="registry-card settings-card">
-            <div className="registry-inner">
-              <div className="section-heading">
-                <span>Account &amp; app</span>
-              </div>
-
-              <div className="settings-list">
-                <div className="setting-action-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Account &amp; PO Box</div>
-                    <div className="setting-desc">
-                      {user ? `${user.name} · ${user.poBox} (${user.email})` : 'Not signed in'}
-                    </div>
-                  </div>
-                  <button type="button" className="icon-btn" onClick={onOpenProfile}>
-                    Open profile
-                  </button>
-                </div>
-
-                {!isInstalled && (canPrompt || isIos) && (
-                  <div className="setting-action-row">
-                    <div className="setting-copy">
-                      <div className="setting-title">Install App</div>
-                      <div className="setting-desc">
-                        {isIos
-                          ? 'In Safari, tap Share → Add to Home Screen.'
-                          : 'Add Dakbaksho to your home screen for full-screen access.'}
-                      </div>
-                    </div>
-                    {canPrompt && (
-                      <button
-                        type="button"
-                        className="icon-btn btn-crimson"
-                        onClick={async () => {
-                          const outcome = await triggerInstall();
-                          if (outcome === 'accepted') {
-                            onToast('Installing Dakbaksho');
-                          }
-                        }}
-                      >
-                        Install
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <div className="setting-action-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Export Local Ledger</div>
-                    <div className="setting-desc">
-                      Download all {letters.length} local letters as JSON.
-                    </div>
-                  </div>
-                  <button type="button" className="icon-btn" onClick={handleExportLedger}>
-                    Export JSON
-                  </button>
-                </div>
-
-                {unreadCount > 0 && (
-                  <div className="setting-action-row">
-                    <div className="setting-copy">
-                      <div className="setting-title">Notices</div>
-                      <div className="setting-desc">
-                        {unreadCount} unread notice{unreadCount === 1 ? '' : 's'}.
-                      </div>
-                    </div>
-                    <button type="button" className="icon-btn" onClick={onClearNotifications}>
-                      Clear notices
-                    </button>
-                  </div>
-                )}
-
-                <div className="settings-group-divider" />
-
-                <div className="setting-action-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">About &amp; Privacy</div>
-                    <div className="setting-desc">
-                      How transit, Private Mail, and correspondence privacy work.
-                    </div>
-                  </div>
-                  <div className="legal-inline-actions">
-                    <Link href="/about" className="icon-btn">
-                      About
-                    </Link>
-                    <Link href="/privacy" className="icon-btn">
-                      Privacy
-                    </Link>
-                  </div>
-                </div>
-
-                {user && (
-                  <div className="setting-action-row">
-                    <div className="setting-copy">
-                      <div className="setting-title">Session</div>
-                      <div className="setting-desc">Sign out or switch accounts.</div>
-                    </div>
-                    <button
-                      type="button"
-                      id="signOutBtn"
-                      className="icon-btn reader-block-btn"
-                      onClick={onSignOut}
-                    >
-                      Sign out
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <SettingsAccountSection
+          user={user}
+          lettersCount={letters.length}
+          unreadCount={unreadCount}
+          isInstalled={isInstalled}
+          canPrompt={canPrompt}
+          isIos={isIos}
+          triggerInstall={triggerInstall}
+          onOpenProfile={onOpenProfile}
+          onExportLedger={handleExportLedger}
+          onClearNotifications={onClearNotifications}
+          onSignOut={onSignOut}
+          onToast={onToast}
+        />
       )}
     </div>
   );

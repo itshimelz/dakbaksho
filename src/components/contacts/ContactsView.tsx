@@ -3,14 +3,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
 import { getInitials } from '@/lib/postal/transit';
-import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 import {
   buildContactStatsMap,
   formatRelativeDays,
   lookupContactStats,
 } from '@/lib/postal/profile-utils';
-import { CheckIcon, CloseIcon, CopyIcon } from '@/components/icons/PostalIcons';
-import { ModalSheet } from '@/components/ui/ModalSheet';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CopyIcon,
+  QuillIcon,
+} from '@/components/icons/PostalIcons';
+import { AddContactModal } from '@/components/contacts/AddContactModal';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  SectionHeader,
+  SegmentedControl,
+  TextInput,
+  type SegmentedOption,
+} from '@/components/ui/primitives';
 import type {
   DeskContact,
   DeskContactRequest,
@@ -19,6 +35,7 @@ import type {
 } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
+type ContactTab = 'contacts' | 'requests' | 'sent';
 type ContactSortMode = 'recent' | 'letters' | 'alpha';
 
 interface ContactLocalMeta {
@@ -29,6 +46,12 @@ interface ContactLocalMeta {
 type FriendAvatarTone = 'crimson' | 'pine' | 'indigo' | 'ochre';
 
 const FRIEND_AVATAR_TONES: readonly FriendAvatarTone[] = ['crimson', 'pine', 'indigo', 'ochre'];
+
+const SORT_OPTIONS: ReadonlyArray<SegmentedOption<ContactSortMode>> = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'letters', label: 'Most mail' },
+  { value: 'alpha', label: 'A–Z' },
+];
 
 function getFriendAvatarTone(seed: string): FriendAvatarTone {
   let hash = 0;
@@ -67,16 +90,15 @@ export const ContactsView = React.memo(function ContactsView({
   onOpenProfile: () => void;
   onToast: (msg: string) => void;
 }) {
+  const [activeTab, setActiveTab] = useState<ContactTab>('contacts');
   const [contactSearch, setContactSearch] = useState('');
   const [contactSort, setContactSort] = useState<ContactSortMode>('recent');
   const [contactMeta, setContactMeta] = useState<Record<string, ContactLocalMeta>>({});
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [copiedFriendAddr, setCopiedFriendAddr] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const [requestAddress, setRequestAddress] = useState('');
-  const [requestBusy, setRequestBusy] = useState(false);
-  const [newContactError, setNewContactError] = useState<string | null>(null);
 
   const contactMetaStorageKey = user ? `dakbaksho_contact_meta_v1:${user.poBox}` : null;
 
@@ -110,6 +132,15 @@ export const ContactsView = React.memo(function ContactsView({
   );
 
   const contactStatsMap = useMemo(() => buildContactStatsMap(letters), [letters]);
+
+  const tabOptions = useMemo<ReadonlyArray<SegmentedOption<ContactTab>>>(
+    () => [
+      { value: 'contacts', label: 'Contacts', count: contacts.length },
+      { value: 'requests', label: 'Requests', count: contactRequests.length },
+      { value: 'sent', label: 'Sent', count: outgoingContactRequests.length },
+    ],
+    [contacts.length, contactRequests.length, outgoingContactRequests.length]
+  );
 
   const filteredContacts = useMemo(() => {
     const q = contactSearch.trim().toLowerCase();
@@ -162,433 +193,399 @@ export const ContactsView = React.memo(function ContactsView({
   if (!user) {
     return (
       <div className="profile-shell">
-        <div className="registry-card profile-panel-card">
-          <div className="registry-inner">
-            <div className="profile-empty-state">
-              <div className="profile-empty-title">Sign in to view your Contacts</div>
-              <p className="profile-empty-desc">
-                Keep a private address book of mutual correspondents, manage incoming requests, and pin your favorite pen pals.
-              </p>
-              <button
-                type="button"
-                className="icon-btn btn-crimson compact-chip-btn"
-                onClick={onOpenProfile}
-              >
+        <Card padding="md" className="profile-panel-card">
+          <EmptyState
+            title="Sign in to view your Contacts"
+            description="Keep a private list of mutual correspondents, manage incoming requests, and pin your favorite pen pals."
+            action={
+              <Button variant="primary" size="sm" onClick={onOpenProfile}>
                 Sign in or register
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            }
+          />
+        </Card>
       </div>
     );
   }
 
   return (
-    <div id="contactsSection" className="profile-shell">
-      <div className="registry-card profile-panel-card">
-        <div className="registry-inner">
-          <div className="contact-requests-box">
-            <div className="section-heading profile-section-head">
-              <div>
-                <span>Contact requests</span>
-                <span className="word-count profile-head-count">
-                  {contactRequests.length > 0 || outgoingContactRequests.length > 0
-                    ? `${contactRequests.length} incoming · ${outgoingContactRequests.length} sent`
-                    : 'None pending'}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="icon-btn btn-crimson compact-chip-btn"
-                onClick={() => {
-                  setNewContactError(null);
-                  setAddModalOpen(true);
-                }}
-              >
-                Send request
-              </button>
-            </div>
+    <div id="contactsSection" className="profile-shell contacts-page-shell">
+      <Card as="section" variant="sheet" padding="md" className="contacts-sheet">
+        <SectionHeader
+          title="Contacts"
+          meta={
+            contactRequests.length > 0
+              ? `${contacts.length} mutual · ${contactRequests.length} incoming`
+              : `${contacts.length} mutual`
+          }
+          actions={
+            <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
+              Add Contact
+            </Button>
+          }
+        />
 
-            {contactRequests.length === 0 && outgoingContactRequests.length === 0 ? (
-              <p className="profile-requests-empty">
-                Incoming and sent requests appear here. People are added to Contacts below only after both sides approve.
-              </p>
+        <div className="contacts-tab-strip">
+          <SegmentedControl
+            options={tabOptions}
+            value={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Contacts sections"
+            size="md"
+            fullWidth
+          />
+        </div>
+
+        {activeTab === 'contacts' && (
+          <div className="contacts-tab-panel" role="region" aria-label="Mutual contacts">
+            {contacts.length > 0 && (
+              <div className="contacts-controls-bar">
+                <div className="contacts-search-field">
+                  <TextInput
+                    type="search"
+                    aria-label="Search contacts"
+                    placeholder="Search name, city, address, or note..."
+                    value={contactSearch}
+                    onChange={(e) => setContactSearch(e.target.value)}
+                  />
+                </div>
+                <SegmentedControl
+                  options={SORT_OPTIONS}
+                  value={contactSort}
+                  onChange={setContactSort}
+                  ariaLabel="Sort contacts"
+                  size="sm"
+                  className="contacts-sort-segmented"
+                />
+              </div>
+            )}
+
+            {contacts.length === 0 ? (
+              <EmptyState
+                title="No contacts yet"
+                description="Send a request with someone's PO Box or @dakbaksho.org handle. Once both sides accept, they appear here."
+                action={
+                  <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
+                    Add Contact
+                  </Button>
+                }
+              />
+            ) : filteredContacts.length === 0 ? (
+              <EmptyState
+                title="No matching contacts"
+                description={`No contacts match "${contactSearch.trim()}".`}
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => setContactSearch('')}>
+                    Clear search
+                  </Button>
+                }
+              />
             ) : (
-              <div className="friend-request-list">
+              <div className="contact-list" role="list">
+                {filteredContacts.map((c) => {
+                  const cCity = getCityById(c.city);
+                  const cKey = (c.poBoxCode || c.poBox).trim().toLowerCase();
+                  const cStats = lookupContactStats(contactStatsMap, c);
+                  const meta = contactMeta[cKey];
+                  const isPinned = Boolean(meta?.pinned);
+                  const isExpanded = expandedKey === cKey;
+                  const isEditingNote = editingNoteKey === cKey;
+                  const tone = getFriendAvatarTone(`${c.name}-${c.poBox}`);
+                  const isCopied = copiedFriendAddr === c.poBox;
+
+                  return (
+                    <article
+                      key={`${c.name}-${c.city}-${c.poBox}`}
+                      role="listitem"
+                      className={`contact-list-item${isPinned ? ' is-pinned' : ''}${isExpanded ? ' is-expanded' : ''}`}
+                    >
+                      <div className="contact-list-row">
+                        <div className={`friend-avatar contact-row-avatar tone-${tone}`} aria-hidden="true">
+                          {getInitials(c.name)}
+                        </div>
+
+                        <button
+                          type="button"
+                          className="contact-row-main"
+                          aria-expanded={isExpanded}
+                          onClick={() => {
+                            setExpandedKey((cur) => (cur === cKey ? null : cKey));
+                            if (editingNoteKey === cKey) setEditingNoteKey(null);
+                          }}
+                        >
+                          <div className="contact-row-title-line">
+                            <span className="contact-row-name">{c.name}</span>
+                            {isPinned && (
+                              <Badge tone="accent" size="sm">
+                                Pinned
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="contact-row-subline">
+                            <span>{cCity.name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>
+                              {cStats.total > 0
+                                ? `${cStats.sent} sent · ${cStats.received} rec.`
+                                : 'Connected'}
+                            </span>
+                            {cStats.lastAtMs > 0 && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{formatRelativeDays(cStats.lastAtMs)}</span>
+                              </>
+                            )}
+                          </div>
+                          {meta?.note && !isExpanded && (
+                            <div className="contact-row-note-preview">{meta.note}</div>
+                          )}
+                        </button>
+
+                        <div className="contact-row-quick-actions">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<QuillIcon className="btn-svg-ico btn-ico-xs" />}
+                            onClick={() => onComposeToContact(c)}
+                          >
+                            Write
+                          </Button>
+                          <IconButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label={isExpanded ? `Hide details for ${c.name}` : `More options for ${c.name}`}
+                            aria-expanded={isExpanded}
+                            onClick={() => {
+                              setExpandedKey((cur) => (cur === cKey ? null : cKey));
+                              if (editingNoteKey === cKey) setEditingNoteKey(null);
+                            }}
+                          >
+                            {isExpanded ? (
+                              <ChevronUpIcon className="btn-svg-ico btn-ico-xs" />
+                            ) : (
+                              <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
+                            )}
+                          </IconButton>
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div className="contact-row-drawer">
+                          <div className="contact-drawer-top">
+                            {c.poBox && (
+                              <button
+                                type="button"
+                                className="contact-addr-pill"
+                                aria-label={`Copy ${c.name}'s postal address`}
+                                onClick={() => void handleCopyFriendAddress(c.poBox)}
+                              >
+                                <span className="contact-addr-pill-text">
+                                  {isCopied
+                                    ? 'Copied!'
+                                    : `${c.poBox.includes('@') ? 'Handle' : 'PO Box'}: ${c.poBox}`}
+                                </span>
+                                {isCopied ? (
+                                  <CheckIcon className="pobox-copy-ico" />
+                                ) : (
+                                  <CopyIcon className="pobox-copy-ico" />
+                                )}
+                              </button>
+                            )}
+
+                            <div className="contact-drawer-actions">
+                              {onViewContactLetters && cStats.received > 0 && (
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => onViewContactLetters(c)}
+                                >
+                                  Letters
+                                </Button>
+                              )}
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                active={isPinned}
+                                aria-pressed={isPinned}
+                                onClick={() => updateContactMeta(cKey, { pinned: !isPinned })}
+                              >
+                                {isPinned ? 'Unpin' : 'Pin'}
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                onClick={() => onDeleteContact(c)}
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="contact-drawer-note">
+                            {isEditingNote ? (
+                              <form
+                                className="friend-note-form"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  updateContactMeta(cKey, { note: noteDraft.trim() });
+                                  setEditingNoteKey(null);
+                                }}
+                              >
+                                <TextInput
+                                  type="text"
+                                  maxLength={120}
+                                  placeholder="Private note about this correspondent..."
+                                  value={noteDraft}
+                                  onChange={(e) => setNoteDraft(e.target.value)}
+                                />
+                                <Button type="submit" variant="secondary" size="sm">
+                                  Save
+                                </Button>
+                              </form>
+                            ) : (
+                              <div className="contact-drawer-note-display">
+                                <span className="contact-drawer-note-text">
+                                  {meta?.note ? meta.note : 'No private note yet'}
+                                </span>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingNoteKey(cKey);
+                                    setNoteDraft(meta?.note || '');
+                                  }}
+                                >
+                                  {meta?.note ? 'Edit note' : '+ Note'}
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'requests' && (
+          <div className="contacts-tab-panel" role="region" aria-label="Incoming contact requests">
+            {contactRequests.length === 0 ? (
+              <EmptyState
+                title="No incoming requests"
+                description="When someone sends you a contact request, it will appear here for you to accept or decline."
+              />
+            ) : (
+              <div className="contact-list" role="list">
                 {onRespondContactRequest &&
                   contactRequests.map((req) => (
-                    <div key={req.requestId} className="friend-request-card">
-                      <div
-                        className={`friend-avatar tone-${getFriendAvatarTone(`${req.requesterName}-${req.requesterAddress}`)}`}
-                        aria-hidden="true"
-                      >
-                        {getInitials(req.requesterName)}
-                      </div>
-                      <div className="friend-card-info">
-                        <div className="friend-name-row">
-                          <span className="friend-name">{req.requesterName}</span>
-                          <span className="req-direction-tag incoming">Incoming</span>
-                        </div>
-                        <div className="friend-meta">
-                          <span>{getCityById(req.requesterCity).name}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="contact-row-pobox">
-                            {req.requesterAddress.includes('@') ? 'Handle' : 'PO Box'}: {req.requesterAddress}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="contact-row-actions">
-                        <button
-                          type="button"
-                          className="icon-btn btn-crimson compact-chip-btn"
-                          onClick={() => void onRespondContactRequest(req.requestId, 'accept')}
+                    <article key={req.requestId} role="listitem" className="contact-list-item">
+                      <div className="contact-list-row contact-request-row">
+                        <div
+                          className={`friend-avatar contact-row-avatar tone-${getFriendAvatarTone(`${req.requesterName}-${req.requesterAddress}`)}`}
+                          aria-hidden="true"
                         >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn compact-chip-btn"
-                          onClick={() => void onRespondContactRequest(req.requestId, 'decline')}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                {onCancelContactRequest &&
-                  outgoingContactRequests.map((req) => (
-                    <div key={req.requestId} className="friend-request-card">
-                      <div
-                        className={`friend-avatar tone-${getFriendAvatarTone(`${req.targetName}-${req.targetAddress}`)}`}
-                        aria-hidden="true"
-                      >
-                        {getInitials(req.targetName)}
-                      </div>
-                      <div className="friend-card-info">
-                        <div className="friend-name-row">
-                          <span className="friend-name">{req.targetName}</span>
-                          <span className="req-direction-tag outgoing">Sent · Pending</span>
+                          {getInitials(req.requesterName)}
                         </div>
-                        <div className="friend-meta">
-                          <span>{getCityById(req.targetCity).name}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="contact-row-pobox">
-                            {req.targetAddress.includes('@') ? 'Handle' : 'PO Box'}: {req.targetAddress}
-                          </span>
+                        <div className="contact-row-main is-static">
+                          <div className="contact-row-title-line">
+                            <span className="contact-row-name">{req.requesterName}</span>
+                            <Badge tone="danger" size="sm">
+                              Incoming
+                            </Badge>
+                          </div>
+                          <div className="contact-row-subline">
+                            <span>{getCityById(req.requesterCity).name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="contact-row-pobox">{req.requesterAddress}</span>
+                          </div>
+                        </div>
+                        <div className="contact-request-actions">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => void onRespondContactRequest(req.requestId, 'accept')}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void onRespondContactRequest(req.requestId, 'decline')}
+                          >
+                            Decline
+                          </Button>
                         </div>
                       </div>
-                      <div className="contact-row-actions">
-                        <button
-                          type="button"
-                          className="icon-btn compact-chip-btn"
-                          onClick={() => void onCancelContactRequest(req.requestId)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
+                    </article>
                   ))}
               </div>
             )}
           </div>
+        )}
 
-          <div className="profile-subpage-header">
-            <div>
-              <h2 className="profile-subpage-title">Address Book</h2>
-              <p className="profile-subpage-sub">
-                {contacts.length} mutual {contacts.length === 1 ? 'correspondent' : 'correspondents'} · Pin favorites or keep private notes
-              </p>
-            </div>
-          </div>
-
-          {contacts.length > 0 && (
-            <div className="contacts-toolbar-row">
-              <div className="address-book-search">
-                <input
-                  type="search"
-                  className="panel-input"
-                  aria-label="Search contacts"
-                  placeholder="Search contacts by name, city, address, or note..."
-                  value={contactSearch}
-                  onChange={(e) => setContactSearch(e.target.value)}
-                />
-              </div>
-              <div className="contacts-sort-group" role="group" aria-label="Sort contacts">
-                {(['recent', 'letters', 'alpha'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`contacts-sort-btn${contactSort === mode ? ' active' : ''}`}
-                    aria-pressed={contactSort === mode}
-                    onClick={() => setContactSort(mode)}
-                  >
-                    {mode === 'recent' ? 'Recent' : mode === 'letters' ? 'Most mail' : 'A–Z'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {contacts.length === 0 ? (
-            <div className="profile-empty-state">
-              <div className="profile-empty-title">No contacts yet</div>
-              <p className="profile-empty-desc">
-                Send a contact request using a PO Box or handle, or accept one from a notice.
-              </p>
-              <button
-                type="button"
-                className="icon-btn btn-crimson compact-chip-btn"
-                onClick={() => {
-                  setNewContactError(null);
-                  setAddModalOpen(true);
-                }}
-              >
-                Send request
-              </button>
-            </div>
-          ) : filteredContacts.length === 0 ? (
-            <div className="profile-empty-state">
-              <div className="profile-empty-title">No matching contacts</div>
-              <p className="profile-empty-desc">No contacts match &ldquo;{contactSearch.trim()}&rdquo;.</p>
-              <button
-                type="button"
-                className="icon-btn compact-chip-btn"
-                onClick={() => setContactSearch('')}
-              >
-                Clear search
-              </button>
-            </div>
-          ) : (
-            <div className="friend-grid">
-              {filteredContacts.map((c) => {
-                const cCity = getCityById(c.city);
-                const cKey = (c.poBoxCode || c.poBox).trim().toLowerCase();
-                const cStats = lookupContactStats(contactStatsMap, c);
-                const meta = contactMeta[cKey];
-                const isPinned = Boolean(meta?.pinned);
-                const isEditingNote = editingNoteKey === cKey;
-                const tone = getFriendAvatarTone(`${c.name}-${c.poBox}`);
-                const isCopied = copiedFriendAddr === c.poBox;
-                return (
-                  <article
-                    key={`${c.name}-${c.city}-${c.poBox}`}
-                    className={`friend-card${isPinned ? ' is-pinned' : ''}`}
-                  >
-                    <div className="friend-card-top">
-                      <div className={`friend-avatar tone-${tone}`} aria-hidden="true">
-                        {getInitials(c.name)}
-                      </div>
-                      <div className="friend-card-info">
-                        <div className="friend-name">{c.name}</div>
-                        <div className="friend-meta">
-                          <span>{cCity.name}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {cStats.total > 0
-                              ? `${cStats.sent} sent · ${cStats.received} rec.`
-                              : 'Connected'}
-                          </span>
+        {activeTab === 'sent' && (
+          <div className="contacts-tab-panel" role="region" aria-label="Sent contact requests">
+            {outgoingContactRequests.length === 0 ? (
+              <EmptyState
+                title="No sent requests"
+                description="Requests you send to other correspondents stay pending here until they accept."
+                action={
+                  <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
+                    Add Contact
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="contact-list" role="list">
+                {onCancelContactRequest &&
+                  outgoingContactRequests.map((req) => (
+                    <article key={req.requestId} role="listitem" className="contact-list-item">
+                      <div className="contact-list-row contact-request-row">
+                        <div
+                          className={`friend-avatar contact-row-avatar tone-${getFriendAvatarTone(`${req.targetName}-${req.targetAddress}`)}`}
+                          aria-hidden="true"
+                        >
+                          {getInitials(req.targetName)}
                         </div>
-                        {cStats.lastAtMs > 0 && (
-                          <div className="friend-stats-subline">
-                            Last letter {formatRelativeDays(cStats.lastAtMs)}
+                        <div className="contact-row-main is-static">
+                          <div className="contact-row-title-line">
+                            <span className="contact-row-name">{req.targetName}</span>
+                            <Badge tone="warning" size="sm">
+                              Pending
+                            </Badge>
                           </div>
-                        )}
-                      </div>
-                      <div className="friend-card-head-actions">
-                        <button
-                          type="button"
-                          className={`contact-pin-btn${isPinned ? ' active' : ''}`}
-                          aria-pressed={isPinned}
-                          title={isPinned ? 'Unpin correspondent' : 'Pin correspondent to top'}
-                          onClick={() => updateContactMeta(cKey, { pinned: !isPinned })}
-                        >
-                          {isPinned ? 'Pinned' : 'Pin'}
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn contact-remove-btn"
-                          aria-label={`Remove ${c.name}`}
-                          onClick={() => onDeleteContact(c)}
-                        >
-                          <CloseIcon className="btn-svg-ico btn-ico-xs" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="friend-note-row">
-                      {isEditingNote ? (
-                        <form
-                          className="friend-note-form"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            updateContactMeta(cKey, { note: noteDraft.trim() });
-                            setEditingNoteKey(null);
-                          }}
-                        >
-                          <input
-                            type="text"
-                            className="friend-note-input"
-                            maxLength={120}
-                            placeholder="Private note about this pen pal..."
-                            value={noteDraft}
-                            onChange={(e) => setNoteDraft(e.target.value)}
-                          />
-                          <button type="submit" className="icon-btn compact-chip-btn">
-                            Save
-                          </button>
-                        </form>
-                      ) : (
-                        <div className="friend-note-display">
-                          <span>{meta?.note ? meta.note : 'No private note yet'}</span>
-                          <button
-                            type="button"
-                            className="friend-note-edit-trigger"
-                            onClick={() => {
-                              setEditingNoteKey(cKey);
-                              setNoteDraft(meta?.note || '');
-                            }}
-                          >
-                            {meta?.note ? 'Edit note' : '+ Note'}
-                          </button>
+                          <div className="contact-row-subline">
+                            <span>{getCityById(req.targetCity).name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="contact-row-pobox">{req.targetAddress}</span>
+                          </div>
                         </div>
-                      )}
-                    </div>
-
-                    <div className="friend-card-footer">
-                      {c.poBox ? (
-                        <button
-                          type="button"
-                          className="friend-addr-chip"
-                          aria-label={`Copy ${c.name}'s postal address`}
-                          onClick={() => void handleCopyFriendAddress(c.poBox)}
-                        >
-                          <span className="friend-addr-text">
-                            {isCopied
-                              ? 'Copied!'
-                              : `${c.poBox.includes('@') ? 'Handle' : 'PO Box'}: ${c.poBox}`}
-                          </span>
-                          {isCopied ? (
-                            <CheckIcon className="pobox-copy-ico" />
-                          ) : (
-                            <CopyIcon className="pobox-copy-ico" />
-                          )}
-                        </button>
-                      ) : (
-                        <span />
-                      )}
-                      <div className="friend-footer-actions">
-                        {onViewContactLetters && cStats.received > 0 && (
-                          <button
-                            type="button"
-                            className="icon-btn compact-chip-btn"
-                            onClick={() => onViewContactLetters(c)}
+                        <div className="contact-request-actions">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => void onCancelContactRequest(req.requestId)}
                           >
-                            Letters
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="icon-btn btn-crimson friend-write-btn"
-                          onClick={() => onComposeToContact(c)}
-                        >
-                          Write Letter
-                        </button>
+                            Cancel
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <ModalSheet
-        open={addModalOpen}
-        onClose={() => {
-          if (!requestBusy) setAddModalOpen(false);
-        }}
-        title="Send contact request"
-        subtitle={`Enter a PO Box or @${POSTAL_EMAIL_DOMAIN} handle. They will receive a notice and must accept before you are added to each other's Contacts.`}
-        size="sm"
-        footer={
-          <>
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={requestBusy}
-              onClick={() => setAddModalOpen(false)}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="addFriendModalForm"
-              className="icon-btn btn-crimson"
-              disabled={requestBusy}
-            >
-              {requestBusy ? 'Sending...' : 'Send request'}
-            </button>
-          </>
-        }
-      >
-        <form
-          id="addFriendModalForm"
-          className="modal-sheet-form-stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const addr = requestAddress.trim();
-            if (!addr) {
-              setNewContactError(`Enter a valid PO Box code or @${POSTAL_EMAIL_DOMAIN} handle.`);
-              return;
-            }
-            if (!onSendContactRequestByAddress) return;
-            setNewContactError(null);
-            setRequestBusy(true);
-            try {
-              const err = await onSendContactRequestByAddress(addr);
-              if (err) {
-                setNewContactError(err);
-                return;
-              }
-              setRequestAddress('');
-              setAddModalOpen(false);
-            } finally {
-              setRequestBusy(false);
-            }
-          }}
-        >
-          <div>
-            <label htmlFor="addContactPoBox" className="field-caption">
-              PO Box or @{POSTAL_EMAIL_DOMAIN}
-            </label>
-            <input
-              id="addContactPoBox"
-              className="panel-input"
-              autoComplete="off"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              disabled={requestBusy}
-              placeholder={`BD-1000-8842A or name@${POSTAL_EMAIL_DOMAIN}`}
-              value={requestAddress}
-              aria-invalid={Boolean(newContactError)}
-              aria-describedby={newContactError ? 'addContactError' : undefined}
-              onChange={(e) => {
-                setRequestAddress(e.target.value);
-                if (newContactError) setNewContactError(null);
-              }}
-            />
+                    </article>
+                  ))}
+              </div>
+            )}
           </div>
-          {newContactError && (
-            <div id="addContactError" className="addr-resolve-pill tone-err" role="alert">
-              {newContactError}
-            </div>
-          )}
-        </form>
-      </ModalSheet>
+        )}
+      </Card>
+
+      <AddContactModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onSendContactRequestByAddress={onSendContactRequestByAddress}
+      />
     </div>
   );
 });

@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { Button } from '@/components/ui/primitives';
 
 export interface ConfirmOptions {
   title: string;
@@ -96,21 +97,22 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 {pending.message}
               </p>
               <div className="confirm-actions">
-                <button
+                <Button
                   ref={cancelBtnRef}
-                  type="button"
-                  className="icon-btn"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => settle(false)}
                 >
                   {pending.cancelLabel ?? 'Cancel'}
-                </button>
-                <button
-                  type="button"
-                  className={`icon-btn ${pending.tone === 'danger' ? 'btn-crimson' : 'active'}`}
+                </Button>
+                <Button
+                  variant={pending.tone === 'danger' ? 'primary' : 'secondary'}
+                  active={pending.tone !== 'danger'}
+                  size="sm"
                   onClick={() => settle(true)}
                 >
                   {pending.confirmLabel ?? 'Confirm'}
-                </button>
+                </Button>
               </div>
             </div>
           </div>

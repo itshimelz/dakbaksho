@@ -70,6 +70,7 @@ export type ActiveTab =
   | 'keepsakes'
   | 'atlas'
   | 'profile'
+  | 'profile_edit'
   | 'contacts'
   | 'collection'
   | 'settings';

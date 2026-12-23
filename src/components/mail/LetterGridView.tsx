@@ -14,6 +14,7 @@ import {
   UnreadMailIcon,
 } from '@/components/icons/PostalIcons';
 import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
+import { Button, EmptyState } from '@/components/ui/primitives';
 import { Popover } from '@/components/ui/Popover';
 
 type LetterboxFilter = 'all' | 'unread' | 'contacts' | 'anonymous';
@@ -378,75 +379,75 @@ export const LetterGridView = React.memo(function LetterGridView({
         <div className="empty-ledger">
           {mode === 'letterbox' ? (
             hasActiveFilter ? (
-              <>
-                <h3>No matching letters</h3>
-                <p>No letters in your Letterbox match the selected filter or date.</p>
-                <div className="empty-ledger-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
+              <EmptyState
+                compact
+                title="No matching letters"
+                description="No letters in your Letterbox match the selected filter or date."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setLetterboxFilter('all');
                       setSelectedDateKey(null);
                     }}
                   >
                     Reset filters
-                  </button>
-                </div>
-              </>
+                  </Button>
+                }
+              />
             ) : (
-              <>
-                <h3>Letterbox empty</h3>
-                <p>No collected letters yet. Share your PO Box to receive mail, or send the first letter from your Writing Desk.</p>
-                {(onWriteLetter || onCopyPoBox) && (
-                  <div className="empty-ledger-actions">
-                    {onWriteLetter && (
-                      <button type="button" className="icon-btn btn-crimson" onClick={onWriteLetter}>
-                        Write a letter
-                      </button>
-                    )}
-                    {onCopyPoBox && (
-                      <button type="button" className="icon-btn" onClick={onCopyPoBox}>
-                        Copy PO Box
-                      </button>
-                    )}
-                  </div>
-                )}
-              </>
+              <EmptyState
+                compact
+                title="Letterbox empty"
+                description="No collected letters yet. Share your PO Box to receive mail, or send the first letter from your Writing Desk."
+                action={
+                  onWriteLetter ? (
+                    <Button variant="primary" size="sm" onClick={onWriteLetter}>
+                      Write a letter
+                    </Button>
+                  ) : undefined
+                }
+                secondaryAction={
+                  onCopyPoBox ? (
+                    <Button variant="secondary" size="sm" onClick={onCopyPoBox}>
+                      Copy PO Box
+                    </Button>
+                  ) : undefined
+                }
+              />
             )
           ) : query.trim() ? (
-            <>
-              <h3>No Keepsakes match &ldquo;{query.trim()}&rdquo;</h3>
-              <p>Try a different name, city, or word from a letter.</p>
-              <div className="empty-ledger-actions">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => setQuery('')}
-                >
+            <EmptyState
+              compact
+              title={`No Keepsakes match "${query.trim()}"`}
+              description="Try a different name, city, or word from a letter."
+              action={
+                <Button variant="secondary" size="sm" onClick={() => setQuery('')}>
                   Clear search
-                </button>
-              </div>
-            </>
+                </Button>
+              }
+            />
           ) : (
-            <>
-              <h3>No Keepsakes yet</h3>
-              <p>Open a letter in your Letterbox and choose Archive to move it here for safekeeping.</p>
-              {(onOpenLetterbox || onWriteLetter) && (
-                <div className="empty-ledger-actions">
-                  {onOpenLetterbox && (
-                    <button type="button" className="icon-btn btn-crimson" onClick={onOpenLetterbox}>
-                      Open Letterbox
-                    </button>
-                  )}
-                  {onWriteLetter && (
-                    <button type="button" className="icon-btn" onClick={onWriteLetter}>
-                      Write a letter
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
+            <EmptyState
+              compact
+              title="No Keepsakes yet"
+              description="Open a letter in your Letterbox and choose Archive to move it here for safekeeping."
+              action={
+                onOpenLetterbox ? (
+                  <Button variant="primary" size="sm" onClick={onOpenLetterbox}>
+                    Open Letterbox
+                  </Button>
+                ) : undefined
+              }
+              secondaryAction={
+                onWriteLetter ? (
+                  <Button variant="secondary" size="sm" onClick={onWriteLetter}>
+                    Write a letter
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
         </div>
       ) : (

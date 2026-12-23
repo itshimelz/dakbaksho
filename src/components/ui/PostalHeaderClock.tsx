@@ -5,15 +5,20 @@ import { format1886Date } from '@/lib/postal/transit';
 import { formatEraClockLabel } from '@/lib/postal/desk-state';
 
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'] as const;
 
-const DIAL_NUMERALS = Array.from({ length: 12 }, (_, idx) => {
-  const num = idx === 0 ? 12 : idx;
+const DIAL_TICKS = Array.from({ length: 12 }, (_, idx) => {
   const angleRad = ((idx * 30 - 90) * Math.PI) / 180;
-  const r = 39;
+  const isCardinal = idx % 3 === 0;
+  const outerR = 42;
+  const innerR = isCardinal ? 33 : 36.5;
   return {
-    num,
-    x: 50 + Math.cos(angleRad) * r,
-    y: 50 + Math.sin(angleRad) * r,
+    idx,
+    isCardinal,
+    x1: 50 + Math.cos(angleRad) * innerR,
+    y1: 50 + Math.sin(angleRad) * innerR,
+    x2: 50 + Math.cos(angleRad) * outerR,
+    y2: 50 + Math.sin(angleRad) * outerR,
   };
 });
 
@@ -50,6 +55,7 @@ export const PostalHeaderClock = React.memo(function PostalHeaderClock({
   const d = mounted ? new Date(eraMs) : null;
   const dayLabel = d ? WEEKDAYS[d.getDay()] : '---';
   const dateLabel = d ? String(d.getDate()).padStart(2, '0') : '--';
+  const monthLabel = d ? MONTHS[d.getMonth()] : '---';
   const seconds = d ? d.getSeconds() : 0;
   const minutes = d ? d.getMinutes() : 0;
   const hours = d ? d.getHours() % 12 : 0;
@@ -61,61 +67,51 @@ export const PostalHeaderClock = React.memo(function PostalHeaderClock({
 
   return (
     <div
-      className="era-clock era-flip-clock"
+      className="era-clock era-ledger-clock"
       role="group"
       aria-label={fullLabel}
       title={fullLabel}
       aria-live="off"
     >
-      <div className="flip-slot">
-        <span className="flip-slot-label">DAY</span>
-        <div className="flip-window">
-          <div className="flip-card" id="eraDayDisplay">
-            <span className="flip-value">{dayLabel}</span>
-          </div>
-        </div>
+      <div className="era-clock-cell era-clock-day" id="eraDayDisplay">
+        <span className="era-clock-day-text">{dayLabel}</span>
       </div>
 
-      <div className="flip-slot">
-        <span className="flip-slot-label">DATE</span>
-        <div className="flip-window">
-          <div className="flip-card" id="eraDateDisplay">
-            <span className="flip-value">{dateLabel}</span>
-          </div>
-        </div>
+      <div className="era-clock-cell era-clock-date" id="eraDateDisplay">
+        <span className="era-clock-date-num">{dateLabel}</span>
+        <span className="era-clock-date-mon">{monthLabel}</span>
       </div>
 
-      <div className="analog-dial-wrap" id="eraTimeDisplay" aria-hidden="true">
+      <div className="era-clock-cell era-clock-dial-cell" id="eraTimeDisplay" aria-hidden="true">
         <svg className="analog-dial" viewBox="0 0 100 100" fill="none">
           <circle
             cx="50"
             cy="50"
-            r="29"
+            r="45"
             stroke="currentColor"
-            strokeWidth="1.9"
-            strokeDasharray="0.9 5.17"
-            strokeLinecap="round"
+            strokeWidth="2.4"
             opacity="0.72"
           />
-          {DIAL_NUMERALS.map(({ num, x, y }) => (
-            <text
-              key={num}
-              x={x}
-              y={y}
-              textAnchor="middle"
-              dominantBaseline="central"
-              className="analog-numeral"
-            >
-              {num}
-            </text>
+          {DIAL_TICKS.map(({ idx, isCardinal, x1, y1, x2, y2 }) => (
+            <line
+              key={idx}
+              x1={x1}
+              y1={y1}
+              x2={x2}
+              y2={y2}
+              stroke="currentColor"
+              strokeWidth={isCardinal ? 3.2 : 1.8}
+              strokeLinecap="butt"
+              opacity={isCardinal ? 0.92 : 0.55}
+            />
           ))}
           <line
             x1="50"
             y1="50"
             x2="50"
-            y2="31"
+            y2="29"
             stroke="currentColor"
-            strokeWidth="4"
+            strokeWidth="4.4"
             strokeLinecap="round"
             transform={`rotate(${hourDeg} 50 50)`}
           />
@@ -123,24 +119,24 @@ export const PostalHeaderClock = React.memo(function PostalHeaderClock({
             x1="50"
             y1="50"
             x2="50"
-            y2="21"
+            y2="18"
             stroke="currentColor"
-            strokeWidth="2.8"
+            strokeWidth="3"
             strokeLinecap="round"
             transform={`rotate(${minDeg} 50 50)`}
           />
           <line
             x1="50"
-            y1="57"
+            y1="58"
             x2="50"
-            y2="18"
+            y2="15"
             className="analog-second-hand"
-            strokeWidth="1.4"
+            strokeWidth="1.8"
             strokeLinecap="round"
             transform={`rotate(${secDeg} 50 50)`}
           />
-          <circle cx="50" cy="50" r="3.4" fill="currentColor" />
-          <circle cx="50" cy="50" r="1.4" className="analog-pivot-dot" />
+          <circle cx="50" cy="50" r="4.2" fill="currentColor" />
+          <circle cx="50" cy="50" r="1.7" className="analog-pivot-dot" />
         </svg>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { db } from './index';
-import { cities, countries, gpoOffices } from './schema';
+import { cities, countries, gpoOffices, postalPrompts } from './schema';
 import { CITIES } from '../lib/constants/cities';
+import { getAllRandomNotes } from '../lib/constants/random-notes';
 
 async function seed() {
   console.log(`Seeding Dakbaksho countries, ${CITIES.length} postal stations, and GPO/upazila offices...`);
@@ -77,7 +78,22 @@ async function seed() {
     }
   }
 
-  console.log(`Seed complete (${CITIES.length} postal stations & offices).`);
+  const prompts = getAllRandomNotes();
+  for (const item of prompts) {
+    await db
+      .insert(postalPrompts)
+      .values({
+        slug: item.id,
+        lang: item.lang,
+        kind: item.kind,
+        mood: item.mood,
+        body: item.body,
+        isActive: true,
+      })
+      .onConflictDoNothing();
+  }
+
+  console.log(`Seed complete (${CITIES.length} postal stations & offices, ${prompts.length} prompts).`);
 }
 
 seed()

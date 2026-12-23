@@ -13,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
           '/letterbox',
           '/transit',
           '/keepsakes',
-          '/profile',
+          '/profile', '/profile/edit',
           '/contacts',
           '/collection',
           '/settings',

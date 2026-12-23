@@ -22,10 +22,11 @@
   "dependencies": {
     "@ai-sdk/google": "^1.2.0",
     "@ai-sdk/react": "^1.2.0",
+    "@tanstack/react-query": "^5.108.9",
     "ai": "^4.3.0",
     "better-auth": "^1.2.5",
     "d3-geo": "^3.1.1",
-    "drizzle-orm": "^0.41.0",
+    "drizzle-orm": "^0.45.2",
     "ioredis": "^5.6.1",
     "next": "^15.5.31",
     "pg": "^8.14.1",
@@ -33,7 +34,8 @@
     "react-dom": "^19.1.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2",
-    "zod": "^3.24.2"
+    "zod": "^3.24.2",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "^1.20.20",
@@ -43,7 +45,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/topojson-client": "^3.1.4",
-    "drizzle-kit": "^0.30.6",
+    "drizzle-kit": "^0.31.4",
     "oxlint": "^1.98.0",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",

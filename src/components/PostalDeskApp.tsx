@@ -100,6 +100,10 @@ const ProfileView = dynamic(
   () => import('@/components/profile/ProfileView').then((m) => m.ProfileView),
   { ssr: false }
 );
+const EditProfileView = dynamic(
+  () => import('@/components/profile/EditProfileView').then((m) => m.EditProfileView),
+  { ssr: false }
+);
 const ContactsView = dynamic(
   () => import('@/components/contacts/ContactsView').then((m) => m.ContactsView),
   { ssr: false }
@@ -144,7 +148,6 @@ import { PullToRefresh } from '@/components/ui/PullToRefresh';
 import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   defaultDraft,
-  defaultPrefs,
   formatClockTime,
   hasLetterArrived,
   letterBuckets,
@@ -189,6 +192,8 @@ import type {
   DeskPrefs,
   DeskUser,
 } from '@/types/desk';
+import { useDeskStore } from '@/lib/stores/use-desk-store';
+import { useUpdatePreferencesMutation } from '@/lib/queries/use-desk-queries';
 import type { ActiveTab, LetterRecord } from '@/types/postal';
 
 function readTabFromUrl(): ActiveTab | null {
@@ -212,10 +217,13 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const postalLocation = usePostalLocation();
   const postalLocationRef = useRef(postalLocation);
   postalLocationRef.current = postalLocation;
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useDeskStore((s) => s.hydrated);
+  const setHydrated = useDeskStore((s) => s.setHydrated);
+  const updatePreferencesMutation = useUpdatePreferencesMutation();
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
   const popstateNavRef = useRef(false);
-  const [focusMode, setFocusMode] = useState(false);
+  const focusMode = useDeskStore((s) => s.focusMode);
+  const setFocusMode = useDeskStore((s) => s.setFocusMode);
   const [keepsakeQuery, setKeepsakeQuery] = useState('');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
@@ -225,7 +233,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const [outgoingContactRequests, setOutgoingContactRequests] = useState<DeskOutgoingContactRequest[]>([]);
   const [pendingContactLetterIds, setPendingContactLetterIds] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
-  const [prefs, setPrefs] = useState<DeskPrefs>(defaultPrefs);
+  const prefs = useDeskStore((s) => s.prefs);
+  const setPrefs = useDeskStore((s) => s.setPrefs);
   const [blockedSenders, setBlockedSenders] = useState<BlockedSenderEntry[]>([]);
   const [e2eeConfigured, setE2eeConfigured] = useState(false);
   const [e2eeEnabled, setE2eeEnabled] = useState(false);
@@ -258,9 +267,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
       cancelled = true;
     };
   }, [authSession?.user?.id]);
-  const [draft, setDraft] = useState<DeskDraft>(() =>
-    defaultDraft(null, null, { randomStyle: false })
-  );
+  const draft = useDeskStore((s) => s.draft);
+  const setDraft = useDeskStore((s) => s.setDraft);
   const [eraTick, setEraTick] = useState(Date.now());
 
   const [stackOpen, setStackOpen] = useState(false);
@@ -272,7 +280,8 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
   const [dismissedContactReqIds, setDismissedContactReqIds] = useState<string[]>([]);
   const [dismissedClaimBanner, setDismissedClaimBanner] = useState(false);
   const [openClaimSignal, setOpenClaimSignal] = useState(0);
-  const [toast, setToast] = useState<string | null>(null);
+  const toast = useDeskStore((s) => s.toast);
+  const setToast = useDeskStore((s) => s.setToast);
   const [isOffline, setIsOffline] = useState(false);
   const lastSyncMsRef = useRef(0);
   const lastSyncEtagRef = useRef<string | null>(null);
@@ -1921,7 +1930,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                       type="button"
                       id="profileNavBtn"
                       role="menuitem"
-                      className={`desk-menu-item${activeTab === 'profile' ? ' active' : ''}`}
+                      className={`desk-menu-item${activeTab === 'profile' || activeTab === 'profile_edit' ? ' active' : ''}`}
                       onClick={() => {
                         setActiveTab('profile');
                         setMenuOpen(false);
@@ -2190,11 +2199,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               onChangeReceivingPolicy={(nextPolicy) => {
                 setPrefs((prev) => ({ ...prev, receivingPolicy: nextPolicy }));
                 if (user) {
-                  void fetch('/api/users/preferences', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ receivingPolicy: nextPolicy }),
-                  }).catch(() => {});
+                  updatePreferencesMutation.mutate({ receivingPolicy: nextPolicy });
                 }
                 showToast(
                   nextPolicy === 'PAUSED'
@@ -2207,11 +2212,7 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
               onToggleHideHandle={(nextHidden) => {
                 setPrefs((prev) => ({ ...prev, hideHandle: nextHidden }));
                 if (user) {
-                  void fetch('/api/users/preferences', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ hideHandle: nextHidden }),
-                  }).catch(() => {});
+                  updatePreferencesMutation.mutate({ hideHandle: nextHidden });
                 }
                 showToast(
                   nextHidden
@@ -2313,7 +2314,79 @@ function PostalDeskAppInner({ initialTab = 'desk' }: { initialTab?: ActiveTab })
                 }
                 showToast('Profile updated');
               }}
+              onEditProfile={() => setActiveTab('profile_edit')}
               onOpenContacts={() => setActiveTab('contacts')}
+              onOpenSettings={() => setActiveTab('settings')}
+              onToast={showToast}
+            />
+          </section>
+        )}
+
+        {activeTab === 'profile_edit' && (
+          <section id="view-profile-edit" className="view-panel active" aria-label="Edit Correspondent Profile">
+            <EditProfileView
+              user={user}
+              hideHandle={prefs.hideHandle}
+              nameVisibility={prefs.nameVisibility}
+              receivingPolicy={prefs.receivingPolicy}
+              allowAnonymousMail={prefs.allowAnonymousMail}
+              postalLocation={postalLocation}
+              onClaimedHandle={(handle) => {
+                setUser((prev) => (prev ? { ...prev, handle } : prev));
+              }}
+              onSave={async (payload) => {
+                if (!user) return;
+                setUser((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        name: payload.name,
+                        homeCity: payload.homeCity,
+                        bio: payload.bio,
+                        defaultSeal: payload.defaultSeal,
+                        defaultWaxColor: payload.defaultWaxColor,
+                      }
+                    : prev
+                );
+                setPrefs((prev) => ({
+                  ...prev,
+                  hideHandle: payload.hideHandle,
+                  nameVisibility: payload.nameVisibility,
+                  receivingPolicy: payload.receivingPolicy,
+                  allowAnonymousMail: payload.allowAnonymousMail,
+                  defaultSeal: payload.defaultSeal,
+                  defaultWaxColor: payload.defaultWaxColor,
+                }));
+                patchDraft({
+                  seal: payload.defaultSeal,
+                  waxColor: payload.defaultWaxColor,
+                });
+                try {
+                  const data = await updatePreferencesMutation.mutateAsync({
+                    name: payload.name,
+                    homeCitySlug: payload.homeCity,
+                    hideHandle: payload.hideHandle,
+                    nameVisibility: payload.nameVisibility,
+                    receivingPolicy: payload.receivingPolicy,
+                    allowAnonymousMail: payload.allowAnonymousMail,
+                  });
+                  if (data?.preferences) {
+                    setUser((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            name: data.preferences?.name || prev.name,
+                            poBox: data.preferences?.poBoxCode || prev.poBox,
+                            homeCity: data.preferences?.homeCitySlug || prev.homeCity,
+                          }
+                        : prev
+                    );
+                  }
+                } catch {}
+                showToast('Profile and privacy settings saved');
+                setActiveTab('profile');
+              }}
+              onBack={() => setActiveTab('profile')}
               onOpenSettings={() => setActiveTab('settings')}
               onToast={showToast}
             />

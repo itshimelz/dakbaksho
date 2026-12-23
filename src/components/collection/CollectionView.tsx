@@ -9,6 +9,7 @@ import {
   buildStampCollectionMap,
 } from '@/lib/postal/profile-utils';
 import { StampSvg } from '@/components/postal/StampSvg';
+import { Badge, Button, Card, EmptyState, SectionHeader } from '@/components/ui/primitives';
 import type { DeskUser } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
 
@@ -29,23 +30,17 @@ export const CollectionView = React.memo(function CollectionView({
   if (!user) {
     return (
       <div className="profile-shell">
-        <div className="registry-card profile-panel-card">
-          <div className="registry-inner">
-            <div className="profile-empty-state">
-              <div className="profile-empty-title">Sign in to view your Collection</div>
-              <p className="profile-empty-desc">
-                Unlock vintage postage stamps and city postmarks in your Philatelist Album as you exchange letters.
-              </p>
-              <button
-                type="button"
-                className="icon-btn btn-crimson compact-chip-btn"
-                onClick={onOpenProfile}
-              >
+        <Card padding="md" className="profile-panel-card">
+          <EmptyState
+            title="Sign in to view your Collection"
+            description="Unlock vintage postage stamps and city postmarks in your Philatelist Album as you exchange letters."
+            action={
+              <Button variant="primary" size="sm" onClick={onOpenProfile}>
                 Sign in or register
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            }
+          />
+        </Card>
       </div>
     );
   }
@@ -54,12 +49,14 @@ export const CollectionView = React.memo(function CollectionView({
     <div id="collectionSection" className="profile-shell">
       <div className="album-card profile-panel-card">
         <div id="albumSection">
-          <div className="section-heading">
-            <span>Philatelist Stamp Album</span>
-            <span id="albumProgressBadge" className="word-count">
-              {stampCollectionMap.size} / {STAMPS.length} collected
-            </span>
-          </div>
+          <SectionHeader
+            title="Philatelist Stamp Album"
+            meta={
+              <Badge id="albumProgressBadge" tone="accent" size="sm">
+                {stampCollectionMap.size} / {STAMPS.length} collected
+              </Badge>
+            }
+          />
           <div id="stampAlbumGrid" className="album-grid">
             {STAMPS.map((s) => {
               const prov = stampCollectionMap.get(s.id);
@@ -102,13 +99,9 @@ export const CollectionView = React.memo(function CollectionView({
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="icon-btn compact-chip-btn"
-                    onClick={() => setSelectedStampId(null)}
-                  >
+                  <Button variant="secondary" size="sm" onClick={() => setSelectedStampId(null)}>
                     Close
-                  </button>
+                  </Button>
                 </div>
               );
             })()}
@@ -118,9 +111,9 @@ export const CollectionView = React.memo(function CollectionView({
                 Postmark Passport
               </span>
               {postmarkPassport.length > 0 && (
-                <span className="postmark-total-meta">
+                <Badge tone="neutral" size="sm">
                   {postmarkPassport.length} {postmarkPassport.length === 1 ? 'city' : 'cities'}
-                </span>
+                </Badge>
               )}
             </div>
             {postmarkPassport.length > 0 ? (
