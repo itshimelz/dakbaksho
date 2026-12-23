@@ -3075,10 +3075,10 @@ body.gaslamp-mode .settings-section-nav .profile-subtab.active {
 
 .reader-share-loading {
   font-family: var(--font-stamp);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(246, 239, 224, 0.78);
+  color: var(--ink-muted);
 }
 
 .reader-share-status {

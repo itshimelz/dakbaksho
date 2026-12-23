@@ -1,13 +1,14 @@
-const CACHE_NAME = 'dakbaksho-v10';
+const CACHE_NAME = 'dakbaksho-v12';
 const STATIC_ASSETS = [
   '/',
   '/about',
   '/privacy',
   '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-192.png',
-  '/icons/icon-maskable-512.png',
+  '/icons/icon-192.png?v=2',
+  '/icons/icon-512.png?v=2',
+  '/icons/icon-maskable-192.png?v=2',
+  '/icons/icon-maskable-512.png?v=2',
+  '/icons/apple-touch-icon.png?v=2',
   '/icons/icon.svg',
   '/icons/icon-maskable.svg',
   '/icons/notification-badge.png',

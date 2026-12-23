@@ -1,3 +1,10 @@
+import {
+  extractFcmToken,
+  isFcmConfigured,
+  isFcmTokenEndpoint,
+  sendFcmNotification,
+} from '@/lib/security/fcm-push';
+
 export interface PushSubscriptionRecord {
   endpoint: string;
   p256dh: string;
@@ -14,8 +21,12 @@ export interface WebPushPayload {
   timestamp?: number;
 }
 
-export function isWebPushConfigured(): boolean {
+export function hasVapidKeys(): boolean {
   return Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+}
+
+export function isWebPushConfigured(): boolean {
+  return hasVapidKeys() || isFcmConfigured();
 }
 
 function base64UrlToBytes(input: string): Uint8Array {
@@ -171,7 +182,10 @@ export async function sendWebPushNotification(
   sub: PushSubscriptionRecord,
   payload: WebPushPayload
 ): Promise<{ ok: boolean; status: number; expired: boolean }> {
-  if (!isWebPushConfigured()) {
+  if (isFcmTokenEndpoint(sub.endpoint)) {
+    return sendFcmNotification(extractFcmToken(sub.endpoint), payload);
+  }
+  if (!hasVapidKeys()) {
     return { ok: false, status: 503, expired: false };
   }
 

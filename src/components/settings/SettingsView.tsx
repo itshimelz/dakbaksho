@@ -2,6 +2,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
+import {
+  getNativeBridge,
+  registerFcmTokenWithServer,
+  unregisterFcmTokenWithServer,
+} from '@/lib/native-bridge';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { FRAMES, INKS, PAPERS, SEALS, STAMPS, WAX_COLORS } from '@/lib/constants/stationery';
@@ -235,12 +240,13 @@ export const SettingsView = React.memo(function SettingsView({
   const confirm = useConfirm();
 
   useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      !('Notification' in window) ||
-      !('serviceWorker' in navigator) ||
-      !('PushManager' in window)
-    ) {
+    const nativeBridge = getNativeBridge();
+    const webPushCapable =
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      'serviceWorker' in navigator &&
+      'PushManager' in window;
+    if (!nativeBridge && !webPushCapable) {
       setPushLoading(false);
       return;
     }
@@ -260,10 +266,21 @@ export const SettingsView = React.memo(function SettingsView({
         }
         const data = (await res.json()) as {
           configured?: boolean;
+          fcmConfigured?: boolean;
           publicKey?: string | null;
           subscribed?: boolean;
+          fcmSubscribed?: boolean;
         };
         if (cancelled) return;
+        if (nativeBridge) {
+          setPushConfigured(Boolean(data.fcmConfigured));
+          setPushPublicKey(null);
+          setPushEnabled(
+            Boolean(data.fcmSubscribed) && Boolean(nativeBridge.isNotificationsEnabled?.())
+          );
+          setPushLoading(false);
+          return;
+        }
         setPushConfigured(Boolean(data.configured && data.publicKey));
         setPushPublicKey(data.publicKey ?? null);
         setPushLoading(false);
@@ -288,7 +305,46 @@ export const SettingsView = React.memo(function SettingsView({
   }, [user?.id]);
 
   async function handleTogglePush(nextEnabled: boolean) {
-    if (!pushSupported || !pushPublicKey || !user) return;
+    if (!pushSupported || !user) return;
+    const nativeBridge = getNativeBridge();
+    if (nativeBridge) {
+      setPushBusy(true);
+      setPushMsg(null);
+      try {
+        const token = nativeBridge.getFcmToken?.() || '';
+        if (nextEnabled) {
+          if (!nativeBridge.isNotificationsEnabled?.()) {
+            nativeBridge.requestNotificationPermission?.();
+            setPushMsg('Allow notification permission, then toggle on again.');
+            setPushEnabled(false);
+            return;
+          }
+          if (!token) {
+            setPushMsg('Still initializing push token — try again in a moment.');
+            return;
+          }
+          const ok = await registerFcmTokenWithServer(token);
+          if (!ok) {
+            setPushMsg('Could not register Android push notifications.');
+            return;
+          }
+          nativeBridge.haptic?.('confirm');
+          setPushEnabled(true);
+          setPushMsg('Native Android push alerts enabled.');
+        } else {
+          if (token) {
+            await unregisterFcmTokenWithServer(token);
+          }
+          setPushEnabled(false);
+          setPushMsg('Push alerts disabled on this device.');
+        }
+      } finally {
+        setPushBusy(false);
+      }
+      return;
+    }
+
+    if (!pushPublicKey) return;
     setPushBusy(true);
     setPushMsg(null);
     try {

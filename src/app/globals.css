@@ -9666,13 +9666,8 @@
     }
 
     body.modal-scroll-lock {
-      position: fixed;
-      left: 0;
-      right: 0;
-      width: 100%;
       overflow: hidden !important;
       overscroll-behavior: none;
-      touch-action: none;
     }
 
     body.modal-scroll-lock .app-shell,

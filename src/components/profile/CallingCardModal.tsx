@@ -18,6 +18,7 @@ import {
 import { CheckIcon, DownloadIcon, ShareIcon } from '@/components/icons/PostalIcons';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Button } from '@/components/ui/primitives';
+import { getNativeBridge } from '@/lib/native-bridge';
 import type { DeskUser } from '@/types/desk';
 import type { NameVisibility, ReceivingPolicy, StampId } from '@/types/postal';
 
@@ -131,6 +132,12 @@ export function CallingCardModal({
   }, [open, renderSpec]);
 
   async function handleShare() {
+    const nativeBridge = getNativeBridge();
+    if (nativeBridge?.share) {
+      nativeBridge.haptic?.('tap');
+      nativeBridge.share(`${user.name} · Dakbaksho`, `Send me a letter at ${user.poBox}`, cardLink);
+      return;
+    }
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
@@ -163,13 +170,21 @@ export function CallingCardModal({
         await renderPostcardQrBackCanvas(exportCanvas, renderSpec, { scale: 1 });
       }
       const url = exportCanvas.toDataURL('image/png');
-      const a = document.createElement('a');
       const safeName = user.poBox.replace(/[^a-zA-Z0-9_-]/g, '-');
-      a.href = url;
-      a.download =
+      const filename =
         side === 'front'
           ? `dakbaksho-postcard-${safeName}.png`
           : `dakbaksho-qr-${safeName}.png`;
+      const nativeBridge = getNativeBridge();
+      if (nativeBridge?.saveBase64File) {
+        nativeBridge.haptic?.('confirm');
+        nativeBridge.saveBase64File(url, filename, 'image/png');
+        onToast(side === 'front' ? 'Postcard 2K PNG saved' : 'QR Postcard 2K PNG saved');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
       a.click();
       onToast(side === 'front' ? 'Postcard 2K PNG downloaded' : 'QR Postcard 2K PNG downloaded');
     } finally {

@@ -1,0 +1,222 @@
+package org.dakbaksho.app
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.File
+
+class DakbakshoBridge(
+    private val context: Context,
+    private val hostView: () -> View?,
+    private val onThemeChange: (Boolean) -> Unit,
+    private val onRequestNotificationPermission: () -> Unit,
+) {
+    companion object {
+        const val CHANNEL_MAIL = "dakbaksho_mail"
+        const val CHANNEL_TRANSIT = "dakbaksho_transit"
+        const val CHANNEL_CONTACTS = "dakbaksho_contacts"
+
+        fun ensureNotificationChannels(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val channels = listOf(
+                NotificationChannel(
+                    CHANNEL_MAIL,
+                    "Mail Arrived",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply { description = "Alerts when a new letter arrives in your Postbox." },
+                NotificationChannel(
+                    CHANNEL_TRANSIT,
+                    "Mail In Transit",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = "Dispatch and delivery updates for your letters." },
+                NotificationChannel(
+                    CHANNEL_CONTACTS,
+                    "Contacts",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = "Contact exchange requests and acceptances." },
+            )
+            manager.createNotificationChannels(channels)
+        }
+    }
+
+    @JavascriptInterface
+    fun isNativeApp(): Boolean = true
+
+    @JavascriptInterface
+    fun getAppVersion(): String = BuildConfig.VERSION_NAME
+
+    @JavascriptInterface
+    fun setTheme(isGaslamp: Boolean) {
+        hostView()?.post { onThemeChange(isGaslamp) }
+    }
+
+    @JavascriptInterface
+    fun haptic(kind: String?) {
+        val view = hostView() ?: return
+        view.post {
+            val constant = when (kind) {
+                "confirm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    HapticFeedbackConstants.CONFIRM
+                } else {
+                    HapticFeedbackConstants.LONG_PRESS
+                }
+                "reject" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    HapticFeedbackConstants.REJECT
+                } else {
+                    HapticFeedbackConstants.LONG_PRESS
+                }
+                else -> HapticFeedbackConstants.CONTEXT_CLICK
+            }
+            view.performHapticFeedback(constant)
+        }
+    }
+
+    @JavascriptInterface
+    fun share(title: String?, text: String?, url: String?) {
+        val shareBody = buildString {
+            if (!text.isNullOrBlank()) append(text)
+            if (!url.isNullOrBlank()) {
+                if (isNotEmpty()) append("\n")
+                append(url)
+            }
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title ?: "Dakbaksho")
+            putExtra(Intent.EXTRA_TEXT, shareBody.ifBlank { BuildConfig.APP_URL })
+        }
+        hostView()?.post {
+            context.startActivity(Intent.createChooser(intent, title ?: "Share"))
+        }
+    }
+
+    @JavascriptInterface
+    fun shareImageBase64(dataUrl: String?, filename: String?, title: String?) {
+        if (dataUrl.isNullOrBlank()) return
+        runCatching {
+            val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
+            val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+            val safeName = (filename ?: "dakbaksho-share.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
+            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+            val file = File(dir, safeName)
+            file.writeBytes(bytes)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            hostView()?.post {
+                context.startActivity(Intent.createChooser(intent, title ?: "Share image"))
+            }
+        }.onFailure {
+            hostView()?.post {
+                Toast.makeText(context, "Could not share image.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun saveBase64File(dataUrl: String?, filename: String?, mimeType: String?) {
+        if (dataUrl.isNullOrBlank()) return
+        runCatching {
+            val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
+            val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+            val safeName = (filename ?: "dakbaksho-export.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
+            val resolvedMime = mimeType?.ifBlank { "image/png" } ?: "image/png"
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Dakbaksho")
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Could not create download entry")
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+            } else {
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                File(dir, safeName).writeBytes(bytes)
+            }
+            hostView()?.post {
+                Toast.makeText(context, "Saved $safeName", Toast.LENGTH_SHORT).show()
+            }
+        }.onFailure {
+            hostView()?.post {
+                Toast.makeText(context, "Could not save file.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun isNotificationsEnabled(): Boolean {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+
+    @JavascriptInterface
+    fun getFcmToken(): String = DakbakshoMessagingService.getSavedToken(context).orEmpty()
+
+    @JavascriptInterface
+    fun requestNotificationPermission() {
+        hostView()?.post { onRequestNotificationPermission() }
+    }
+
+    @JavascriptInterface
+    fun showNotification(title: String?, body: String?, kind: String?, url: String?) {
+        if (!isNotificationsEnabled()) return
+        val channel = when (kind) {
+            "dispatch", "delivered" -> CHANNEL_TRANSIT
+            "contact" -> CHANNEL_CONTACTS
+            else -> CHANNEL_MAIL
+        }
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("target_url", url ?: BuildConfig.APP_URL)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            (title ?: "dakbaksho").hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title ?: "Dakbaksho")
+            .setContentText(body ?: "A letter is waiting in your Postbox.")
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        runCatching {
+            NotificationManagerCompat.from(context)
+                .notify((System.currentTimeMillis() and 0xFFFFFF).toInt(), notification)
+        }
+    }
+}

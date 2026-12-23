@@ -1,14 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray } from 'drizzle-orm';
+import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { pushSubscriptions } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { isFcmConfigured, toFcmEndpoint } from '@/lib/security/fcm-push';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
+import { hasVapidKeys, isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 
-const subscribeSchema = z.object({
+const webSubscribeSchema = z.object({
+  platform: z.literal('web').optional(),
   endpoint: z
     .string()
     .url()
@@ -20,32 +22,50 @@ const subscribeSchema = z.object({
   }),
 });
 
-const unsubscribeSchema = z.object({
-  endpoint: z.string().url().max(2048),
+const fcmSubscribeSchema = z.object({
+  platform: z.literal('fcm'),
+  token: z.string().min(20).max(4096),
 });
+
+const subscribeSchema = z.union([fcmSubscribeSchema, webSubscribeSchema]);
+
+const unsubscribeSchema = z.union([
+  z.object({
+    platform: z.literal('fcm'),
+    token: z.string().min(20).max(4096),
+  }),
+  z.object({
+    endpoint: z.string().url().max(2048),
+  }),
+]);
 
 export async function GET(request: NextRequest) {
   return withDbSession(async () => {
-    const configured = isWebPushConfigured();
     const session = await auth.api.getSession({ headers: request.headers });
+    const vapidReady = hasVapidKeys();
+    const fcmReady = isFcmConfigured();
+    const configured = isWebPushConfigured();
     if (!session?.user) {
       return NextResponse.json({
         configured,
-        publicKey: configured ? (process.env.VAPID_PUBLIC_KEY ?? null) : null,
+        fcmConfigured: fcmReady,
+        publicKey: vapidReady ? (process.env.VAPID_PUBLIC_KEY ?? null) : null,
         subscribed: false,
       });
     }
 
     const existing = await db
-      .select({ id: pushSubscriptions.id })
+      .select({ id: pushSubscriptions.id, endpoint: pushSubscriptions.endpoint })
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.userId, session.user.id))
-      .limit(1);
+      .limit(10);
 
     return NextResponse.json({
       configured,
-      publicKey: configured ? (process.env.VAPID_PUBLIC_KEY ?? null) : null,
+      fcmConfigured: fcmReady,
+      publicKey: vapidReady ? (process.env.VAPID_PUBLIC_KEY ?? null) : null,
       subscribed: existing.length > 0,
+      fcmSubscribed: existing.some((row) => row.endpoint.startsWith('fcm:')),
     });
   });
 }
@@ -59,7 +79,7 @@ export async function POST(request: NextRequest) {
 
     const rl = await checkRateLimit(`rl:push:sub:${session.user.id}`, 10, 10 / 300);
     if (!rl.allowed) {
-      return NextResponse.json({ error: 'Too many push subscription updates.' }, { status: 429 });
+      return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
     }
 
     const rawBody = await readJsonBody(request);
@@ -72,15 +92,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid push subscription payload.' }, { status: 400 });
     }
 
-    const ua = request.headers.get('user-agent')?.slice(0, 240) ?? null;
+    const ua = (request.headers.get('user-agent') || '').slice(0, 240);
+    const endpoint =
+      parsed.data.platform === 'fcm' ? toFcmEndpoint(parsed.data.token.trim()) : parsed.data.endpoint;
+    const p256dh = parsed.data.platform === 'fcm' ? 'fcm' : parsed.data.keys.p256dh;
+    const authSecret = parsed.data.platform === 'fcm' ? 'fcm' : parsed.data.keys.auth;
 
     await db
       .insert(pushSubscriptions)
       .values({
         userId: session.user.id,
-        endpoint: parsed.data.endpoint,
-        p256dh: parsed.data.keys.p256dh,
-        auth: parsed.data.keys.auth,
+        endpoint,
+        p256dh,
+        auth: authSecret,
         userAgent: ua,
         updatedAt: new Date(),
       })
@@ -88,14 +112,14 @@ export async function POST(request: NextRequest) {
         target: pushSubscriptions.endpoint,
         set: {
           userId: session.user.id,
-          p256dh: parsed.data.keys.p256dh,
-          auth: parsed.data.keys.auth,
+          p256dh,
+          auth: authSecret,
           userAgent: ua,
           updatedAt: new Date(),
         },
       });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, platform: parsed.data.platform ?? 'web' });
   });
 }
 
@@ -105,14 +129,13 @@ export async function PATCH(request: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
     if (!isWebPushConfigured()) {
       return NextResponse.json({ error: 'Push notifications are not configured.' }, { status: 503 });
     }
 
     const rl = await checkRateLimit(`rl:push:test:${session.user.id}`, 5, 5 / 300);
     if (!rl.allowed) {
-      return NextResponse.json({ error: 'Too many test alerts. Please wait a moment.' }, { status: 429 });
+      return NextResponse.json({ error: 'Too many test alerts. Wait a moment.' }, { status: 429 });
     }
 
     const subs = await db
@@ -126,7 +149,10 @@ export async function PATCH(request: NextRequest) {
       .where(eq(pushSubscriptions.userId, session.user.id));
 
     if (subs.length === 0) {
-      return NextResponse.json({ ok: false, sent: 0, total: 0, error: 'No active push devices found.' }, { status: 404 });
+      return NextResponse.json(
+        { ok: false, sent: 0, total: 0, error: 'No active push devices found.' },
+        { status: 404 }
+      );
     }
 
     const expiredIds: string[] = [];
@@ -144,7 +170,7 @@ export async function PATCH(request: NextRequest) {
             timestamp: Date.now(),
           });
           if (result.ok) sent += 1;
-          else if (result.expired) expiredIds.push(sub.id);
+          if (result.expired) expiredIds.push(sub.id);
         } catch {}
       })
     );
@@ -171,15 +197,20 @@ export async function DELETE(request: NextRequest) {
 
     const parsed = unsubscribeSchema.safeParse(rawBody.data);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Valid endpoint required.' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid endpoint.' }, { status: 400 });
     }
+
+    const endpoint =
+      'platform' in parsed.data && parsed.data.platform === 'fcm'
+        ? toFcmEndpoint(parsed.data.token.trim())
+        : parsed.data.endpoint;
 
     await db
       .delete(pushSubscriptions)
       .where(
         and(
           eq(pushSubscriptions.userId, session.user.id),
-          eq(pushSubscriptions.endpoint, parsed.data.endpoint)
+          eq(pushSubscriptions.endpoint, endpoint)
         )
       );
 

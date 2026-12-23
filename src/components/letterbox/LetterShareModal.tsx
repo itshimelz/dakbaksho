@@ -13,6 +13,7 @@ import {
   ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { Button, IconButton } from '@/components/ui/primitives';
+import { blobToDataUrl, getNativeBridge } from '@/lib/native-bridge';
 import type { LetterRecord } from '@/types/postal';
 
 export function LetterShareModal({
@@ -90,6 +91,7 @@ export function LetterShareModal({
       }}
     >
       <div className="reader-share-dialog">
+        <div className="reader-share-handle" aria-hidden="true" />
         <div className="reader-share-head">
           <div>
             <h3 className="reader-share-title">Share letter image</h3>
@@ -139,6 +141,14 @@ export function LetterShareModal({
                   (await renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })) ??
                   shareBlob;
                 const filename = `dakbaksho-letter-${letter.id}.png`;
+                const nativeBridge = getNativeBridge();
+                if (nativeBridge?.shareImageBase64) {
+                  const dataUrl = await blobToDataUrl(exportBlob);
+                  nativeBridge.haptic?.('tap');
+                  nativeBridge.shareImageBase64(dataUrl, filename, `Letter from ${letter.senderName}`);
+                  setShareStatus('Opening native share sheet…');
+                  return;
+                }
                 const file = new File([exportBlob], filename, { type: 'image/png' });
                 const nav = typeof navigator !== 'undefined' ? navigator : null;
                 if (nav && typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
@@ -182,6 +192,23 @@ export function LetterShareModal({
             onClick={async () => {
               setExportBusy(true);
               try {
+                const nativeBridge = getNativeBridge();
+                if (nativeBridge?.saveBase64File) {
+                  const exportBlob =
+                    (await renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })) ??
+                    shareBlob;
+                  if (exportBlob) {
+                    const dataUrl = await blobToDataUrl(exportBlob);
+                    nativeBridge.haptic?.('confirm');
+                    nativeBridge.saveBase64File(
+                      dataUrl,
+                      `dakbaksho-letter-${letter.id}.png`,
+                      'image/png'
+                    );
+                    setShareStatus('Saved 2K PNG to Downloads/Dakbaksho.');
+                  }
+                  return;
+                }
                 await exportLetterAsPng(letter, sheetRef.current);
                 setShareStatus('Saved 2K PNG to your device.');
               } finally {

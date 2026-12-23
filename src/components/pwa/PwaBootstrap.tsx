@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { InstallAppModal } from '@/components/pwa/InstallAppModal';
+import { getNativeBridge, registerFcmTokenWithServer } from '@/lib/native-bridge';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -38,6 +39,9 @@ function syncThemeColorMeta() {
   existing.forEach((el) => {
     el.setAttribute('content', nextColor);
   });
+
+  const nativeBridge = (window as Window & { DakbakshoNative?: { setTheme?: (dark: boolean) => void } }).DakbakshoNative;
+  nativeBridge?.setTheme?.(isGaslamp);
 }
 
 export function usePwaInstall() {
@@ -96,8 +100,23 @@ export function PwaBootstrap() {
       notifyInstallListeners();
     };
 
+    const onFcmToken = (event: Event) => {
+      const token = (event as CustomEvent<{ token?: string }>).detail?.token;
+      const bridge = getNativeBridge();
+      if (token && bridge?.isNotificationsEnabled?.()) {
+        void registerFcmTokenWithServer(token);
+      }
+    };
+
+    const bridge = getNativeBridge();
+    const cachedFcmToken = bridge?.getFcmToken?.();
+    if (cachedFcmToken && bridge?.isNotificationsEnabled?.()) {
+      void registerFcmTokenWithServer(cachedFcmToken);
+    }
+
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onInstalled);
+    window.addEventListener('dakbaksho:fcm-token', onFcmToken);
 
     if ('serviceWorker' in navigator) {
       const registerSw = () => {
@@ -114,6 +133,7 @@ export function PwaBootstrap() {
       observer.disconnect();
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onInstalled);
+      window.removeEventListener('dakbaksho:fcm-token', onFcmToken);
     };
   }, []);
 

@@ -23,8 +23,15 @@ export function InstallAppModal() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [manualHint, setManualHint] = useState<string | null>(null);
+  const [isNativeAndroid, setIsNativeAndroid] = useState(false);
 
   useEffect(() => {
+    const nativeBridge = (window as Window & { DakbakshoNative?: { isNativeApp?: () => boolean } }).DakbakshoNative;
+    if (nativeBridge?.isNativeApp?.()) {
+      setIsNativeAndroid(true);
+      setOpen(false);
+      return;
+    }
     if (isInstalled || isSuppressedPath(pathname)) {
       setOpen(false);
       return;
@@ -96,7 +103,7 @@ export function InstallAppModal() {
     }
   }
 
-  if (!open || isInstalled) return null;
+  if (!open || isInstalled || isNativeAndroid) return null;
 
   return (
     <div
@@ -141,6 +148,17 @@ export function InstallAppModal() {
         >
           {busy ? 'OPENING INSTALLER…' : 'INSTALL DAKBAKSHO'}
         </button>
+
+        {!isIos && (
+          <a
+            href="/downloads/dakbaksho.apk"
+            download="dakbaksho.apk"
+            className="pwa-install-later"
+            onClick={markSeen}
+          >
+            DOWNLOAD ANDROID APK
+          </a>
+        )}
 
         <button
           type="button"

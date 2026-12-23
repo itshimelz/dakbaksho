@@ -9,25 +9,13 @@ interface LockedShellState {
 }
 
 let activeLockCount = 0;
-let savedScrollY = 0;
-let savedBodyTop = '';
-let savedBodyPaddingRight = '';
 let lockedShells: LockedShellState[] = [];
 
 function acquireModalLock(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (activeLockCount === 0) {
-    savedScrollY = window.scrollY || window.pageYOffset || 0;
-    const scrollbarWidth = Math.max(0, window.innerWidth - document.documentElement.clientWidth);
-    savedBodyTop = document.body.style.top;
-    savedBodyPaddingRight = document.body.style.paddingRight;
-
     document.documentElement.classList.add('modal-scroll-lock');
     document.body.classList.add('modal-scroll-lock');
-    document.body.style.top = `-${savedScrollY}px`;
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
 
     const shells = document.querySelectorAll<HTMLElement>('.app-shell, .desk-page-shell');
     lockedShells = [];
@@ -61,9 +49,6 @@ function releaseModalLock(): void {
 
     document.documentElement.classList.remove('modal-scroll-lock');
     document.body.classList.remove('modal-scroll-lock');
-    document.body.style.top = savedBodyTop;
-    document.body.style.paddingRight = savedBodyPaddingRight;
-    window.scrollTo(0, savedScrollY);
   }
 }
 

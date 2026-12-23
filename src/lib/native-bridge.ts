@@ -1,0 +1,63 @@
+export interface DakbakshoNativeBridge {
+  isNativeApp?: () => boolean;
+  getAppVersion?: () => string;
+  setTheme?: (isGaslamp: boolean) => void;
+  haptic?: (kind?: 'tap' | 'confirm' | 'reject') => void;
+  share?: (title: string, text: string, url: string) => void;
+  shareImageBase64?: (dataUrl: string, filename: string, title: string) => void;
+  saveBase64File?: (dataUrl: string, filename: string, mimeType: string) => void;
+  isNotificationsEnabled?: () => boolean;
+  getFcmToken?: () => string;
+  requestNotificationPermission?: () => void;
+  showNotification?: (title: string, body: string, kind?: string, url?: string) => void;
+}
+
+export function getNativeBridge(): DakbakshoNativeBridge | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as Window & { DakbakshoNative?: DakbakshoNativeBridge }).DakbakshoNative;
+  if (!bridge || !bridge.isNativeApp?.()) return null;
+  return bridge;
+}
+
+export async function registerFcmTokenWithServer(token: string): Promise<boolean> {
+  if (!token || token.length < 20) return false;
+  try {
+    const res = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: 'fcm', token }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function unregisterFcmTokenWithServer(token: string): Promise<boolean> {
+  if (!token || token.length < 20) return false;
+  try {
+    const res = await fetch('/api/push/subscribe', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: 'fcm', token }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function blobToDataUrl(blob: Blob): Promise<string> {
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not convert blob to data URL'));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('FileReader error'));
+    reader.readAsDataURL(blob);
+  });
+}
