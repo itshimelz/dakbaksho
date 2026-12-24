@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.graphics.Rect
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -20,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
 import java.io.File
 
 class DakbakshoBridge(
@@ -84,6 +86,26 @@ class DakbakshoBridge(
     }
 
     @JavascriptInterface
+    fun setReaderEdgeGestures(active: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val view = hostView() ?: return
+        view.post {
+            if (!active || view.width <= 0 || view.height <= 0) {
+                ViewCompat.setSystemGestureExclusionRects(view, emptyList())
+                return@post
+            }
+            val density = view.resources.displayMetrics.density
+            val edgeWidth = (36f * density).toInt().coerceAtLeast(1)
+            val maxBandHeight = (200f * density).toInt().coerceAtMost(view.height)
+            val bandTop = ((view.height - maxBandHeight) / 2).coerceAtLeast(0)
+            val bandBottom = (bandTop + maxBandHeight).coerceAtMost(view.height)
+            val leftRect = Rect(0, bandTop, edgeWidth, bandBottom)
+            val rightRect = Rect((view.width - edgeWidth).coerceAtLeast(0), bandTop, view.width, bandBottom)
+            ViewCompat.setSystemGestureExclusionRects(view, listOf(leftRect, rightRect))
+        }
+    }
+
+    @JavascriptInterface
     fun haptic(kind: String?) {
         val view = hostView() ?: return
         view.post {
@@ -97,6 +119,11 @@ class DakbakshoBridge(
                     HapticFeedbackConstants.REJECT
                 } else {
                     HapticFeedbackConstants.LONG_PRESS
+                }
+                "page_turn" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    HapticFeedbackConstants.TEXT_HANDLE_MOVE
+                } else {
+                    HapticFeedbackConstants.CLOCK_TICK
                 }
                 else -> HapticFeedbackConstants.CONTEXT_CLICK
             }

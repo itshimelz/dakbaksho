@@ -23,6 +23,8 @@ import './styles/profile-craft.css';
 import './styles/primitives.css';
 import './styles/stamps.css';
 import './styles/popover-scroll.css';
+import './styles/desk-clarity.css';
+import './styles/reader-flipbook.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],

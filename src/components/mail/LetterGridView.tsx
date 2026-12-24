@@ -293,6 +293,32 @@ export const LetterGridView = React.memo(function LetterGridView({
               align="right"
               triggerRef={calendarTriggerRef}
               alwaysPopover
+              footer={
+                <div className="letterbox-cal-footer">
+                  <button
+                    type="button"
+                    className="notif-mini-btn"
+                    onClick={() => {
+                      const d = new Date();
+                      setViewMonth({ year: d.getFullYear(), month: d.getMonth() });
+                    }}
+                  >
+                    Today
+                  </button>
+                  {selectedDateKey && (
+                    <button
+                      type="button"
+                      className="notif-mini-btn"
+                      onClick={() => {
+                        setSelectedDateKey(null);
+                        setCalendarOpen(false);
+                      }}
+                    >
+                      Clear date
+                    </button>
+                  )}
+                </div>
+              }
             >
               <div className="letterbox-cal-wrap">
                 <div className="letterbox-cal-nav">
@@ -347,30 +373,6 @@ export const LetterGridView = React.memo(function LetterGridView({
                   )}
                 </div>
 
-                <div className="letterbox-cal-footer">
-                  <button
-                    type="button"
-                    className="notif-mini-btn"
-                    onClick={() => {
-                      const d = new Date();
-                      setViewMonth({ year: d.getFullYear(), month: d.getMonth() });
-                    }}
-                  >
-                    Today
-                  </button>
-                  {selectedDateKey && (
-                    <button
-                      type="button"
-                      className="notif-mini-btn"
-                      onClick={() => {
-                        setSelectedDateKey(null);
-                        setCalendarOpen(false);
-                      }}
-                    >
-                      Clear date
-                    </button>
-                  )}
-                </div>
               </div>
             </Popover>
             </div>

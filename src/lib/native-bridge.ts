@@ -5,7 +5,8 @@ export interface DakbakshoNativeBridge {
   checkForUpdate?: () => void;
   downloadAndInstallUpdate?: (url?: string) => void;
   setTheme?: (isGaslamp: boolean) => void;
-  haptic?: (kind?: 'tap' | 'confirm' | 'reject') => void;
+  setReaderEdgeGestures?: (active: boolean) => void;
+  haptic?: (kind?: 'tap' | 'confirm' | 'reject' | 'page_turn') => void;
   share?: (title: string, text: string, url: string) => void;
   shareImageBase64?: (dataUrl: string, filename: string, title: string) => void;
   saveBase64File?: (dataUrl: string, filename: string, mimeType: string) => void;
@@ -55,11 +56,20 @@ export function getNativeBridge(): DakbakshoNativeBridge | null {
   return bridge;
 }
 
-export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' = 'tap'): void {
+export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' | 'page_turn' = 'tap'): void {
   const bridge = getNativeBridge();
   if (bridge?.haptic) {
     try {
       bridge.haptic(kind);
+    } catch {}
+  }
+}
+
+export function setNativeReaderEdgeGestures(active: boolean): void {
+  const bridge = getNativeBridge();
+  if (bridge?.setReaderEdgeGestures) {
+    try {
+      bridge.setReaderEdgeGestures(active);
     } catch {}
   }
 }

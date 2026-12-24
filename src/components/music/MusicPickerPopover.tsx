@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Popover } from '@/components/ui/Popover';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { ChevronDownIcon, CloseIcon, MusicNoteIcon } from '@/components/icons/PostalIcons';
 import type { AttachedMusicTrack } from '@/types/postal';
 
@@ -45,6 +46,7 @@ export function MusicPickerPopover({
   selectedTrack: AttachedMusicTrack | null;
   onSelectTrack: (track: AttachedMusicTrack | null) => void;
 }) {
+  const isMobile = useIsMobile();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [query, setQuery] = useState('');
@@ -228,7 +230,7 @@ export function MusicPickerPopover({
             placeholder="Search song or artist (e.g. Rabindra Sangeet, Arctic Monkeys)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            autoFocus={open}
+            autoFocus={open && !isMobile}
           />
 
           {loading && <p className="music-picker-status">Searching catalog...</p>}

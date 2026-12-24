@@ -15,6 +15,7 @@ interface PopoverProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  footer?: React.ReactNode;
   children: React.ReactNode;
   align?: 'left' | 'right';
   triggerRef?: React.RefObject<HTMLElement | null>;
@@ -25,6 +26,7 @@ export function Popover({
   open,
   onClose,
   title,
+  footer,
   children,
   align = 'left',
   triggerRef,
@@ -46,10 +48,12 @@ export function Popover({
     });
   }, [open, onClose]);
 
+  const hasBackdrop = useSheet || (alwaysPopover && isMobile);
+
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => {
-      if (useSheet) return;
+      if (hasBackdrop) return;
       const panel = panelRef.current;
       const trigger = triggerRef?.current;
       const t = e.target as Node;
@@ -65,7 +69,7 @@ export function Popover({
       document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose, triggerRef, useSheet]);
+  }, [open, onClose, triggerRef, hasBackdrop]);
 
   useLayoutEffect(() => {
     if (!open || useSheet) return;
@@ -125,9 +129,26 @@ export function Popover({
       panel.style.setProperty('--popover-arrow-x', `${Math.round(clampedArrowX)}px`);
     };
 
+    const initialScrollY = window.scrollY;
     const handleScroll = (e: Event) => {
-      if (panel.contains(e.target as Node)) return;
+      const target = e.target;
+      if (target instanceof Node && panel.contains(target)) return;
       if (isMobile && alwaysPopover) {
+        const isPageScroll =
+          target === document ||
+          target === document.documentElement ||
+          target === document.body ||
+          target === window;
+        if (!isPageScroll) return;
+        const activeEl = document.activeElement;
+        if (activeEl instanceof Node && panel.contains(activeEl)) {
+          positionPanel();
+          return;
+        }
+        if (Math.abs(window.scrollY - initialScrollY) < 28) {
+          positionPanel();
+          return;
+        }
         onClose();
         return;
       }
@@ -172,6 +193,7 @@ export function Popover({
         </Button>
       </div>
       {children}
+      {footer && <div className="popover-footer">{footer}</div>}
     </div>
   );
 
@@ -199,7 +221,7 @@ export function Popover({
           <div
             className="popover-dismiss-backdrop"
             aria-hidden="true"
-            onPointerDown={(e) => {
+            onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onClose();

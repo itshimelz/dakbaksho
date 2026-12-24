@@ -1828,6 +1828,38 @@ function PostalDeskAppInner({
                   align="right"
                   triggerRef={notifTriggerRef}
                   alwaysPopover
+                  footer={
+                    notifications.some((n) => !n.read) ? (
+                      <button
+                        type="button"
+                        id="markAllReadBtn"
+                        className="icon-btn notif-mark-read-btn"
+                        onClick={() => {
+                          const previous = notifications;
+                          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                          if (authSession?.user) {
+                            void fetch('/api/notifications', {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ markAllRead: true }),
+                            })
+                              .then((res) => {
+                                if (!res.ok) {
+                                  setNotifications(previous);
+                                  showToast('Could not mark notifications read');
+                                }
+                              })
+                              .catch(() => {
+                                setNotifications(previous);
+                                showToast('Could not mark notifications read');
+                              });
+                          }
+                        }}
+                      >
+                        Mark all read
+                      </button>
+                    ) : undefined
+                  }
                 >
                   <div id="notifList" className="notif-list">
                     {incomingContactRequests.length > 0 && (
@@ -1936,38 +1968,6 @@ function PostalDeskAppInner({
                       );
                     })}
                   </div>
-                  {notifications.some((n) => !n.read) && (
-                    <div className="notif-footer">
-                      <button
-                        type="button"
-                        id="markAllReadBtn"
-                        className="icon-btn notif-mark-read-btn"
-                        onClick={() => {
-                          const previous = notifications;
-                          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-                          if (authSession?.user) {
-                            void fetch('/api/notifications', {
-                              method: 'PATCH',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ markAllRead: true }),
-                            })
-                              .then((res) => {
-                                if (!res.ok) {
-                                  setNotifications(previous);
-                                  showToast('Could not mark notifications read');
-                                }
-                              })
-                              .catch(() => {
-                                setNotifications(previous);
-                                showToast('Could not mark notifications read');
-                              });
-                          }
-                        }}
-                      >
-                        Mark all read
-                      </button>
-                    </div>
-                  )}
                 </Popover>
               </div>
               <div className="popover-anchor">
@@ -1996,6 +1996,7 @@ function PostalDeskAppInner({
                   triggerRef={menuTriggerRef}
                 >
                   <div className="desk-menu-list" role="menu" aria-label="Menu">
+                    <span className="desk-menu-group-label" role="presentation">Account</span>
                     {user ? (
                       <button
                         type="button"
@@ -2030,6 +2031,8 @@ function PostalDeskAppInner({
                     )}
                     {user && (
                       <>
+                        <div className="desk-menu-divider" />
+                        <span className="desk-menu-group-label" role="presentation">Archive &amp; Contacts</span>
                         <button
                           type="button"
                           id="contactsNavBtn"
@@ -2149,6 +2152,7 @@ function PostalDeskAppInner({
                       </Link>
                     )}
                     <div className="desk-menu-divider" />
+                    <span className="desk-menu-group-label" role="presentation">Desk Preferences</span>
                     <button
                       type="button"
                       id="soundToggleBtn"

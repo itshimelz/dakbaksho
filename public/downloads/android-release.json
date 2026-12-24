@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 2,
-  "latestVersionName": "0.0.2",
+  "latestVersionCode": 3,
+  "latestVersionName": "0.0.3",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Rich notifications, native back handling, haptics, and mobile sheet polish."
+  "releaseNotes": "Flipbook reader edge-gesture support, page-turn haptics, 16 Bangladesh stamps, and mobile sheet fixes."
 }

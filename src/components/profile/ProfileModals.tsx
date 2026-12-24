@@ -85,19 +85,19 @@ export function ClaimHandleModal({
               onClose();
               onToast(`Permanent address ${check.postalEmail} locked`);
             } else if (res.status === 401) {
-              onSaveProfile({ handle: check.handle });
-              setClaimInput('');
-              onClose();
-              onToast(`Saved local address ${check.postalEmail}`);
+              setClaimMsg({
+                tone: 'err',
+                text: 'Your session expired. Please sign in again to lock your permanent handle.',
+              });
             } else {
-              const data = (await res.json()) as { error?: string };
+              const data = (await res.json().catch(() => ({}))) as { error?: string };
               setClaimMsg({ tone: 'err', text: data.error ?? 'Could not claim handle.' });
             }
           } catch {
-            onSaveProfile({ handle: check.handle });
-            setClaimInput('');
-            onClose();
-            onToast(`Saved ${check.postalEmail}`);
+            setClaimMsg({
+              tone: 'err',
+              text: 'Unable to reach the postal server. Check your connection and try again.',
+            });
           } finally {
             setClaimBusy(false);
           }

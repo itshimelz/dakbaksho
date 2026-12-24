@@ -5,6 +5,7 @@ import { getCityById, type PostalCity } from '@/lib/constants/cities';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { SearchableCitySelect } from '@/components/ui/SearchableCitySelect';
+import { CheckIcon, QuillIcon, RefreshIcon } from '@/components/icons/PostalIcons';
 
 export function LocationPostOfficeField({
   label,
@@ -97,7 +98,12 @@ export function LocationPostOfficeField({
               className="icon-btn location-po-btn"
               onClick={() => setPickingManual((prev) => !prev)}
             >
-              {pickingManual ? 'Done' : compact ? 'Change' : 'Pick Manually'}
+              {pickingManual ? (
+                <CheckIcon className="btn-svg-ico btn-ico-xs" />
+              ) : (
+                <QuillIcon className="btn-svg-ico btn-ico-xs" />
+              )}
+              <span>{pickingManual ? 'Done' : compact ? 'Change' : 'Pick Manually'}</span>
             </button>
           )}
           <button
@@ -112,23 +118,29 @@ export function LocationPostOfficeField({
               }
             }}
           >
-            {buttonText}
+            <RefreshIcon className="btn-svg-ico btn-ico-xs" />
+            <span>{buttonText}</span>
           </button>
         </div>
       </div>
-      {pickingManual && (
-        <div className="location-po-manual-picker">
-          <SearchableCitySelect
-            value={cityId}
-            label={`Choose ${label}`}
-            onChange={(nextId) => {
-              location.setManualCity(nextId);
-              onManualSelect?.(nextId);
-              setPickingManual(false);
-            }}
-          />
+      <div
+        className={`smooth-collapse allow-overflow${pickingManual ? ' is-open' : ''}`}
+        aria-hidden={!pickingManual}
+      >
+        <div className="smooth-collapse-inner">
+          <div className="location-po-manual-picker">
+            <SearchableCitySelect
+              value={cityId}
+              label={`Choose ${label}`}
+              onChange={(nextId) => {
+                location.setManualCity(nextId);
+                onManualSelect?.(nextId);
+                setPickingManual(false);
+              }}
+            />
+          </div>
         </div>
-      )}
+      </div>
       {compact &&
         location.isInAppBrowser &&
         location.source !== 'gps' &&

@@ -37,7 +37,7 @@
   height: 0;
 }
 
-.popover-panel.always-popover > :not(.popover-header):not(.notif-footer) {
+.popover-panel.always-popover > :not(.popover-header):not(.popover-footer):not(.notif-footer) {
   flex: 1 1 auto;
   min-height: 0;
   max-height: calc(var(--always-popover-max-height, calc(100vh - 96px)) - 52px);
@@ -50,6 +50,7 @@
   padding-inline-end: 0;
 }
 
+.popover-panel.always-popover > .popover-footer,
 .popover-panel.always-popover > .notif-footer {
   flex: 0 0 auto;
   min-height: auto;
@@ -115,10 +116,16 @@
   position: sticky;
   top: 0;
   z-index: 4;
-  background-color: var(--parchment);
-  padding: 2px 0 6px;
-  margin-top: 0;
-  border-bottom: 1px solid rgba(36, 28, 24, 0.14);
+  background-color: var(--parchment-alt);
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--ink-primary);
+}
+
+.popover-panel .font-lang-tab {
+  padding: 4px 6px;
+  min-height: 26px;
+  line-height: 1.2;
 }
 
 .popover-panel .font-lang-tab,
@@ -149,6 +156,57 @@
   }
 
   .popover-panel .font-lang-tab {
-    min-height: 32px;
+    min-height: 28px;
+    padding: 4px 6px;
+  }
+}
+
+.popover-panel.always-popover > .popover-footer .letterbox-cal-footer {
+  width: 100%;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.popover-panel.always-popover .ab-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.popover-panel.always-popover .ab-search-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background-color: var(--parchment);
+  padding: 2px 0 6px;
+}
+
+.popover-panel.always-popover .ab-popover-body .address-book-list {
+  max-height: none;
+  overflow: visible;
+}
+
+.desk-menu-group-label {
+  display: block;
+  padding: 4px 8px 2px;
+  font-family: var(--font-stamp);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.desk-trigger-short {
+  display: none;
+}
+
+@media (max-width: 540px) {
+  .desk-trigger-full {
+    display: none;
+  }
+
+  .desk-trigger-short {
+    display: inline;
   }
 }

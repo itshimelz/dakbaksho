@@ -11,7 +11,6 @@ import {
 import {
   CheckIcon,
   ChevronDownIcon,
-  ChevronUpIcon,
   CopyIcon,
   QuillIcon,
 } from '@/components/icons/PostalIcons';
@@ -360,17 +359,19 @@ export const ContactsView = React.memo(function ContactsView({
                               if (editingNoteKey === cKey) setEditingNoteKey(null);
                             }}
                           >
-                            {isExpanded ? (
-                              <ChevronUpIcon className="btn-svg-ico btn-ico-xs" />
-                            ) : (
-                              <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
-                            )}
+                            <ChevronDownIcon
+                              className={`btn-svg-ico btn-ico-xs smooth-chevron${isExpanded ? ' is-open' : ''}`}
+                            />
                           </IconButton>
                         </div>
                       </div>
 
-                      {isExpanded && (
-                        <div className="contact-row-drawer">
+                      <div
+                        className={`smooth-collapse${isExpanded ? ' is-open' : ''}`}
+                        aria-hidden={!isExpanded}
+                      >
+                        <div className="smooth-collapse-inner">
+                          <div className="contact-row-drawer">
                           <div className="contact-drawer-top">
                             {c.poBox && (
                               <button
@@ -460,8 +461,9 @@ export const ContactsView = React.memo(function ContactsView({
                               </div>
                             )}
                           </div>
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </article>
                   );
                 })}

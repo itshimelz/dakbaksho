@@ -15,8 +15,10 @@ import {
 } from '@/lib/postal/transit';
 import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
+  registerNativeBackHandler,
+  setNativeReaderEdgeGestures,
+} from '@/lib/native-bridge';
+import {
   CloseIcon,
   KeepsakeIcon,
   ReplyIcon,
@@ -27,6 +29,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
+import { LetterFlipBook, type LetterFlipBookHandle } from '@/components/letterbox/LetterFlipBook';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import {
   addCachedVaultPrivateKey,
@@ -65,7 +68,9 @@ export function LetterReaderModal({
 }) {
   const confirm = useConfirm();
   const sheetRef = useRef<HTMLDivElement | null>(null);
+  const flipBookRef = useRef<LetterFlipBookHandle | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -73,7 +78,6 @@ export function LetterReaderModal({
   const [copiedText, setCopiedText] = useState(false);
   const [requestingContact, setRequestingContact] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
-  const [turnDir, setTurnDir] = useState<'next' | 'prev' | ''>('');
   const [decryptedContent, setDecryptedContent] = useState<PlaintextLetterContent | null>(null);
   const [vaultPassphrase, setVaultPassphrase] = useState('');
   const [showForgotHelp, setShowForgotHelp] = useState(false);
@@ -102,6 +106,27 @@ export function LetterReaderModal({
     };
   }, []);
 
+  useEffect(() => {
+    if (!letter) return;
+    setNativeReaderEdgeGestures(true);
+    const unregisterBack = registerNativeBackHandler(() => {
+      if (shareOpen) {
+        setShareOpen(false);
+        return true;
+      }
+      if (moreOpen) {
+        setMoreOpen(false);
+        return true;
+      }
+      handleClose();
+      return true;
+    });
+    return () => {
+      unregisterBack();
+      setNativeReaderEdgeGestures(false);
+    };
+  }, [letter, shareOpen, moreOpen, handleClose]);
+
   const isEncrypted =
     letter?.encryptionVersion === 1 && Boolean(letter.encryptedPayload && letter.payloadIv);
   const wrappedKey =
@@ -111,7 +136,6 @@ export function LetterReaderModal({
 
   useEffect(() => {
     setPageIdx(0);
-    setTurnDir('');
     setMoreOpen(false);
     setShareOpen(false);
     setShowDetails(false);
@@ -207,11 +231,9 @@ export function LetterReaderModal({
 
   const pages = useMemo(() => {
     if (!effectiveLetter || (isEncrypted && !decryptedContent)) return [''];
-    const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 110 : 120;
+    const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 84 : 98;
     return paginateLetterText(effectiveLetter.body, maxW);
   }, [effectiveLetter, isEncrypted, decryptedContent]);
-
-
 
   useEffect(() => {
     if (!letter) return;
@@ -226,12 +248,10 @@ export function LetterReaderModal({
         }
       }
       if (e.key === 'ArrowRight' && pageIdx < pages.length - 1) {
-        setTurnDir('next');
-        setPageIdx((p) => p + 1);
+        flipBookRef.current?.flipNext();
       }
       if (e.key === 'ArrowLeft' && pageIdx > 0) {
-        setTurnDir('prev');
-        setPageIdx((p) => p - 1);
+        flipBookRef.current?.flipPrev();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -347,8 +367,6 @@ export function LetterReaderModal({
   const fMeta = FRAME_MAP[letter.frame];
   const iMeta = INK_MAP[letter.ink];
   const fnMeta = FONT_MAP[letter.font] ?? FONT_MAP['font-literary'];
-  const isFirst = pageIdx === 0;
-  const isLast = pageIdx === pages.length - 1;
   const originShort = origin.name.split(' (')[0];
   const destShort = dest.name.split(' (')[0];
   const sealInitials =
@@ -365,9 +383,14 @@ export function LetterReaderModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="readerTitle"
+      onPointerDown={(e) => {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
         e.stopPropagation();
-        if (e.target === e.currentTarget) {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
           e.preventDefault();
           handleClose();
         }
@@ -423,8 +446,12 @@ export function LetterReaderModal({
         </div>
 
         <div className="reader-scroll-body">
-          {showDetails && (
-            <div className="reader-details-drawer">
+          <div
+            className={`smooth-collapse${showDetails ? ' is-open' : ''}`}
+            aria-hidden={!showDetails}
+          >
+            <div className="smooth-collapse-inner">
+              <div className="reader-details-drawer">
               <div className="reader-details-head">
                 <div className="reader-details-lead">
                   <StampSvg stampId={letter.stamp} size={32} />
@@ -467,8 +494,9 @@ export function LetterReaderModal({
                   </div>
                 </div>
               </div>
+              </div>
             </div>
-          )}
+          </div>
 
           {isLockedEncrypted ? (
             <div className="e2ee-unlock-panel">
@@ -519,8 +547,12 @@ export function LetterReaderModal({
                   >
                     {hasKeyMismatch ? 'Can’t open this old letter?' : 'Forgot old PIN or key?'}
                   </button>
-                  {showForgotHelp && (
-                    <div className="e2ee-forgot-box">
+                  <div
+                    className={`smooth-collapse${showForgotHelp ? ' is-open' : ''}`}
+                    aria-hidden={!showForgotHelp}
+                  >
+                    <div className="smooth-collapse-inner">
+                      <div className="e2ee-forgot-box">
                       <p className="e2ee-forgot-text">
                         Only you and the sender hold the keys to private letters, so there is no server reset. Check if it still opens on another browser or device, or ask {originHidden ? 'the sender' : letter.senderName} to resend it.
                       </p>
@@ -536,8 +568,9 @@ export function LetterReaderModal({
                           Archive letter
                         </button>
                       </div>
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </form>
               )}
             </div>
@@ -546,100 +579,77 @@ export function LetterReaderModal({
               {effectiveLetter.attachedTrack && (
                 <LetterGramophoneBar track={effectiveLetter.attachedTrack} />
               )}
-              <div
-                key={`${effectiveLetter.id}-${pageIdx}`}
-                className={`letter-sheet-frame reader-sheet-frame${
-                  turnDir === 'next' ? ' page-turn-next' : turnDir === 'prev' ? ' page-turn-prev' : ''
-                }`}
-              >
-                <div
-                  ref={sheetRef}
-                  className={`letter-sheet reader-clean-sheet ${effectiveLetter.paper} ${effectiveLetter.frame} ${effectiveLetter.ink} ${effectiveLetter.font}`}
-                >
-                  <div className="reader-clean-dateline">
-                    <span>
-                      {originHidden
-                        ? 'Origin hidden · Anonymous'
-                        : `${originShort}, ${origin.region}`}
-                    </span>
-                    <span>{format1886Date(effectiveLetter.sentAtMs)}</span>
-                  </div>
+              <LetterFlipBook
+                ref={flipBookRef}
+                letterId={effectiveLetter.id}
+                pages={pages}
+                pageIdx={pageIdx}
+                onPageChange={setPageIdx}
+                activeSheetRef={sheetRef}
+                renderSheet={(pageText, idx, total) => {
+                  const sheetIsFirst = idx === 0;
+                  const sheetIsLast = idx === total - 1;
+                  return (
+                    <div className="letter-sheet-frame reader-sheet-frame">
+                      <div
+                        className={`letter-sheet reader-clean-sheet ${effectiveLetter.paper} ${effectiveLetter.frame} ${effectiveLetter.ink} ${effectiveLetter.font}`}
+                      >
+                        <div className="reader-clean-dateline">
+                          <span>
+                            {originHidden
+                              ? 'Origin hidden · Anonymous'
+                              : `${originShort}, ${origin.region}`}
+                          </span>
+                          <span>{format1886Date(effectiveLetter.sentAtMs)}</span>
+                        </div>
 
-                  {isFirst ? (
-                    effectiveLetter.salutation ? (
-                      <div className="reader-salutation reader-clean-salutation">
-                        {effectiveLetter.salutation}
-                      </div>
-                    ) : null
-                  ) : (
-                    <div className="reader-running-head">
-                      <span>{effectiveLetter.senderName}</span>
-                      <span>
-                        Sheet {pageIdx + 1} of {pages.length}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="reader-body-text reader-clean-body">
-                    <FormattedLetterText text={pages[pageIdx]} />
-                  </div>
-
-                  {isLast ? (
-                    <div className="reader-clean-signoff">
-                      <div className="reader-clean-seal" aria-hidden="true">
-                        <WaxSealSvg
-                          sealId={effectiveLetter.seal}
-                          initials={sealInitials}
-                          size={30}
-                          color={effectiveLetter.waxColor}
-                        />
-                      </div>
-                      <div className="reader-clean-signature">
-                        {effectiveLetter.closing && (
-                          <div className="reader-closing">{effectiveLetter.closing}</div>
+                        {sheetIsFirst ? (
+                          effectiveLetter.salutation ? (
+                            <div className="reader-salutation reader-clean-salutation">
+                              {effectiveLetter.salutation}
+                            </div>
+                          ) : null
+                        ) : (
+                          <div className="reader-running-head">
+                            <span>{effectiveLetter.senderName}</span>
+                          </div>
                         )}
-                        <div className="signature-preview">{effectiveLetter.senderName}</div>
+
+                        <div className="reader-body-text reader-clean-body">
+                          <FormattedLetterText text={pageText} />
+                        </div>
+
+                        {sheetIsLast && (
+                          <div className="reader-clean-signoff">
+                            <div className="reader-clean-seal" aria-hidden="true">
+                              <WaxSealSvg
+                                sealId={effectiveLetter.seal}
+                                initials={sealInitials}
+                                size={30}
+                                color={effectiveLetter.waxColor}
+                              />
+                            </div>
+                            <div className="reader-clean-signature">
+                              {effectiveLetter.closing && (
+                                <div className="reader-closing">{effectiveLetter.closing}</div>
+                              )}
+                              <div className="signature-preview">{effectiveLetter.senderName}</div>
+                            </div>
+                          </div>
+                        )}
+
+                        {total > 1 && (
+                          <div
+                            className={`reader-sheet-page-num${sheetIsLast ? ' is-after-signoff' : ''}`}
+                          >
+                            {idx + 1} / {total}
+                          </div>
+                        )}
                       </div>
                     </div>
-                  ) : (
-                    <div className="reader-continue-hint">Continued on Sheet {pageIdx + 2} &rarr;</div>
-                  )}
-                </div>
-              </div>
-
-              {pages.length > 1 && (
-                <div className="reader-pager-bar">
-                  <button
-                    type="button"
-                    className="reader-pager-btn"
-                    disabled={isFirst}
-                    onClick={() => {
-                      setTurnDir('prev');
-                      setPageIdx((p) => Math.max(0, p - 1));
-                    }}
-                  >
-                    <ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />
-                    <span>Prev</span>
-                  </button>
-                  <div className="reader-pager-status">
-                    <span>
-                      {pageIdx + 1} / {pages.length}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="reader-pager-btn"
-                    disabled={isLast}
-                    onClick={() => {
-                      setTurnDir('next');
-                      setPageIdx((p) => Math.min(pages.length - 1, p + 1));
-                    }}
-                  >
-                    <span>Next</span>
-                    <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
-                  </button>
-                </div>
-              )}
+                  );
+                }}
+              />
             </>
           )}
         </div>

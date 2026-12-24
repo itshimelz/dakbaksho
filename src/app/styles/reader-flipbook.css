@@ -1,0 +1,370 @@
+#readerModal .reader-scroll-body {
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#readerModal .reader-scroll-body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.reader-flipbook-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px 6px;
+  overflow: hidden;
+}
+
+.reader-flipbook-shell,
+.reader-single-folio {
+  position: relative;
+  max-width: 100%;
+  container-type: inline-size;
+}
+
+.reader-flipbook-shell.has-stack::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: -4px;
+  bottom: 5px;
+  width: 4px;
+  background: var(--parchment-alt);
+  border-top: 1px solid rgba(36, 28, 24, 0.2);
+  border-right: 1px solid rgba(36, 28, 24, 0.24);
+  border-bottom: 1px solid rgba(36, 28, 24, 0.2);
+  pointer-events: none;
+}
+
+.reader-flipbook-shell.has-deep-stack::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: -8px;
+  bottom: 9px;
+  width: 3px;
+  background: var(--parchment-alt);
+  border-top: 1px solid rgba(36, 28, 24, 0.16);
+  border-right: 1px solid rgba(36, 28, 24, 0.2);
+  border-bottom: 1px solid rgba(36, 28, 24, 0.16);
+  pointer-events: none;
+}
+
+.reader-flipbook-mount,
+.reader-single-folio-inner {
+  width: 100%;
+  height: 100%;
+}
+
+.reader-flipbook-templates {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.reader-flip-page,
+.reader-single-folio-inner > .letter-sheet-frame,
+.reader-flip-page > .letter-sheet-frame,
+.reader-prev-turn-sheet > .letter-sheet-frame {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  animation: none;
+}
+
+.reader-flipbook-stage .reader-sheet-frame {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  animation: none;
+}
+
+#readerModal .reader-flipbook-stage .letter-sheet.reader-clean-sheet {
+  width: 100%;
+  height: 100%;
+  min-height: 100% !important;
+  max-height: 100%;
+  padding: 20px 24px 14px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#readerModal .reader-flipbook-stage .reader-clean-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  margin-bottom: 8px !important;
+  padding-bottom: 10px;
+  font-size: clamp(0.92rem, 3.6cqi, 1.05rem);
+  line-height: 1.68;
+}
+
+#readerModal .reader-flipbook-stage .reader-clean-body::-webkit-scrollbar {
+  display: none;
+}
+
+#readerModal .reader-flipbook-stage .reader-clean-dateline {
+  flex: 0 0 auto;
+  font-size: clamp(0.6rem, 2.3cqi, 0.7rem);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+#readerModal .reader-flipbook-stage .reader-clean-salutation,
+#readerModal .reader-flipbook-stage .reader-running-head {
+  flex: 0 0 auto;
+  margin-bottom: 10px;
+}
+
+#readerModal .reader-flipbook-stage .reader-clean-signoff {
+  flex: 0 0 auto;
+  padding-top: 10px;
+  margin-top: 0;
+}
+
+.reader-sheet-page-num {
+  flex: 0 0 auto;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(140, 120, 92, 0.28);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-sheet-page-num.is-after-signoff {
+  border-top: none;
+  padding-top: 4px;
+  text-align: center;
+  opacity: 0.78;
+}
+
+.reader-stf-book .stf__parent {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  -ms-touch-action: pan-y;
+  touch-action: pan-y;
+}
+
+.reader-stf-book .stf__wrapper {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.reader-stf-book .stf__block {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.reader-flipbook-shell.is-flipping .stf__block {
+  perspective: 2000px;
+}
+
+.reader-flipbook-shell:not(.is-flipping) .stf__block {
+  perspective: none;
+}
+
+.reader-stf-book .stf__item {
+  display: none;
+  position: absolute;
+}
+
+.reader-flipbook-shell.is-flipping .stf__item {
+  transform-style: preserve-3d;
+}
+
+.reader-flipbook-shell:not(.is-flipping) .stf__item {
+  transform: none !important;
+  transform-style: flat !important;
+  will-change: auto !important;
+}
+
+.reader-stf-book .stf__outerShadow,
+.reader-stf-book .stf__innerShadow,
+.reader-stf-book .stf__hardShadow,
+.reader-stf-book .stf__hardInnerShadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  mix-blend-mode: multiply;
+  opacity: 0.42;
+  filter: sepia(0.45) contrast(0.82);
+  pointer-events: none;
+}
+
+.reader-prev-turn-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 1400px;
+}
+
+.reader-prev-turn-sheet {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  animation: readerPrevSheetUnfold 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reader-prev-turn-sheet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    rgba(62, 44, 28, 0.16) 0%,
+    rgba(62, 44, 28, 0.04) 22%,
+    transparent 52%
+  );
+  pointer-events: none;
+  animation: readerPrevShadowFade 400ms ease-out forwards;
+}
+
+@keyframes readerPrevSheetUnfold {
+  0% {
+    opacity: 0.92;
+    transform: translateX(-14%) rotateY(-38deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg);
+  }
+}
+
+@keyframes readerPrevShadowFade {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  #readerModal.reader-sheet-backdrop {
+    padding: 6px !important;
+  }
+
+  #readerModal .reader-sheet-card {
+    max-height: 94dvh !important;
+    border-width: 1px !important;
+  }
+
+  #readerModal .reader-sheet-topbar {
+    padding: 8px 10px !important;
+  }
+
+  #readerModal .reader-scroll-body {
+    padding: 4px 4px 6px !important;
+  }
+
+  .reader-flipbook-stage {
+    padding: 2px 3px 4px;
+  }
+
+  .reader-flipbook-shell.has-stack::after {
+    top: 3px;
+    right: -3px;
+    bottom: 3px;
+    width: 3px;
+  }
+
+  .reader-flipbook-shell.has-deep-stack::before {
+    display: none;
+  }
+
+  #readerModal .reader-flipbook-stage .letter-sheet.reader-clean-sheet {
+    padding: 12px 13px 10px !important;
+  }
+
+  #readerModal .reader-flipbook-stage .letter-sheet.reader-clean-sheet.frame-classic {
+    border: 1px solid rgba(36, 28, 24, 0.34) !important;
+  }
+
+  #readerModal .reader-flipbook-stage .letter-sheet.reader-clean-sheet.frame-ornate {
+    border: 1px solid rgba(36, 28, 24, 0.38) !important;
+    outline: none !important;
+  }
+
+  #readerModal .reader-flipbook-stage .letter-sheet.reader-clean-sheet.frame-airmail {
+    border-width: 2px !important;
+  }
+
+  #readerModal .reader-flipbook-stage .reader-clean-dateline {
+    padding-bottom: 6px !important;
+    margin-bottom: 10px !important;
+    font-size: 0.58rem;
+  }
+
+  #readerModal .reader-flipbook-stage .reader-clean-salutation,
+  #readerModal .reader-flipbook-stage .reader-running-head {
+    margin-bottom: 8px !important;
+  }
+
+  #readerModal .reader-flipbook-stage .reader-clean-body {
+    margin-bottom: 6px !important;
+    padding-bottom: 14px;
+    font-size: 0.98rem !important;
+    line-height: 1.72 !important;
+  }
+
+  #readerModal .reader-flipbook-stage .reader-clean-signoff {
+    padding-top: 8px;
+  }
+
+  #readerModal .reader-bottom-bar {
+    padding: 7px 10px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+html.android-webview #readerModal.reader-sheet-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.android-webview .reader-stf-book .stf__outerShadow,
+html.android-webview .reader-stf-book .stf__innerShadow,
+html.android-webview .reader-stf-book .stf__hardShadow,
+html.android-webview .reader-stf-book .stf__hardInnerShadow {
+  filter: none;
+  opacity: 0.28;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-prev-turn-sheet,
+  .reader-prev-turn-sheet::after {
+    animation: none;
+  }
+}

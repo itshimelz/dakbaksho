@@ -39,11 +39,18 @@ import type { RandomPostcardNote } from '@/types/random-notes';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  AtlasIcon,
+  CheckIcon,
   ChevronDownIcon,
+  ClockIcon,
+  ContactCheckIcon,
+  CopyIcon,
   CornerFiligreeSvg,
+  QuillIcon,
   StampSealIcon,
   StationeryIcon,
 } from '@/components/icons/PostalIcons';
+import { getStampById } from '@/lib/stamps';
 import { StampPicker } from '@/components/postal/StampPicker';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -338,6 +345,9 @@ export const WritingDesk = React.memo(function WritingDesk({
     label: string;
   }>({ tone: 'idle', label: '' });
   const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
+  const [showRecipientName, setShowRecipientName] = useState(false);
+  const [showPostalDetails, setShowPostalDetails] = useState(false);
+  const [showSenderDetails, setShowSenderDetails] = useState(false);
   const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<{ token: string; nonce: string; difficulty: number; minDwellMs: number } | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); const [turnstileResetKey, setTurnstileResetKey] = useState(0); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
   const [isMutualContact, setIsMutualContact] = useState(false);
   const [addressBookQuery, setAddressBookQuery] = useState('');
@@ -837,6 +847,8 @@ export const WritingDesk = React.memo(function WritingDesk({
     if (guestHandleTrimmed) {
       const handleCheck = validateHandle(guestHandleTrimmed, { isGuest: true });
       if (!handleCheck.valid) {
+        setShowSenderDetails(true);
+        setShowGuestHandle(true);
         setDispatchError(handleCheck.error || 'Please fix your optional reply handle.');
         return;
       }
@@ -1224,7 +1236,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClick={() => setOpenPopover(openPopover === 'stationery' ? null : 'stationery')}
                 >
                   <StationeryIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>Stationery &amp; ink</span>
+                  <span>Paper</span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
                 <Popover
@@ -1313,7 +1325,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onClick={() => setOpenPopover(openPopover === 'stamp' ? null : 'stamp')}
                 >
                   <StampSealIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>Stamp &amp; wax seal</span>
+                  <span>Stamp</span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                 </button>
                 <Popover
@@ -1735,263 +1747,15 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
             </div>
 
-            <div className="postcard-body">
-              <div className="postcard-left">
-                <div className="desk-anonymous-row">
-                  <label className="desk-anonymous-toggle">
-                    <input
-                      type="checkbox"
-                      className="vintage-checkbox"
-                      checked={draft.anonymous}
-                      onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
-                    />
-                    <span>Send anonymously</span>
-                  </label>
-                  <InfoTip
-                    align="left"
-                    label="About anonymous mail"
-                    text={
-                      isSignedIn
-                        ? `Hides your name, @${POSTAL_EMAIL_DOMAIN} handle, and PO Box. Replies still arrive privately in your Letterbox.`
-                        : 'Hides your name and origin. After posting, you will receive a private link to check for replies.'
-                    }
-                  />
-                </div>
-
-                <div className="route-party-box postcard-party">
-                  <span className="route-party-badge">From · Sender</span>
-                  <div className="postcard-sender-fields">
-                    <div>
-                      <label htmlFor="senderName" className="field-caption">
-                        {draft.anonymous ? 'Pen Name (Optional)' : 'Your Name (Optional)'}
-                      </label>
-                      <input
-                        id="senderName"
-                        type="text"
-                        autoComplete="off"
-                        className="postcard-line-input"
-                        style={{
-                          fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
-                        }}
-                        value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
-                        onChange={(e) =>
-                          draft.anonymous
-                            ? onDraftChange({ anonymousAlias: e.target.value })
-                            : onDraftChange({ senderName: e.target.value })
-                        }
-                        placeholder={
-                          draft.anonymous
-                            ? 'Optional alias'
-                            : 'Leave blank to keep name private'
-                        }
-                      />
-                      {isSignedIn && !draft.anonymous && !draft.senderName.trim() && userName && (
-                        <button
-                          type="button"
-                          className="icon-btn compact-chip-btn sender-name-chip"
-                          onClick={() => onDraftChange({ senderName: userName })}
-                        >
-                          Use account name
-                        </button>
-                      )}
-                    </div>
-                    <div>
-                      {draft.anonymous ? (
-                        <div className="anon-origin-sealed-box" role="status">
-                          <div className="anon-origin-sealed-head">
-                            <span className="field-caption caption-flush">
-                              Origin post office
-                            </span>
-                            <span className="anon-origin-sealed-tag">Hidden</span>
-                          </div>
-                          <div className="anon-origin-sealed-title">Origin hidden</div>
-                          <p className="anon-origin-sealed-desc">
-                            Hidden from the recipient and envelope. Used only to estimate transit time.
-                          </p>
-                        </div>
-                      ) : (
-                        <LocationPostOfficeField
-                          label="Origin Post Office"
-                          cityId={draft.senderCity}
-                          location={postalLocation}
-                          onManualSelect={(cityId) => onDraftChange({ senderCity: cityId })}
-                          compact
-                        />
-                      )}
-                    </div>
-                  </div>
-                  {isSignedIn && publicSenderAddress && !draft.anonymous && (
-                    <div className="addr-resolve-pill tone-ok desk-top-gap">
-                      From: {publicSenderAddress}
-                    </div>
-                  )}
-                  {!isSignedIn && !draft.anonymous && (
-                    <div className="desk-top-gap">
-                      {!showGuestHandle ? (
-                        <button
-                          type="button"
-                          className="guest-handle-toggle-btn"
-                          onClick={() => setShowGuestHandle(true)}
-                        >
-                          <span>Optional: reserve a @{POSTAL_EMAIL_DOMAIN} reply address</span>
-                          <span aria-hidden="true">+</span>
-                        </button>
-                      ) : (
-                        <>
-                          <div className="guest-handle-head">
-                            <label htmlFor="guestHandleInput" className="field-caption caption-flush">
-                              Guest handle (7-day hold)
-                            </label>
-                            <button
-                              type="button"
-                              className="icon-btn guest-handle-remove-btn"
-                              onClick={() => {
-                                setShowGuestHandle(false);
-                                onDraftChange({ guestHandle: '' });
-                              }}
-                            >
-                              Remove
-                            </button>
-                          </div>
-                          <div className="handle-input-row guest-handle-input-row">
-                            <input
-                              id="guestHandleInput"
-                              type="text"
-                              className="postcard-line-input"
-                              value={draft.guestHandle ?? ''}
-                              onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
-                              placeholder="yourname"
-                              autoComplete="off"
-                              spellCheck={false}
-                            />
-                            <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
-                          </div>
-                          {guestHandleStatus.tone !== 'idle' && (
-                            <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
-                              {guestHandleStatus.label}
-                            </div>
-                          )}
-                        </>
-                      )}
-                      <input
-                        type="text"
-                        tabIndex={-1}
-                        autoComplete="off"
-                        aria-hidden="true"
-                        value={honeypot}
-                        onChange={(e) => setHoneypot(e.target.value)}
-                        className="sr-honeypot"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="dispatch-slip postcard-calc" aria-live="polite">
-                  <div className="dispatch-slip-header">
-                    <span className="field-caption-inline">
-                      <span className="field-caption caption-flush estimate-caption">
-                        Postal Estimate
-                      </span>
-                      <InfoTip
-                        align="left"
-                        label="How postage is calculated"
-                        text="Transit time, carrier, and tariff are calculated from great-circle distance using 1886 postal routes."
-                      />
-                    </span>
-                    <span className={`dispatch-tag dispatch-tag-nowrap${useExpress ? ' is-express' : ''}`}>
-                      {useExpress ? 'Express' : 'Auto'}
-                    </span>
-                  </div>
-                  {canUseExpress && expressPreview && standardTransit && (
-                    <label className={`express-toggle-row${useExpress ? ' active' : ''}`}>
-                      <div className="express-toggle-copy">
-                        <span className="express-toggle-title">Express delivery · Contacts only</span>
-                        <span className="express-toggle-desc">
-                          Arrives in {formatDurationMinutes(expressPreview.totalMinutes)} instead of{' '}
-                          {formatDurationMinutes(standardTransit.totalMinutes)}
-                        </span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        className="vintage-switch"
-                        checked={useExpress}
-                        onChange={(e) => onDraftChange({ expressDelivery: e.target.checked })}
-                      />
-                    </label>
-                  )}
-                  <div className="dispatch-route-strip" aria-label="Route Summary">
-                    <div className="dispatch-route-node">
-                      <span id="routeStripFromCity" className="dispatch-route-city">
-                        {draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]}
-                      </span>
-                      <span id="routeStripFromCode" className="dispatch-route-code">
-                        {draft.anonymous ? 'HIDDEN' : origin.postCode}
-                      </span>
-                    </div>
-                    <div className="dispatch-route-mid" aria-hidden="true">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                        <path
-                          d="M2 8H13M10 4.5L13.5 8L10 11.5"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </div>
-                    <div className="dispatch-route-node dest">
-                      <span id="routeStripToCity" className="dispatch-route-city">
-                        {dest ? dest.name.split(' (')[0] : 'Not selected'}
-                      </span>
-                      <span id="routeStripToCode" className="dispatch-route-code">
-                        {dest ? dest.postCode : '—'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="dispatch-row">
-                    <span className="dispatch-label">Distance</span>
-                    <span id="calcDistance" className="dispatch-value">
-                      {transit
-                        ? draft.anonymous
-                          ? 'Private Route'
-                          : `${transit.distanceKm.toLocaleString()} km (${transit.leagues} leagues)`
-                        : '—'}
-                    </span>
-                  </div>
-                  <div className="dispatch-row">
-                    <span className="dispatch-label">Carrier</span>
-                    <span id="calcCarrier" className="dispatch-value">
-                      {transit ? transit.carrier : '—'}
-                    </span>
-                  </div>
-                  <div className="dispatch-row">
-                    <span className="dispatch-label">Transit &amp; Arrival</span>
-                    <span id="calcArrival" className="dispatch-value">
-                      {transit ? `${formatDurationMinutes(transit.totalMinutes)} · ${arrivalLabel}` : '—'}
-                    </span>
-                  </div>
-                  <div className="dispatch-row">
-                    <span className="dispatch-label">Postage</span>
-                    <span className="dispatch-value">
-                      <span id="calcPostage">{transit ? transit.postage : '—'}</span>
-                      {transit && <span className="postage-paid-chip">Paid</span>}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    id="previewOnAtlasBtn"
-                    className="icon-btn desk-full-btn preview-atlas-btn"
-                    disabled={!dest || draft.anonymous}
-                    onClick={onPreviewAtlas}
-                  >
-                    {draft.anonymous
-                      ? 'Route Atlas unavailable for anonymous mail'
-                      : 'Preview on Route Atlas'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="postcard-right">
+            <div
+              className="postcard-body dispatch-disclosure-body"
+              style={
+                {
+                  '--dispatch-stamp-tint': getStampById(draft.stamp).color,
+                } as React.CSSProperties
+              }
+            >
+              <div className="dispatch-section dispatch-section-recipient">
                 <div className="postcard-to-header">
                   <span className="route-party-badge to-badge">To · Recipient</span>
                   <div className="popover-anchor">
@@ -2002,6 +1766,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                       aria-expanded={openPopover === 'address'}
                       onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
                     >
+                      <ContactCheckIcon className="btn-svg-ico btn-ico-xs" />
                       <span>Contacts</span>
                       <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                     </button>
@@ -2014,66 +1779,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                       title="Contacts"
                       align="right"
                       triggerRef={addressTriggerRef}
-                    >
-                      {contacts.length >= 4 && (
-                        <input
-                          type="search"
-                          className="panel-input ab-search-input"
-                          aria-label="Search contacts"
-                          placeholder="Search name, city, or PO Box..."
-                          value={addressBookQuery}
-                          onChange={(e) => setAddressBookQuery(e.target.value)}
-                        />
-                      )}
-                      <div id="addressBookList" className="address-book-list">
-                        {contacts.length === 0 ? (
-                          <div className="ab-empty">
-                            No contacts yet. Enter a recipient address below and send a contact request.
-                          </div>
-                        ) : filteredContacts.length === 0 ? (
-                          <div className="ab-empty">
-                            No matches for &ldquo;{addressBookQuery.trim()}&rdquo;.
-                          </div>
-                        ) : (
-                          filteredContacts.map((c) => {
-                            const tone = getContactAvatarTone(`${c.name}-${c.poBox}`);
-                            const avatarInitials = getInitials(c.name);
-                            return (
-                              <button
-                                key={`${c.name}-${c.poBox}`}
-                                type="button"
-                                className="address-book-item"
-                                onClick={() => {
-                                  onDraftChange({
-                                    recipientName: c.name,
-                                    recipientCity: c.city,
-                                    recipientIdentifier: c.poBox,
-                                  });
-                                  setOpenPopover(null);
-                                  setAddressBookQuery('');
-                                }}
-                              >
-                                <span
-                                  className={`ab-avatar tone-${tone}${hasNonAscii(avatarInitials) ? ' is-indic' : ''}`}
-                                  aria-hidden="true"
-                                >
-                                  {avatarInitials}
-                                </span>
-                                <span className="ab-main">
-                                  <span className="ab-name">{c.name}</span>
-                                  <span className="ab-meta">
-                                    <span>{getCityById(c.city).name}</span>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="ab-code">{c.poBox}</span>
-                                  </span>
-                                </span>
-                                <ArrowRightIcon className="ab-select-arrow btn-svg-ico btn-ico-xs" />
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-                      {(() => {
+                      alwaysPopover
+                      footer={(() => {
                         const rawIdent = draft.recipientIdentifier.trim();
                         const parsedIdent = rawIdent ? parsePostalAddress(rawIdent) : null;
                         const isValidAddr =
@@ -2120,45 +1827,74 @@ export const WritingDesk = React.memo(function WritingDesk({
                           </button>
                         );
                       })()}
+                    >
+                      <div className="ab-popover-body">
+                        {contacts.length >= 4 && (
+                          <div className="ab-search-sticky">
+                            <input
+                              type="search"
+                              className="panel-input ab-search-input"
+                              aria-label="Search contacts"
+                              placeholder="Search name, city, or PO Box..."
+                              value={addressBookQuery}
+                              onChange={(e) => setAddressBookQuery(e.target.value)}
+                            />
+                          </div>
+                        )}
+                        <div id="addressBookList" className="address-book-list">
+                        {contacts.length === 0 ? (
+                          <div className="ab-empty">
+                            No contacts yet. Enter a recipient address below and send a contact request.
+                          </div>
+                        ) : filteredContacts.length === 0 ? (
+                          <div className="ab-empty">
+                            No matches for &ldquo;{addressBookQuery.trim()}&rdquo;.
+                          </div>
+                        ) : (
+                          filteredContacts.map((c) => {
+                            const tone = getContactAvatarTone(`${c.name}-${c.poBox}`);
+                            const avatarInitials = getInitials(c.name);
+                            return (
+                              <button
+                                key={`${c.name}-${c.poBox}`}
+                                type="button"
+                                className="address-book-item"
+                                onClick={() => {
+                                  onDraftChange({
+                                    recipientName: c.name,
+                                    recipientCity: c.city,
+                                    recipientIdentifier: c.poBox,
+                                  });
+                                  setOpenPopover(null);
+                                  setAddressBookQuery('');
+                                }}
+                              >
+                                <span
+                                  className={`ab-avatar tone-${tone}${hasNonAscii(avatarInitials) ? ' is-indic' : ''}`}
+                                  aria-hidden="true"
+                                >
+                                  {avatarInitials}
+                                </span>
+                                <span className="ab-main">
+                                  <span className="ab-name">{c.name}</span>
+                                  <span className="ab-meta">
+                                    <span>{getCityById(c.city).name}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="ab-code">{c.poBox}</span>
+                                  </span>
+                                </span>
+                                <ArrowRightIcon className="ab-select-arrow btn-svg-ico btn-ico-xs" />
+                              </button>
+                            );
+                          })
+                        )}
+                        </div>
+                      </div>
                     </Popover>
                   </div>
                 </div>
 
                 <div className="postcard-address-lines">
-                  <div>
-                    <label htmlFor="recipientName" className="field-caption">
-                      Recipient Name
-                    </label>
-                    <input
-                      id="recipientName"
-                      type="text"
-                      autoComplete="off"
-                      className="postcard-line-input"
-                      style={{
-                        fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
-                      }}
-                      value={draft.recipientName}
-                      onChange={(e) => {
-                        autoFilledRecipientNameRef.current = null;
-                        onDraftChange({ recipientName: e.target.value });
-                      }}
-                      placeholder="Recipient name (optional)"
-                    />
-                  </div>
-                  <div>
-                    <span className="field-caption">Destination Post Office</span>
-                    <div
-                      className={`dest-auto-box${
-                        dest && (addressStatus.tone === 'ok' || isCouponReply || Boolean(draft.replyToId))
-                          ? ''
-                          : ' muted'
-                      }`}
-                    >
-                      {dest && (addressStatus.tone === 'ok' || isCouponReply || Boolean(draft.replyToId))
-                        ? `${dest.name} (${dest.postCode})`
-                        : 'Auto-detected'}
-                    </div>
-                  </div>
                   <div>
                     {isCouponReply ? (
                       <div className="anon-notice-box coupon-reply-notice" role="status">
@@ -2187,7 +1923,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                               } catch {}
                             }}
                           >
-                            Paste
+                            <CopyIcon className="btn-svg-ico btn-ico-xs" />
+                            <span>Paste</span>
                           </button>
                         </div>
                         <input
@@ -2209,7 +1946,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                         )}
                         {addressStatus.tone !== 'idle' && (
                           <div className={`addr-resolve-pill tone-${addressStatus.tone} addr-status-row`} role="status">
-                            <span>{addressStatus.label}</span>
+                            <span>
+                              {addressStatus.tone === 'ok' && dest
+                                ? `${addressStatus.label} · ${dest.name} (${dest.postCode})`
+                                : addressStatus.label}
+                            </span>
                             {addressStatus.tone === 'err' && !isSelfRecipient && (
                               <button
                                 type="button"
@@ -2224,8 +1965,417 @@ export const WritingDesk = React.memo(function WritingDesk({
                       </>
                     )}
                   </div>
+
+                  {(() => {
+                    const recipientNameOpen = showRecipientName || Boolean(draft.recipientName.trim());
+                    return (
+                      <div className="dispatch-optional-field">
+                        {!recipientNameOpen && (
+                          <button
+                            type="button"
+                            className="dispatch-inline-add-btn"
+                            aria-expanded={false}
+                            onClick={() => setShowRecipientName(true)}
+                          >
+                            <span>+ Add recipient name (optional)</span>
+                          </button>
+                        )}
+                        <div
+                          className={`dispatch-collapse${recipientNameOpen ? ' is-open' : ''}`}
+                          aria-hidden={!recipientNameOpen}
+                        >
+                          <div className="dispatch-collapse-inner">
+                            <div className="dispatch-optional-field-body">
+                              <div className="field-caption-row">
+                                <label htmlFor="recipientName" className="field-caption caption-flush">
+                                  Recipient Name (Optional)
+                                </label>
+                                {!draft.recipientName.trim() && (
+                                  <button
+                                    type="button"
+                                    className="dispatch-inline-link-btn"
+                                    onClick={() => setShowRecipientName(false)}
+                                  >
+                                    Hide
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                id="recipientName"
+                                type="text"
+                                autoComplete="off"
+                                tabIndex={recipientNameOpen ? 0 : -1}
+                                className="postcard-line-input"
+                                style={{
+                                  fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
+                                }}
+                                value={draft.recipientName}
+                                onChange={(e) => {
+                                  autoFilledRecipientNameRef.current = null;
+                                  onDraftChange({ recipientName: e.target.value });
+                                }}
+                                placeholder="Recipient name (optional)"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
+
+              {(() => {
+                const routeReady = Boolean(
+                  dest && transit && (addressStatus.tone === 'ok' || isCouponReply || Boolean(draft.replyToId))
+                );
+                return (
+                  <div
+                    className={`dispatch-collapse dispatch-route-reveal${routeReady ? ' is-open' : ''}`}
+                    aria-hidden={!routeReady}
+                  >
+                    <div className="dispatch-collapse-inner">
+                      {dest && transit && (
+                        <div className="dispatch-section dispatch-section-route" aria-live="polite">
+                          <div className="dispatch-route-summary-bar">
+                            <div className="dispatch-route-summary-copy">
+                              <div className="dispatch-route-summary-main">
+                                <span>{draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]}</span>
+                                <span className="dispatch-route-arrow" aria-hidden="true"> → </span>
+                                <span>{dest.name.split(' (')[0]}</span>
+                                <span className="dispatch-route-dot" aria-hidden="true"> · </span>
+                                <span>{formatDurationMinutes(transit.totalMinutes)}</span>
+                              </div>
+                              <div className="dispatch-route-summary-meta">
+                                <span>{transit.carrier}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{transit.postage}</span>
+                                <span className="postage-paid-chip">Paid</span>
+                                {useExpress && <span className="dispatch-tag dispatch-tag-nowrap is-express">Express</span>}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="dispatch-disclosure-btn"
+                              aria-expanded={showPostalDetails}
+                              tabIndex={routeReady ? 0 : -1}
+                              onClick={() => setShowPostalDetails((v) => !v)}
+                            >
+                              <ClockIcon className="btn-svg-ico btn-ico-xs" />
+                              <span>{showPostalDetails ? 'Hide' : 'Details'}</span>
+                              <ChevronDownIcon
+                                className={`btn-svg-ico btn-ico-xs dispatch-disclosure-chevron${showPostalDetails ? ' is-open' : ''}`}
+                              />
+                            </button>
+                          </div>
+
+                          {canUseExpress && expressPreview && standardTransit && (
+                            <label className={`express-toggle-row dispatch-express-flat${useExpress ? ' active' : ''}`}>
+                              <div className="express-toggle-copy">
+                                <span className="express-toggle-title">Express delivery · Contacts only</span>
+                                <span className="express-toggle-desc">
+                                  Arrives in {formatDurationMinutes(expressPreview.totalMinutes)} instead of{' '}
+                                  {formatDurationMinutes(standardTransit.totalMinutes)}
+                                </span>
+                              </div>
+                              <input
+                                type="checkbox"
+                                className="vintage-switch"
+                                checked={useExpress}
+                                tabIndex={routeReady ? 0 : -1}
+                                onChange={(e) => onDraftChange({ expressDelivery: e.target.checked })}
+                              />
+                            </label>
+                          )}
+
+                          <div
+                            className={`dispatch-collapse${showPostalDetails ? ' is-open' : ''}`}
+                            aria-hidden={!showPostalDetails}
+                          >
+                            <div className="dispatch-collapse-inner">
+                              <div className="dispatch-route-ledger">
+                                <div className="dispatch-ledger-head">
+                                  <span className="field-caption-inline">
+                                    <span className="field-caption caption-flush">Postal Estimate</span>
+                                    <InfoTip
+                                      align="left"
+                                      label="How postage is calculated"
+                                      text="Transit time, carrier, and tariff are calculated from great-circle distance using 1886 postal routes."
+                                    />
+                                  </span>
+                                  <span className={`dispatch-tag dispatch-tag-nowrap${useExpress ? ' is-express' : ''}`}>
+                                    {useExpress ? 'Express' : 'Auto'}
+                                  </span>
+                                </div>
+                                <div className="dispatch-row">
+                                  <span className="dispatch-label">Route</span>
+                                  <span className="dispatch-value">
+                                    <span id="routeStripFromCity">
+                                      {draft.anonymous ? 'Origin hidden' : `${origin.name.split(' (')[0]} (${origin.postCode})`}
+                                    </span>
+                                    {' → '}
+                                    <span id="routeStripToCity">
+                                      {`${dest.name.split(' (')[0]} (${dest.postCode})`}
+                                    </span>
+                                  </span>
+                                </div>
+                                <div className="dispatch-row">
+                                  <span className="dispatch-label">Distance</span>
+                                  <span id="calcDistance" className="dispatch-value">
+                                    {draft.anonymous
+                                      ? 'Private Route'
+                                      : `${transit.distanceKm.toLocaleString()} km (${transit.leagues} leagues)`}
+                                  </span>
+                                </div>
+                                <div className="dispatch-row">
+                                  <span className="dispatch-label">Carrier</span>
+                                  <span id="calcCarrier" className="dispatch-value">
+                                    {transit.carrier}
+                                  </span>
+                                </div>
+                                <div className="dispatch-row">
+                                  <span className="dispatch-label">Transit &amp; Arrival</span>
+                                  <span id="calcArrival" className="dispatch-value">
+                                    {`${formatDurationMinutes(transit.totalMinutes)} · ${arrivalLabel}`}
+                                  </span>
+                                </div>
+                                <div className="dispatch-row">
+                                  <span className="dispatch-label">Postage</span>
+                                  <span className="dispatch-value">
+                                    <span id="calcPostage">{transit.postage}</span>
+                                    <span className="postage-paid-chip">Paid</span>
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  id="previewOnAtlasBtn"
+                                  className="icon-btn desk-full-btn preview-atlas-btn"
+                                  disabled={draft.anonymous}
+                                  tabIndex={routeReady && showPostalDetails ? 0 : -1}
+                                  onClick={onPreviewAtlas}
+                                >
+                                  <AtlasIcon className="btn-svg-ico btn-ico-sm" />
+                                  <span>
+                                    {draft.anonymous
+                                      ? 'Route Atlas unavailable for anonymous mail'
+                                      : 'Preview on Route Atlas'}
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {(() => {
+                const senderExpanded = showSenderDetails || guestHandleStatus.tone === 'err';
+                const senderSummary = draft.anonymous
+                  ? draft.anonymousAlias?.trim()
+                    ? `${draft.anonymousAlias.trim()} · Origin hidden`
+                    : 'Anonymous · Origin hidden'
+                  : [
+                      draft.senderName.trim() || (isSignedIn ? publicSenderAddress : null),
+                      `${origin.name.split(' (')[0]} (${origin.postCode})`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                return (
+                  <div className="dispatch-section dispatch-section-sender">
+                    <div className="dispatch-sender-bar">
+                      <div className="dispatch-sender-bar-main">
+                        <span className="route-party-badge">From</span>
+                        <span className="dispatch-sender-summary" title={senderSummary}>
+                          {senderSummary}
+                        </span>
+                      </div>
+                      <div className="dispatch-sender-bar-actions">
+                        <label className="dispatch-anon-inline-toggle">
+                          <input
+                            type="checkbox"
+                            className="vintage-checkbox"
+                            checked={draft.anonymous}
+                            onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
+                          />
+                          <span>Anonymous</span>
+                        </label>
+                        <button
+                          type="button"
+                          className="dispatch-disclosure-btn"
+                          aria-expanded={senderExpanded}
+                          onClick={() => setShowSenderDetails((v) => !v)}
+                        >
+                          {senderExpanded ? (
+                            <CheckIcon className="btn-svg-ico btn-ico-xs" />
+                          ) : (
+                            <QuillIcon className="btn-svg-ico btn-ico-xs" />
+                          )}
+                          <span>{senderExpanded ? 'Done' : 'Edit'}</span>
+                          <ChevronDownIcon
+                            className={`btn-svg-ico btn-ico-xs dispatch-disclosure-chevron${senderExpanded ? ' is-open' : ''}`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      value={honeypot}
+                      onChange={(e) => setHoneypot(e.target.value)}
+                      className="sr-honeypot"
+                    />
+
+                    <div
+                      className={`dispatch-collapse${senderExpanded ? ' is-open' : ''}`}
+                      aria-hidden={!senderExpanded}
+                    >
+                      <div className="dispatch-collapse-inner">
+                        <div className="dispatch-sender-drawer">
+                          <div className="desk-anonymous-row dispatch-anon-info-row">
+                            <span className="field-caption caption-flush">Sender &amp; privacy details</span>
+                            <InfoTip
+                              align="right"
+                              label="About anonymous mail"
+                              text={
+                                isSignedIn
+                                  ? `Hides your name, @${POSTAL_EMAIL_DOMAIN} handle, and PO Box. Replies still arrive privately in your Letterbox.`
+                                  : 'Hides your name and origin. After posting, you will receive a private link to check for replies.'
+                              }
+                            />
+                          </div>
+                          <div className="postcard-sender-fields">
+                            <div>
+                              <label htmlFor="senderName" className="field-caption">
+                                {draft.anonymous ? 'Pen Name (Optional)' : 'Your Name (Optional)'}
+                              </label>
+                              <input
+                                id="senderName"
+                                type="text"
+                                autoComplete="off"
+                                tabIndex={senderExpanded ? 0 : -1}
+                                className="postcard-line-input"
+                                style={{
+                                  fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
+                                }}
+                                value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
+                                onChange={(e) =>
+                                  draft.anonymous
+                                    ? onDraftChange({ anonymousAlias: e.target.value })
+                                    : onDraftChange({ senderName: e.target.value })
+                                }
+                                placeholder={
+                                  draft.anonymous
+                                    ? 'Optional alias'
+                                    : 'Leave blank to keep name private'
+                                }
+                              />
+                              {isSignedIn && !draft.anonymous && !draft.senderName.trim() && userName && (
+                                <button
+                                  type="button"
+                                  className="icon-btn compact-chip-btn sender-name-chip"
+                                  tabIndex={senderExpanded ? 0 : -1}
+                                  onClick={() => onDraftChange({ senderName: userName })}
+                                >
+                                  <ContactCheckIcon className="btn-svg-ico btn-ico-xs" />
+                                  <span>Use account name</span>
+                                </button>
+                              )}
+                            </div>
+                            <div>
+                              {draft.anonymous ? (
+                                <div className="anon-origin-sealed-box" role="status">
+                                  <div className="anon-origin-sealed-head">
+                                    <span className="field-caption caption-flush">
+                                      Origin post office
+                                    </span>
+                                    <span className="anon-origin-sealed-tag">Hidden</span>
+                                  </div>
+                                  <div className="anon-origin-sealed-title">Origin hidden</div>
+                                  <p className="anon-origin-sealed-desc">
+                                    Hidden from the recipient and envelope. Used only to estimate transit time.
+                                  </p>
+                                </div>
+                              ) : (
+                                <LocationPostOfficeField
+                                  label="Origin Post Office"
+                                  cityId={draft.senderCity}
+                                  location={postalLocation}
+                                  onManualSelect={(cityId) => onDraftChange({ senderCity: cityId })}
+                                  compact
+                                />
+                              )}
+                            </div>
+                          </div>
+                          {isSignedIn && publicSenderAddress && !draft.anonymous && (
+                            <div className="addr-resolve-pill tone-ok desk-top-gap">
+                              From: {publicSenderAddress}
+                            </div>
+                          )}
+                          {!isSignedIn && !draft.anonymous && (
+                            <div className="desk-top-gap">
+                              {!showGuestHandle ? (
+                                <button
+                                  type="button"
+                                  className="guest-handle-toggle-btn"
+                                  tabIndex={senderExpanded ? 0 : -1}
+                                  onClick={() => setShowGuestHandle(true)}
+                                >
+                                  <span>Optional: reserve a @{POSTAL_EMAIL_DOMAIN} reply address</span>
+                                  <span aria-hidden="true">+</span>
+                                </button>
+                              ) : (
+                                <>
+                                  <div className="guest-handle-head">
+                                    <label htmlFor="guestHandleInput" className="field-caption caption-flush">
+                                      Guest handle (7-day hold)
+                                    </label>
+                                    <button
+                                      type="button"
+                                      className="icon-btn guest-handle-remove-btn"
+                                      tabIndex={senderExpanded ? 0 : -1}
+                                      onClick={() => {
+                                        setShowGuestHandle(false);
+                                        onDraftChange({ guestHandle: '' });
+                                      }}
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                  <div className="handle-input-row guest-handle-input-row">
+                                    <input
+                                      id="guestHandleInput"
+                                      type="text"
+                                      tabIndex={senderExpanded ? 0 : -1}
+                                      className="postcard-line-input"
+                                      value={draft.guestHandle ?? ''}
+                                      onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
+                                      placeholder="yourname"
+                                      autoComplete="off"
+                                      spellCheck={false}
+                                    />
+                                    <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
+                                  </div>
+                                  {guestHandleStatus.tone !== 'idle' && (
+                                    <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
+                                      {guestHandleStatus.label}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
             </div>
@@ -2412,7 +2562,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                     void handleDispatch();
                   }}
                 >
-                  {submitting ? 'Sealing & posting...' : 'Fold, seal & dispatch'}
+                  <StampSealIcon className="btn-svg-ico btn-ico-sm" />
+                  <span>{submitting ? 'Sealing & posting...' : 'Fold, seal & dispatch'}</span>
                 </button>
                 <button
                   type="button"
