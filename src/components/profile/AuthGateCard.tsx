@@ -67,6 +67,7 @@ export function AuthGateCard({
   } | null>(null);
   const challengeReqRef = useRef<number>(0);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     setSignupCity(postalLocation.city.id);
@@ -193,10 +194,6 @@ export function AuthGateCard({
                 onChange={(e) => setLoginPassword(e.target.value)}
               />
             </Field>
-            <TurnstileWidget
-              siteKey={signupChallenge?.turnstileSiteKey ?? null}
-              onToken={setTurnstileToken}
-            />
             <Button type="submit" variant="primary" size="lg" fullWidth disabled={authBusy}>
               {authBusy ? 'Signing in...' : 'Sign in'}
             </Button>
@@ -255,12 +252,16 @@ export function AuthGateCard({
                 });
                 if (err) {
                   setAuthStatus({ tone: 'err', text: err });
+                  setTurnstileToken(null);
+                  setTurnstileResetKey((k) => k + 1);
                   void loadSignupChallenge();
                 } else {
                   setAuthStatus({ tone: 'ok', text: 'Account created! Preparing your Dakbaksho...' });
                 }
               } catch {
                 setAuthStatus({ tone: 'err', text: 'Unable to create account right now. Please try again.' });
+                setTurnstileToken(null);
+                setTurnstileResetKey((k) => k + 1);
                 void loadSignupChallenge();
               } finally {
                 setAuthBusy(false);
@@ -358,6 +359,7 @@ export function AuthGateCard({
             <TurnstileWidget
               siteKey={signupChallenge?.turnstileSiteKey ?? null}
               onToken={setTurnstileToken}
+              resetKey={turnstileResetKey}
             />
             <Button type="submit" variant="primary" size="lg" fullWidth disabled={authBusy}>
               {authBusy ? 'Creating account...' : 'Create account'}

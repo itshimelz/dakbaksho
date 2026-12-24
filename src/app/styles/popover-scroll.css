@@ -3,6 +3,7 @@
 }
 
 .popover-panel.always-popover .popover-header {
+  flex: 0 0 auto;
   padding: 0 0 6px;
   margin: 0 0 8px;
 }
@@ -36,7 +37,7 @@
   height: 0;
 }
 
-.popover-panel.always-popover > :not(.popover-header) {
+.popover-panel.always-popover > :not(.popover-header):not(.notif-footer) {
   flex: 1 1 auto;
   min-height: 0;
   max-height: calc(var(--always-popover-max-height, calc(100vh - 96px)) - 52px);
@@ -47,6 +48,25 @@
   touch-action: pan-y;
   scroll-padding-top: 48px;
   padding-inline-end: 0;
+}
+
+.popover-panel.always-popover > .notif-footer {
+  flex: 0 0 auto;
+  min-height: auto;
+  max-height: none;
+  overflow: visible;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px solid var(--rule-light);
+  background-color: var(--parchment);
+}
+
+.popover-panel.always-popover .notif-mark-read-btn {
+  flex-shrink: 0;
+  touch-action: manipulation;
 }
 
 .popover-panel .style-popover-stack {
@@ -109,10 +129,19 @@
 }
 
 @media (max-width: 720px) {
-  .popover-panel.always-popover .notif-list,
   .popover-panel.always-popover .style-popover-stack,
   .popover-panel.always-popover .music-picker-body {
     max-height: calc(var(--always-popover-max-height, 64vh) - 52px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .popover-panel.always-popover .notif-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;

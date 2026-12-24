@@ -338,7 +338,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     label: string;
   }>({ tone: 'idle', label: '' });
   const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
-  const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<{ token: string; nonce: string; difficulty: number; minDwellMs: number } | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
+  const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<{ token: string; nonce: string; difficulty: number; minDwellMs: number } | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); const [turnstileResetKey, setTurnstileResetKey] = useState(0); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
   const [isMutualContact, setIsMutualContact] = useState(false);
   const [addressBookQuery, setAddressBookQuery] = useState('');
   const [verifiedAddress, setVerifiedAddress] = useState<{
@@ -1137,6 +1137,10 @@ export const WritingDesk = React.memo(function WritingDesk({
     } finally {
       window.clearTimeout(timeoutId);
       setSubmitting(false);
+      if (!isSignedIn) {
+        setTurnstileToken(null);
+        setTurnstileResetKey((k) => k + 1);
+      }
     }
   }
 
@@ -2386,7 +2390,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </article>
               </div>
 
-              <div className="dispatch-actions-stack">{!isSignedIn && <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} />}
+              <div className="dispatch-actions-stack">{!isSignedIn && <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} resetKey={turnstileResetKey} />}
                 {dispatchError ? (
                   <div className="addr-resolve-pill tone-err dispatch-error-pill" role="alert">
                     {dispatchError}

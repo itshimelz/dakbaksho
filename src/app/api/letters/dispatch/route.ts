@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
     const ua = request.headers.get('user-agent') || 'unknown';
     const anonFpHash = isAnon ? hashAnonFingerprint(ip, ua) : null;
 
-    if (isAnon) {
+    if (!session?.user) {
       const botCheck = verifyBotHeuristics({
         honeypot: input.honeypot,
         formLoadedAtMs: input.formLoadedAtMs,
@@ -119,6 +119,11 @@ export async function POST(request: NextRequest) {
       const turnstile = await verifyTurnstileToken(input.turnstileToken, ip);
       if (!turnstile.ok) {
         return NextResponse.json({ error: turnstile.error }, { status: 400 });
+      }
+    } else if (input.anonymous) {
+      const rl = await checkRateLimit(`rl:dispatch:usr:${session.user.id}`, 10, 10 / 600);
+      if (!rl.allowed) {
+        return NextResponse.json({ error: 'Dispatch rate limit reached.' }, { status: 429 });
       }
     }
 

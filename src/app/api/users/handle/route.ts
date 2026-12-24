@@ -5,11 +5,10 @@ import { postalHandles, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { claimPermanentHandle, promoteGuestHandleToUser } from '@/lib/postal/handle-registry';
-import { getClientIp, readJsonBody } from '@/lib/security/http';
+import { readJsonBody } from '@/lib/security/http';
 import {
   GUEST_SESSION_COOKIE_NAME,
   verifySignedGuestSession,
-  verifyTurnstileToken,
 } from '@/lib/security/human-verify';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { claimHandleSchema } from '@/lib/security/validation';
@@ -111,12 +110,6 @@ export async function POST(request: NextRequest) {
         { error: 'Invalid handle payload', details: parsed.error.flatten() },
         { status: 400 }
       );
-    }
-
-    const ip = getClientIp(request);
-    const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
-    if (!turnstile.ok) {
-      return NextResponse.json({ error: turnstile.error }, { status: 400 });
     }
 
     const guestCookie = request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value;
