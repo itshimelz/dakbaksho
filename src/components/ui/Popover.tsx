@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
 import { registerNativeBackHandler, triggerNativeHaptic } from '@/lib/native-bridge';
 import { Button } from '@/components/ui/primitives';
 
-const SHEET_DISMISS_DRAG_PX = 96;
-const SHEET_DISMISS_VELOCITY = 0.55;
 const POPOVER_EDGE_PAD = 12;
 const POPOVER_GAP = 10;
 
@@ -34,49 +33,18 @@ export function Popover({
   const isMobile = useIsMobile();
   const useSheet = isMobile && !alwaysPopover;
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const dragStartYRef = useRef<number | null>(null);
-  const dragStartTimeRef = useRef<number>(0);
-  const [dragY, setDragY] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const { dragHandlers, dragStyle } = useSheetDrag(open && useSheet, onClose);
 
   useModalLock(open && useSheet);
 
   useEffect(() => {
-    if (!open) {
-      setDragY(0);
-      setDragging(false);
-      dragStartYRef.current = null;
-      return;
-    }
+    if (!open) return;
     triggerNativeHaptic('tap');
     return registerNativeBackHandler(() => {
       onClose();
       return true;
     });
   }, [open, onClose]);
-
-  function handleSheetTouchStart(e: React.TouchEvent<HTMLDivElement>) {
-    if (!useSheet || e.touches.length !== 1) return;
-    dragStartYRef.current = e.touches[0].clientY;
-    dragStartTimeRef.current = Date.now();
-    setDragging(true);
-  }
-
-  function handleSheetTouchMove(e: React.TouchEvent<HTMLDivElement>) {
-    if (!useSheet || dragStartYRef.current === null || e.touches.length !== 1) return;
-    const delta = e.touches[0].clientY - dragStartYRef.current;
-    setDragY(delta > 0 ? delta : delta * 0.12);
-  }
-
-  function handleSheetTouchEnd() {
-    if (!useSheet || dragStartYRef.current === null) return;
-    const elapsed = Math.max(1, Date.now() - dragStartTimeRef.current);
-    const shouldClose = dragY >= SHEET_DISMISS_DRAG_PX || dragY / elapsed >= SHEET_DISMISS_VELOCITY;
-    dragStartYRef.current = null;
-    setDragging(false);
-    setDragY(0);
-    if (shouldClose) onClose();
-  }
 
   useEffect(() => {
     if (!open) return;
@@ -183,15 +151,11 @@ export function Popover({
 
   if (!open) return null;
 
-  const sheetStyle: React.CSSProperties | undefined =
-    useSheet && (dragY !== 0 || dragging)
-      ? {
-          transform: `translate3d(0, ${dragY}px, 0)`,
-          transition: dragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-        }
-      : align === 'right' && !useSheet && !alwaysPopover
-        ? { left: 'auto', right: 0 }
-        : undefined;
+  const sheetStyle: React.CSSProperties | undefined = useSheet
+    ? dragStyle
+    : align === 'right' && !alwaysPopover
+      ? { left: 'auto', right: 0 }
+      : undefined;
 
   const panel = (
     <div
@@ -201,13 +165,7 @@ export function Popover({
       aria-label={title}
       style={sheetStyle}
     >
-      <div
-        className="popover-header"
-        onTouchStart={handleSheetTouchStart}
-        onTouchMove={handleSheetTouchMove}
-        onTouchEnd={handleSheetTouchEnd}
-        onTouchCancel={handleSheetTouchEnd}
-      >
+      <div className="popover-header" {...dragHandlers}>
         <span className="popover-title">{title}</span>
         <Button variant="ghost" size="sm" className="popover-close" onClick={onClose}>
           Done

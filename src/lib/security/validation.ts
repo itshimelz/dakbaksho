@@ -1,3 +1,4 @@
+import { STAMP_IDS } from '@/lib/stamps';
 import { z } from 'zod';
 import { MAX_LETTER_WORDS } from '@/lib/constants/stationery';
 import { CITY_MAP } from '@/lib/constants/cities';
@@ -65,7 +66,7 @@ export const stationerySpecSchema = z.object({
     'font-bn-calligraphy',
     'font-bn-nobin',
   ]),
-  stamp: z.enum(['bengal', 'packet', 'rail', 'imperial']),
+  stamp: z.enum(STAMP_IDS),
   seal: z.enum(['rose', 'compass', 'owl', 'anchor', 'monogram', 'heart']),
   waxColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   postcardVariant: z

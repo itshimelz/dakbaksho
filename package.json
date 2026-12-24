@@ -18,7 +18,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "lint:comments": "node scripts/lint-comments.mjs",
     "release:android": "node scripts/release-android.mjs",
-    "test": "tsx --test src/lib/atlas/atlas-engine.test.ts src/lib/location/timezone.test.ts src/lib/postal/addressing.test.ts src/lib/postal/handles.test.ts src/lib/security/e2ee.test.ts src/lib/security/bot-shield.test.ts src/lib/admin/rbac.test.ts src/lib/security/session-sync.test.ts"
+    "test": "tsx --test src/lib/atlas/atlas-engine.test.ts src/lib/location/timezone.test.ts src/lib/postal/addressing.test.ts src/lib/postal/handles.test.ts src/lib/security/e2ee.test.ts src/lib/security/bot-shield.test.ts src/lib/admin/rbac.test.ts src/lib/security/session-sync.test.ts src/lib/stamps/registry.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^1.2.0",

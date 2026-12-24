@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
-import { STAMPS } from '@/lib/constants/stationery';
+import { STAMPS, STAMP_SERIES, getStampById, getStampsBySeries } from '@/lib/stamps';
 import { format1886Date } from '@/lib/postal/transit';
 import {
   buildPostmarkPassport,
@@ -57,32 +57,52 @@ export const CollectionView = React.memo(function CollectionView({
               </Badge>
             }
           />
-          <div id="stampAlbumGrid" className="album-grid">
-            {STAMPS.map((s) => {
-              const prov = stampCollectionMap.get(s.id);
-              const collected = Boolean(prov);
-              const selected = selectedStampId === s.id;
+          <div id="stampAlbumGrid" className="stamp-album-series-list">
+            {STAMP_SERIES.map((series) => {
+              const items = getStampsBySeries(series.id);
+              const collectedInSeries = items.filter((s) => stampCollectionMap.has(s.id)).length;
               return (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`album-stamp album-stamp-btn${collected ? ' collected' : ''}${selected ? ' selected' : ''}`}
-                  aria-pressed={selected}
-                  onClick={() => setSelectedStampId(selected ? null : s.id)}
-                >
-                  <StampSvg stampId={s.id} size={56} />
-                  <span className="album-stamp-title">{s.label}</span>
-                  <span className="field-caption">
-                    {prov ? `${s.sub} · ×${prov.count}` : 'Uncollected'}
-                  </span>
-                </button>
+                <section key={series.id} className="stamp-album-series">
+                  <div className="stamp-album-series-head">
+                    <div>
+                      <span className="field-caption">{series.label}</span>
+                      <p className="stamp-series-desc">{series.description}</p>
+                    </div>
+                    <Badge tone="neutral" size="sm">
+                      {series.plannedTotal
+                        ? `${collectedInSeries}/${items.length} · ${items.length}/${series.plannedTotal} issued`
+                        : `${collectedInSeries}/${items.length}`}
+                    </Badge>
+                  </div>
+                  <div className="album-grid">
+                    {items.map((s) => {
+                      const prov = stampCollectionMap.get(s.id);
+                      const collected = Boolean(prov);
+                      const selected = selectedStampId === s.id;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`album-stamp album-stamp-btn${collected ? ' collected' : ''}${selected ? ' selected' : ''}`}
+                          aria-pressed={selected}
+                          onClick={() => setSelectedStampId(selected ? null : s.id)}
+                        >
+                          <StampSvg stampId={s.id} size={56} />
+                          <span className="album-stamp-title">{s.label}</span>
+                          <span className="field-caption">
+                            {prov ? `${s.sub} · ×${prov.count}` : s.denomination}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
               );
             })}
           </div>
           {selectedStampId &&
             (() => {
-              const stampMeta = STAMPS.find((s) => s.id === selectedStampId);
-              if (!stampMeta) return null;
+              const stampMeta = getStampById(selectedStampId);
               const prov = stampCollectionMap.get(stampMeta.id);
               return (
                 <div className="stamp-detail-drawer" role="region" aria-label="Stamp provenance">
@@ -90,8 +110,14 @@ export const CollectionView = React.memo(function CollectionView({
                     <StampSvg stampId={stampMeta.id} size={46} />
                     <div>
                       <div className="stamp-detail-title">
-                        {stampMeta.label} · {stampMeta.sub}
+                        {stampMeta.label} · {stampMeta.denomination} · {stampMeta.sub}
                       </div>
+                      {stampMeta.landmark && (
+                        <div className="stamp-detail-meta">
+                          {stampMeta.landmark}
+                          {stampMeta.division ? ` · ${stampMeta.division} Division` : ''}
+                        </div>
+                      )}
                       <div className="stamp-detail-meta">
                         {prov
                           ? `Collected ${prov.count} ${prov.count === 1 ? 'time' : 'times'} · First seen ${format1886Date(prov.firstAtMs)} · Latest from ${getCityById(prov.latestCityId).name}`

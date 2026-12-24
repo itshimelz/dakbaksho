@@ -1,3 +1,4 @@
+import { STAMPS, STAMP_MAP } from '@/lib/stamps';
 import type {
   FrameStyleId,
   InkColorId,
@@ -140,18 +141,7 @@ export const FONTS: readonly FontMeta[] = [
   },
 ];
 
-export const STAMPS: readonly {
-  id: StampId;
-  label: string;
-  sub: string;
-  color: string;
-  glyph: 'arch' | 'ship' | 'wheel' | 'crown';
-}[] = [
-  { id: 'bengal', label: '1 Anna', sub: 'BENGAL', color: '#8B3A2B', glyph: 'arch' },
-  { id: 'packet', label: '1 Penny', sub: 'PACKET', color: '#24415A', glyph: 'ship' },
-  { id: 'rail', label: '25 Cts', sub: 'RAILWAY', color: '#35513E', glyph: 'wheel' },
-  { id: 'imperial', label: '2 Cents', sub: 'POST', color: '#5A2B43', glyph: 'crown' },
-];
+export { STAMPS, STAMP_MAP };
 
 export const SEALS: readonly { id: SealEmblemId; label: string }[] = [
   { id: 'rose', label: 'Rose' },
@@ -174,7 +164,6 @@ export const PAPER_MAP = Object.fromEntries(PAPERS.map((p) => [p.id, p]));
 export const FRAME_MAP = Object.fromEntries(FRAMES.map((f) => [f.id, f]));
 export const INK_MAP = Object.fromEntries(INKS.map((i) => [i.id, i]));
 export const FONT_MAP = Object.fromEntries(FONTS.map((f) => [f.id, f])) as Record<LetterFontId, FontMeta>;
-export const STAMP_MAP = Object.fromEntries(STAMPS.map((s) => [s.id, s]));
 export const SEAL_MAP = Object.fromEntries(SEALS.map((s) => [s.id, s]));
 
 export interface StationeryTheme {

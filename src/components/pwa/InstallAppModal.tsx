@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
+import { registerNativeBackHandler } from '@/lib/native-bridge';
 
 const INSTALL_MODAL_STORAGE_KEY = 'dakbaksho_install_modal_seen_v1';
 const SHOW_DELAY_MS = 2400;
@@ -65,28 +68,38 @@ export function InstallAppModal() {
     return () => window.clearTimeout(timer);
   }, [canPrompt, isInstalled, isIos, pathname]);
 
+  const markSeen = useCallback(() => {
+    try {
+      window.localStorage.setItem(INSTALL_MODAL_STORAGE_KEY, '1');
+    } catch {
+    }
+  }, []);
+
+  const dismissModal = useCallback(() => {
+    markSeen();
+    setOpen(false);
+  }, [markSeen]);
+
+  const isMobile = isMobileViewport || isMobileDevice;
+  const { dragHandlers, dragStyle } = useSheetDrag(open && isMobile, dismissModal);
+
   useEffect(() => {
     if (!open) return;
+    const unregisterBack = registerNativeBackHandler(() => {
+      dismissModal();
+      return true;
+    });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         dismissModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open]);
-
-  function markSeen() {
-    try {
-      window.localStorage.setItem(INSTALL_MODAL_STORAGE_KEY, '1');
-    } catch {
-    }
-  }
-
-  function dismissModal() {
-    markSeen();
-    setOpen(false);
-  }
+    return () => {
+      unregisterBack();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, dismissModal]);
 
   async function handleInstall() {
     if (isIos && !canPrompt) {
@@ -111,12 +124,11 @@ export function InstallAppModal() {
     }
   }
 
-  if (!open || isInstalled || isNativeAndroid) return null;
+  if (!open || isInstalled || isNativeAndroid || typeof document === 'undefined') return null;
 
-  const isMobile = isMobileViewport || isMobileDevice;
   const showDownloadOnly = isMobile && !isIos;
 
-  return (
+  return createPortal(
     <div
       className="pwa-install-backdrop"
       role="presentation"
@@ -131,6 +143,8 @@ export function InstallAppModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="pwaInstallModalTitle"
+        style={isMobile ? dragStyle : undefined}
+        {...(isMobile ? dragHandlers : {})}
       >
         <button
           type="button"
@@ -192,6 +206,7 @@ export function InstallAppModal() {
           LATER
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

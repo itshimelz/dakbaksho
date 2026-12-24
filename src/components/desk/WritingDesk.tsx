@@ -11,7 +11,6 @@ import {
   MAX_LETTER_WORDS,
   PAPERS,
   SEALS,
-  STAMPS,
   type StationeryTheme,
   WAX_COLORS,
 } from '@/lib/constants/stationery';
@@ -45,6 +44,7 @@ import {
   StampSealIcon,
   StationeryIcon,
 } from '@/components/icons/PostalIcons';
+import { StampPicker } from '@/components/postal/StampPicker';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
@@ -1340,20 +1340,10 @@ export const WritingDesk = React.memo(function WritingDesk({
                     </div>
                     <div className="popover-section style-group-box">
                       <span className="field-caption">Stamp</span>
-                      <div className="stamp-grid">
-                        {STAMPS.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            className={`stamp-btn${draft.stamp === s.id ? ' active' : ''}`}
-                            aria-pressed={draft.stamp === s.id}
-                            onClick={() => pickStyle({ stamp: s.id }, 'stamp')}
-                          >
-                            <StampSvg stampId={s.id} size={32} />
-                            <span className="stamp-caption">{s.label}</span>
-                          </button>
-                        ))}
-                      </div>
+                      <StampPicker
+                        value={draft.stamp}
+                        onSelect={(stamp) => pickStyle({ stamp }, 'stamp')}
+                      />
                     </div>
                     <div className="popover-section style-group-box">
                       <span className="field-caption">Wax seal emblem</span>

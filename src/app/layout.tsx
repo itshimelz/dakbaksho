@@ -21,6 +21,8 @@ import './globals.css';
 import './styles/web-craft.css';
 import './styles/profile-craft.css';
 import './styles/primitives.css';
+import './styles/stamps.css';
+import './styles/popover-scroll.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],

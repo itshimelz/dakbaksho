@@ -1498,7 +1498,8 @@ body.gaslamp-mode .ui-switch-track.is-checked {
   }
 }
 
-.reader-share-handle {
+.reader-share-handle,
+.confirm-sheet-handle {
   display: none;
 }
 
@@ -1582,12 +1583,15 @@ input,
 @media (max-width: 720px) {
   .modal-sheet-backdrop,
   .pwa-install-backdrop,
-  .reader-share-overlay {
-    position: fixed;
-    inset: 0;
-    align-items: flex-end;
-    padding: 0;
-    background-color: rgba(16, 11, 8, 0.6);
+  .reader-share-overlay,
+  .confirm-backdrop {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    background-color: rgba(16, 11, 8, 0.6) !important;
     animation: nativeSheetBackdropIn 0.14s ease-out both;
   }
 
@@ -1603,21 +1607,29 @@ input,
   .modal-sheet-card.size-md,
   .modal-sheet-card.size-lg,
   .pwa-install-modal,
-  .reader-share-dialog {
-    max-width: 100%;
-    max-height: 88vh;
-    border-inline: none;
-    border-block-end: none;
-    border-block-start: 1.5px solid var(--ink-primary);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -8px 28px rgba(16, 11, 8, 0.28);
+  .reader-share-dialog,
+  .confirm-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 88dvh !important;
+    margin: 0 !important;
+    border-inline: none !important;
+    border-block-end: none !important;
+    border-block-start: 1.5px solid var(--ink-primary) !important;
+    border-radius: 18px 18px 0 0 !important;
+    box-shadow: 0 -8px 28px rgba(16, 11, 8, 0.28) !important;
     overscroll-behavior: contain;
     will-change: transform;
-    animation: nativeSheetSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: nativeSheetSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both !important;
   }
 
   .popover-panel.mobile-fixed,
-  .popover-panel.mobile-fixed.open {
+  .popover-panel.mobile-fixed.open,
+  .popover-panel:not(.always-popover),
+  .notif-popover,
+  .dropdown-menu,
+  .atlas-route-select .dropdown-menu,
+  .profile-dropdown-wrap .dropdown-menu {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
@@ -1631,6 +1643,7 @@ input,
     border-inline: none !important;
     border-block-end: none !important;
     border-radius: 18px 18px 0 0 !important;
+    box-shadow: 0 -8px 28px rgba(16, 11, 8, 0.28) !important;
     padding-block: 22px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
     padding-inline: 16px !important;
     overscroll-behavior: contain !important;
@@ -1638,8 +1651,31 @@ input,
     animation: nativeSheetSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both !important;
   }
 
+  #readerModal.reader-sheet-backdrop,
+  #unsealModal.unseal-modal-backdrop,
+  .modal-backdrop.ritual-portal-backdrop {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px 12px !important;
+  }
+
+  .modal-backdrop.ritual-portal-backdrop {
+    z-index: 320 !important;
+  }
+
+  #readerModal.reader-sheet-backdrop .reader-sheet-card,
+  #unsealModal.unseal-modal-backdrop .unseal-stage,
+  .modal-backdrop.ritual-portal-backdrop.open .ritual-box {
+    border: 2px solid var(--ink-primary) !important;
+    border-radius: 0 !important;
+    box-shadow: 0 18px 48px rgba(16, 11, 8, 0.42) !important;
+    max-height: 88dvh !important;
+    margin: auto !important;
+  }
+
   .modal-sheet-handle,
-  .reader-share-handle {
+  .reader-share-handle,
+  .confirm-sheet-handle {
     display: block;
     width: 38px;
     height: 4px;
@@ -1649,15 +1685,69 @@ input,
     margin-block: 10px 2px;
     margin-inline: auto;
     flex-shrink: 0;
+    touch-action: none;
   }
 
-  .popover-panel.mobile-fixed::before {
+  .popover-panel.mobile-fixed::before,
+  .popover-panel:not(.always-popover)::before,
+  .dropdown-menu::before {
     inset-block-start: 10px !important;
     width: 38px !important;
     height: 4px !important;
     border-radius: 999px !important;
     background-color: var(--rule-dark) !important;
     opacity: 0.42 !important;
+  }
+
+  .popover-panel.mobile-fixed .popover-header,
+  .modal-sheet-head,
+  .reader-share-head {
+    touch-action: none;
+  }
+
+  .confirm-inner {
+    padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .popover-panel.mobile-fixed .dropdown-search-wrap {
+    padding: 0 0 10px;
+    border-bottom: none;
+    background-color: transparent;
+  }
+
+  .popover-panel.mobile-fixed .dropdown-search {
+    min-height: 40px;
+    padding: 8px 11px;
+    border: 1.5px solid var(--rule-dark);
+    background-color: var(--parchment-alt);
+    font-size: 0.92rem;
+  }
+
+  .popover-panel.mobile-fixed .dropdown-list {
+    max-height: 60vh !important;
+    gap: 0;
+    padding-top: 0;
+    padding-bottom: 4px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .popover-panel.mobile-fixed .dropdown-item {
+    min-height: 44px;
+    padding: 11px 8px;
+    border-bottom: 1px solid var(--rule-light);
+    font-size: 0.94rem;
+    align-items: center;
+  }
+
+  .popover-panel.mobile-fixed .dropdown-item:last-child {
+    border-bottom: none;
+  }
+
+  .popover-panel.mobile-fixed .dropdown-item.selected {
+    border-radius: 6px;
+    padding-inline: 10px;
   }
 
   .modal-sheet-head {
@@ -1779,16 +1869,45 @@ input,
   body.gaslamp-mode .modal-sheet-card,
   body.gaslamp-mode .pwa-install-modal,
   body.gaslamp-mode .reader-share-dialog,
-  body.gaslamp-mode .popover-panel.mobile-fixed {
+  body.gaslamp-mode .confirm-card,
+  body.gaslamp-mode .popover-panel.mobile-fixed,
+  body.gaslamp-mode .popover-panel:not(.always-popover),
+  body.gaslamp-mode .notif-popover,
+  body.gaslamp-mode .dropdown-menu {
     border-block-start-color: rgba(240, 230, 210, 0.24) !important;
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.56) !important;
   }
 
+  body.gaslamp-mode #readerModal.reader-sheet-backdrop .reader-sheet-card,
+  body.gaslamp-mode #unsealModal.unseal-modal-backdrop .unseal-stage,
+  body.gaslamp-mode .modal-backdrop.ritual-portal-backdrop.open .ritual-box {
+    border-color: rgba(240, 230, 210, 0.28) !important;
+    box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62) !important;
+  }
+
   body.gaslamp-mode .modal-sheet-handle,
   body.gaslamp-mode .reader-share-handle,
+  body.gaslamp-mode .confirm-sheet-handle,
   body.gaslamp-mode .pwa-install-modal::before,
-  body.gaslamp-mode .popover-panel.mobile-fixed::before {
+  body.gaslamp-mode .popover-panel.mobile-fixed::before,
+  body.gaslamp-mode .popover-panel:not(.always-popover)::before,
+  body.gaslamp-mode .dropdown-menu::before {
     background-color: rgba(240, 230, 210, 0.5) !important;
+  }
+
+  body.gaslamp-mode .popover-panel.mobile-fixed .dropdown-search {
+    background-color: #1A1410;
+    border-color: rgba(240, 230, 210, 0.24);
+    color: #F0E6D2;
+  }
+
+  body.gaslamp-mode .popover-panel.mobile-fixed .dropdown-item {
+    border-bottom-color: rgba(240, 230, 210, 0.14);
+  }
+
+  body.gaslamp-mode .popover-panel.mobile-fixed .dropdown-item.selected {
+    background-color: #F0E6D2;
+    color: #1F1914;
   }
 }
 
@@ -1796,10 +1915,15 @@ input,
   .modal-sheet-backdrop,
   .pwa-install-backdrop,
   .reader-share-overlay,
+  .confirm-backdrop,
   .modal-sheet-card,
   .pwa-install-modal,
   .reader-share-dialog,
-  .popover-panel.mobile-fixed {
+  .confirm-card,
+  .popover-panel.mobile-fixed,
+  .popover-panel:not(.always-popover),
+  .notif-popover,
+  .dropdown-menu {
     animation: none !important;
   }
 }

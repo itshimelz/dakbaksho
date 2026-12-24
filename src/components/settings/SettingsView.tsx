@@ -9,7 +9,7 @@ import {
 } from '@/lib/native-bridge';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
-import { FRAMES, INKS, PAPERS, SEALS, STAMPS, WAX_COLORS } from '@/lib/constants/stationery';
+import { FRAMES, INKS, PAPERS, SEALS, WAX_COLORS } from '@/lib/constants/stationery';
 import { getCityById } from '@/lib/constants/cities';
 import { isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
 import { format1886ShortDate, getInitials } from '@/lib/postal/transit';
@@ -27,7 +27,7 @@ import { ShieldLockIcon } from '@/components/icons/PostalIcons';
 import { Badge, SectionHeader } from '@/components/ui/primitives';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { InfoTip } from '@/components/ui/InfoTip';
-import { StampSvg } from '@/components/postal/StampSvg';
+import { StampPicker } from '@/components/postal/StampPicker';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { SettingsAccountSection } from '@/components/settings/SettingsAccountSection';
 import type { BlockedSenderEntry, DeskPrefs, DeskUser } from '@/types/desk';
@@ -1022,20 +1022,10 @@ export const SettingsView = React.memo(function SettingsView({
 
             <div className="auth-field">
               <span className="field-caption">Default stamp</span>
-              <div className="stamp-grid">
-                {STAMPS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={defStamp === s.id}
-                    className={`stamp-btn${defStamp === s.id ? ' active' : ''}`}
-                    onClick={() => applyStationeryDefault({ defaultStamp: s.id })}
-                  >
-                    <StampSvg stampId={s.id} size={32} />
-                    <span className="stamp-caption">{s.label}</span>
-                  </button>
-                ))}
-              </div>
+              <StampPicker
+                value={defStamp}
+                onSelect={(defaultStamp) => applyStationeryDefault({ defaultStamp })}
+              />
             </div>
 
             <div className="auth-field">

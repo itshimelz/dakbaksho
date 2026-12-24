@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   exportLetterAsPng,
   renderLetterPngBlob,
@@ -13,7 +14,15 @@ import {
   ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { Button, IconButton } from '@/components/ui/primitives';
-import { blobToDataUrl, getNativeBridge } from '@/lib/native-bridge';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useModalLock } from '@/lib/hooks/useModalLock';
+import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
+import {
+  blobToDataUrl,
+  getNativeBridge,
+  registerNativeBackHandler,
+  triggerNativeHaptic,
+} from '@/lib/native-bridge';
 import type { LetterRecord } from '@/types/postal';
 
 export function LetterShareModal({
@@ -33,6 +42,19 @@ export function LetterShareModal({
   const [exportBusy, setExportBusy] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
   const [copiedImage, setCopiedImage] = useState(false);
+  const isMobile = useIsMobile();
+  const { dragHandlers, dragStyle } = useSheetDrag(open && isMobile, onClose);
+
+  useModalLock(open);
+
+  useEffect(() => {
+    if (!open) return;
+    if (isMobile) triggerNativeHaptic('tap');
+    return registerNativeBackHandler(() => {
+      onClose();
+      return true;
+    });
+  }, [open, isMobile, onClose]);
 
   useEffect(() => {
     if (!open) {
@@ -78,9 +100,9 @@ export function LetterShareModal({
     };
   }, []);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       className="reader-share-overlay"
       role="dialog"
@@ -90,9 +112,9 @@ export function LetterShareModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="reader-share-dialog">
-        <div className="reader-share-handle" aria-hidden="true" />
-        <div className="reader-share-head">
+      <div className="reader-share-dialog" style={isMobile ? dragStyle : undefined}>
+        <div className="reader-share-handle" aria-hidden="true" {...dragHandlers} />
+        <div className="reader-share-head" {...dragHandlers}>
           <div>
             <h3 className="reader-share-title">Share letter image</h3>
             <p className="reader-share-sub">Exact letter PNG · Exports in 2K</p>
@@ -257,6 +279,7 @@ export function LetterShareModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

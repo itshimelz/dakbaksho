@@ -32,7 +32,8 @@ export type LetterFontId =
   | 'font-bn-calligraphy'
   | 'font-bn-nobin';
 
-export type StampId = 'bengal' | 'packet' | 'rail' | 'imperial';
+import type { StampId } from '@/lib/stamps';
+export type { StampId };
 export type SealEmblemId = 'rose' | 'compass' | 'owl' | 'anchor' | 'monogram' | 'heart';
 export type CarrierMode =
   | 'City Foot Post'

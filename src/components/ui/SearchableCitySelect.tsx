@@ -4,8 +4,11 @@ import React, { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef
 import { createPortal } from 'react-dom';
 import { CITIES, getCityById } from '@/lib/constants/cities';
 import { ChevronDownIcon } from '@/components/icons/PostalIcons';
+import { Button } from '@/components/ui/primitives';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
+import { registerNativeBackHandler, triggerNativeHaptic } from '@/lib/native-bridge';
 
 const SEARCH_INDEX = CITIES.map((city) => ({
   city,
@@ -50,10 +53,17 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
     setVisibleCount(48);
   }, []);
 
+  const { dragHandlers, dragStyle } = useSheetDrag(open && isMobile, close);
+
   useModalLock(open && isMobile);
 
   useEffect(() => {
     if (!open) return;
+    if (isMobile) triggerNativeHaptic('tap');
+    const unregisterBack = registerNativeBackHandler(() => {
+      close();
+      return true;
+    });
     const onPointer = (e: MouseEvent) => {
       if (isMobile) return;
       if (!rootRef.current?.contains(e.target as Node)) {
@@ -68,6 +78,7 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
     return () => {
+      unregisterBack();
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
@@ -94,7 +105,21 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
   };
 
   const menu = open ? (
-    <div id={listId + '-menu'} className="dropdown-menu open" role="presentation">
+    <div
+      id={listId + '-menu'}
+      className={isMobile ? 'popover-panel open mobile-fixed' : 'dropdown-menu open'}
+      role={isMobile ? 'dialog' : 'presentation'}
+      aria-label={isMobile ? label : undefined}
+      style={isMobile ? dragStyle : undefined}
+    >
+      {isMobile && (
+        <div className="popover-header" {...dragHandlers}>
+          <span className="popover-title">{label}</span>
+          <Button variant="ghost" size="sm" className="popover-close" onClick={close}>
+            Done
+          </Button>
+        </div>
+      )}
       <div className="dropdown-search-wrap">
         <input
           type="text"

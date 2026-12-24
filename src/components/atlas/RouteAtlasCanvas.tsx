@@ -1,6 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '@/components/ui/primitives';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
+import { useModalLock } from '@/lib/hooks/useModalLock';
+import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
+import { registerNativeBackHandler, triggerNativeHaptic } from '@/lib/native-bridge';
 import {
   geoEquirectangular,
   geoGraticule10,
@@ -86,24 +92,56 @@ function AtlasRouteDropdown({
   onChange: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const current = options.find((o) => o.id === routeId) || options[0];
+  const close = useCallback(() => setOpen(false), []);
+  const { dragHandlers, dragStyle } = useSheetDrag(open && isMobile, close);
+
+  useModalLock(open && isMobile);
 
   useEffect(() => {
     if (!open) return;
+    if (isMobile) triggerNativeHaptic('tap');
+    const unregisterBack = registerNativeBackHandler(() => {
+      close();
+      return true;
+    });
     const onPointer = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      if (isMobile) return;
+      if (!rootRef.current?.contains(e.target as Node)) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') close();
     };
     document.addEventListener('mousedown', onPointer);
     document.addEventListener('keydown', onKey);
     return () => {
+      unregisterBack();
       document.removeEventListener('mousedown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, isMobile, close]);
+
+  const dropdownList = (
+    <ul className="dropdown-list" role="listbox">
+      {options.map((o) => (
+        <li
+          key={o.id}
+          role="option"
+          aria-selected={o.id === routeId}
+          className={`dropdown-item${o.id === routeId ? ' selected' : ''}`}
+          onClick={() => {
+            onChange(o.id);
+            close();
+          }}
+        >
+          <span>{o.label}</span>
+          <span className="dropdown-item-region">{o.region}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="custom-dropdown atlas-route-select" id="atlasRouteDropdown" ref={rootRef}>
@@ -118,27 +156,38 @@ function AtlasRouteDropdown({
         <span className="dropdown-trigger-text">{current?.label || 'Select Route'}</span>
         <ChevronDownIcon className="dropdown-caret btn-svg-ico btn-ico-xs" />
       </button>
-      {open && (
-        <div className="dropdown-menu open">
-          <ul className="dropdown-list" role="listbox">
-            {options.map((o) => (
-              <li
-                key={o.id}
-                role="option"
-                aria-selected={o.id === routeId}
-                className={`dropdown-item${o.id === routeId ? ' selected' : ''}`}
-                onClick={() => {
-                  onChange(o.id);
-                  setOpen(false);
+      {open &&
+        (isMobile && typeof document !== 'undefined' ? (
+          createPortal(
+            <>
+              <div
+                className="mobile-sheet-backdrop visible"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  close();
                 }}
+              />
+              <div
+                className="popover-panel open mobile-fixed"
+                role="dialog"
+                aria-label="Select route"
+                style={dragStyle}
               >
-                <span>{o.label}</span>
-                <span className="dropdown-item-region">{o.region}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                <div className="popover-header" {...dragHandlers}>
+                  <span className="popover-title">Atlas Route</span>
+                  <Button variant="ghost" size="sm" className="popover-close" onClick={close}>
+                    Done
+                  </Button>
+                </div>
+                {dropdownList}
+              </div>
+            </>,
+            document.body
+          )
+        ) : (
+          <div className="dropdown-menu open">{dropdownList}</div>
+        ))}
     </div>
   );
 }

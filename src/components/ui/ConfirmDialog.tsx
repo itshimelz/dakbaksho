@@ -2,7 +2,9 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
 import { registerNativeBackHandler } from '@/lib/native-bridge';
 import { Button } from '@/components/ui/primitives';
 
@@ -28,6 +30,7 @@ export function useConfirm(): ConfirmFn {
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState<ConfirmOptions | null>(null);
+  const isMobile = useIsMobile();
   useModalLock(Boolean(pending));
   const resolverRef = useRef<((value: boolean) => void) | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -38,6 +41,9 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     setPending(null);
     resolve?.(result);
   }, []);
+
+  const dismiss = useCallback(() => settle(false), [settle]);
+  const { dragHandlers, dragStyle } = useSheetDrag(Boolean(pending) && isMobile, dismiss);
 
   const confirm = useCallback<ConfirmFn>((options) => {
     if (resolverRef.current) {
@@ -95,7 +101,8 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             }
           }}
         >
-          <div className="confirm-card">
+          <div className="confirm-card" style={isMobile ? dragStyle : undefined}>
+            <div className="confirm-sheet-handle" aria-hidden="true" {...dragHandlers} />
             <div className="confirm-inner">
               <div className="confirm-kicker">Dakbaksho · Confirmation</div>
               <h3 id="confirmDialogTitle" className="confirm-title">

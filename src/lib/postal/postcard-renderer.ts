@@ -1,4 +1,5 @@
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
+import { getStampAsset } from '@/lib/stamps';
 import {
   getCallingCardNotes,
   type CallingCardNoteLang,
@@ -32,18 +33,11 @@ export function getPostcardPreviewScale(canvas: HTMLCanvasElement): number {
   return targetWidth / POSTCARD_W;
 }
 
-const STAMP_IMAGE_PATHS: Record<StampId, string> = {
-  bengal: '/stamps/bengal.webp',
-  packet: '/stamps/packet.webp',
-  rail: '/stamps/rail.webp',
-  imperial: '/stamps/imperial.webp',
-};
-
 const stampImageCache = new Map<string, HTMLImageElement>();
 
 function loadStampImage(stampId: StampId): Promise<HTMLImageElement | null> {
   if (typeof window === 'undefined') return Promise.resolve(null);
-  const src = STAMP_IMAGE_PATHS[stampId] ?? STAMP_IMAGE_PATHS.bengal;
+  const src = getStampAsset(stampId).src;
   const cached = stampImageCache.get(src);
   if (cached && cached.complete && cached.naturalWidth > 0) {
     return Promise.resolve(cached);
@@ -861,7 +855,7 @@ export async function renderPostcardFrontCanvas(
   const fonts = resolveCanvasFonts(spec.fontId);
 
   const stampId: StampId = spec.stampId ?? 'bengal';
-  const cachedSrc = STAMP_IMAGE_PATHS[stampId] ?? STAMP_IMAGE_PATHS.bengal;
+  const cachedSrc = getStampAsset(stampId).src;
   const cachedImg = stampImageCache.get(cachedSrc) ?? null;
 
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
