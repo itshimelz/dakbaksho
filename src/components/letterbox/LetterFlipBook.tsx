@@ -45,12 +45,13 @@ interface PointerSession {
   scrollEl: HTMLElement | null;
 }
 
-const DESKTOP_FOLIO_RATIO = 1.34;
-const MOBILE_FOLIO_RATIO = 1.56;
+const DESKTOP_FOLIO_RATIO = 1.32;
+const MOBILE_FOLIO_RATIO = 1.54;
 const MIN_FOLIO_WIDTH = 260;
-const MAX_DESKTOP_FOLIO_WIDTH = 468;
-const MAX_MOBILE_FOLIO_WIDTH = 480;
-const MAX_TURN_ANGLE_DEG = 108;
+const MAX_DESKTOP_FOLIO_WIDTH = 460;
+const MAX_MOBILE_FOLIO_WIDTH = 468;
+const MAX_TURN_ANGLE_DEG = 90;
+const POST_TURN_COOLDOWN_MS = 90;
 
 function toEvenPx(value: number): number {
   return Math.max(2, Math.floor(value / 2) * 2);
@@ -70,19 +71,19 @@ function easeOutCubic(t: number): number {
 function computeFolioMetrics(containerWidth: number, viewportHeight: number, viewportWidth: number) {
   const isMobile = viewportWidth <= 720;
   if (isMobile) {
-    const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 6);
+    const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 8);
     const width = toEvenPx(Math.min(usableWidth, MAX_MOBILE_FOLIO_WIDTH));
-    const maxHeightFromViewport = Math.max(380, Math.min(680, Math.round(viewportHeight * 0.72)));
-    const height = toEvenPx(Math.max(380, Math.min(maxHeightFromViewport, width * MOBILE_FOLIO_RATIO)));
+    const maxHeightFromViewport = Math.max(360, Math.min(640, Math.round(viewportHeight * 0.68)));
+    const height = toEvenPx(Math.max(360, Math.min(maxHeightFromViewport, width * MOBILE_FOLIO_RATIO)));
     return { width, height };
   }
 
-  const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 20);
-  const maxHeightFromViewport = Math.max(380, Math.min(620, Math.round(viewportHeight * 0.68)));
+  const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 24);
+  const maxHeightFromViewport = Math.max(360, Math.min(580, Math.round(viewportHeight * 0.64)));
   const maxWidthFromHeight = Math.floor(maxHeightFromViewport / DESKTOP_FOLIO_RATIO);
   const rawWidth = Math.min(usableWidth, MAX_DESKTOP_FOLIO_WIDTH, maxWidthFromHeight);
   const width = toEvenPx(Math.max(MIN_FOLIO_WIDTH, rawWidth));
-  const height = toEvenPx(Math.max(380, width * DESKTOP_FOLIO_RATIO));
+  const height = toEvenPx(Math.max(360, Math.min(maxHeightFromViewport, width * DESKTOP_FOLIO_RATIO)));
   return { width, height };
 }
 
@@ -97,9 +98,12 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     const underShadowRef = useRef<HTMLDivElement | null>(null);
     const frontShadeRef = useRef<HTMLDivElement | null>(null);
     const animRafRef = useRef<number | null>(null);
+    const startRafRef = useRef<number | null>(null);
     const sessionRef = useRef<PointerSession | null>(null);
     const progressRef = useRef(0);
     const activeTurnRef = useRef<ActiveTurn | null>(null);
+    const isTurningRef = useRef(false);
+    const lastTurnEndRef = useRef(0);
     const onPageChangeRef = useRef(onPageChange);
     onPageChangeRef.current = onPageChange;
     const pageIdxRef = useRef(pageIdx);
@@ -115,6 +119,10 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     }));
 
     const cancelAnimation = useCallback(() => {
+      if (startRafRef.current !== null) {
+        window.cancelAnimationFrame(startRafRef.current);
+        startRafRef.current = null;
+      }
       if (animRafRef.current !== null) {
         window.cancelAnimationFrame(animRafRef.current);
         animRafRef.current = null;
@@ -126,12 +134,12 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       progressRef.current = p;
       const fold = dir === 'next' ? p : 1 - p;
       const angle = -(fold * MAX_TURN_ANGLE_DEG);
-      const leafOpacity = fold > 0.82 ? Math.max(0, 1 - (fold - 0.82) / 0.18) : 1;
-      const underOpacity = Math.sin(fold * Math.PI) * 0.36;
-      const frontOpacity = Math.min(1, fold * 1.15) * 0.16;
+      const leafOpacity = fold > 0.88 ? Math.max(0, 1 - (fold - 0.88) / 0.12) : 1;
+      const underOpacity = Math.sin(fold * Math.PI) * 0.34;
+      const frontOpacity = Math.min(1, fold * 1.1) * 0.18;
 
       if (leafRef.current) {
-        leafRef.current.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
+        leafRef.current.style.transform = `translate3d(0, 0, 1px) rotateY(${angle.toFixed(2)}deg)`;
         leafRef.current.style.opacity = leafOpacity.toFixed(3);
       }
       if (underShadowRef.current) {
@@ -147,13 +155,19 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
       setReducedMotion(mq.matches);
       const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+      }
+      mq.addListener(onChange);
+      return () => mq.removeListener(onChange);
     }, []);
 
     useEffect(() => {
       cancelAnimation();
       sessionRef.current = null;
+      isTurningRef.current = false;
+      activeTurnRef.current = null;
       setActiveTurn(null);
       progressRef.current = 0;
     }, [letterId, cancelAnimation]);
@@ -178,11 +192,11 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         );
       };
       measure();
-      const ro = new ResizeObserver(measure);
-      ro.observe(stage);
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+      ro?.observe(stage);
       window.addEventListener('resize', measure);
       return () => {
-        ro.disconnect();
+        ro?.disconnect();
         window.removeEventListener('resize', measure);
       };
     }, []);
@@ -195,8 +209,9 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     const animateTurn = useCallback(
       (turn: ActiveTurn, fromProgress: number, toProgress: number, commit: boolean) => {
         cancelAnimation();
+        isTurningRef.current = true;
         const distance = Math.abs(toProgress - fromProgress);
-        const durationMs = Math.max(160, Math.min(360, Math.round(180 + distance * 170)));
+        const durationMs = Math.max(150, Math.min(320, Math.round(160 + distance * 150)));
         const startTime = performance.now();
 
         if (commit) {
@@ -217,9 +232,13 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
 
           animRafRef.current = null;
           progressRef.current = 0;
+          lastTurnEndRef.current = performance.now();
           if (commit) {
+            pageIdxRef.current = turn.toIdx;
             onPageChangeRef.current(turn.toIdx);
           }
+          isTurningRef.current = false;
+          activeTurnRef.current = null;
           setActiveTurn(null);
         };
 
@@ -231,6 +250,9 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     const startProgrammaticTurn = useCallback(
       (dir: 'next' | 'prev', explicitTarget?: number) => {
         if (pages.length <= 1) return;
+        if (isTurningRef.current || activeTurnRef.current) return;
+        if (performance.now() - lastTurnEndRef.current < POST_TURN_COOLDOWN_MS) return;
+
         const current = pageIdxRef.current;
         const target =
           explicitTarget !== undefined
@@ -242,27 +264,28 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         if (target === current) return;
 
         if (reducedMotion) {
+          lastTurnEndRef.current = performance.now();
+          pageIdxRef.current = target;
           triggerNativeHaptic('page_turn');
           onPageChangeRef.current(target);
           return;
         }
 
-        if (activeTurnRef.current) {
-          cancelAnimation();
-        }
-
+        isTurningRef.current = true;
         const turn: ActiveTurn = {
           dir: target > current ? 'next' : 'prev',
           fromIdx: current,
           toIdx: target,
         };
+        activeTurnRef.current = turn;
         progressRef.current = 0;
         setActiveTurn(turn);
-        window.requestAnimationFrame(() => {
+        startRafRef.current = window.requestAnimationFrame(() => {
+          startRafRef.current = null;
           animateTurn(turn, 0, 1, true);
         });
       },
-      [pages.length, reducedMotion, cancelAnimation, animateTurn]
+      [pages.length, reducedMotion, animateTurn]
     );
 
     useImperativeHandle(
@@ -287,7 +310,9 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     const remainingSheets = Math.max(0, pages.length - 1 - pageIdx);
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!canFlip || animRafRef.current !== null) return;
+      if (!canFlip || !e.isPrimary) return;
+      if (isTurningRef.current || activeTurnRef.current) return;
+      if (performance.now() - lastTurnEndRef.current < POST_TURN_COOLDOWN_MS) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       const targetEl = e.target instanceof HTMLElement ? e.target : null;
@@ -348,13 +373,15 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
 
         s.mode = 'drag';
         s.dir = dir;
+        isTurningRef.current = true;
         try {
           shellRef.current?.setPointerCapture(e.pointerId);
         } catch {}
 
         const targetIdx = dir === 'next' ? current + 1 : current - 1;
         const turn: ActiveTurn = { dir, fromIdx: current, toIdx: targetIdx };
-        const span = Math.max(180, folioSize.width * 0.72);
+        activeTurnRef.current = turn;
+        const span = Math.max(170, folioSize.width * 0.7);
         const initialProgress = clamp01((dir === 'next' ? -dx : dx) / span);
         progressRef.current = initialProgress;
         setActiveTurn(turn);
@@ -369,7 +396,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
 
       if (reducedMotion || !s.dir) return;
 
-      const span = Math.max(180, folioSize.width * 0.72);
+      const span = Math.max(170, folioSize.width * 0.7);
       const p = clamp01((s.dir === 'next' ? -dx : dx) / span);
       applyFoldStyles(s.dir, p);
     };
@@ -388,12 +415,14 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       if (s.mode === 'pending' && !cancelled) {
         const elapsed = performance.now() - s.startTime;
         const dist = Math.hypot(e.clientX - s.startX, e.clientY - s.startY);
-        if (dist < 10 && elapsed < 300 && shellRef.current) {
+        if (dist < 10 && elapsed < 320 && shellRef.current) {
           const rect = shellRef.current.getBoundingClientRect();
           const relX = e.clientX - rect.left;
-          if (relX >= rect.width * 0.76 && pageIdxRef.current < pages.length - 1) {
+          if (relX >= rect.width * 0.74 && pageIdxRef.current < pages.length - 1) {
+            e.stopPropagation();
             startProgrammaticTurn('next');
-          } else if (relX <= rect.width * 0.24 && pageIdxRef.current > 0) {
+          } else if (relX <= rect.width * 0.26 && pageIdxRef.current > 0) {
+            e.stopPropagation();
             startProgrammaticTurn('prev');
           }
         }
@@ -412,7 +441,10 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       }
 
       const turn = activeTurnRef.current;
-      if (!turn) return;
+      if (!turn) {
+        isTurningRef.current = false;
+        return;
+      }
 
       const p = progressRef.current;
       const directionalVelocity = s.dir === 'next' ? -s.vx : s.vx;
@@ -448,33 +480,34 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
           onPointerUp={(e) => finishPointer(e, false)}
           onPointerCancel={(e) => finishPointer(e, true)}
         >
-          <div
-            ref={(el) => {
-              if (!el || activeTurn) return;
-              const sheet = el.querySelector<HTMLDivElement>('.letter-sheet');
-              activeSheetRef.current = sheet ?? el;
-            }}
-            className="reader-folio-layer is-base"
-          >
-            {renderSheet(pages[underIdx] ?? '', underIdx, pages.length)}
-            {activeTurn && (
-              <div
-                ref={underShadowRef}
-                className="reader-folio-under-shadow"
-                aria-hidden="true"
-              />
+          <div className="reader-folio-viewport">
+            <div
+              ref={(el) => {
+                if (!el || activeTurn) return;
+                const sheet = el.querySelector<HTMLDivElement>('.letter-sheet');
+                activeSheetRef.current = sheet ?? el;
+              }}
+              className="reader-folio-layer is-base"
+            >
+              {renderSheet(pages[underIdx] ?? '', underIdx, pages.length)}
+              {activeTurn && (
+                <div
+                  ref={underShadowRef}
+                  className="reader-folio-under-shadow"
+                  aria-hidden="true"
+                />
+              )}
+            </div>
+
+            {activeTurn && leafIdx !== null && (
+              <div ref={leafRef} className="reader-folio-leaf" aria-hidden="true">
+                <div className="reader-folio-leaf-front">
+                  {renderSheet(pages[leafIdx] ?? '', leafIdx, pages.length)}
+                  <div ref={frontShadeRef} className="reader-folio-front-shade" />
+                </div>
+              </div>
             )}
           </div>
-
-          {activeTurn && leafIdx !== null && (
-            <div ref={leafRef} className="reader-folio-leaf" aria-hidden="true">
-              <div className="reader-folio-leaf-front">
-                {renderSheet(pages[leafIdx] ?? '', leafIdx, pages.length)}
-                <div ref={frontShadeRef} className="reader-folio-front-shade" />
-              </div>
-              <div className="reader-folio-leaf-back" />
-            </div>
-          )}
         </div>
       </div>
     );

@@ -1,7 +1,9 @@
 #readerModal .reader-scroll-body {
   overflow-x: hidden;
+  overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  background-color: var(--parchment-alt);
 }
 
 #readerModal .reader-scroll-body::-webkit-scrollbar {
@@ -11,6 +13,7 @@
 }
 
 .reader-flipbook-stage {
+  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -22,14 +25,24 @@
 
 .reader-flipbook-shell {
   position: relative;
+  flex: 0 0 auto;
   max-width: 100%;
-  container-type: inline-size;
   touch-action: pan-y;
 }
 
 .reader-flipbook-shell.is-turning {
-  perspective: 1800px;
   touch-action: none;
+}
+
+.reader-folio-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  perspective: 1600px;
+  -webkit-perspective: 1600px;
+  perspective-origin: 50% 50%;
+  -webkit-perspective-origin: 50% 50%;
 }
 
 .reader-flipbook-shell.has-stack::after {
@@ -61,18 +74,27 @@
 }
 
 .reader-folio-layer {
-  position: relative;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
 .reader-folio-layer.is-base {
   z-index: 1;
+  background-color: var(--parchment);
 }
 
 .reader-folio-under-shadow {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 5;
   pointer-events: none;
   opacity: 0;
@@ -87,55 +109,49 @@
 
 .reader-folio-leaf {
   position: absolute;
-  inset: 0;
-  z-index: 10;
-  transform-origin: left center;
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
-  pointer-events: none;
-}
-
-.reader-folio-leaf-front,
-.reader-folio-leaf-back {
-  position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
+  z-index: 10;
+  transform-origin: 0% 50%;
+  -webkit-transform-origin: 0% 50%;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+
+.reader-flipbook-shell.is-turning .reader-folio-leaf {
+  will-change: transform, opacity;
 }
 
 .reader-folio-leaf-front {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
   background-color: var(--parchment);
-  box-shadow: 6px 0 18px rgba(42, 30, 18, 0.16);
+  box-shadow: 5px 0 14px rgba(42, 30, 18, 0.14);
 }
 
 .reader-folio-front-shade {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 4;
   pointer-events: none;
   opacity: 0;
   background: linear-gradient(
     to left,
-    rgba(56, 40, 24, 0.26) 0%,
+    rgba(56, 40, 24, 0.24) 0%,
     rgba(56, 40, 24, 0.08) 28%,
     transparent 65%
   );
-}
-
-.reader-folio-leaf-back {
-  transform: rotateY(180deg);
-  background:
-    linear-gradient(
-      to left,
-      rgba(56, 40, 24, 0.14) 0%,
-      rgba(56, 40, 24, 0.03) 18%,
-      transparent 45%
-    ),
-    var(--parchment-alt);
-  border: 1px solid rgba(36, 28, 24, 0.18);
-  box-shadow: -4px 0 14px rgba(42, 30, 18, 0.12);
 }
 
 .reader-folio-layer > .letter-sheet-frame,
@@ -143,6 +159,7 @@
 .reader-flipbook-stage .reader-sheet-frame {
   width: 100%;
   height: 100%;
+  max-width: 100%;
   margin: 0;
   animation: none;
 }
@@ -176,7 +193,7 @@
   -ms-overflow-style: none;
   margin-bottom: 8px !important;
   padding-bottom: 10px;
-  font-size: clamp(0.92rem, 3.6cqi, 1.05rem);
+  font-size: clamp(0.94rem, 1.35vw, 1.03rem);
   line-height: 1.68;
 }
 
@@ -186,7 +203,7 @@
 
 #readerModal .reader-flipbook-stage .reader-clean-dateline {
   flex: 0 0 auto;
-  font-size: clamp(0.6rem, 2.3cqi, 0.7rem);
+  font-size: 0.66rem;
   padding-bottom: 8px;
   margin-bottom: 12px;
 }
