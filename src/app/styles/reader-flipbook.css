@@ -205,14 +205,9 @@
 #readerModal .reader-flipbook-stage .reader-clean-body {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overflow: hidden;
   margin-bottom: 8px !important;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
   font-size: clamp(0.94rem, 1.35vw, 1.03rem);
   line-height: 1.68;
 }

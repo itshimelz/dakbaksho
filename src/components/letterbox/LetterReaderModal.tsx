@@ -13,7 +13,7 @@ import {
   getInitials,
   paginateLetterText,
 } from '@/lib/postal/transit';
-import { measureAndPaginateLetter } from '@/lib/postal/measure-pages';
+import { measureLetterLayout } from '@/lib/postal/measure-pages';
 import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
 import {
   registerNativeBackHandler,
@@ -238,7 +238,10 @@ export function LetterReaderModal({
 
   const [folioSize, setFolioSize] = useState<{ width: number; height: number } | null>(null);
   const [fontsVersion, setFontsVersion] = useState(0);
-  const [measuredPages, setMeasuredPages] = useState<string[] | null>(null);
+  const [measuredLayout, setMeasuredLayout] = useState<{
+    pages: string[];
+    recommendedHeight: number;
+  } | null>(null);
 
   const handleFolioSizeChange = useCallback((next: { width: number; height: number }) => {
     setFolioSize((prev) =>
@@ -259,7 +262,7 @@ export function LetterReaderModal({
 
   useLayoutEffect(() => {
     if (!effectiveLetter || (isEncrypted && !decryptedContent) || !folioSize) {
-      setMeasuredPages(null);
+      setMeasuredLayout(null);
       return;
     }
     const isHidden = isOriginHidden(effectiveLetter);
@@ -268,7 +271,7 @@ export function LetterReaderModal({
     const originLabel = isHidden ? 'Origin hidden · Anonymous' : `${origShort}, ${orig.region}`;
     const dateLabel = format1886Date(effectiveLetter.sentAtMs);
 
-    const next = measureAndPaginateLetter({
+    const next = measureLetterLayout({
       body: effectiveLetter.body,
       paper: effectiveLetter.paper,
       frame: effectiveLetter.frame,
@@ -282,11 +285,12 @@ export function LetterReaderModal({
       folioWidth: folioSize.width,
       folioHeight: folioSize.height,
     });
-    setMeasuredPages((prev) => {
+    setMeasuredLayout((prev) => {
       if (
         prev &&
-        prev.length === next.length &&
-        prev.every((p, i) => p === next[i])
+        prev.recommendedHeight === next.recommendedHeight &&
+        prev.pages.length === next.pages.length &&
+        prev.pages.every((p, i) => p === next.pages[i])
       ) {
         return prev;
       }
@@ -294,7 +298,8 @@ export function LetterReaderModal({
     });
   }, [effectiveLetter, isEncrypted, decryptedContent, folioSize, fontsVersion]);
 
-  const pages = measuredPages ?? fallbackPages;
+  const pages = measuredLayout?.pages ?? fallbackPages;
+  const preferredFolioHeight = measuredLayout?.recommendedHeight ?? null;
 
   useEffect(() => {
     setPageIdx((prev) => {
@@ -654,6 +659,7 @@ export function LetterReaderModal({
                 pageIdx={pageIdx}
                 onPageChange={setPageIdx}
                 onFolioSizeChange={handleFolioSizeChange}
+                preferredHeight={preferredFolioHeight}
                 activeSheetRef={sheetRef}
                 renderSheet={(pageText, idx, total) => {
                   const sheetIsFirst = idx === 0;

@@ -23,6 +23,7 @@ interface LetterFlipBookProps {
   pageIdx: number;
   onPageChange: (idx: number) => void;
   onFolioSizeChange?: (size: { width: number; height: number }) => void;
+  preferredHeight?: number | null;
   renderSheet: (pageText: string, idx: number, total: number) => React.ReactNode;
   activeSheetRef: React.MutableRefObject<HTMLDivElement | null>;
 }
@@ -90,7 +91,16 @@ function computeFolioMetrics(containerWidth: number, viewportHeight: number, vie
 
 export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookProps>(
   function LetterFlipBook(
-    { letterId, pages, pageIdx, onPageChange, onFolioSizeChange, renderSheet, activeSheetRef },
+    {
+      letterId,
+      pages,
+      pageIdx,
+      onPageChange,
+      onFolioSizeChange,
+      preferredHeight,
+      renderSheet,
+      activeSheetRef,
+    },
     ref
   ) {
     const stageRef = useRef<HTMLDivElement | null>(null);
@@ -484,6 +494,11 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         : activeTurn.toIdx
       : null;
 
+    const displayHeight =
+      preferredHeight && preferredHeight > 0
+        ? toEvenPx(Math.min(folioSize.height, Math.max(240, preferredHeight)))
+        : folioSize.height;
+
     return (
       <div ref={stageRef} className="reader-flipbook-stage">
         <div
@@ -493,7 +508,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
           }${remainingSheets > 1 ? ' has-deep-stack' : ''}`}
           style={{
             width: `${folioSize.width}px`,
-            height: `${folioSize.height}px`,
+            height: `${displayHeight}px`,
           }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}

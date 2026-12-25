@@ -21,7 +21,14 @@ export interface MeasurePaginateInput {
   host?: HTMLElement | null;
 }
 
-const SAFETY_PX = 8;
+export interface MeasuredLetterLayout {
+  pages: string[];
+  recommendedHeight: number;
+}
+
+const SAFETY_PX = 20;
+const MIN_AUTO_HEIGHT_DESKTOP = 260;
+const MIN_AUTO_HEIGHT_MOBILE = 240;
 
 function escapeHtml(raw: string): string {
   return raw
@@ -42,11 +49,24 @@ function setProbeBodyText(el: HTMLDivElement, text: string) {
  * viewport size.
  */
 export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] {
+  return measureLetterLayout(input).pages;
+}
+
+export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetterLayout {
   const clean = (input.body || '').replace(/\r\n/g, '\n').trim();
-  if (!clean) return [''];
+  const minAutoH =
+    typeof window !== 'undefined' && window.innerWidth <= 720
+      ? MIN_AUTO_HEIGHT_MOBILE
+      : MIN_AUTO_HEIGHT_DESKTOP;
+  const clampHeight = (h: number) =>
+    Math.max(2, Math.floor(Math.max(minAutoH, Math.min(input.folioHeight, Math.ceil(h))) / 2) * 2);
+  if (!clean) return { pages: [''], recommendedHeight: clampHeight(minAutoH) };
   if (typeof document === 'undefined' || input.folioWidth <= 0 || input.folioHeight <= 0) {
     const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 84 : 98;
-    return paginateLetterText(clean, maxW);
+    return {
+      pages: paginateLetterText(clean, maxW),
+      recommendedHeight: input.folioHeight,
+    };
   }
 
   const mountParent = input.host ?? document.body;
@@ -100,9 +120,11 @@ export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] 
     const sheetStyle = window.getComputedStyle(sheet);
     const padTop = parseFloat(sheetStyle.paddingTop) || 0;
     const padBottom = parseFloat(sheetStyle.paddingBottom) || 0;
+    const borderTop = parseFloat(sheetStyle.borderTopWidth) || 0;
+    const borderBottom = parseFloat(sheetStyle.borderBottomWidth) || 0;
     const bodyStyle = window.getComputedStyle(bodyEl);
     const bodyMarginBottom = parseFloat(bodyStyle.marginBottom) || 0;
-    const innerSheetHeight = input.folioHeight - padTop - padBottom;
+    const innerSheetHeight = input.folioHeight - padTop - padBottom - borderTop - borderBottom;
 
     const measureOverhead = (isFirst: boolean, includeSignoff: boolean, showPageNum: boolean) => {
       if (isFirst) {
@@ -149,6 +171,41 @@ export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] 
       return Math.max(80, Math.floor(innerSheetHeight - used - bodyMarginBottom - SAFETY_PX));
     };
 
+    const measureTotalSheetHeight = (
+      text: string,
+      isFirst: boolean,
+      includeSignoff: boolean,
+      showPageNum: boolean
+    ): number => {
+      measureOverhead(isFirst, includeSignoff, showPageNum);
+      setProbeBodyText(bodyEl, text);
+      const outerH = (el: HTMLElement) => {
+        if (el.style.display === 'none') return 0;
+        const st = window.getComputedStyle(el);
+        return (
+          el.getBoundingClientRect().height +
+          (parseFloat(st.marginTop) || 0) +
+          (parseFloat(st.marginBottom) || 0)
+        );
+      };
+      const bodyHeight = Math.ceil(
+        Math.max(bodyEl.scrollHeight, bodyEl.getBoundingClientRect().height)
+      );
+      return (
+        padTop +
+        padBottom +
+        borderTop +
+        borderBottom +
+        outerH(dateline) +
+        outerH(headerSlot) +
+        bodyHeight +
+        bodyMarginBottom +
+        outerH(signoffSlot) +
+        outerH(pageNumEl) +
+        SAFETY_PX
+      );
+    };
+
     const fitsInHeight = (text: string, maxH: number): boolean => {
       setProbeBodyText(bodyEl, text);
       return bodyEl.scrollHeight <= maxH;
@@ -157,7 +214,11 @@ export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] 
     // Fast path: check if entire letter + signoff fits cleanly on a single page.
     const singlePageMaxH = measureOverhead(true, true, false);
     if (fitsInHeight(clean, singlePageMaxH)) {
-      return [clean];
+      const naturalH = measureTotalSheetHeight(clean, true, true, false);
+      return {
+        pages: [clean],
+        recommendedHeight: clampHeight(naturalH),
+      };
     }
 
     const firstMaxH = measureOverhead(true, false, true);
@@ -249,7 +310,12 @@ export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] 
 
     flushPage();
 
-    if (pages.length === 0) return [clean];
+    if (pages.length === 0) {
+      return {
+        pages: [clean],
+        recommendedHeight: clampHeight(measureTotalSheetHeight(clean, true, true, false)),
+      };
+    }
 
     // If the final page doesn't have room for the signoff + wax seal, move its
     // trailing lines onto a new final page so the signature never clips or overflows.
@@ -273,7 +339,10 @@ export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] 
       }
     }
 
-    return pages;
+    return {
+      pages,
+      recommendedHeight: input.folioHeight,
+    };
   } finally {
     modalWrap.remove();
   }

@@ -16131,7 +16131,7 @@
       #deskGrid[data-mobile-pane="write"] #letterBody.vintage-textarea {
         flex: 1 1 auto;
         width: 100%;
-        min-height: 180px !important;
+        min-height: 120px !important;
       }
 
       #deskGrid[data-mobile-pane="write"] .letter-signoff-block {
@@ -16158,9 +16158,118 @@
         min-height: 40px;
         padding: 7px 9px;
       }
+
+      .view-panel.active:has(#deskGrid[data-mobile-pane="write"]) {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        width: 100%;
+      }
     }
 
     @media (min-width: 721px) {
+      .app-shell:has(.view-panel.active #deskGrid[data-mobile-pane="write"]) {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 580px;
+        display: flex;
+        flex-direction: column;
+        padding-bottom: 12px;
+        box-sizing: border-box;
+      }
+
+      .view-panel.active:has(#deskGrid[data-mobile-pane="write"]) {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        width: 100%;
+      }
+
+      #deskGrid[data-mobile-pane="write"] {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        min-height: 0;
+      }
+
+      #deskGrid[data-mobile-pane="write"] #deskWritePane {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        max-width: 100%;
+        min-height: 0;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .desk-toolbar {
+        flex-shrink: 0;
+        width: 100%;
+        margin-bottom: 8px;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .letter-sheet-frame {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+        min-height: 0;
+      }
+
+      #deskGrid[data-mobile-pane="write"] #letterSheet.letter-sheet {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-height: 0;
+        padding: 20px 36px 16px;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .letterhead-crest {
+        flex-shrink: 0;
+        width: 100%;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .letter-body-field {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-height: 0;
+      }
+
+      #deskGrid[data-mobile-pane="write"] #letterBody.vintage-textarea {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 120px;
+        overflow-y: auto;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .letter-signoff-block {
+        flex-shrink: 0;
+        width: 100%;
+        margin-top: auto;
+        padding-top: 8px;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .desk-sheet-statusbar {
+        flex-shrink: 0;
+        width: 100%;
+      }
+
+      #deskGrid[data-mobile-pane="write"] .mobile-next-dispatch-btn {
+        flex-shrink: 0;
+        width: 100%;
+        margin-top: 8px;
+      }
+
       .popover-panel {
         width: 360px;
       }

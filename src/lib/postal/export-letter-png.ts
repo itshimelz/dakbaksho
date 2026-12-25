@@ -1,3 +1,4 @@
+import { blobToDataUrl, getNativeBridge } from '@/lib/native-bridge';
 import { getCityById } from '@/lib/constants/cities';
 import { isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
@@ -888,13 +889,30 @@ export async function renderLetterPngBlob(
 export async function exportLetterAsPng(
   letter: LetterRecord,
   sheetElement: HTMLElement | null
-): Promise<void> {
+): Promise<{ ok: boolean; savedVia: 'native' | 'browser' | 'failed'; filename: string }> {
+  const filename = `dakbaksho-letter-${letter.id}.png`;
   const blob = await renderLetterPngBlob(letter, sheetElement, { mode: 'export' });
-  if (!blob) return;
+  if (!blob) {
+    return { ok: false, savedVia: 'failed', filename };
+  }
+
+  const nativeBridge = getNativeBridge();
+  if (nativeBridge?.saveBase64File) {
+    try {
+      const dataUrl = await blobToDataUrl(blob);
+      nativeBridge.haptic?.('confirm');
+      nativeBridge.saveBase64File(dataUrl, filename, 'image/png');
+      return { ok: true, savedVia: 'native', filename };
+    } catch {
+      return { ok: false, savedVia: 'failed', filename };
+    }
+  }
+
   const a = document.createElement('a');
-  a.download = `dakbaksho-letter-${letter.id}.png`;
+  a.download = filename;
   const url = URL.createObjectURL(blob);
   a.href = url;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { ok: true, savedVia: 'browser', filename };
 }
