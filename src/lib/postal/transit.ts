@@ -279,7 +279,7 @@ export function formatLatLng(lon: number, lat: number): string {
   return `${Math.abs(lat).toFixed(2)}°${latDir}, ${Math.abs(lon).toFixed(2)}°${lonDir}`;
 }
 
-function splitFormattedLineIntoWords(line: string): FormatSegment[][] {
+export function splitFormattedLineIntoWords(line: string): FormatSegment[][] {
   const segments = parseInlineFormat(line);
   const words: FormatSegment[][] = [];
   let current: FormatSegment[] = [];
@@ -302,7 +302,7 @@ function splitFormattedLineIntoWords(line: string): FormatSegment[][] {
   return words;
 }
 
-function joinFormattedWords(words: FormatSegment[][]): string {
+export function joinFormattedWords(words: FormatSegment[][]): string {
   const flat: FormatSegment[] = [];
   const push = (seg: FormatSegment) => {
     const prev = flat[flat.length - 1];

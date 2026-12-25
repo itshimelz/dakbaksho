@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
@@ -13,6 +13,7 @@ import {
   getInitials,
   paginateLetterText,
 } from '@/lib/postal/transit';
+import { measureAndPaginateLetter } from '@/lib/postal/measure-pages';
 import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
 import {
   registerNativeBackHandler,
@@ -229,11 +230,78 @@ export function LetterReaderModal({
     return () => document.removeEventListener('mousedown', onOutside);
   }, [moreOpen]);
 
-  const pages = useMemo(() => {
+  const fallbackPages = useMemo(() => {
     if (!effectiveLetter || (isEncrypted && !decryptedContent)) return [''];
     const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 84 : 98;
     return paginateLetterText(effectiveLetter.body, maxW);
   }, [effectiveLetter, isEncrypted, decryptedContent]);
+
+  const [folioSize, setFolioSize] = useState<{ width: number; height: number } | null>(null);
+  const [fontsVersion, setFontsVersion] = useState(0);
+  const [measuredPages, setMeasuredPages] = useState<string[] | null>(null);
+
+  const handleFolioSizeChange = useCallback((next: { width: number; height: number }) => {
+    setFolioSize((prev) =>
+      prev && prev.width === next.width && prev.height === next.height ? prev : next
+    );
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !('fonts' in document)) return;
+    let active = true;
+    void document.fonts.ready.then(() => {
+      if (active) setFontsVersion((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [effectiveLetter?.font]);
+
+  useLayoutEffect(() => {
+    if (!effectiveLetter || (isEncrypted && !decryptedContent) || !folioSize) {
+      setMeasuredPages(null);
+      return;
+    }
+    const isHidden = isOriginHidden(effectiveLetter);
+    const orig = getCityById(effectiveLetter.senderCity);
+    const origShort = orig.name.split(' (')[0];
+    const originLabel = isHidden ? 'Origin hidden · Anonymous' : `${origShort}, ${orig.region}`;
+    const dateLabel = format1886Date(effectiveLetter.sentAtMs);
+
+    const next = measureAndPaginateLetter({
+      body: effectiveLetter.body,
+      paper: effectiveLetter.paper,
+      frame: effectiveLetter.frame,
+      ink: effectiveLetter.ink,
+      font: effectiveLetter.font,
+      salutation: effectiveLetter.salutation,
+      closing: effectiveLetter.closing,
+      senderName: effectiveLetter.senderName,
+      originLabel,
+      dateLabel,
+      folioWidth: folioSize.width,
+      folioHeight: folioSize.height,
+    });
+    setMeasuredPages((prev) => {
+      if (
+        prev &&
+        prev.length === next.length &&
+        prev.every((p, i) => p === next[i])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [effectiveLetter, isEncrypted, decryptedContent, folioSize, fontsVersion]);
+
+  const pages = measuredPages ?? fallbackPages;
+
+  useEffect(() => {
+    setPageIdx((prev) => {
+      const maxIdx = Math.max(0, pages.length - 1);
+      return prev > maxIdx ? maxIdx : prev;
+    });
+  }, [pages.length]);
 
   useEffect(() => {
     if (!letter) return;
@@ -585,6 +653,7 @@ export function LetterReaderModal({
                 pages={pages}
                 pageIdx={pageIdx}
                 onPageChange={setPageIdx}
+                onFolioSizeChange={handleFolioSizeChange}
                 activeSheetRef={sheetRef}
                 renderSheet={(pageText, idx, total) => {
                   const sheetIsFirst = idx === 0;

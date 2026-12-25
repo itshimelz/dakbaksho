@@ -22,6 +22,7 @@ interface LetterFlipBookProps {
   pages: string[];
   pageIdx: number;
   onPageChange: (idx: number) => void;
+  onFolioSizeChange?: (size: { width: number; height: number }) => void;
   renderSheet: (pageText: string, idx: number, total: number) => React.ReactNode;
   activeSheetRef: React.MutableRefObject<HTMLDivElement | null>;
 }
@@ -50,7 +51,7 @@ const MOBILE_FOLIO_RATIO = 1.54;
 const MIN_FOLIO_WIDTH = 260;
 const MAX_DESKTOP_FOLIO_WIDTH = 460;
 const MAX_MOBILE_FOLIO_WIDTH = 468;
-const MAX_TURN_ANGLE_DEG = 90;
+const MAX_TURN_ANGLE_DEG = 148;
 const POST_TURN_COOLDOWN_MS = 90;
 
 function toEvenPx(value: number): number {
@@ -79,7 +80,7 @@ function computeFolioMetrics(containerWidth: number, viewportHeight: number, vie
   }
 
   const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 24);
-  const maxHeightFromViewport = Math.max(360, Math.min(580, Math.round(viewportHeight * 0.64)));
+  const maxHeightFromViewport = Math.max(350, Math.min(556, Math.round(viewportHeight * 0.62)));
   const maxWidthFromHeight = Math.floor(maxHeightFromViewport / DESKTOP_FOLIO_RATIO);
   const rawWidth = Math.min(usableWidth, MAX_DESKTOP_FOLIO_WIDTH, maxWidthFromHeight);
   const width = toEvenPx(Math.max(MIN_FOLIO_WIDTH, rawWidth));
@@ -89,12 +90,14 @@ function computeFolioMetrics(containerWidth: number, viewportHeight: number, vie
 
 export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookProps>(
   function LetterFlipBook(
-    { letterId, pages, pageIdx, onPageChange, renderSheet, activeSheetRef },
+    { letterId, pages, pageIdx, onPageChange, onFolioSizeChange, renderSheet, activeSheetRef },
     ref
   ) {
     const stageRef = useRef<HTMLDivElement | null>(null);
     const shellRef = useRef<HTMLDivElement | null>(null);
     const leafRef = useRef<HTMLDivElement | null>(null);
+    const frontFaceRef = useRef<HTMLDivElement | null>(null);
+    const backFaceRef = useRef<HTMLDivElement | null>(null);
     const underShadowRef = useRef<HTMLDivElement | null>(null);
     const frontShadeRef = useRef<HTMLDivElement | null>(null);
     const animRafRef = useRef<number | null>(null);
@@ -118,6 +121,13 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       height: toEvenPx(400 * DESKTOP_FOLIO_RATIO),
     }));
 
+    const onFolioSizeChangeRef = useRef(onFolioSizeChange);
+    onFolioSizeChangeRef.current = onFolioSizeChange;
+
+    useEffect(() => {
+      onFolioSizeChangeRef.current?.(folioSize);
+    }, [folioSize]);
+
     const cancelAnimation = useCallback(() => {
       if (startRafRef.current !== null) {
         window.cancelAnimationFrame(startRafRef.current);
@@ -134,13 +144,23 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       progressRef.current = p;
       const fold = dir === 'next' ? p : 1 - p;
       const angle = -(fold * MAX_TURN_ANGLE_DEG);
-      const leafOpacity = fold > 0.88 ? Math.max(0, 1 - (fold - 0.88) / 0.12) : 1;
-      const underOpacity = Math.sin(fold * Math.PI) * 0.34;
-      const frontOpacity = Math.min(1, fold * 1.1) * 0.18;
+      const isBackVisible = angle < -90;
+      const backOpacity = isBackVisible
+        ? fold > 0.78
+          ? Math.max(0, 1 - (fold - 0.78) / 0.22)
+          : 1
+        : 0;
+      const underOpacity = Math.sin(Math.min(1, fold / 0.85) * Math.PI) * 0.34;
+      const frontOpacity = isBackVisible ? 0 : Math.min(1, (fold / 0.6) * 1.05) * 0.2;
 
       if (leafRef.current) {
         leafRef.current.style.transform = `translate3d(0, 0, 1px) rotateY(${angle.toFixed(2)}deg)`;
-        leafRef.current.style.opacity = leafOpacity.toFixed(3);
+      }
+      if (frontFaceRef.current) {
+        frontFaceRef.current.style.opacity = isBackVisible ? '0' : '1';
+      }
+      if (backFaceRef.current) {
+        backFaceRef.current.style.opacity = backOpacity.toFixed(3);
       }
       if (underShadowRef.current) {
         underShadowRef.current.style.opacity = underOpacity.toFixed(3);
@@ -211,7 +231,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         cancelAnimation();
         isTurningRef.current = true;
         const distance = Math.abs(toProgress - fromProgress);
-        const durationMs = Math.max(150, Math.min(320, Math.round(160 + distance * 150)));
+        const durationMs = Math.max(180, Math.min(380, Math.round(190 + distance * 180)));
         const startTime = performance.now();
 
         if (commit) {
@@ -501,10 +521,11 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
 
             {activeTurn && leafIdx !== null && (
               <div ref={leafRef} className="reader-folio-leaf" aria-hidden="true">
-                <div className="reader-folio-leaf-front">
+                <div ref={frontFaceRef} className="reader-folio-leaf-front">
                   {renderSheet(pages[leafIdx] ?? '', leafIdx, pages.length)}
                   <div ref={frontShadeRef} className="reader-folio-front-shade" />
                 </div>
+                <div ref={backFaceRef} className="reader-folio-leaf-back" />
               </div>
             )}
           </div>
