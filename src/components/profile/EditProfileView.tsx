@@ -95,7 +95,6 @@ export const EditProfileView = React.memo(function EditProfileView({
   const [nextHideHandle, setNextHideHandle] = useState(hideHandle);
   const [nextNameVisibility, setNextNameVisibility] = useState<NameVisibility>(nameVisibility);
   const [nextReceivingPolicy, setNextReceivingPolicy] = useState<ReceivingPolicy>(receivingPolicy);
-  const [nextAllowAnon, setNextAllowAnon] = useState(allowAnonymousMail);
   const [saving, setSaving] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
 
@@ -112,8 +111,7 @@ export const EditProfileView = React.memo(function EditProfileView({
     setNextHideHandle(hideHandle);
     setNextNameVisibility(nameVisibility);
     setNextReceivingPolicy(receivingPolicy);
-    setNextAllowAnon(allowAnonymousMail);
-  }, [hideHandle, nameVisibility, receivingPolicy, allowAnonymousMail]);
+  }, [hideHandle, nameVisibility, receivingPolicy]);
 
   const previewCity = useMemo(() => getCityById(homeCity), [homeCity]);
   const policyMeta = useMemo(
@@ -131,8 +129,7 @@ export const EditProfileView = React.memo(function EditProfileView({
       waxColor !== user.defaultWaxColor ||
       nextHideHandle !== hideHandle ||
       nextNameVisibility !== nameVisibility ||
-      nextReceivingPolicy !== receivingPolicy ||
-      nextAllowAnon !== allowAnonymousMail
+      nextReceivingPolicy !== receivingPolicy
     );
   }, [
     user,
@@ -144,11 +141,9 @@ export const EditProfileView = React.memo(function EditProfileView({
     nextHideHandle,
     nextNameVisibility,
     nextReceivingPolicy,
-    nextAllowAnon,
     hideHandle,
     nameVisibility,
     receivingPolicy,
-    allowAnonymousMail,
   ]);
 
   if (!user) {
@@ -183,7 +178,6 @@ export const EditProfileView = React.memo(function EditProfileView({
     setNextHideHandle(hideHandle);
     setNextNameVisibility(nameVisibility);
     setNextReceivingPolicy(receivingPolicy);
-    setNextAllowAnon(allowAnonymousMail);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -200,7 +194,7 @@ export const EditProfileView = React.memo(function EditProfileView({
         hideHandle: nextHideHandle,
         nameVisibility: nextNameVisibility,
         receivingPolicy: nextReceivingPolicy,
-        allowAnonymousMail: nextAllowAnon,
+        allowAnonymousMail: nextReceivingPolicy === 'EVERYONE',
       });
     } finally {
       setSaving(false);
@@ -297,7 +291,7 @@ export const EditProfileView = React.memo(function EditProfileView({
                 </Badge>
               )}
               <Badge tone="neutral" size="sm">
-                {nextAllowAnon ? 'Anonymous Mail On' : 'Anonymous Mail Off'}
+                {nextReceivingPolicy === 'EVERYONE' ? 'Anonymous Mail On' : 'Anonymous Mail Off'}
               </Badge>
             </div>
 
@@ -442,13 +436,6 @@ export const EditProfileView = React.memo(function EditProfileView({
                 />
               </Field>
 
-              <Switch
-                id="editPageAllowAnon"
-                checked={nextAllowAnon}
-                onChange={setNextAllowAnon}
-                label="Allow Anonymous Mail"
-                description="Accept letters where the sender hides their identity and origin post office. Daily cap and blocks can be adjusted in All Settings."
-              />
             </div>
           </Card>
 

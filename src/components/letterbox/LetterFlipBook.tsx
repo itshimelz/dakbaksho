@@ -9,7 +9,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { PageFlip } from 'page-flip';
 import { triggerNativeHaptic } from '@/lib/native-bridge';
 
 export interface LetterFlipBookHandle {
@@ -27,15 +26,45 @@ interface LetterFlipBookProps {
   activeSheetRef: React.MutableRefObject<HTMLDivElement | null>;
 }
 
+interface ActiveTurn {
+  dir: 'next' | 'prev';
+  fromIdx: number;
+  toIdx: number;
+}
+
+interface PointerSession {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startTime: number;
+  lastX: number;
+  lastTime: number;
+  vx: number;
+  mode: 'pending' | 'drag' | 'scroll' | 'ignore';
+  dir: 'next' | 'prev' | null;
+  scrollEl: HTMLElement | null;
+}
+
 const DESKTOP_FOLIO_RATIO = 1.34;
 const MOBILE_FOLIO_RATIO = 1.56;
 const MIN_FOLIO_WIDTH = 260;
 const MAX_DESKTOP_FOLIO_WIDTH = 468;
 const MAX_MOBILE_FOLIO_WIDTH = 480;
-const PREV_ANIM_MS = 400;
+const MAX_TURN_ANGLE_DEG = 108;
 
 function toEvenPx(value: number): number {
   return Math.max(2, Math.floor(value / 2) * 2);
+}
+
+function clamp01(value: number): number {
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+function easeOutCubic(t: number): number {
+  const inv = 1 - t;
+  return 1 - inv * inv * inv;
 }
 
 function computeFolioMetrics(containerWidth: number, viewportHeight: number, viewportWidth: number) {
@@ -64,24 +93,54 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
   ) {
     const stageRef = useRef<HTMLDivElement | null>(null);
     const shellRef = useRef<HTMLDivElement | null>(null);
-    const mountRef = useRef<HTMLDivElement | null>(null);
-    const templatesRef = useRef<HTMLDivElement | null>(null);
-    const flipInstanceRef = useRef<PageFlip | null>(null);
-    const clonedPagesRef = useRef<HTMLElement[]>([]);
-    const prevTimerRef = useRef<number | null>(null);
-    const gestureStartRef = useRef<{ x: number; y: number; inBody: boolean } | null>(null);
+    const leafRef = useRef<HTMLDivElement | null>(null);
+    const underShadowRef = useRef<HTMLDivElement | null>(null);
+    const frontShadeRef = useRef<HTMLDivElement | null>(null);
+    const animRafRef = useRef<number | null>(null);
+    const sessionRef = useRef<PointerSession | null>(null);
+    const progressRef = useRef(0);
+    const activeTurnRef = useRef<ActiveTurn | null>(null);
     const onPageChangeRef = useRef(onPageChange);
     onPageChangeRef.current = onPageChange;
     const pageIdxRef = useRef(pageIdx);
     pageIdxRef.current = pageIdx;
 
     const [reducedMotion, setReducedMotion] = useState(false);
-    const [isFlipping, setIsFlipping] = useState(false);
-    const [turningBackIdx, setTurningBackIdx] = useState<number | null>(null);
+    const [activeTurn, setActiveTurn] = useState<ActiveTurn | null>(null);
+    activeTurnRef.current = activeTurn;
+
     const [folioSize, setFolioSize] = useState<{ width: number; height: number }>(() => ({
       width: 400,
       height: toEvenPx(400 * DESKTOP_FOLIO_RATIO),
     }));
+
+    const cancelAnimation = useCallback(() => {
+      if (animRafRef.current !== null) {
+        window.cancelAnimationFrame(animRafRef.current);
+        animRafRef.current = null;
+      }
+    }, []);
+
+    const applyFoldStyles = useCallback((dir: 'next' | 'prev', progress: number) => {
+      const p = clamp01(progress);
+      progressRef.current = p;
+      const fold = dir === 'next' ? p : 1 - p;
+      const angle = -(fold * MAX_TURN_ANGLE_DEG);
+      const leafOpacity = fold > 0.82 ? Math.max(0, 1 - (fold - 0.82) / 0.18) : 1;
+      const underOpacity = Math.sin(fold * Math.PI) * 0.36;
+      const frontOpacity = Math.min(1, fold * 1.15) * 0.16;
+
+      if (leafRef.current) {
+        leafRef.current.style.transform = `rotateY(${angle.toFixed(2)}deg)`;
+        leafRef.current.style.opacity = leafOpacity.toFixed(3);
+      }
+      if (underShadowRef.current) {
+        underShadowRef.current.style.opacity = underOpacity.toFixed(3);
+      }
+      if (frontShadeRef.current) {
+        frontShadeRef.current.style.opacity = frontOpacity.toFixed(3);
+      }
+    }, []);
 
     useEffect(() => {
       if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -93,12 +152,17 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     }, []);
 
     useEffect(() => {
+      cancelAnimation();
+      sessionRef.current = null;
+      setActiveTurn(null);
+      progressRef.current = 0;
+    }, [letterId, cancelAnimation]);
+
+    useEffect(() => {
       return () => {
-        if (prevTimerRef.current !== null) {
-          window.clearTimeout(prevTimerRef.current);
-        }
+        cancelAnimation();
       };
-    }, []);
+    }, [cancelAnimation]);
 
     useLayoutEffect(() => {
       const stage = stageRef.current;
@@ -123,272 +187,295 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       };
     }, []);
 
-    const useFlipbook = pages.length > 1 && !reducedMotion;
+    useLayoutEffect(() => {
+      if (!activeTurn) return;
+      applyFoldStyles(activeTurn.dir, progressRef.current);
+    }, [activeTurn, applyFoldStyles]);
 
-    const syncActiveSheetRef = useCallback(
-      (idx: number) => {
-        const target = clonedPagesRef.current[idx];
-        if (!target) return;
-        const sheet = target.querySelector<HTMLDivElement>('.letter-sheet');
-        activeSheetRef.current = sheet ?? (target as HTMLDivElement);
+    const animateTurn = useCallback(
+      (turn: ActiveTurn, fromProgress: number, toProgress: number, commit: boolean) => {
+        cancelAnimation();
+        const distance = Math.abs(toProgress - fromProgress);
+        const durationMs = Math.max(160, Math.min(360, Math.round(180 + distance * 170)));
+        const startTime = performance.now();
+
+        if (commit) {
+          triggerNativeHaptic('page_turn');
+        }
+
+        const step = (now: number) => {
+          const elapsed = now - startTime;
+          const t = clamp01(elapsed / durationMs);
+          const eased = easeOutCubic(t);
+          const current = fromProgress + (toProgress - fromProgress) * eased;
+          applyFoldStyles(turn.dir, current);
+
+          if (t < 1) {
+            animRafRef.current = window.requestAnimationFrame(step);
+            return;
+          }
+
+          animRafRef.current = null;
+          progressRef.current = 0;
+          if (commit) {
+            onPageChangeRef.current(turn.toIdx);
+          }
+          setActiveTurn(null);
+        };
+
+        animRafRef.current = window.requestAnimationFrame(step);
       },
-      [activeSheetRef]
+      [applyFoldStyles, cancelAnimation]
     );
 
-    const runPrevTurn = useCallback(() => {
-      const current = pageIdxRef.current;
-      if (current <= 0) return;
-      const prevIdx = current - 1;
-      const pf = flipInstanceRef.current;
-      triggerNativeHaptic('page_turn');
+    const startProgrammaticTurn = useCallback(
+      (dir: 'next' | 'prev', explicitTarget?: number) => {
+        if (pages.length <= 1) return;
+        const current = pageIdxRef.current;
+        const target =
+          explicitTarget !== undefined
+            ? Math.max(0, Math.min(pages.length - 1, explicitTarget))
+            : dir === 'next'
+              ? Math.min(pages.length - 1, current + 1)
+              : Math.max(0, current - 1);
 
-      if (!useFlipbook || !pf) {
-        onPageChangeRef.current(prevIdx);
-        return;
-      }
+        if (target === current) return;
 
-      if (prevTimerRef.current !== null) {
-        window.clearTimeout(prevTimerRef.current);
-      }
-
-      setTurningBackIdx(prevIdx);
-      prevTimerRef.current = window.setTimeout(() => {
-        try {
-          pf.turnToPage(prevIdx);
-        } catch {}
-        onPageChangeRef.current(prevIdx);
-        syncActiveSheetRef(prevIdx);
-        setTurningBackIdx(null);
-        prevTimerRef.current = null;
-      }, PREV_ANIM_MS);
-    }, [useFlipbook, syncActiveSheetRef]);
-
-    useEffect(() => {
-      if (!useFlipbook) {
-        setIsFlipping(false);
-        if (flipInstanceRef.current) {
-          try {
-            flipInstanceRef.current.destroy();
-          } catch {}
-          flipInstanceRef.current = null;
+        if (reducedMotion) {
+          triggerNativeHaptic('page_turn');
+          onPageChangeRef.current(target);
+          return;
         }
-        clonedPagesRef.current = [];
-        return;
-      }
 
-      const mount = mountRef.current;
-      const templates = templatesRef.current;
-      if (!mount || !templates) return;
-
-      let cancelled = false;
-      let localInstance: PageFlip | null = null;
-
-      const setup = async () => {
-        const { PageFlip: PageFlipCtor } = await import('page-flip');
-        if (cancelled || !mountRef.current || !templatesRef.current) return;
-
-        mount.innerHTML = '';
-        const bookEl = document.createElement('div');
-        bookEl.className = 'reader-stf-book';
-        mount.appendChild(bookEl);
-
-        const sourceNodes = Array.from(
-          templates.querySelectorAll<HTMLElement>(':scope > .reader-flip-page-src')
-        );
-        if (sourceNodes.length < 2) return;
-
-        const clones = sourceNodes.map((src) => {
-          const clone = src.cloneNode(true) as HTMLElement;
-          clone.className = 'reader-flip-page';
-          clone.setAttribute('data-density', 'soft');
-          return clone;
-        });
-        clonedPagesRef.current = clones;
-
-        const startIdx = Math.max(0, Math.min(pageIdxRef.current, clones.length - 1));
-        const pf = new PageFlipCtor(bookEl, {
-          width: folioSize.width,
-          height: folioSize.height,
-          size: 'fixed',
-          usePortrait: true,
-          drawShadow: true,
-          maxShadowOpacity: 0.14,
-          flippingTime: 520,
-          showCover: false,
-          showPageCorners: false,
-          mobileScrollSupport: true,
-          useMouseEvents: true,
-          disableFlipByClick: false,
-          startPage: startIdx,
-        });
-
-        pf.loadFromHTML(clones);
-        setIsFlipping(false);
-
-        pf.on('changeState', (e) => {
-          const nextState = String(e.data ?? 'read');
-          setIsFlipping(nextState !== 'read');
-        });
-
-        pf.on('flip', (e) => {
-          const next = Number(e.data);
-          if (!Number.isNaN(next)) {
-            if (next !== pageIdxRef.current) {
-              triggerNativeHaptic('page_turn');
-            }
-            onPageChangeRef.current(next);
-            syncActiveSheetRef(next);
-          }
-        });
-
-        localInstance = pf;
-        flipInstanceRef.current = pf;
-        syncActiveSheetRef(startIdx);
-      };
-
-      void setup();
-
-      return () => {
-        cancelled = true;
-        setIsFlipping(false);
-        if (localInstance) {
-          try {
-            localInstance.destroy();
-          } catch {}
+        if (activeTurnRef.current) {
+          cancelAnimation();
         }
-        if (flipInstanceRef.current === localInstance) {
-          flipInstanceRef.current = null;
-        }
-        clonedPagesRef.current = [];
-        if (mount) {
-          mount.innerHTML = '';
-        }
-      };
-    }, [useFlipbook, letterId, pages, folioSize.width, folioSize.height, syncActiveSheetRef]);
+
+        const turn: ActiveTurn = {
+          dir: target > current ? 'next' : 'prev',
+          fromIdx: current,
+          toIdx: target,
+        };
+        progressRef.current = 0;
+        setActiveTurn(turn);
+        window.requestAnimationFrame(() => {
+          animateTurn(turn, 0, 1, true);
+        });
+      },
+      [pages.length, reducedMotion, cancelAnimation, animateTurn]
+    );
 
     useImperativeHandle(
       ref,
       () => ({
         flipNext: () => {
-          if (pageIdxRef.current >= pages.length - 1) return;
-          const pf = flipInstanceRef.current;
-          if (pf) {
-            setIsFlipping(true);
-            pf.flipNext('bottom');
-            return;
-          }
-          triggerNativeHaptic('page_turn');
-          onPageChangeRef.current(Math.min(pages.length - 1, pageIdxRef.current + 1));
+          startProgrammaticTurn('next');
         },
         flipPrev: () => {
-          runPrevTurn();
+          startProgrammaticTurn('prev');
         },
         flipTo: (idx: number) => {
           const bounded = Math.max(0, Math.min(pages.length - 1, idx));
-          if (bounded < pageIdxRef.current && bounded === pageIdxRef.current - 1) {
-            runPrevTurn();
-            return;
-          }
-          const pf = flipInstanceRef.current;
-          if (pf) {
-            setIsFlipping(true);
-            pf.flip(bounded, 'bottom');
-            return;
-          }
-          triggerNativeHaptic('page_turn');
-          onPageChangeRef.current(bounded);
+          if (bounded === pageIdxRef.current) return;
+          startProgrammaticTurn(bounded > pageIdxRef.current ? 'next' : 'prev', bounded);
         },
       }),
-      [pages.length, runPrevTurn]
+      [pages.length, startProgrammaticTurn]
     );
 
+    const canFlip = pages.length > 1;
     const remainingSheets = Math.max(0, pages.length - 1 - pageIdx);
 
-    return (
-      <div
-        ref={stageRef}
-        className="reader-flipbook-stage"
-        onPointerDownCapture={(e) => {
-          if (!useFlipbook) return;
-          const targetEl = e.target instanceof HTMLElement ? e.target : null;
-          const bodyEl = targetEl?.closest<HTMLElement>('.reader-clean-body') ?? null;
-          const inBody = Boolean(bodyEl && bodyEl.scrollHeight > bodyEl.clientHeight + 4);
-          gestureStartRef.current = { x: e.clientX, y: e.clientY, inBody };
-        }}
-        onPointerUpCapture={(e) => {
-          const start = gestureStartRef.current;
-          gestureStartRef.current = null;
-          if (!start || !useFlipbook || pageIdxRef.current <= 0) return;
+    const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!canFlip || animRafRef.current !== null) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-          const dx = e.clientX - start.x;
-          const dy = e.clientY - start.y;
-          const absDx = Math.abs(dx);
-          const absDy = Math.abs(dy);
+      const targetEl = e.target instanceof HTMLElement ? e.target : null;
+      const scrollEl = targetEl?.closest<HTMLElement>('.reader-clean-body') ?? null;
 
-          if (dx > 48 && absDx > absDy * 1.35) {
-            runPrevTurn();
+      sessionRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startTime: performance.now(),
+        lastX: e.clientX,
+        lastTime: performance.now(),
+        vx: 0,
+        mode: 'pending',
+        dir: null,
+        scrollEl,
+      };
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+      const s = sessionRef.current;
+      if (!s || s.pointerId !== e.pointerId) return;
+      if (s.mode === 'scroll' || s.mode === 'ignore') return;
+
+      const now = performance.now();
+      const dx = e.clientX - s.startX;
+      const dy = e.clientY - s.startY;
+      const absDx = Math.abs(dx);
+      const absDy = Math.abs(dy);
+
+      if (s.mode === 'pending') {
+        if (absDx < 6 && absDy < 6) return;
+
+        if (absDy > absDx * 1.1) {
+          if (s.scrollEl && s.scrollEl.scrollHeight > s.scrollEl.clientHeight + 2) {
+            s.mode = 'scroll';
             return;
           }
+          s.mode = 'ignore';
+          return;
+        }
 
-          if (absDx < 8 && absDy < 8 && shellRef.current) {
-            const rect = shellRef.current.getBoundingClientRect();
-            const relX = e.clientX - rect.left;
-            if (relX >= 0 && relX <= rect.width * 0.16) {
-              e.stopPropagation();
-              runPrevTurn();
-            }
+        const dir: 'next' | 'prev' = dx < 0 ? 'next' : 'prev';
+        const current = pageIdxRef.current;
+        if (
+          (dir === 'next' && current >= pages.length - 1) ||
+          (dir === 'prev' && current <= 0)
+        ) {
+          s.mode = 'ignore';
+          return;
+        }
+
+        if (reducedMotion) {
+          s.mode = 'drag';
+          s.dir = dir;
+          return;
+        }
+
+        s.mode = 'drag';
+        s.dir = dir;
+        try {
+          shellRef.current?.setPointerCapture(e.pointerId);
+        } catch {}
+
+        const targetIdx = dir === 'next' ? current + 1 : current - 1;
+        const turn: ActiveTurn = { dir, fromIdx: current, toIdx: targetIdx };
+        const span = Math.max(180, folioSize.width * 0.72);
+        const initialProgress = clamp01((dir === 'next' ? -dx : dx) / span);
+        progressRef.current = initialProgress;
+        setActiveTurn(turn);
+        return;
+      }
+
+      const dt = Math.max(1, now - s.lastTime);
+      const instVx = (e.clientX - s.lastX) / dt;
+      s.vx = s.vx * 0.55 + instVx * 0.45;
+      s.lastX = e.clientX;
+      s.lastTime = now;
+
+      if (reducedMotion || !s.dir) return;
+
+      const span = Math.max(180, folioSize.width * 0.72);
+      const p = clamp01((s.dir === 'next' ? -dx : dx) / span);
+      applyFoldStyles(s.dir, p);
+    };
+
+    const finishPointer = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+      const s = sessionRef.current;
+      if (!s || s.pointerId !== e.pointerId) return;
+      sessionRef.current = null;
+
+      try {
+        if (shellRef.current?.hasPointerCapture(e.pointerId)) {
+          shellRef.current.releasePointerCapture(e.pointerId);
+        }
+      } catch {}
+
+      if (s.mode === 'pending' && !cancelled) {
+        const elapsed = performance.now() - s.startTime;
+        const dist = Math.hypot(e.clientX - s.startX, e.clientY - s.startY);
+        if (dist < 10 && elapsed < 300 && shellRef.current) {
+          const rect = shellRef.current.getBoundingClientRect();
+          const relX = e.clientX - rect.left;
+          if (relX >= rect.width * 0.76 && pageIdxRef.current < pages.length - 1) {
+            startProgrammaticTurn('next');
+          } else if (relX <= rect.width * 0.24 && pageIdxRef.current > 0) {
+            startProgrammaticTurn('prev');
           }
-        }}
-      >
-        {useFlipbook ? (
-          <>
-            <div
-              ref={shellRef}
-              className={`reader-flipbook-shell${isFlipping ? ' is-flipping' : ''}${
-                remainingSheets > 0 ? ' has-stack' : ''
-              }${remainingSheets > 1 ? ' has-deep-stack' : ''}`}
-              style={{
-                width: `${folioSize.width}px`,
-                height: `${folioSize.height}px`,
-              }}
-            >
-              <div ref={mountRef} className="reader-flipbook-mount" />
-              {turningBackIdx !== null && (
-                <div className="reader-prev-turn-overlay" aria-hidden="true">
-                  <div className="reader-prev-turn-sheet">
-                    {renderSheet(pages[turningBackIdx] ?? '', turningBackIdx, pages.length)}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div ref={templatesRef} className="reader-flipbook-templates" aria-hidden="true">
-              {pages.map((pageText, idx) => (
-                <div key={`${letterId}-tpl-${idx}`} className="reader-flip-page-src">
-                  {renderSheet(pageText, idx, pages.length)}
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
+        }
+        return;
+      }
+
+      if (s.mode !== 'drag' || !s.dir) return;
+
+      if (reducedMotion) {
+        const dx = e.clientX - s.startX;
+        const movedEnough = !cancelled && Math.abs(dx) > 40;
+        if (movedEnough) {
+          startProgrammaticTurn(s.dir);
+        }
+        return;
+      }
+
+      const turn = activeTurnRef.current;
+      if (!turn) return;
+
+      const p = progressRef.current;
+      const directionalVelocity = s.dir === 'next' ? -s.vx : s.vx;
+      const shouldCommit = !cancelled && (p > 0.24 || (directionalVelocity > 0.32 && p > 0.05));
+
+      animateTurn(turn, p, shouldCommit ? 1 : 0, shouldCommit);
+    };
+
+    const underIdx = activeTurn
+      ? activeTurn.dir === 'next'
+        ? activeTurn.toIdx
+        : activeTurn.fromIdx
+      : pageIdx;
+    const leafIdx = activeTurn
+      ? activeTurn.dir === 'next'
+        ? activeTurn.fromIdx
+        : activeTurn.toIdx
+      : null;
+
+    return (
+      <div ref={stageRef} className="reader-flipbook-stage">
+        <div
+          ref={shellRef}
+          className={`reader-flipbook-shell${activeTurn ? ' is-turning' : ''}${
+            remainingSheets > 0 ? ' has-stack' : ''
+          }${remainingSheets > 1 ? ' has-deep-stack' : ''}`}
+          style={{
+            width: `${folioSize.width}px`,
+            height: `${folioSize.height}px`,
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={(e) => finishPointer(e, false)}
+          onPointerCancel={(e) => finishPointer(e, true)}
+        >
           <div
-            className="reader-single-folio"
-            style={{
-              width: `${folioSize.width}px`,
-              height: `${folioSize.height}px`,
+            ref={(el) => {
+              if (!el || activeTurn) return;
+              const sheet = el.querySelector<HTMLDivElement>('.letter-sheet');
+              activeSheetRef.current = sheet ?? el;
             }}
+            className="reader-folio-layer is-base"
           >
-            <div
-              ref={(el) => {
-                if (!el) return;
-                const sheet = el.querySelector<HTMLDivElement>('.letter-sheet');
-                activeSheetRef.current = sheet ?? el;
-              }}
-              className="reader-single-folio-inner"
-            >
-              {renderSheet(pages[pageIdx] ?? '', pageIdx, pages.length)}
-            </div>
+            {renderSheet(pages[underIdx] ?? '', underIdx, pages.length)}
+            {activeTurn && (
+              <div
+                ref={underShadowRef}
+                className="reader-folio-under-shadow"
+                aria-hidden="true"
+              />
+            )}
           </div>
-        )}
+
+          {activeTurn && leafIdx !== null && (
+            <div ref={leafRef} className="reader-folio-leaf" aria-hidden="true">
+              <div className="reader-folio-leaf-front">
+                {renderSheet(pages[leafIdx] ?? '', leafIdx, pages.length)}
+                <div ref={frontShadeRef} className="reader-folio-front-shade" />
+              </div>
+              <div className="reader-folio-leaf-back" />
+            </div>
+          )}
+        </div>
       </div>
     );
   }

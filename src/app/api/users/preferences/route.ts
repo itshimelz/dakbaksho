@@ -115,10 +115,14 @@ export async function PATCH(request: NextRequest) {
         .update(users)
         .set({
           ...(data.name !== undefined ? { name: data.name } : {}),
-          ...(data.receivingPolicy !== undefined ? { receivingPolicy: data.receivingPolicy } : {}),
-          ...(data.allowAnonymousMail !== undefined
-            ? { allowAnonymousMail: data.allowAnonymousMail }
-            : {}),
+          ...(data.receivingPolicy !== undefined
+            ? {
+                receivingPolicy: data.receivingPolicy,
+                allowAnonymousMail: data.receivingPolicy === 'EVERYONE',
+              }
+            : data.allowAnonymousMail !== undefined
+              ? { allowAnonymousMail: data.allowAnonymousMail }
+              : {}),
           ...(data.hideHandle !== undefined ? { hideHandle: data.hideHandle } : {}),
           ...(data.nameVisibility !== undefined ? { nameVisibility: data.nameVisibility } : {}),
           ...(data.anonDailyCap !== undefined ? { anonDailyCap: data.anonDailyCap } : {}),

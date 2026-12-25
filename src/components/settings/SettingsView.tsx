@@ -74,10 +74,10 @@ const RECEIVING_POLICIES: ReadonlyArray<{
   label: string;
   hint: string;
 }> = [
-  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered mail. Anonymous mail follows the toggle below.' },
-  { id: 'REGISTERED_ONLY', label: 'Registered only', hint: 'Sends anonymous mail to Held mail.' },
-  { id: 'CONTACTS_ONLY', label: 'Contacts only', hint: 'Sends mail from non-contacts and anonymous senders to Held mail.' },
-  { id: 'PAUSED', label: 'Paused', hint: 'Stops new mail from registered senders. Anonymous mail goes to Held mail.' },
+  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered and anonymous mail (up to 10 anonymous/day by default).' },
+  { id: 'REGISTERED_ONLY', label: 'Registered only', hint: 'Accepts registered accounts. Anonymous mail is silently dropped.' },
+  { id: 'CONTACTS_ONLY', label: 'Contacts only', hint: 'Contacts deliver directly; other registered senders go to Mail Requests. Anonymous mail is dropped.' },
+  { id: 'PAUSED', label: 'Paused', hint: 'Stops all incoming mail. Anonymous mail is silently dropped.' },
 ];
 
 export const SettingsView = React.memo(function SettingsView({
@@ -236,10 +236,17 @@ export const SettingsView = React.memo(function SettingsView({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushTestBusy, setPushTestBusy] = useState(false);
   const [pushMsg, setPushMsg] = useState<string | null>(null);
+  const isSignedIn = Boolean(user);
   const { canPrompt, isInstalled, isIos, triggerInstall } = usePwaInstall();
   const confirm = useConfirm();
 
   useEffect(() => {
+    if (!user) {
+      setPushLoading(false);
+      setPushCheckFailed(false);
+      setPushEnabled(false);
+      return;
+    }
     const nativeBridge = getNativeBridge();
     const webPushCapable =
       typeof window !== 'undefined' &&
@@ -804,7 +811,7 @@ export const SettingsView = React.memo(function SettingsView({
           onClick={() => setSection('security')}
         >
           <span>Privacy</span>
-          {quarantinedLetters.length > 0 && (
+          {isSignedIn && quarantinedLetters.length > 0 && (
             <span className="subtab-count alert">{quarantinedLetters.length}</span>
           )}
         </button>
@@ -874,49 +881,51 @@ export const SettingsView = React.memo(function SettingsView({
                   />
                 </label>
 
-                <div className="settings-group-divider" />
+                {isSignedIn && (
+                  <>
+                    <div className="settings-group-divider" />
 
-                <div className="setting-toggle-row">
-                  <div className="setting-copy">
-                    <div className="setting-title setting-title-inline">
-                      <span>Push notifications</span>
-                      {pushEnabled && user && (
-                        <button
-                          type="button"
-                          className="push-inline-test-btn"
-                          disabled={pushTestBusy}
-                          onClick={() => void handleSendTestPush()}
-                        >
-                          {pushTestBusy ? 'Sending...' : 'Send test'}
-                        </button>
-                      )}
+                    <div className="setting-toggle-row">
+                      <div className="setting-copy">
+                        <div className="setting-title setting-title-inline">
+                          <span>Push notifications</span>
+                          {pushEnabled && (
+                            <button
+                              type="button"
+                              className="push-inline-test-btn"
+                              disabled={pushTestBusy}
+                              onClick={() => void handleSendTestPush()}
+                            >
+                              {pushTestBusy ? 'Sending...' : 'Send test'}
+                            </button>
+                          )}
+                        </div>
+                        <div className="setting-desc">
+                          {!pushSupported
+                            ? 'Web Push is not supported in this browser.'
+                            : pushLoading
+                              ? 'Checking availability...'
+                              : pushCheckFailed
+                                ? 'Unable to check push status right now.'
+                                : !pushConfigured
+                                  ? 'Push notifications are temporarily unavailable.'
+                                  : 'Get notified on mobile and desktop when new letters arrive.'}
+                          {pushMsg ? ` ${pushMsg}` : ''}
+                        </div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        aria-label="Push notifications"
+                        className="vintage-switch"
+                        checked={pushEnabled}
+                        disabled={!pushSupported || pushLoading || !pushConfigured || pushBusy}
+                        onChange={(e) => {
+                          void handleTogglePush(e.target.checked);
+                        }}
+                      />
                     </div>
-                    <div className="setting-desc">
-                      {!pushSupported
-                        ? 'Web Push is not supported in this browser.'
-                        : !user
-                          ? 'Sign in to get notified when letters arrive.'
-                          : pushLoading
-                            ? 'Checking availability...'
-                            : pushCheckFailed
-                              ? 'Unable to check push status right now.'
-                              : !pushConfigured
-                                ? 'Push notifications are temporarily unavailable.'
-                                : 'Get notified on mobile and desktop when new letters arrive.'}
-                      {pushMsg ? ` ${pushMsg}` : ''}
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    aria-label="Push notifications"
-                    className="vintage-switch"
-                    checked={pushEnabled}
-                    disabled={!pushSupported || !user || pushLoading || !pushConfigured || pushBusy}
-                    onChange={(e) => {
-                      void handleTogglePush(e.target.checked);
-                    }}
-                  />
-                </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1085,94 +1094,79 @@ export const SettingsView = React.memo(function SettingsView({
           aria-labelledby="settings-tab-security"
           className="settings-tab-panel"
         >
-          <div className="registry-card settings-card">
-            <div className="registry-inner">
-              <SectionHeader title="Identity & visibility" />
+          {isSignedIn && (
+            <div className="registry-card settings-card">
+              <div className="registry-inner">
+                <SectionHeader title="Identity & visibility" />
 
-              <div className="auth-field settings-field-block">
-                <span className="field-caption">Who can see your account name</span>
-                <div className="policy-grid policy-grid-3">
-                  {NAME_VISIBILITY_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={(prefs.nameVisibility ?? 'ONLY_ME') === opt.id}
-                      className={`policy-card${(prefs.nameVisibility ?? 'ONLY_ME') === opt.id ? ' active' : ''}`}
-                      onClick={() => onUpdatePrefs({ nameVisibility: opt.id })}
-                    >
-                      <strong>{opt.label}</strong>
-                      <span>{opt.hint}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="settings-list">
-                <label className="setting-toggle-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Hide handle (PO Box only)</div>
-                    <div className="setting-desc">
-                      Keep your PO Box visible while hiding your @dakbaksho.org handle from lookups and handle-addressed mail.
-                    </div>
+                <div className="auth-field settings-field-block">
+                  <span className="field-caption">Who can see your account name</span>
+                  <div className="policy-grid policy-grid-3">
+                    {NAME_VISIBILITY_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={(prefs.nameVisibility ?? 'ONLY_ME') === opt.id}
+                        className={`policy-card${(prefs.nameVisibility ?? 'ONLY_ME') === opt.id ? ' active' : ''}`}
+                        onClick={() => onUpdatePrefs({ nameVisibility: opt.id })}
+                      >
+                        <strong>{opt.label}</strong>
+                        <span>{opt.hint}</span>
+                      </button>
+                    ))}
                   </div>
-                  <input
-                    type="checkbox"
-                    className="vintage-switch"
-                    checked={prefs.hideHandle}
-                    onChange={(e) => onUpdatePrefs({ hideHandle: e.target.checked })}
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <div className="registry-card settings-card">
-            <div className="registry-inner">
-              <SectionHeader title="Receiving & anonymous mail" />
-
-              <div className="auth-field settings-field-block">
-                <span className="field-caption">Who can send mail to your PO Box</span>
-                <div className="policy-grid">
-                  {RECEIVING_POLICIES.map((pol) => (
-                    <button
-                      key={pol.id}
-                      type="button"
-                      aria-pressed={prefs.receivingPolicy === pol.id}
-                      className={`policy-card${prefs.receivingPolicy === pol.id ? ' active' : ''}`}
-                      onClick={() => onUpdatePrefs({ receivingPolicy: pol.id })}
-                    >
-                      <strong>{pol.label}</strong>
-                      <span>{pol.hint}</span>
-                    </button>
-                  ))}
                 </div>
-              </div>
 
-              <div className="settings-list">
-                {prefs.receivingPolicy === 'EVERYONE' && (
+                <div className="settings-list">
                   <label className="setting-toggle-row">
                     <div className="setting-copy">
-                      <div className="setting-title setting-title-inline">
-                        <span>Accept anonymous mail</span>
-                        <InfoTip
-                          align="left"
-                          label="Anonymous mail limit"
-                          text="Each account can receive up to 1,000 anonymous letters per day."
-                        />
-                      </div>
+                      <div className="setting-title">Hide handle (PO Box only)</div>
                       <div className="setting-desc">
-                        When off, anonymous letters go to Held mail.
+                        Keep your PO Box visible while hiding your @dakbaksho.org handle from lookups and handle-addressed mail.
                       </div>
                     </div>
                     <input
                       type="checkbox"
                       className="vintage-switch"
-                      checked={prefs.allowAnonymousMail}
-                      onChange={(e) => onUpdatePrefs({ allowAnonymousMail: e.target.checked })}
+                      checked={prefs.hideHandle}
+                      onChange={(e) => onUpdatePrefs({ hideHandle: e.target.checked })}
                     />
                   </label>
-                )}
+                </div>
+              </div>
+            </div>
+          )}
 
+          <div className="registry-card settings-card">
+            <div className="registry-inner">
+              <SectionHeader title={isSignedIn ? 'Receiving & anonymous mail' : 'Anonymous mail'} />
+
+              {isSignedIn && (
+                <div className="auth-field settings-field-block">
+                  <span className="field-caption">Who can send mail to your PO Box</span>
+                  <div className="policy-grid">
+                    {RECEIVING_POLICIES.map((pol) => (
+                      <button
+                        key={pol.id}
+                        type="button"
+                        aria-pressed={prefs.receivingPolicy === pol.id}
+                        className={`policy-card${prefs.receivingPolicy === pol.id ? ' active' : ''}`}
+                        onClick={() =>
+                          onUpdatePrefs({
+                            receivingPolicy: pol.id,
+                            allowAnonymousMail: pol.id === 'EVERYONE',
+                          })
+                        }
+                      >
+                        <strong>{pol.label}</strong>
+                        <span>{pol.hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="settings-list">
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
                     <div className="setting-title">Default to anonymous</div>
@@ -1185,18 +1179,37 @@ export const SettingsView = React.memo(function SettingsView({
                     onChange={(e) => onUpdatePrefs({ defaultAnonymous: e.target.checked })}
                   />
                 </label>
+
+                {!isSignedIn && (
+                  <div className="setting-action-row">
+                    <div className="setting-copy">
+                      <div className="setting-title">Account privacy controls</div>
+                      <div className="setting-desc">
+                        Sign in to manage PO Box visibility, receiving rules, blocked senders, and Private Mail.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="ui-btn ui-btn--secondary ui-btn--sm"
+                      onClick={onOpenProfile}
+                    >
+                      Sign in
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
+          {isSignedIn && (
           <div className="registry-card settings-card">
             <div className="registry-inner">
-              <SectionHeader title="Held mail & Private Mail" />
+              <SectionHeader title="Mail Requests & Private Mail" />
 
               <div className={`vault-box${quarantinedLetters.length === 0 ? ' is-compact' : ''}`}>
               <div className="vault-box-head">
                 <div className="setting-title">
-                  Held mail
+                  Mail Requests
                 </div>
                 <span className="vault-compact-count">
                   {quarantinedLetters.length === 0 ? 'None' : quarantinedLetters.length}
@@ -1364,7 +1377,7 @@ export const SettingsView = React.memo(function SettingsView({
               open={activeModal === 'block_pobox'}
               onClose={() => setActiveModal(null)}
               title="Block PO Box"
-              subtitle="Future mail from this PO Box will be placed in Held mail."
+              subtitle="Future mail from this PO Box will be silently blocked."
               size="sm"
               footer={
                 <>
@@ -1648,6 +1661,7 @@ export const SettingsView = React.memo(function SettingsView({
             </ModalSheet>
           </div>
         </div>
+          )}
         </div>
       )}
 

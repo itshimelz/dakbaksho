@@ -137,11 +137,14 @@ const FoldDispatchRitual = dynamic(
   { ssr: false }
 );
 import {
+  AnonymousMailIcon,
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
   AtlasIcon,
   CheckIcon,
   ClockIcon,
+  ContactCheckIcon,
+  ContactPendingIcon,
   KeepsakeIcon,
   LetterboxIcon,
   QuillIcon,
@@ -309,7 +312,6 @@ function PostalDeskAppInner({
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectBusy, setCollectBusy] = useState(false);
   const [seenTransitIds, setSeenTransitIds] = useState<string[]>([]);
-  const [dismissedStackIds, setDismissedStackIds] = useState<string[]>([]);
   const [dismissedContactReqIds, setDismissedContactReqIds] = useState<string[]>([]);
   const [dismissedClaimBanner, setDismissedClaimBanner] = useState(false);
   const [openClaimSignal, setOpenClaimSignal] = useState(0);
@@ -361,13 +363,6 @@ function PostalDeskAppInner({
         const parsed = JSON.parse(rawSeen) as unknown;
         if (Array.isArray(parsed)) {
           setSeenTransitIds(parsed.filter((id): id is string => typeof id === 'string'));
-        }
-      }
-      const rawDismissedStack = window.localStorage.getItem('postal_desk_dismissed_stack_banner_v1');
-      if (rawDismissedStack) {
-        const parsed = JSON.parse(rawDismissedStack) as unknown;
-        if (Array.isArray(parsed)) {
-          setDismissedStackIds(parsed.filter((id): id is string => typeof id === 'string'));
         }
       }
       const rawDismissedContacts = window.localStorage.getItem('postal_desk_dismissed_contact_banner_v1');
@@ -995,21 +990,6 @@ function PostalDeskAppInner({
     [authSession?.user, contactAddressKeys, pendingContactAddressKeys, pendingContactLetterIds]
   );
   const stackVisible = stackOpen && buckets.uncollected.length > 0;
-  const dismissedStackSet = useMemo(() => new Set(dismissedStackIds), [dismissedStackIds]);
-  const showStackBanner = useMemo(
-    () => buckets.uncollected.some((l) => !dismissedStackSet.has(l.id)),
-    [buckets.uncollected, dismissedStackSet]
-  );
-
-  const dismissStackBanner = useCallback(() => {
-    setDismissedStackIds((prev) => {
-      const merged = Array.from(new Set([...prev, ...buckets.uncollected.map((l) => l.id)]));
-      try {
-        window.localStorage.setItem('postal_desk_dismissed_stack_banner_v1', JSON.stringify(merged));
-      } catch {}
-      return merged;
-    });
-  }, [buckets.uncollected]);
 
   useEffect(() => {
     if (stackOpen && buckets.uncollected.length === 0) {
@@ -1513,7 +1493,7 @@ function PostalDeskAppInner({
     async (letter: LetterRecord) => {
       const ok = await confirm({
         title: 'Block sender?',
-        message: `Block "${letter.senderName}"? Future letters from this sender will go to Held mail, and this letter will be removed.`,
+        message: `Block "${letter.senderName}"? Future letters from this sender will be silently blocked, and this letter will be removed.`,
         confirmLabel: 'Block sender',
         tone: 'danger',
       });
@@ -1866,27 +1846,35 @@ function PostalDeskAppInner({
                       <div className="notif-requests-group">
                         {incomingContactRequests.map((req) => (
                           <div key={req.requestId} className="notif-item unread notif-request-card">
-                            <span className="notif-kind-pill contact">&#10022; Contact request</span>
-                            <strong className="notif-item-title">{req.requesterName}</strong>
-                            <span className="notif-item-msg">
-                              {req.requesterAddress} wants to exchange postal addresses.
+                            <span className="notif-avatar tone-contact" aria-hidden="true">
+                              <ContactPendingIcon className="notif-avatar-ico" />
+                              <span className="notif-avatar-badge badge-crimson">
+                                <ArrowDownLeftIcon className="notif-badge-ico" />
+                              </span>
                             </span>
-                            <div className="notif-request-actions">
-                              <button
-                                type="button"
-                                className="icon-btn btn-crimson compact-chip-btn"
-                                onClick={() => void handleRespondContactRequest(req.requestId, 'accept')}
-                              >
-                                Accept
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-btn compact-chip-btn"
-                                onClick={() => void handleRespondContactRequest(req.requestId, 'decline')}
-                              >
-                                Decline
-                              </button>
+                            <div className="notif-item-content">
+                              <strong className="notif-item-title">{req.requesterName}</strong>
+                              <span className="notif-item-msg">
+                                {req.requesterAddress} wants to exchange postal addresses.
+                              </span>
+                              <div className="notif-request-actions">
+                                <button
+                                  type="button"
+                                  className="icon-btn btn-crimson compact-chip-btn"
+                                  onClick={() => void handleRespondContactRequest(req.requestId, 'accept')}
+                                >
+                                  Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  className="icon-btn compact-chip-btn"
+                                  onClick={() => void handleRespondContactRequest(req.requestId, 'decline')}
+                                >
+                                  Decline
+                                </button>
+                              </div>
                             </div>
+                            <span className="notif-unread-dot" aria-hidden="true" />
                           </div>
                         ))}
                       </div>
@@ -1897,14 +1885,34 @@ function PostalDeskAppInner({
                     {notifications.map((n) => {
                       const titleLower = n.title.toLowerCase();
                       const isDelivered = titleLower.includes('delivered');
-                      const kind: 'incoming' | 'outgoing' | 'contact' =
-                        titleLower.includes('contact')
-                          ? 'contact'
-                          : isDelivered ||
-                              titleLower.includes('dispatched to') ||
-                              titleLower.includes('sent')
-                            ? 'outgoing'
-                            : 'incoming';
+                      const isContact = titleLower.includes('contact');
+                      const isArrived = titleLower.includes('arrived');
+                      const isAnonymous = titleLower.includes('anonymous');
+                      const isExpress = titleLower.includes('express');
+                      const isOutgoing =
+                        isDelivered ||
+                        titleLower.includes('dispatched to') ||
+                        titleLower.includes('sent');
+                      const avatarTone = isContact
+                        ? 'tone-contact'
+                        : isDelivered
+                          ? 'tone-delivered'
+                          : isAnonymous
+                            ? 'tone-anonymous'
+                            : isExpress
+                              ? 'tone-express'
+                              : isArrived
+                                ? 'tone-arrived'
+                                : 'tone-transit';
+                      const badgeTone = isContact
+                        ? 'badge-pine'
+                        : isDelivered
+                          ? 'badge-pine'
+                          : isExpress
+                            ? 'badge-crimson'
+                            : isArrived
+                              ? 'badge-pine'
+                              : 'badge-brass';
                       return (
                         <button
                           key={n.id}
@@ -1921,12 +1929,12 @@ function PostalDeskAppInner({
                                 body: JSON.stringify({ id: n.id }),
                               }).catch(() => {});
                             }
-                            if (kind === 'contact') {
+                            if (isContact) {
                               setActiveTab('contacts');
                             } else if (isDelivered) {
                               if (n.letterId) setAtlasLetterId(n.letterId);
                               setActiveTab('atlas');
-                            } else if (titleLower.includes('arrived')) {
+                            } else if (isArrived) {
                               setActiveTab('letterbox');
                             } else if (titleLower.includes('on the way') || titleLower.includes('dispatched')) {
                               setActiveTab('transit');
@@ -1937,33 +1945,42 @@ function PostalDeskAppInner({
                             setNotifOpen(false);
                           }}
                         >
-                          <div className="notif-item-head">
-                            <span className={`notif-kind-pill ${kind}`}>
-                              {kind === 'incoming' ? (
-                                <>
-                                  <ArrowDownLeftIcon className="btn-svg-ico btn-ico-xs" />
-                                  <span>Receiving</span>
-                                </>
-                              ) : isDelivered ? (
-                                <>
-                                  <CheckIcon className="btn-svg-ico btn-ico-xs" />
-                                  <span>Delivered</span>
-                                </>
-                              ) : kind === 'outgoing' ? (
-                                <>
-                                  <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                                  <span>Sending</span>
-                                </>
+                          <span className={`notif-avatar ${avatarTone}`} aria-hidden="true">
+                            {isContact ? (
+                              <ContactCheckIcon className="notif-avatar-ico" />
+                            ) : isAnonymous ? (
+                              <AnonymousMailIcon className="notif-avatar-ico" />
+                            ) : isExpress ? (
+                              <AtlasIcon className="notif-avatar-ico" />
+                            ) : isArrived || isDelivered ? (
+                              <LetterboxIcon className="notif-avatar-ico" />
+                            ) : isOutgoing ? (
+                              <QuillIcon className="notif-avatar-ico" />
+                            ) : (
+                              <ClockIcon className="notif-avatar-ico" />
+                            )}
+                            <span className={`notif-avatar-badge ${badgeTone}`}>
+                              {isContact || isDelivered ? (
+                                <CheckIcon className="notif-badge-ico" />
+                              ) : isArrived ? (
+                                <ArrowDownLeftIcon className="notif-badge-ico" />
+                              ) : isAnonymous || isExpress ? (
+                                <ClockIcon className="notif-badge-ico" />
+                              ) : isOutgoing ? (
+                                <ArrowUpRightIcon className="notif-badge-ico" />
                               ) : (
-                                <span>Contact</span>
+                                <ArrowDownLeftIcon className="notif-badge-ico" />
                               )}
                             </span>
+                          </span>
+                          <div className="notif-item-content">
+                            <strong className="notif-item-title">{n.title}</strong>
+                            <span className="notif-item-msg">{n.message}</span>
                             <span className="notif-item-time">
                               {format1886ShortDate(n.createdAtMs)} · {formatClockTime(n.createdAtMs)}
                             </span>
                           </div>
-                          <strong className="notif-item-title">{n.title}</strong>
-                          <span className="notif-item-msg">{n.message}</span>
+                          {!n.read && <span className="notif-unread-dot" aria-hidden="true" />}
                         </button>
                       );
                     })}
@@ -2658,8 +2675,12 @@ function PostalDeskAppInner({
                   return next;
                 });
                 const serverPatch: Record<string, unknown> = {};
-                if (patch.receivingPolicy !== undefined) serverPatch.receivingPolicy = patch.receivingPolicy;
-                if (patch.allowAnonymousMail !== undefined) serverPatch.allowAnonymousMail = patch.allowAnonymousMail;
+                if (patch.receivingPolicy !== undefined) {
+                  serverPatch.receivingPolicy = patch.receivingPolicy;
+                  serverPatch.allowAnonymousMail = patch.receivingPolicy === 'EVERYONE';
+                } else if (patch.allowAnonymousMail !== undefined) {
+                  serverPatch.allowAnonymousMail = patch.allowAnonymousMail;
+                }
                 if (patch.hideHandle !== undefined) serverPatch.hideHandle = patch.hideHandle;
                 if (patch.nameVisibility !== undefined) serverPatch.nameVisibility = patch.nameVisibility;
                 if (patch.anonDailyCap !== undefined) serverPatch.anonDailyCap = patch.anonDailyCap;
@@ -2761,7 +2782,7 @@ function PostalDeskAppInner({
         )}
       </div>
 
-      {buckets.uncollected.length > 0 && activeTab !== 'letterbox' && (
+      {buckets.uncollected.length > 0 && (
         <button
           type="button"
           id="arrivalMailboxBtn"
@@ -3053,30 +3074,6 @@ function PostalDeskAppInner({
         items={(() => {
           if (!hydrated) return [];
           const items: DispatchBannerItem[] = [];
-          if (showStackBanner && !stackOpen) {
-            items.push({
-              id: 'arrived-mail',
-              tone: 'arrived',
-              tag: 'Arrived',
-              message:
-                buckets.uncollected.length === 1
-                  ? '1 new letter ready to collect.'
-                  : `${buckets.uncollected.length} new letters ready to collect.`,
-              actions: [
-                {
-                  label: 'Open',
-                  onClick: () => setStackOpen(true),
-                },
-                {
-                  label: collectBusy ? 'Collecting...' : 'Collect all',
-                  primary: true,
-                  disabled: collectBusy,
-                  onClick: () => void handleCollectAll(),
-                },
-              ],
-              onDismiss: dismissStackBanner,
-            });
-          }
           if (showIncomingAlert) {
             items.push({
               id: 'incoming-transit',
@@ -3152,7 +3149,6 @@ function PostalDeskAppInner({
           return items;
         })()}
         onDismissAll={() => {
-          if (showStackBanner) dismissStackBanner();
           if (showIncomingAlert) dismissIncomingTransitBanner(unseenIncomingTransitIds);
           if (unseenContactReqIds.length > 0) dismissContactRequestBanner(unseenContactReqIds);
           if (user && !user.handle && !dismissedClaimBanner) dismissClaimHandleBanner();

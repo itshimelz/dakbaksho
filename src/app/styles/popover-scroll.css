@@ -210,3 +210,173 @@
     display: inline;
   }
 }
+
+#notifList .notif-item {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  padding: 11px 12px !important;
+  text-align: left !important;
+  transition: background-color 150ms ease;
+}
+
+#notifList .notif-item:hover {
+  background-color: rgba(36, 28, 24, 0.045);
+}
+
+#notifList .notif-item.unread:hover {
+  background-color: rgba(134, 32, 29, 0.095);
+}
+
+#notifList .notif-item.unread .notif-item-title {
+  display: block;
+}
+
+#notifList .notif-item.unread .notif-item-title::before {
+  display: none;
+  content: none;
+}
+
+.notif-avatar {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+  border: 1px solid rgba(36, 28, 24, 0.14);
+}
+
+.notif-avatar.tone-arrived {
+  background-color: rgba(36, 72, 54, 0.13);
+  color: var(--wax-pine);
+}
+
+.notif-avatar.tone-delivered {
+  background-color: rgba(134, 32, 29, 0.12);
+  color: var(--wax-red);
+}
+
+.notif-avatar.tone-express {
+  background-color: rgba(134, 32, 29, 0.14);
+  color: var(--wax-red);
+}
+
+.notif-avatar.tone-anonymous {
+  background-color: rgba(36, 28, 24, 0.12);
+  color: var(--ink-primary);
+}
+
+.notif-avatar.tone-transit {
+  background-color: rgba(168, 125, 48, 0.16);
+  color: #7A591E;
+}
+
+.notif-avatar.tone-contact {
+  background-color: rgba(168, 125, 48, 0.18);
+  color: #745318;
+}
+
+.notif-avatar-ico {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+
+.notif-avatar-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--parchment);
+  border: 2px solid var(--parchment);
+  box-sizing: border-box;
+}
+
+.notif-avatar-badge.badge-pine {
+  background-color: var(--wax-pine);
+}
+
+.notif-avatar-badge.badge-crimson {
+  background-color: var(--wax-red);
+}
+
+.notif-avatar-badge.badge-brass {
+  background-color: #8C6828;
+}
+
+.notif-badge-ico {
+  width: 10px;
+  height: 10px;
+  display: block;
+}
+
+.notif-item-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+#notifList .notif-item-title {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-primary);
+  margin: 0;
+}
+
+#notifList .notif-item-msg {
+  font-family: var(--font-body);
+  font-size: 0.81rem;
+  line-height: 1.42;
+  color: var(--ink-secondary);
+  margin: 0;
+}
+
+#notifList .notif-item-time {
+  margin-top: 2px;
+  font-family: var(--font-stamp);
+  font-size: 0.61rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+#notifList .notif-item.unread .notif-item-time {
+  color: var(--wax-red);
+}
+
+.notif-unread-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background-color: var(--wax-red);
+  align-self: center;
+  margin-left: 2px;
+}
+
+#notifList .notif-request-actions {
+  margin-top: 6px;
+}
+
+body.gaslamp-mode .notif-avatar {
+  border-color: rgba(245, 238, 221, 0.16);
+}
+
+body.gaslamp-mode .notif-avatar-badge {
+  border-color: var(--parchment);
+}

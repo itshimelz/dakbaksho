@@ -95,9 +95,9 @@ class DakbakshoBridge(
                 return@post
             }
             val density = view.resources.displayMetrics.density
-            val edgeWidth = (36f * density).toInt().coerceAtLeast(1)
+            val edgeWidth = (44f * density).toInt().coerceAtLeast(1)
             val maxBandHeight = (200f * density).toInt().coerceAtMost(view.height)
-            val bandTop = ((view.height - maxBandHeight) / 2).coerceAtLeast(0)
+            val bandTop = ((view.height * 0.35f).toInt()).coerceIn(0, (view.height - maxBandHeight).coerceAtLeast(0))
             val bandBottom = (bandTop + maxBandHeight).coerceAtMost(view.height)
             val leftRect = Rect(0, bandTop, edgeWidth, bandBottom)
             val rightRect = Rect((view.width - edgeWidth).coerceAtLeast(0), bandTop, view.width, bandBottom)

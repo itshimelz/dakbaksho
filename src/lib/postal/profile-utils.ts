@@ -213,23 +213,30 @@ export function getReceivingPolicyMeta(policy: ReceivingPolicy): {
   tone: 'open' | 'contacts' | 'paused';
   description: string;
 } {
+  if (policy === 'REGISTERED_ONLY') {
+    return {
+      label: 'Registered only',
+      tone: 'open',
+      description: 'Registered accounts can deliver to your Letterbox. Anonymous mail is silently dropped.',
+    };
+  }
   if (policy === 'CONTACTS_ONLY') {
     return {
       label: 'Contacts only',
       tone: 'contacts',
-      description: 'Only mutual contacts can deliver straight to your Letterbox.',
+      description: 'Mutual contacts deliver directly; other registered senders go to Mail Requests. Anonymous mail is silently dropped.',
     };
   }
   if (policy === 'PAUSED') {
     return {
       label: 'Away · Paused',
       tone: 'paused',
-      description: 'Incoming dispatches are temporarily paused.',
+      description: 'All incoming mail is paused.',
     };
   }
   return {
     label: 'Open to mail',
     tone: 'open',
-    description: 'Anyone with your PO Box or visible handle can write to you.',
+    description: 'Registered and anonymous correspondents can write to you (up to 10 anonymous letters/day by default).',
   };
 }

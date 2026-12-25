@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 3,
-  "latestVersionName": "0.0.3",
+  "latestVersionCode": 4,
+  "latestVersionName": "0.0.4",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Flipbook reader edge-gesture support, page-turn haptics, 16 Bangladesh stamps, and mobile sheet fixes."
+  "releaseNotes": "Flipbook reader and gesture polish, mobile dispatch button styling, dev service-worker cleanup, and guest settings gating."
 }

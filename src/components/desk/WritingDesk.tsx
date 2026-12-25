@@ -127,7 +127,7 @@ function formatResolvedAddressStatus(
   if (anonymous && data.acceptsAnonymous === false) {
     return {
       tone: 'warn',
-      label: 'Verified · Anonymous mail goes to Held mail',
+      label: 'Verified · Does not accept anonymous mail',
     };
   }
   if (data.provisional) {
@@ -384,12 +384,21 @@ export const WritingDesk = React.memo(function WritingDesk({
     lastSyncedBodyRef.current = draft.body;
     lastValidBodyHtmlRef.current = html;
   }, [draft.body]);
+  const wordRatio = Math.min(1, wordCount / MAX_LETTER_WORDS);
+  const wordRingCircumference = 2 * Math.PI * 6.5;
+  const wordRingDashOffset = wordRingCircumference * (1 - wordRatio);
   const wordLimitState =
     wordCount >= MAX_LETTER_WORDS
       ? ' at-limit'
       : wordCount >= Math.floor(MAX_LETTER_WORDS * 0.9)
         ? ' near-limit'
         : '';
+  const wordRingState =
+    wordCount >= Math.floor(MAX_LETTER_WORDS * 0.95)
+      ? ' is-danger'
+      : wordCount >= Math.floor(MAX_LETTER_WORDS * 0.75)
+        ? ' is-warn'
+        : ' is-ok';
   const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
   const canUseExpress =
     isMutualContact && !draft.anonymous && !isCouponReply && Boolean(draft.recipientCity);
@@ -1653,6 +1662,34 @@ export const WritingDesk = React.memo(function WritingDesk({
               </span>
               <span className="desk-status-sep" aria-hidden="true">·</span>
               <div className="word-limit-wrap desk-status-words">
+                <svg
+                  className={`word-limit-ring${wordRingState}${wordCount === 0 ? ' is-empty' : ''}`}
+                  viewBox="0 0 18 18"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <circle
+                    className="word-limit-ring-track"
+                    cx="9"
+                    cy="9"
+                    r="6.5"
+                    strokeWidth="2.2"
+                  />
+                  <circle
+                    id="wordLimitFill"
+                    className="word-limit-ring-fill"
+                    cx="9"
+                    cy="9"
+                    r="6.5"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeDasharray={wordRingCircumference.toFixed(2)}
+                    strokeDashoffset={wordRingDashOffset.toFixed(2)}
+                    transform="rotate(-90 9 9)"
+                  />
+                </svg>
                 <div id="wordCountDisplay" className={`word-count${wordLimitState}`}>
                   {wordCount} / {MAX_LETTER_WORDS} words
                   {wordCount > 0 && (
@@ -1660,13 +1697,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                       {` · ~${Math.max(1, Math.ceil(wordCount / 180))} min read`}
                     </span>
                   )}
-                </div>
-                <div className="word-limit-bar" aria-hidden="true">
-                  <div
-                    id="wordLimitFill"
-                    className={`word-limit-fill${wordLimitState}`}
-                    style={{ transform: `scaleX(${Math.min(1, wordCount / MAX_LETTER_WORDS)})` }}
-                  />
                 </div>
               </div>
             </div>

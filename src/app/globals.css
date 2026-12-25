@@ -4546,9 +4546,6 @@
         font-weight: 700;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        background-color: var(--ink-primary);
-        color: var(--parchment);
-        border: 2px solid var(--ink-primary);
         cursor: pointer;
       }
 
@@ -6553,9 +6550,6 @@
         font-weight: 700;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        background-color: var(--ink-primary);
-        color: var(--parchment);
-        border: 2px solid var(--ink-primary);
         cursor: pointer;
       }
     }
@@ -15068,7 +15062,7 @@
       display: inline-flex;
       flex-direction: row;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
       margin: 0;
     }
@@ -15092,13 +15086,35 @@
       font-weight: 700;
     }
 
-    .desk-sheet-statusbar .word-limit-bar {
-      width: 72px;
-      height: 3px;
-      margin: 0;
-      border: 1px solid rgba(36, 28, 24, 0.28);
-      background-color: rgba(36, 28, 24, 0.06);
+    .desk-sheet-statusbar .word-limit-ring {
+      width: 15px;
+      height: 15px;
       flex-shrink: 0;
+      display: block;
+    }
+
+    .desk-sheet-statusbar .word-limit-ring-track {
+      stroke: rgba(36, 28, 24, 0.16);
+    }
+
+    .desk-sheet-statusbar .word-limit-ring-fill {
+      transition: stroke-dashoffset 0.18s ease, stroke 0.18s ease;
+    }
+
+    .desk-sheet-statusbar .word-limit-ring.is-ok .word-limit-ring-fill {
+      stroke: #2D6A4F;
+    }
+
+    .desk-sheet-statusbar .word-limit-ring.is-empty .word-limit-ring-fill {
+      stroke: transparent;
+    }
+
+    .desk-sheet-statusbar .word-limit-ring.is-warn .word-limit-ring-fill {
+      stroke: #C28315;
+    }
+
+    .desk-sheet-statusbar .word-limit-ring.is-danger .word-limit-ring-fill {
+      stroke: var(--wax-red);
     }
 
     .desk-sheet-statusbar .desk-style-summary {
@@ -15240,11 +15256,11 @@
       }
 
       .desk-sheet-statusbar .desk-status-words {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 3px;
-        width: 100%;
-        max-width: 132px;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        width: auto;
+        max-width: none;
       }
 
       .desk-sheet-statusbar .word-count {
@@ -15255,9 +15271,9 @@
         display: none;
       }
 
-      .desk-sheet-statusbar .word-limit-bar {
-        width: 100%;
-        height: 3px;
+      .desk-sheet-statusbar .word-limit-ring {
+        width: 14px;
+        height: 14px;
       }
 
       .desk-status-actions {

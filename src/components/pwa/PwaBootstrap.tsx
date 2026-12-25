@@ -139,13 +139,30 @@ export function PwaBootstrap() {
     window.addEventListener('dakbaksho:notification-permission', onNotificationPermission);
 
     if ('serviceWorker' in navigator && !bridge?.isNativeApp?.()) {
-      const registerSw = () => {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
-      };
-      if (document.readyState === 'complete') {
-        registerSw();
+      if (process.env.NODE_ENV === 'production') {
+        const registerSw = () => {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
+        };
+        if (document.readyState === 'complete') {
+          registerSw();
+        } else {
+          window.addEventListener('load', registerSw, { once: true });
+        }
       } else {
-        window.addEventListener('load', registerSw, { once: true });
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => undefined);
+        if ('caches' in window) {
+          caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys.filter((k) => k.startsWith('dakbaksho-')).map((k) => caches.delete(k))
+              )
+            )
+            .catch(() => undefined);
+        }
       }
     }
 

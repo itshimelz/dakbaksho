@@ -135,6 +135,7 @@ describe('profile-utils', () => {
     assert.equal(formatRelativeDays(now - 5 * 86_400_000, now), '5d ago');
 
     assert.equal(getReceivingPolicyMeta('EVERYONE').tone, 'open');
+    assert.equal(getReceivingPolicyMeta('REGISTERED_ONLY').label, 'Registered only');
     assert.equal(getReceivingPolicyMeta('CONTACTS_ONLY').tone, 'contacts');
     assert.equal(getReceivingPolicyMeta('PAUSED').tone, 'paused');
   });

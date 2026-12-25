@@ -14,6 +14,7 @@ import {
 import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 import { auth } from '@/lib/auth';
 import {
+  DEFAULT_ANON_DAILY_CAP,
   evaluateReceivingDecision,
   RECALL_WINDOW_MS,
   UNDISCLOSED_ORIGIN_SLUG,
@@ -121,9 +122,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: turnstile.error }, { status: 400 });
       }
     } else if (input.anonymous) {
-      const rl = await checkRateLimit(`rl:dispatch:usr:${session.user.id}`, 10, 10 / 600);
+      const rl = await checkPersistentRateLimit(`rl:dispatch:anon_usr:${session.user.id}`, 2, 900);
       if (!rl.allowed) {
-        return NextResponse.json({ error: 'Dispatch rate limit reached.' }, { status: 429 });
+        return NextResponse.json(
+          { error: 'Post box temporarily busy. Please wait before posting another anonymous letter.' },
+          { status: 429 }
+        );
       }
     }
 
@@ -386,7 +390,7 @@ export async function POST(request: NextRequest) {
           );
         }
         return NextResponse.json(
-          { error: 'This correspondent accepts mail by PO Box only.' },
+          { error: 'Recipient @dakbaksho.org address not found.' },
           { status: 404 }
         );
       }
@@ -440,12 +444,12 @@ export async function POST(request: NextRequest) {
         }
 
         let withinAnonCap = true;
-        if (isAnon && recipientUser.allowAnonymousMail) {
+        if (isAnon && !isBlocked && policy === 'EVERYONE' && recipientUser.allowAnonymousMail) {
           const rawCap =
             typeof recipientUser.anonDailyCap === 'number' &&
             Number.isFinite(recipientUser.anonDailyCap)
               ? Math.floor(recipientUser.anonDailyCap)
-              : 1000;
+              : DEFAULT_ANON_DAILY_CAP;
           const dailyAllowance = Math.max(0, Math.min(rawCap, 1000));
           if (dailyAllowance === 0) {
             withinAnonCap = false;
@@ -477,6 +481,21 @@ export async function POST(request: NextRequest) {
           return NextResponse.json(
             { error: message, code: decision.reason },
             { status: decision.httpStatus ?? 403 }
+          );
+        }
+
+        if (decision.outcome === 'SILENT_DROP') {
+          await constantTimePadding(startedAt, 150);
+          return NextResponse.json(
+            {
+              status: 'accepted',
+              letterId: null,
+              encrypted: input.encryptionVersion === 1,
+              carrier: 'City Foot Post',
+              postage: '1d',
+              arrivesAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+            },
+            { status: 202 }
           );
         }
 

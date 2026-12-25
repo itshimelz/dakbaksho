@@ -78,7 +78,7 @@ test('isValidEmailAddress validates email format and rejects malformed values', 
   assert.equal(isValidEmailAddress('a@b'), false);
 });
 
-test('evaluateReceivingDecision blocks self-sending and silently quarantines blocked senders', () => {
+test('evaluateReceivingDecision blocks self-sending and silently drops blocked senders', () => {
   const selfRes = evaluateReceivingDecision({
     isAnon: false,
     isSelf: true,
@@ -101,8 +101,8 @@ test('evaluateReceivingDecision blocks self-sending and silently quarantines blo
     allowAnonymousMail: true,
     withinAnonCap: true,
   });
-  assert.equal(blockedAuth.outcome, 'QUARANTINE');
-  assert.equal(blockedAuth.deliveryState, 'QUARANTINED');
+  assert.equal(blockedAuth.outcome, 'SILENT_DROP');
+  assert.equal(blockedAuth.httpStatus, 202);
   assert.equal(blockedAuth.reason, 'SENDER_BLOCKED');
 
   const blockedAnon = evaluateReceivingDecision({
@@ -114,7 +114,8 @@ test('evaluateReceivingDecision blocks self-sending and silently quarantines blo
     allowAnonymousMail: true,
     withinAnonCap: true,
   });
-  assert.equal(blockedAnon.outcome, 'QUARANTINE');
+  assert.equal(blockedAnon.outcome, 'SILENT_DROP');
+  assert.equal(blockedAnon.httpStatus, 202);
   assert.equal(blockedAnon.reason, 'SENDER_BLOCKED');
 });
 
@@ -140,7 +141,9 @@ test('evaluateReceivingDecision enforces REGISTERED_ONLY, CONTACTS_ONLY, PAUSED,
     allowAnonymousMail: true,
     withinAnonCap: true,
   });
-  assert.equal(pausedAnon.outcome, 'QUARANTINE');
+  assert.equal(pausedAnon.outcome, 'SILENT_DROP');
+  assert.equal(pausedAnon.httpStatus, 202);
+  assert.equal(pausedAnon.reason, 'MAILBOX_PAUSED');
 
   const regOnlyAnon = evaluateReceivingDecision({
     isAnon: true,
@@ -151,8 +154,21 @@ test('evaluateReceivingDecision enforces REGISTERED_ONLY, CONTACTS_ONLY, PAUSED,
     allowAnonymousMail: true,
     withinAnonCap: true,
   });
-  assert.equal(regOnlyAnon.outcome, 'QUARANTINE');
+  assert.equal(regOnlyAnon.outcome, 'SILENT_DROP');
+  assert.equal(regOnlyAnon.httpStatus, 202);
   assert.equal(regOnlyAnon.reason, 'ANONYMOUS_DISALLOWED');
+
+  const contactsOnlyAnon = evaluateReceivingDecision({
+    isAnon: true,
+    isSelf: false,
+    isBlocked: false,
+    isContact: false,
+    policy: 'CONTACTS_ONLY',
+    allowAnonymousMail: true,
+    withinAnonCap: true,
+  });
+  assert.equal(contactsOnlyAnon.outcome, 'SILENT_DROP');
+  assert.equal(contactsOnlyAnon.reason, 'ANONYMOUS_DISALLOWED');
 
   const contactsOnlyStranger = evaluateReceivingDecision({
     isAnon: false,
@@ -164,6 +180,7 @@ test('evaluateReceivingDecision enforces REGISTERED_ONLY, CONTACTS_ONLY, PAUSED,
     withinAnonCap: true,
   });
   assert.equal(contactsOnlyStranger.outcome, 'QUARANTINE');
+  assert.equal(contactsOnlyStranger.deliveryState, 'QUARANTINED');
   assert.equal(contactsOnlyStranger.reason, 'NOT_IN_CONTACTS');
 
   const contactsOnlyFriend = evaluateReceivingDecision({
@@ -187,7 +204,8 @@ test('evaluateReceivingDecision enforces REGISTERED_ONLY, CONTACTS_ONLY, PAUSED,
     allowAnonymousMail: true,
     withinAnonCap: false,
   });
-  assert.equal(anonCapExceeded.outcome, 'QUARANTINE');
+  assert.equal(anonCapExceeded.outcome, 'SILENT_DROP');
+  assert.equal(anonCapExceeded.httpStatus, 202);
   assert.equal(anonCapExceeded.reason, 'ANON_CAP_EXCEEDED');
 });
 

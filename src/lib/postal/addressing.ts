@@ -197,8 +197,10 @@ export interface ReceivingEvaluationInput {
   withinAnonCap: boolean;
 }
 
+export const DEFAULT_ANON_DAILY_CAP = 10;
+
 export interface ReceivingDecision {
-  outcome: 'ACCEPT' | 'QUARANTINE' | 'REJECT';
+  outcome: 'ACCEPT' | 'QUARANTINE' | 'SILENT_DROP' | 'REJECT';
   deliveryState?: 'QUEUED' | 'QUARANTINED';
   reason?:
     | 'SELF_SEND_FORBIDDEN'
@@ -221,18 +223,18 @@ export function evaluateReceivingDecision(input: ReceivingEvaluationInput): Rece
 
   if (input.isBlocked) {
     return {
-      outcome: 'QUARANTINE',
-      deliveryState: 'QUARANTINED',
+      outcome: 'SILENT_DROP',
       reason: 'SENDER_BLOCKED',
+      httpStatus: 202,
     };
   }
 
   if (input.policy === 'PAUSED') {
     if (input.isAnon) {
       return {
-        outcome: 'QUARANTINE',
-        deliveryState: 'QUARANTINED',
+        outcome: 'SILENT_DROP',
         reason: 'MAILBOX_PAUSED',
+        httpStatus: 202,
       };
     }
     return {
@@ -243,22 +245,18 @@ export function evaluateReceivingDecision(input: ReceivingEvaluationInput): Rece
   }
 
   if (input.isAnon) {
-    if (
-      !input.allowAnonymousMail ||
-      input.policy === 'REGISTERED_ONLY' ||
-      input.policy === 'CONTACTS_ONLY'
-    ) {
+    if (!input.allowAnonymousMail || input.policy !== 'EVERYONE') {
       return {
-        outcome: 'QUARANTINE',
-        deliveryState: 'QUARANTINED',
+        outcome: 'SILENT_DROP',
         reason: 'ANONYMOUS_DISALLOWED',
+        httpStatus: 202,
       };
     }
     if (!input.withinAnonCap) {
       return {
-        outcome: 'QUARANTINE',
-        deliveryState: 'QUARANTINED',
+        outcome: 'SILENT_DROP',
         reason: 'ANON_CAP_EXCEEDED',
+        httpStatus: 202,
       };
     }
     return { outcome: 'ACCEPT', deliveryState: 'QUEUED' };

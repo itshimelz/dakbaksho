@@ -61,7 +61,7 @@ export const auth = betterAuth({
       receivingPolicy: { type: 'string', required: false, defaultValue: 'EVERYONE' },
       allowAnonymousMail: { type: 'boolean', required: false, defaultValue: true },
       hideHandle: { type: 'boolean', required: false, defaultValue: false },
-      anonDailyCap: { type: 'number', required: false, defaultValue: 1000 },
+      anonDailyCap: { type: 'number', required: false, defaultValue: 10 },
     },
   },
   databaseHooks: {
@@ -90,7 +90,7 @@ export const auth = betterAuth({
               receivingPolicy: 'EVERYONE',
               allowAnonymousMail: true,
               hideHandle: false,
-              anonDailyCap: 1000,
+              anonDailyCap: 10,
             },
           };
         },
