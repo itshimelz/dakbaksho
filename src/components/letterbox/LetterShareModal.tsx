@@ -165,10 +165,12 @@ export function LetterShareModal({
                 const filename = `dakbaksho-letter-${letter.id}.png`;
                 const nativeBridge = getNativeBridge();
                 if (nativeBridge?.shareImageBase64) {
+                  setShareStatus('Preparing 2K PNG for sharing…');
+                  await new Promise((r) => window.setTimeout(r, 0));
                   const dataUrl = await blobToDataUrl(exportBlob);
-                  nativeBridge.haptic?.('tap');
+                  nativeBridge.haptic?.('confirm');
                   nativeBridge.shareImageBase64(dataUrl, filename, `Letter from ${letter.senderName}`);
-                  setShareStatus('Opening native share sheet…');
+                  setShareStatus('Opening Android share sheet…');
                   return;
                 }
                 const file = new File([exportBlob], filename, { type: 'image/png' });

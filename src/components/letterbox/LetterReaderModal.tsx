@@ -809,7 +809,10 @@ export function LetterReaderModal({
                     if (!ok) return;
                     setExportingPng(true);
                     try {
-                      await exportLetterAsPng(effectiveLetter, sheetRef.current);
+                      const res = await exportLetterAsPng(effectiveLetter, sheetRef.current);
+                      if (!res.ok) {
+                        window.alert('Could not export letter as PNG. Please try again.');
+                      }
                     } finally {
                       setExportingPng(false);
                     }

@@ -5990,8 +5990,8 @@
       border-bottom: 1px dashed var(--rule-light);
       font-family: var(--font-stamp);
       font-size: 0.68rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-transform: none;
       color: var(--ink-secondary);
     }
     .reader-salutation {
@@ -12262,73 +12262,33 @@
     .pc-ref-song-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      margin-left: auto;
-      padding: 3px 8px 3px 6px;
-      border-radius: 3px;
-      border: 1px solid color-mix(in srgb, var(--pc-active-wax) 42%, transparent);
-      border-left: 2.5px solid var(--pc-active-wax);
-      background: color-mix(in srgb, var(--pc-active-wax) 7%, transparent);
+      gap: 4px;
+      margin-inline-start: auto;
+      padding-block: 2px;
+      padding-inline: 6px 7px;
+      border-radius: 0;
+      border: 1px solid color-mix(in srgb, var(--pc-active-wax) 38%, transparent);
+      border-inline-start: 2px solid var(--pc-active-wax);
+      background: color-mix(in srgb, var(--pc-active-wax) 6%, transparent);
       color: var(--pc-active-ink);
-      max-width: min(72%, 230px);
+      max-width: min(62%, 176px);
       min-width: 0;
       overflow: hidden;
     }
 
-    .pc-ref-song-icons {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
+    .pc-ref-song-note {
+      font-size: 0.62rem;
+      line-height: 1;
       color: var(--pc-active-wax);
       flex-shrink: 0;
     }
 
-    .pc-ref-song-disc {
-      width: 13px;
-      height: 13px;
-      display: block;
-    }
-
-    .pc-ref-song-note {
-      font-size: 0.64rem;
-      line-height: 1;
-    }
-
-    .pc-ref-song-note.is-soft {
-      font-size: 0.56rem;
-      opacity: 0.72;
-    }
-
-    .pc-ref-song-bars {
-      display: inline-flex;
-      align-items: flex-end;
-      gap: 1.5px;
-      height: 9px;
-    }
-
-    .pc-ref-song-bars i {
-      display: block;
-      width: 1.5px;
-      border-radius: 1px;
-      background-color: currentColor;
-    }
-
-    .pc-ref-song-bars i:nth-child(1) {
-      height: 4px;
-    }
-
-    .pc-ref-song-bars i:nth-child(2) {
-      height: 9px;
-    }
-
-    .pc-ref-song-bars i:nth-child(3) {
-      height: 6px;
-    }
-
     .pc-ref-song-title {
       font-family: var(--font-stamp);
-      font-size: 0.52rem;
-      letter-spacing: 0.04em;
+      font-size: 0.5rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1.15;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

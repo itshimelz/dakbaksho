@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP } from '@/lib/constants/stationery';
 import { isOriginHidden } from '@/lib/postal/addressing';
@@ -375,7 +376,7 @@ export function FoldDispatchRitual({
         <div className="pillar-art-wrap">
           <img
             className="pillar-art-img"
-            src="/assets/images/pillar-postbox.webp"
+            src={PILLAR_POSTBOX_SRC}
             alt=""
             aria-hidden="true"
             decoding="async"

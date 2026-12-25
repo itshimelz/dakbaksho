@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dakbaksho-v13';
+const CACHE_NAME = 'dakbaksho-v14';
 const STATIC_ASSETS = [
   '/',
   '/about',
@@ -15,7 +15,7 @@ const STATIC_ASSETS = [
   '/icons/notification-icon.png',
   '/icon.png',
   '/assets/images/brass-posthorn-crest.webp',
-  '/assets/images/pillar-postbox.webp',
+  '/assets/images/pillar-postbox.webp?v=2',
   '/assets/images/mahogany-desk-surface.webp',
 ];
 
@@ -88,9 +88,8 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     if (isPrivateNavigationPath(url.pathname)) {
-      event.respondWith(
-        fetch(request).catch(() => caches.match('/'))
-      );
+      // Let the browser handle protected navigations and redirects natively
+      // so SW never intercepts redirects or falls back to cached '/'.
       return;
     }
 
@@ -109,13 +108,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isImmutableAsset =
-    url.pathname.startsWith('/_next/static/') ||
-    url.pathname.startsWith('/assets/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname.startsWith('/fonts/');
-
-  if (isImmutableAsset) {
+  const isHashedChunk = url.pathname.startsWith('/_next/static/');
+  if (isHashedChunk) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
@@ -126,6 +120,30 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         });
+      })
+    );
+    return;
+  }
+
+  const isMutableAsset =
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname.startsWith('/fonts/');
+
+  if (isMutableAsset) {
+    // Stale-while-revalidate: serve instantly, refresh in background on every deploy.
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const networkFetch = fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => undefined);
+            }
+            return response;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
       })
     );
   }

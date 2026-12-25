@@ -3,6 +3,7 @@ package org.dakbaksho.app
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import java.io.File
+import java.util.concurrent.Executors
 
 class DakbakshoBridge(
     private val context: Context,
@@ -36,6 +38,7 @@ class DakbakshoBridge(
         const val CHANNEL_MAIL = "dakbaksho_mail"
         const val CHANNEL_TRANSIT = "dakbaksho_transit"
         const val CHANNEL_CONTACTS = "dakbaksho_contacts"
+        private val ioExecutor = Executors.newSingleThreadExecutor()
 
         fun ensureNotificationChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -152,63 +155,93 @@ class DakbakshoBridge(
 
     @JavascriptInterface
     fun shareImageBase64(dataUrl: String?, filename: String?, title: String?) {
-        if (dataUrl.isNullOrBlank()) return
-        runCatching {
-            val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
-            val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
-            val safeName = (filename ?: "dakbaksho-share.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
-            val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-            val file = File(dir, safeName)
-            file.writeBytes(bytes)
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                file,
-            )
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/png"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+        if (dataUrl.isNullOrBlank()) {
             hostView()?.post {
-                context.startActivity(Intent.createChooser(intent, title ?: "Share image"))
+                Toast.makeText(context, "Could not prepare image to share.", Toast.LENGTH_SHORT).show()
             }
-        }.onFailure {
-            hostView()?.post {
-                Toast.makeText(context, "Could not share image.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        hostView()?.post {
+            Toast.makeText(context, "Preparing image for sharing…", Toast.LENGTH_SHORT).show()
+        }
+        ioExecutor.execute {
+            runCatching {
+                val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
+                val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+                val safeName = (filename ?: "dakbaksho-share.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
+                val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                val file = File(dir, safeName)
+                file.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    clipData = ClipData.newRawUri(title ?: "Dakbaksho image", uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(intent, title ?: "Share image").apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                hostView()?.post {
+                    context.startActivity(chooser)
+                }
+            }.onFailure {
+                hostView()?.post {
+                    Toast.makeText(context, "Could not share image. Please try again.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
 
     @JavascriptInterface
     fun saveBase64File(dataUrl: String?, filename: String?, mimeType: String?) {
-        if (dataUrl.isNullOrBlank()) return
-        runCatching {
-            val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
-            val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
-            val safeName = (filename ?: "dakbaksho-export.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
-            val resolvedMime = mimeType?.ifBlank { "image/png" } ?: "image/png"
+        if (dataUrl.isNullOrBlank()) {
+            hostView()?.post {
+                Toast.makeText(context, "Could not prepare file to save.", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        val safeName = (filename ?: "dakbaksho-export.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
+        val resolvedMime = mimeType?.ifBlank { "image/png" } ?: "image/png"
+        hostView()?.post {
+            Toast.makeText(context, "Saving $safeName…", Toast.LENGTH_SHORT).show()
+        }
+        ioExecutor.execute {
+            runCatching {
+                val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
+                val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
-                    put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
-                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Dakbaksho")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                        put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
+                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Dakbaksho")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: error("Could not create download entry")
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        ?: error("Could not open output stream")
+                    val completeValues = ContentValues().apply {
+                        put(MediaStore.Downloads.IS_PENDING, 0)
+                    }
+                    resolver.update(uri, completeValues, null, null)
+                } else {
+                    val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    File(dir, safeName).writeBytes(bytes)
                 }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: error("Could not create download entry")
-                resolver.openOutputStream(uri)?.use { it.write(bytes) }
-            } else {
-                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                File(dir, safeName).writeBytes(bytes)
-            }
-            hostView()?.post {
-                Toast.makeText(context, "Saved $safeName", Toast.LENGTH_SHORT).show()
-            }
-        }.onFailure {
-            hostView()?.post {
-                Toast.makeText(context, "Could not save file.", Toast.LENGTH_SHORT).show()
+                hostView()?.post {
+                    Toast.makeText(context, "Saved $safeName to Downloads/Dakbaksho", Toast.LENGTH_SHORT).show()
+                }
+            }.onFailure {
+                hostView()?.post {
+                    Toast.makeText(context, "Could not save file. Please check storage and try again.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

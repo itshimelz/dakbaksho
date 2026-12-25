@@ -2019,6 +2019,15 @@ html.keyboard-open .app-shell {
   padding-bottom: 16px;
 }
 
+/* Always keep postal handles lowercase across every view */
+.postal-address,
+.profile-handle,
+.edit-handle-value,
+.desk-pc-handle,
+.handle-domain-suffix {
+  text-transform: lowercase;
+}
+
 /* Global UI selection lock: only editable fields, names/addresses, and letter content remain selectable */
 body {
   user-select: none;

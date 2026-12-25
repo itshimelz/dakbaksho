@@ -5,42 +5,46 @@
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
+/* Fixed-height compositor-only stage: never animates `height` so pulling & releasing
+   runs strictly on the GPU thread with zero layout thrash on low-end devices. */
 .dakbaksho-ptr-stage {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 0;
+  height: 86px;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
   z-index: 20;
   background: transparent;
   border: none;
   opacity: 0;
+  transform: translate3d(0, -18px, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .dakbaksho-ptr-stage.is-active {
-  opacity: 1;
+  will-change: transform, opacity;
 }
 
 .dakbaksho-ptr-stage.is-refreshing,
 .dakbaksho-ptr-stage.is-done {
-  height: 86px !important;
   opacity: 1 !important;
-  overflow: visible !important;
-  transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  transform: translate3d(0, 0, 0) !important;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
 }
 
 .dakbaksho-ptr-stage.is-closing {
-  height: 0 !important;
   opacity: 0 !important;
-  overflow: hidden !important;
-  transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+  transform: translate3d(0, -18px, 0) !important;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
 }
 
 .dakbaksho-ptr-inner {
@@ -52,6 +56,12 @@
   transform-origin: center center;
   transform: translate3d(0, 0, 0) scale(0.5);
   opacity: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dakbaksho-ptr-stage.is-active .dakbaksho-ptr-inner {
+  will-change: transform, opacity;
 }
 
 .dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-inner,
@@ -76,6 +86,12 @@
   justify-content: center;
   background: transparent;
   transform-origin: 50% 84%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.dakbaksho-ptr-stage.is-active .dakbaksho-ptr-postbox {
+  will-change: transform;
 }
 
 .dakbaksho-ptr-postbox-img {
@@ -84,9 +100,9 @@
   object-fit: contain;
   position: relative;
   z-index: 3;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
   user-select: none;
   -webkit-user-drag: none;
+  transform: translateZ(0);
 }
 
 .dakbaksho-ptr-burst {
@@ -107,7 +123,8 @@
   border: 1.2px solid var(--ink-primary);
   border-radius: 2px;
   opacity: 0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .dakbaksho-ptr-env::before {
@@ -145,14 +162,17 @@
 }
 
 .dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env.e1 {
+  will-change: transform, opacity;
   animation: dakbakshoPtrEnvLeft 0.94s ease-out infinite;
 }
 
 .dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env.e2 {
+  will-change: transform, opacity;
   animation: dakbakshoPtrEnvRight 0.94s 0.28s ease-out infinite;
 }
 
 .dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env.e3 {
+  will-change: transform, opacity;
   animation: dakbakshoPtrEnvCenter 0.94s 0.52s ease-out infinite;
 }
 
@@ -167,6 +187,8 @@
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .dakbaksho-ptr-content.is-active {

@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
+import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';
 import { FolioDividerSvg } from '@/components/icons/PostalIcons';
 
 const INTRO_SEEN_KEY = 'vintage_post_1886_intro_seen_v1';
@@ -94,7 +95,7 @@ export function OpeningCurtain() {
           <div className="intro-mailbox-wrap" aria-hidden="true">
             <img
               className="intro-mailbox-art"
-              src="/assets/images/pillar-postbox.webp"
+              src={PILLAR_POSTBOX_SRC}
               alt=""
               width={118}
               height={177}

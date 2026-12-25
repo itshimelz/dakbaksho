@@ -132,37 +132,66 @@ export function CallingCardModal({
   }, [open, renderSpec]);
 
   async function handleShare() {
-    const nativeBridge = getNativeBridge();
-    if (nativeBridge?.share) {
-      nativeBridge.haptic?.('tap');
-      nativeBridge.share(`${user.name} · Dakbaksho`, `Send me a letter at ${user.poBox}`, cardLink);
-      return;
-    }
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `${user.name} · Dakbaksho`,
-          url: cardLink,
-        });
-        return;
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-      }
-    }
+    const side: 'front' | 'back' = flipped ? 'back' : 'front';
+    const safeName = user.poBox.replace(/[^a-zA-Z0-9_-]/g, '-');
+    const filename =
+      side === 'front'
+        ? `dakbaksho-postcard-${safeName}.png`
+        : `dakbaksho-qr-${safeName}.png`;
+    onToast('Preparing calling card PNG…');
     try {
-      await navigator.clipboard.writeText(cardLink);
+      await new Promise((r) => window.setTimeout(r, 0));
+      const exportCanvas = document.createElement('canvas');
+      if (side === 'front') {
+        await renderPostcardFrontCanvas(exportCanvas, renderSpec, { scale: 1 });
+      } else {
+        await renderPostcardQrBackCanvas(exportCanvas, renderSpec, { scale: 1 });
+      }
+      const dataUrl = exportCanvas.toDataURL('image/png');
+      const nativeBridge = getNativeBridge();
+      if (nativeBridge?.shareImageBase64) {
+        nativeBridge.haptic?.('confirm');
+        nativeBridge.shareImageBase64(dataUrl, filename, `${user.name} · Dakbaksho`);
+        onToast('Opening share sheet…');
+        return;
+      }
+      const blob = await new Promise<Blob | null>((resolve) =>
+        exportCanvas.toBlob((b) => resolve(b), 'image/png', 1)
+      );
+      if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: `${user.name} · Dakbaksho`,
+              text: `Send me a letter at ${user.poBox}`,
+            });
+            onToast('Shared calling card PNG.');
+            return;
+          } catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') return;
+          }
+        }
+      }
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      a.click();
       setSharedCopied(true);
       window.setTimeout(() => setSharedCopied(false), 1800);
-      onToast(`Copied link /u/${user.poBox}`);
+      onToast(`Downloaded ${filename}`);
     } catch {
-      onToast(cardLink);
+      onToast('Could not share calling card PNG.');
     }
   }
 
   async function handleDownloadPng(side: 'front' | 'back') {
     if (downloadingSide) return;
     setDownloadingSide(side);
+    onToast(`Preparing ${side === 'front' ? 'postcard' : 'QR card'} PNG…`);
     try {
+      await new Promise((r) => window.setTimeout(r, 0));
       const exportCanvas = document.createElement('canvas');
       if (side === 'front') {
         await renderPostcardFrontCanvas(exportCanvas, renderSpec, { scale: 1 });

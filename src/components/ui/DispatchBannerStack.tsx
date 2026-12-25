@@ -89,43 +89,48 @@ export function DispatchBannerStack({
         >
           <div className="dispatch-banner-body">
             <div className="dispatch-banner-copy">
-              <span className={`dispatch-banner-tag tone-${item.tone}`}>{item.tag}</span>
+              <span className={`dispatch-banner-tag tone-${item.tone}`}>
+                <span className="dispatch-banner-dot" aria-hidden="true" />
+                {item.tag}
+              </span>
               <span className="dispatch-banner-msg">{item.message}</span>
             </div>
 
-            {item.actions && item.actions.length > 0 && (
-              <div className="dispatch-banner-actions">
-                {item.actions.map((action) => (
-                  <button
-                    key={action.label}
-                    type="button"
-                    disabled={action.disabled}
-                    className={`icon-btn dispatch-banner-btn${action.primary ? ' btn-crimson' : ''}`}
-                    onMouseEnter={action.onPrefetch}
-                    onFocus={action.onPrefetch}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      action.onClick();
-                    }}
-                  >
-                    {action.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+            <div className="dispatch-banner-end">
+              {item.actions && item.actions.length > 0 && (
+                <div className="dispatch-banner-actions">
+                  {item.actions.map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      disabled={action.disabled}
+                      className={`icon-btn dispatch-banner-btn${action.primary ? ' btn-crimson' : ''}`}
+                      onMouseEnter={action.onPrefetch}
+                      onFocus={action.onPrefetch}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        action.onClick();
+                      }}
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-          <button
-            type="button"
-            className="dispatch-banner-close"
-            aria-label={`Dismiss ${item.tag} notice`}
-            onClick={(e) => {
-              e.stopPropagation();
-              triggerDismiss(item);
-            }}
-          >
-            <CloseIcon className="btn-svg-ico btn-ico-xs" />
-          </button>
+              <button
+                type="button"
+                className="dispatch-banner-close"
+                aria-label={`Dismiss ${item.tag} notice`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerDismiss(item);
+                }}
+              >
+                <CloseIcon className="btn-svg-ico btn-ico-xs" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

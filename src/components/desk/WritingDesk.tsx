@@ -2547,20 +2547,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                         className="pc-ref-song-badge"
                         title={`Attached music: ${draft.attachedTrack.title} — ${draft.attachedTrack.artist}`}
                       >
-                        <span className="pc-ref-song-icons" aria-hidden="true">
-                          <svg className="pc-ref-song-disc" viewBox="0 0 20 20" fill="none">
-                            <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.4" />
-                            <circle cx="10" cy="10" r="4.6" stroke="currentColor" strokeWidth="0.9" opacity="0.65" />
-                            <circle cx="10" cy="10" r="1.6" fill="currentColor" />
-                          </svg>
-                          <span className="pc-ref-song-note">♪</span>
-                          <span className="pc-ref-song-bars">
-                            <i />
-                            <i />
-                            <i />
-                          </span>
-                          <span className="pc-ref-song-note is-soft">♫</span>
-                        </span>
+                        <span className="pc-ref-song-note" aria-hidden="true">♪</span>
                         <span className="pc-ref-song-title">
                           {draft.attachedTrack.title}
                         </span>
@@ -2570,7 +2557,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 </article>
               </div>
 
-              <div className="dispatch-actions-stack">{!isSignedIn && <TurnstileWidget siteKey={turnstileSiteKey} onToken={setTurnstileToken} resetKey={turnstileResetKey} />}
+              <div className="dispatch-actions-stack">
                 {dispatchError ? (
                   <div className="addr-resolve-pill tone-err dispatch-error-pill" role="alert">
                     {dispatchError}
@@ -2603,6 +2590,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                   <ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />
                   <span>Back to letter</span>
                 </button>
+                {!isSignedIn && (
+                  <TurnstileWidget
+                    siteKey={turnstileSiteKey}
+                    onToken={setTurnstileToken}
+                    resetKey={turnstileResetKey}
+                  />
+                )}
               </div>
             </div>
           </div>

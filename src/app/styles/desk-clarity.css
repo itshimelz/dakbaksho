@@ -235,7 +235,7 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 .dispatch-route-summary-bar,
 .dispatch-sender-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
@@ -278,8 +278,10 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 .dispatch-disclosure-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   padding: 4px 8px;
+  min-width: 98px;
   min-height: 28px;
   background: transparent;
   border: none;
@@ -288,6 +290,7 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   font-size: 0.62rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   flex-shrink: 0;

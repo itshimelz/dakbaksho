@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 4,
-  "latestVersionName": "0.0.4",
+  "latestVersionCode": 5,
+  "latestVersionName": "0.0.5",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Flipbook reader and gesture polish, mobile dispatch button styling, dev service-worker cleanup, and guest settings gating."
+  "releaseNotes": "Background PNG download/share with progress toasts, GPU-smooth pull-to-refresh & bottom sheet gestures, redesigned dispatch banners, compact postcard music badge, and instant web auto-updates."
 }

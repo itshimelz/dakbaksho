@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';
 import { triggerNativeHaptic } from '@/lib/native-bridge';
 
 const TRIGGER_PX = 68;
@@ -8,6 +9,7 @@ const HOLD_PX = 86;
 const MAX_PULL_PX = 112;
 const MIN_REFRESH_MS = 580;
 const DONE_HOLD_MS = 380;
+const CLOSE_MS = 270;
 
 const BLOCKED_SELECTOR = [
   'input',
@@ -37,8 +39,6 @@ interface PullToRefreshProps {
   children: React.ReactNode;
 }
 
-type PtrPhase = 'idle' | 'pulling' | 'ready' | 'refreshing' | 'done' | 'closing';
-
 function hasScrolledAncestor(target: EventTarget | null): boolean {
   let el = target instanceof HTMLElement ? target : null;
   while (el && el !== document.body && el !== document.documentElement) {
@@ -57,17 +57,22 @@ function dampPullDistance(rawDy: number): number {
     return Math.round(linear);
   }
   const extra = linear - TRIGGER_PX;
-  const damped = TRIGGER_PX + (MAX_PULL_PX - TRIGGER_PX) * (1 - Math.exp(-extra / 64));
+  const damped = TRIGGER_PX + (MAX_PULL_PX - TRIGGER_PX) * (1 - Math.exp(-extra / 62));
   return Math.min(MAX_PULL_PX, Math.round(damped));
 }
 
+/**
+ * Fully imperative, GPU-composited pull-to-refresh.
+ * All drag, release, bounce, celebrate, and close transitions mutate DOM refs
+ * directly (`transform` & `opacity` only — never `height` or React state), so
+ * releasing the gesture starts animating on the very next compositor frame
+ * without re-rendering the app subtree or stalling on low-end WebViews.
+ */
 export const PullToRefresh = React.memo(function PullToRefresh({
   onRefresh,
   disabled = false,
   children,
 }: PullToRefreshProps) {
-  const [phase, setPhase] = useState<PtrPhase>('idle');
-
   const stageRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
   const postboxRef = useRef<HTMLDivElement | null>(null);
@@ -85,6 +90,7 @@ export const PullToRefresh = React.memo(function PullToRefresh({
     crossedThreshold: false,
     refreshing: false,
     rafId: 0,
+    kickoffTimer: 0,
     settleTimer: 0,
     doneTimer: 0,
   });
@@ -96,6 +102,10 @@ export const PullToRefresh = React.memo(function PullToRefresh({
         window.cancelAnimationFrame(s.rafId);
         s.rafId = 0;
       }
+      if (s.kickoffTimer) {
+        window.clearTimeout(s.kickoffTimer);
+        s.kickoffTimer = 0;
+      }
       if (s.settleTimer) {
         window.clearTimeout(s.settleTimer);
         s.settleTimer = 0;
@@ -106,9 +116,40 @@ export const PullToRefresh = React.memo(function PullToRefresh({
       }
     };
 
+    const setStageClasses = (flags: {
+      active?: boolean;
+      ready?: boolean;
+      refreshing?: boolean;
+      done?: boolean;
+      closing?: boolean;
+    }) => {
+      const stage = stageRef.current;
+      if (stage) {
+        stage.classList.toggle('is-active', Boolean(flags.active));
+        stage.classList.toggle('is-ready', Boolean(flags.ready));
+        stage.classList.toggle('is-refreshing', Boolean(flags.refreshing));
+        stage.classList.toggle('is-done', Boolean(flags.done));
+        stage.classList.toggle('is-closing', Boolean(flags.closing));
+        stage.setAttribute('aria-hidden', flags.active ? 'false' : 'true');
+        if (flags.refreshing) {
+          stage.setAttribute('aria-label', 'Checking postbox');
+        } else {
+          stage.removeAttribute('aria-label');
+        }
+      }
+      const content = contentRef.current;
+      if (content) {
+        content.classList.toggle('is-active', Boolean(flags.active));
+        content.classList.toggle('is-refreshing', Boolean(flags.refreshing));
+        content.classList.toggle('is-done', Boolean(flags.done));
+        content.classList.toggle('is-closing', Boolean(flags.closing));
+      }
+    };
+
     const clearInlineStyles = () => {
       if (stageRef.current) {
-        stageRef.current.style.height = '';
+        stageRef.current.style.transform = '';
+        stageRef.current.style.opacity = '';
       }
       if (innerRef.current) {
         innerRef.current.style.transform = '';
@@ -130,23 +171,29 @@ export const PullToRefresh = React.memo(function PullToRefresh({
 
       const clamped = Math.max(0, Math.min(MAX_PULL_PX, pullPx));
       const progress = Math.min(1, clamped / TRIGGER_PX);
-      const scale = clamped <= 0 ? 0.5 : Math.min(1, Math.max(0.5, clamped / HOLD_PX));
-      const opacity = clamped <= 2 ? 0 : Math.min(1, clamped / 24);
+      const stageY = Math.round((clamped - HOLD_PX) * 0.55);
+      const scale = clamped <= 0 ? 0.5 : Math.min(1, Math.max(0.5, 0.5 + progress * 0.5));
+      const opacity = clamped <= 4 ? 0 : Math.min(1, (clamped - 4) / 28);
 
       if (stage) {
-        stage.style.height = `${clamped}px`;
+        stage.style.transform = `translate3d(0, ${Math.min(0, stageY)}px, 0)`;
+        stage.style.opacity = opacity.toFixed(3);
       }
+
       if (inner) {
         inner.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(3)})`;
         inner.style.opacity = opacity.toFixed(3);
       }
+
       if (postbox) {
         const tilt = (progress - 0.5) * 6;
         const lift = -Math.round(progress * 3);
         postbox.style.transform = `translate3d(0, ${lift}px, 0) rotate(${tilt.toFixed(1)}deg)`;
       }
+
       if (content) {
-        content.style.transform = clamped > 0 ? `translate3d(0, ${clamped}px, 0)` : '';
+        content.style.transform =
+          clamped > 0 ? `translate3d(0, ${clamped}px, 0)` : 'translate3d(0, 0, 0)';
       }
     };
 
@@ -160,16 +207,19 @@ export const PullToRefresh = React.memo(function PullToRefresh({
 
       if (!animate) {
         clearInlineStyles();
-        setPhase('idle');
+        setStageClasses({});
         return;
       }
 
-      setPhase('closing');
+      if (postboxRef.current) {
+        postboxRef.current.style.transform = '';
+      }
+      setStageClasses({ active: true, closing: true });
       s.settleTimer = window.setTimeout(() => {
         s.settleTimer = 0;
         clearInlineStyles();
-        setPhase('idle');
-      }, 270);
+        setStageClasses({});
+      }, CLOSE_MS);
     };
 
     if (disabled) {
@@ -201,6 +251,10 @@ export const PullToRefresh = React.memo(function PullToRefresh({
         window.clearTimeout(s.doneTimer);
         s.doneTimer = 0;
       }
+      if (s.kickoffTimer) {
+        window.clearTimeout(s.kickoffTimer);
+        s.kickoffTimer = 0;
+      }
 
       s.tracking = true;
       s.engaged = false;
@@ -221,15 +275,15 @@ export const PullToRefresh = React.memo(function PullToRefresh({
       const dy = touch.clientY - s.startY;
 
       if (!s.engaged) {
-        if (dy <= 0 || Math.abs(dx) * 1.35 > dy || window.scrollY > 1) {
+        if (dy <= 0 || Math.abs(dx) * 1.4 > dy || window.scrollY > 1) {
           if (Math.abs(dx) > 10 || dy < -6 || window.scrollY > 1) {
             s.tracking = false;
           }
           return;
         }
-        if (dy < 10) return;
+        if (dy < 8) return;
         s.engaged = true;
-        setPhase('pulling');
+        setStageClasses({ active: true });
       }
 
       if (e.cancelable) {
@@ -240,7 +294,7 @@ export const PullToRefresh = React.memo(function PullToRefresh({
         s.pullPx = 0;
         if (s.crossedThreshold) {
           s.crossedThreshold = false;
-          setPhase('pulling');
+          setStageClasses({ active: true });
         }
         if (!s.rafId) {
           s.rafId = window.requestAnimationFrame(() => {
@@ -255,14 +309,12 @@ export const PullToRefresh = React.memo(function PullToRefresh({
       const crossed = nextPull >= TRIGGER_PX;
       if (crossed !== s.crossedThreshold) {
         s.crossedThreshold = crossed;
+        setStageClasses({ active: true, ready: crossed });
         if (crossed) {
           triggerNativeHaptic('tap');
           try {
             navigator.vibrate?.(12);
           } catch {}
-          setPhase('ready');
-        } else {
-          setPhase('pulling');
         }
       }
 
@@ -298,27 +350,37 @@ export const PullToRefresh = React.memo(function PullToRefresh({
 
       s.refreshing = true;
       s.pullPx = HOLD_PX;
+
+      // Immediately hand off the settle spring & bounce to the GPU compositor.
       if (postboxRef.current) {
         postboxRef.current.style.transform = '';
       }
-      setPhase('refreshing');
+      setStageClasses({ active: true, refreshing: true });
 
-      const started = Date.now();
-      Promise.resolve()
-        .then(() => onRefreshRef.current())
-        .catch(() => {})
-        .finally(() => {
-          const elapsed = Date.now() - started;
-          const remaining = Math.max(0, MIN_REFRESH_MS - elapsed);
-          s.doneTimer = window.setTimeout(() => {
-            triggerNativeHaptic('confirm');
-            setPhase('done');
-            s.doneTimer = window.setTimeout(() => {
-              s.doneTimer = 0;
-              resetToIdle(true);
-            }, DONE_HOLD_MS);
-          }, remaining);
-        });
+      // Defer JS/network refresh work by one animation frame so frame 1 of the
+      // release animation starts smoothly with zero stutter or pause.
+      s.rafId = window.requestAnimationFrame(() => {
+        s.rafId = 0;
+        s.kickoffTimer = window.setTimeout(() => {
+          s.kickoffTimer = 0;
+          const started = Date.now();
+          Promise.resolve()
+            .then(() => onRefreshRef.current())
+            .catch(() => {})
+            .finally(() => {
+              const elapsed = Date.now() - started;
+              const remaining = Math.max(0, MIN_REFRESH_MS - elapsed);
+              s.doneTimer = window.setTimeout(() => {
+                triggerNativeHaptic('confirm');
+                setStageClasses({ active: true, done: true });
+                s.doneTimer = window.setTimeout(() => {
+                  s.doneTimer = 0;
+                  resetToIdle(true);
+                }, DONE_HOLD_MS);
+              }, remaining);
+            });
+        }, 0);
+      });
     };
 
     window.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -335,17 +397,14 @@ export const PullToRefresh = React.memo(function PullToRefresh({
     };
   }, [disabled]);
 
-  const isActive = phase !== 'idle';
-
   return (
     <div className="dakbaksho-ptr-region">
       <div
         ref={stageRef}
-        className={`dakbaksho-ptr-stage${isActive ? ' is-active' : ''}${phase === 'ready' ? ' is-ready' : ''}${phase === 'refreshing' ? ' is-refreshing' : ''}${phase === 'done' ? ' is-done' : ''}${phase === 'closing' ? ' is-closing' : ''}`}
+        className="dakbaksho-ptr-stage"
         role="status"
         aria-live="polite"
-        aria-label={phase === 'refreshing' ? 'Checking postbox' : undefined}
-        aria-hidden={!isActive}
+        aria-hidden="true"
       >
         <div ref={innerRef} className="dakbaksho-ptr-inner">
           <div ref={postboxRef} className="dakbaksho-ptr-postbox" aria-hidden="true">
@@ -356,7 +415,7 @@ export const PullToRefresh = React.memo(function PullToRefresh({
             </div>
             <img
               className="dakbaksho-ptr-postbox-img"
-              src="/assets/images/pillar-postbox.webp"
+              src={PILLAR_POSTBOX_SRC}
               alt=""
               width={50}
               height={64}
@@ -367,10 +426,7 @@ export const PullToRefresh = React.memo(function PullToRefresh({
           </div>
         </div>
       </div>
-      <div
-        ref={contentRef}
-        className={`dakbaksho-ptr-content${isActive ? ' is-active' : ''}${phase === 'refreshing' ? ' is-refreshing' : ''}${phase === 'done' ? ' is-done' : ''}${phase === 'closing' ? ' is-closing' : ''}`}
-      >
+      <div ref={contentRef} className="dakbaksho-ptr-content">
         {children}
       </div>
     </div>

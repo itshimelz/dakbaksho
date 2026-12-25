@@ -178,6 +178,7 @@ import {
   savePersistedState,
   savePrefs,
 } from '@/lib/postal/desk-state';
+import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import {
   isDevTestContact,
@@ -2819,7 +2820,7 @@ function PostalDeskAppInner({
           </span>
           <img
             className="arrival-pillar-art"
-            src="/assets/images/pillar-postbox.webp"
+            src={PILLAR_POSTBOX_SRC}
             alt="Collect incoming mail"
           />
         </button>
