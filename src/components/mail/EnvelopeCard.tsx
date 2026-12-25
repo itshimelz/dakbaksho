@@ -34,6 +34,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onOpen,
   onTrack,
   onRecall,
+  isNew = false,
 }: {
   letter: LetterRecord;
   mode: EnvelopeCardMode;
@@ -42,6 +43,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onOpen?: (id: string) => void;
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
+  isNew?: boolean;
 }) {
   const originHidden = isOriginHidden(letter);
   const origin = getCityById(letter.senderCity);
@@ -100,7 +102,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   return (
     <article
-      className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'recalled' ? ' env-recalled' : mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}`}
+      className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'recalled' ? ' env-recalled' : mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}${isNew ? ' dakbaksho-card-enter' : ''}`}
       style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}

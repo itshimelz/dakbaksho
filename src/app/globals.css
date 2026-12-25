@@ -50,69 +50,16 @@
       text-shadow: none !important;
     }
 
-    /* Vintage 1886 Flat Custom Scrollbars (Parchment Track + Ink/Brass Thumb) */
+    /* Hide all scrollbars across web & mobile while preserving scroll behavior */
     * {
-      scrollbar-width: thin;
-      scrollbar-color: #7C6B5B #E5D6B8;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
     }
 
     ::-webkit-scrollbar {
-      width: 9px;
-      height: 9px;
-    }
-
-    ::-webkit-scrollbar-track {
-      background-color: #E5D6B8;
-      border-left: 1px solid #CBBBA0;
-    }
-
-    ::-webkit-scrollbar-thumb {
-      background-color: #7C6B5B;
-      border: 1px solid #241C18;
-      border-radius: 0;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-      background-color: #5A4B3F;
-    }
-
-    ::-webkit-scrollbar-thumb:active {
-      background-color: #7A1F1F;
-    }
-
-    ::-webkit-scrollbar-corner {
-      background-color: #E5D6B8;
-    }
-
-    /* Dark desk outer scrollbar */
-    html::-webkit-scrollbar-track,
-    body::-webkit-scrollbar-track {
-      background-color: #251D17;
-      border-left: 1px solid #4A3B2F;
-    }
-
-    html::-webkit-scrollbar-thumb,
-    body::-webkit-scrollbar-thumb {
-      background-color: #6B5744;
-      border: 1px solid #251D17;
-    }
-
-    html::-webkit-scrollbar-thumb:hover,
-    body::-webkit-scrollbar-thumb:hover {
-      background-color: #A6894B;
-    }
-
-    @media (max-width: 880px) {
-      * {
-        scrollbar-width: none;
-        -ms-overflow-style: none;
-      }
-
-      ::-webkit-scrollbar {
-        display: none;
-        width: 0;
-        height: 0;
-      }
+      display: none;
+      width: 0;
+      height: 0;
     }
 
     html {

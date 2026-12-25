@@ -210,6 +210,17 @@
   padding-bottom: 8px;
   font-size: clamp(0.94rem, 1.35vw, 1.03rem);
   line-height: 1.68;
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+#readerModal .reader-flipbook-stage .reader-clean-salutation,
+#readerModal .reader-flipbook-stage .reader-clean-signature,
+#readerModal .reader-flipbook-stage .reader-clean-signature * {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 #readerModal .reader-flipbook-stage .reader-clean-body::-webkit-scrollbar {

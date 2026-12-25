@@ -95,6 +95,8 @@ export const LetterGridView = React.memo(function LetterGridView({
     return { year: d.getFullYear(), month: d.getMonth() };
   });
   const calendarTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const seenIdsRef = useRef<Set<string> | null>(null);
+  const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => {
     if (initialQuery) {
@@ -112,6 +114,30 @@ export const LetterGridView = React.memo(function LetterGridView({
       .filter((l) => l.direction === 'incoming' && l.archived)
       .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs);
   }, [letters, mode, eraMs]);
+
+  useEffect(() => {
+    const currentIds = baseList.map((l) => l.id);
+    if (seenIdsRef.current === null) {
+      if (currentIds.length > 0 || !loading) {
+        seenIdsRef.current = new Set(currentIds);
+      }
+      return;
+    }
+    const added: string[] = [];
+    for (const id of currentIds) {
+      if (!seenIdsRef.current.has(id)) {
+        added.push(id);
+        seenIdsRef.current.add(id);
+      }
+    }
+    if (added.length > 0) {
+      setFreshIds(new Set(added));
+      const timer = window.setTimeout(() => {
+        setFreshIds(new Set());
+      }, 420);
+      return () => window.clearTimeout(timer);
+    }
+  }, [baseList, loading]);
 
   const letterboxCounts = useMemo(() => {
     if (mode !== 'letterbox') {
@@ -485,6 +511,7 @@ export const LetterGridView = React.memo(function LetterGridView({
                 eraMs={eraMs}
                 contactState={getContactState ? getContactState(l) : undefined}
                 onOpen={onOpen}
+                isNew={freshIds.has(l.id)}
               />
             ))}
           </div>

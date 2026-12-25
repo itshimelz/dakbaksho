@@ -20,6 +20,7 @@ interface PopoverProps {
   align?: 'left' | 'right';
   triggerRef?: React.RefObject<HTMLElement | null>;
   alwaysPopover?: boolean;
+  className?: string;
 }
 
 export function Popover({
@@ -31,6 +32,7 @@ export function Popover({
   align = 'left',
   triggerRef,
   alwaysPopover = false,
+  className,
 }: PopoverProps) {
   const isMobile = useIsMobile();
   const useSheet = isMobile && !alwaysPopover;
@@ -181,7 +183,7 @@ export function Popover({
   const panel = (
     <div
       ref={panelRef}
-      className={`popover-panel open${useSheet ? ' mobile-fixed' : alwaysPopover ? ' always-popover' : ''}`}
+      className={`popover-panel open${useSheet ? ' mobile-fixed' : alwaysPopover ? ' always-popover' : ''}${className ? ` ${className}` : ''}`}
       role="dialog"
       aria-label={title}
       style={sheetStyle}

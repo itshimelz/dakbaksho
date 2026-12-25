@@ -1,0 +1,359 @@
+.dakbaksho-ptr-region {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.dakbaksho-ptr-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  contain: layout style;
+}
+
+.dakbaksho-ptr-stage.is-visible {
+  opacity: 1;
+}
+
+.dakbaksho-ptr-stage.is-settling {
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+}
+
+.dakbaksho-ptr-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(134, 32, 29, 0.14), transparent 72%),
+    linear-gradient(180deg, rgba(244, 236, 216, 0.9), rgba(244, 236, 216, 0.45) 75%, transparent 100%);
+  border-bottom: 1px dashed rgba(36, 28, 24, 0.18);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.dakbaksho-ptr-stage.is-visible .dakbaksho-ptr-glow {
+  opacity: 1;
+}
+
+.dakbaksho-ptr-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transform-origin: center center;
+  transform: translate3d(0, 0, 0) scale(0.5);
+  opacity: 0;
+}
+
+.dakbaksho-ptr-stage.is-active .dakbaksho-ptr-inner {
+  will-change: transform, opacity;
+}
+
+.dakbaksho-ptr-stage.is-settling .dakbaksho-ptr-inner {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+.dakbaksho-ptr-unit {
+  position: relative;
+  width: clamp(66px, 18vw, 78px);
+  height: clamp(66px, 18vw, 78px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dakbaksho-ptr-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.dakbaksho-ptr-ring-track {
+  fill: none;
+  stroke: rgba(36, 28, 24, 0.14);
+  stroke-width: 2.2;
+  stroke-dasharray: 4 4;
+}
+
+.dakbaksho-ptr-ring-progress {
+  fill: none;
+  stroke: var(--wax-red);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 226.2;
+  stroke-dashoffset: 226.2;
+  transition: stroke 180ms ease;
+}
+
+.dakbaksho-ptr-stage.is-ready .dakbaksho-ptr-ring-progress,
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-ring-progress {
+  stroke: #b89352;
+}
+
+.dakbaksho-ptr-stage.is-done .dakbaksho-ptr-ring-progress {
+  stroke: var(--wax-pine);
+}
+
+.dakbaksho-ptr-postbox {
+  position: relative;
+  width: clamp(40px, 11vw, 48px);
+  height: clamp(50px, 14vw, 60px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 50% 84%;
+}
+
+.dakbaksho-ptr-stage.is-active .dakbaksho-ptr-postbox {
+  will-change: transform;
+}
+
+.dakbaksho-ptr-postbox-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: relative;
+  z-index: 3;
+  filter: drop-shadow(0 4px 7px rgba(36, 24, 16, 0.24));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.dakbaksho-ptr-shadow {
+  position: absolute;
+  bottom: 1px;
+  width: 78%;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(36, 24, 16, 0.34), transparent 72%);
+  z-index: 1;
+}
+
+.dakbaksho-ptr-burst {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  width: 20px;
+  height: 13px;
+  margin-left: -10px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.dakbaksho-ptr-env {
+  position: absolute;
+  inset: 0;
+  background: var(--parchment);
+  border: 1.2px solid var(--ink-primary);
+  border-radius: 2px;
+  opacity: 0;
+  box-shadow: 0 2px 5px rgba(36, 24, 16, 0.2);
+}
+
+.dakbaksho-ptr-env::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 7px;
+  background:
+    linear-gradient(150deg, transparent 47%, var(--ink-secondary) 48%, var(--ink-secondary) 52%, transparent 53%),
+    linear-gradient(210deg, transparent 47%, var(--ink-secondary) 48%, var(--ink-secondary) 52%, transparent 53%);
+}
+
+.dakbaksho-ptr-env::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--wax-red);
+}
+
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-postbox {
+  animation: dakbakshoPtrBounce 0.74s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env.e1 {
+  animation: dakbakshoPtrEnvLeft 0.96s ease-out infinite;
+}
+
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env.e2 {
+  animation: dakbakshoPtrEnvRight 0.96s 0.28s ease-out infinite;
+}
+
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env.e3 {
+  animation: dakbakshoPtrEnvCenter 0.96s 0.52s ease-out infinite;
+}
+
+.dakbaksho-ptr-stage.is-done .dakbaksho-ptr-postbox {
+  animation: dakbakshoPtrCelebrate 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.dakbaksho-ptr-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  background-color: var(--parchment);
+  border-top: 1.5px solid var(--ink-primary);
+  border-bottom: 1.5px solid var(--ink-primary);
+  border-left: 1px solid rgba(36, 28, 24, 0.24);
+  border-right: 1px solid rgba(36, 28, 24, 0.24);
+  box-shadow: 0 2px 5px rgba(36, 28, 24, 0.1);
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.dakbaksho-ptr-rule {
+  width: 9px;
+  height: 1px;
+  background-color: #b89352;
+  flex-shrink: 0;
+}
+
+.dakbaksho-ptr-label {
+  font-family: var(--font-stamp);
+  font-size: clamp(0.54rem, 1.6vw, 0.61rem);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.dakbaksho-ptr-stage.is-ready .dakbaksho-ptr-plaque,
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-plaque {
+  border-top-color: var(--wax-red);
+  border-bottom-color: var(--wax-red);
+  background-color: var(--parchment-alt);
+}
+
+.dakbaksho-ptr-stage.is-ready .dakbaksho-ptr-label,
+.dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-label {
+  color: var(--wax-red);
+}
+
+.dakbaksho-ptr-stage.is-done .dakbaksho-ptr-plaque {
+  border-top-color: var(--wax-pine);
+  border-bottom-color: var(--wax-pine);
+}
+
+.dakbaksho-ptr-stage.is-done .dakbaksho-ptr-label {
+  color: var(--wax-pine);
+}
+
+.dakbaksho-ptr-content {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.dakbaksho-ptr-content.is-active {
+  will-change: transform;
+}
+
+.dakbaksho-ptr-content.is-settling {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.gaslamp-mode .dakbaksho-ptr-glow,
+.gaslamp-mode .dakbaksho-ptr-glow {
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(184, 147, 82, 0.16), transparent 72%),
+    linear-gradient(180deg, rgba(28, 22, 18, 0.88), rgba(28, 22, 18, 0.4) 75%, transparent 100%);
+  border-bottom-color: rgba(245, 238, 221, 0.16);
+}
+
+body.gaslamp-mode .dakbaksho-ptr-ring-track,
+.gaslamp-mode .dakbaksho-ptr-ring-track {
+  stroke: rgba(245, 238, 221, 0.18);
+}
+
+body.gaslamp-mode .dakbaksho-ptr-plaque,
+.gaslamp-mode .dakbaksho-ptr-plaque {
+  border-left-color: rgba(245, 238, 221, 0.22);
+  border-right-color: rgba(245, 238, 221, 0.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+.dakbaksho-card-enter {
+  animation: dakbakshoCardEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dakbakshoCardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dakbakshoPtrBounce {
+  0%, 100% { transform: translate3d(0, 0, 0) scaleY(1) scaleX(1); }
+  28% { transform: translate3d(0, -6px, 0) scaleY(1.04) scaleX(0.97) rotate(-2deg); }
+  55% { transform: translate3d(0, 1px, 0) scaleY(0.96) scaleX(1.03) rotate(1.5deg); }
+  78% { transform: translate3d(0, -2px, 0) scaleY(1.02) scaleX(0.99); }
+}
+
+@keyframes dakbakshoPtrCelebrate {
+  0% { transform: scale(0.92); }
+  50% { transform: scale(1.1) translate3d(0, -3px, 0); }
+  100% { transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@keyframes dakbakshoPtrEnvLeft {
+  0% { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.45) rotate(0deg); }
+  22% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(-30px, -24px, 0) scale(0.92) rotate(-20deg); }
+}
+
+@keyframes dakbakshoPtrEnvRight {
+  0% { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.45) rotate(0deg); }
+  22% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(30px, -22px, 0) scale(0.9) rotate(22deg); }
+}
+
+@keyframes dakbakshoPtrEnvCenter {
+  0% { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.5) rotate(-4deg); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(2px, -30px, 0) scale(0.96) rotate(7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-postbox,
+  .dakbaksho-ptr-stage.is-refreshing .dakbaksho-ptr-env,
+  .dakbaksho-ptr-stage.is-done .dakbaksho-ptr-postbox,
+  .dakbaksho-card-enter {
+    animation: none !important;
+  }
+
+  .dakbaksho-ptr-stage.is-settling,
+  .dakbaksho-ptr-stage.is-settling .dakbaksho-ptr-inner,
+  .dakbaksho-ptr-content.is-settling {
+    transition-duration: 120ms !important;
+  }
+}

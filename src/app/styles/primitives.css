@@ -2019,6 +2019,48 @@ html.keyboard-open .app-shell {
   padding-bottom: 16px;
 }
 
+/* Global UI selection lock: only editable fields, names/addresses, and letter content remain selectable */
+body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"],
+[contenteditable=""],
+.vintage-textarea,
+.salutation-input,
+.closing-input,
+.letter-body-content,
+.reader-body,
+.reader-body-text,
+.reader-clean-body,
+.reader-clean-body *,
+.reader-salutation,
+.reader-clean-salutation,
+.reader-closing,
+.reader-clean-signature,
+.reader-clean-signature *,
+.signature-preview,
+.reader-sheet-title,
+.po-box-code,
+.postal-address,
+.profile-name,
+.profile-handle,
+.profile-pobox,
+.contact-name,
+.contact-address,
+.envelope-sender,
+.e2ee-recovery-code,
+code,
+pre,
+.selectable {
+  -webkit-touch-callout: default;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 html.android-webview .masthead,
 html.android-webview .nav-bar,
 html.android-webview .popover-trigger,
@@ -2034,7 +2076,9 @@ html.android-webview input,
 html.android-webview textarea,
 html.android-webview [contenteditable="true"],
 html.android-webview .letter-body-content,
-html.android-webview .reader-body {
+html.android-webview .reader-body,
+html.android-webview .reader-clean-body,
+html.android-webview .reader-clean-body * {
   -webkit-touch-callout: default;
   user-select: text;
   -webkit-user-select: text;

@@ -151,7 +151,7 @@ import {
   SettingsIcon,
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
-import { PullToRefresh } from '@/components/ui/PullToRefresh';
+import { PullToRefresh, type PullToRefreshResult } from '@/components/ui/PullToRefresh';
 import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   broadcastAuthEvent,
@@ -186,6 +186,7 @@ import {
   mergeDevTestContactRequests,
   mergeDevTestContacts,
   mergeDevTestLetters,
+  mergeDevTestNotifications,
   mergeDevTestOutgoingRequests,
   stripDevTestLetters,
 } from '@/lib/postal/dev-fixtures';
@@ -354,7 +355,7 @@ function PostalDeskAppInner({
     setIncomingContactRequests(mergeDevTestContactRequests([]));
     setOutgoingContactRequests(mergeDevTestOutgoingRequests([]));
     setBlockedSenders(loadBlockedSenders());
-    setNotifications(loadNotifications());
+    setNotifications(mergeDevTestNotifications(loadNotifications()));
     const loadedPrefs = loadPrefs();
     setPrefs(loadedPrefs);
     try {
@@ -824,7 +825,7 @@ function PostalDeskAppInner({
             });
           }
           if (Array.isArray(data.notifications)) {
-            setNotifications(data.notifications);
+            setNotifications(mergeDevTestNotifications(data.notifications));
           }
           if (Array.isArray(data.blockedSenders)) {
             setBlockedSenders(data.blockedSenders);
@@ -1140,23 +1141,44 @@ function PostalDeskAppInner({
     showToast(`PO Box: ${code}`);
   }, [user?.poBox, showToast]);
 
-  const handlePullRefresh = useCallback(async () => {
+  const handlePullRefresh = useCallback(async (): Promise<PullToRefreshResult> => {
     setEraTick(Date.now());
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       showToast('Offline — showing cached mailbox');
-      return;
+      return { message: 'Offline · Cached Mail' };
     }
+    const uid = authSession?.user?.id;
+    const prevLive = uid
+      ? queryClient.getQueryData<DeskSyncPayload>(DESK_QUERY_KEYS.sync(uid, 'live'))
+      : undefined;
+    const prevIncomingIds = new Set(
+      (prevLive?.letters ?? [])
+        .filter((l) => l.recipientUserId === uid)
+        .map((l) => l.letterId)
+    );
     try {
       await Promise.allSettled([
         Promise.resolve(refetchSession()),
         syncFromServer({ force: true }),
       ]);
       setEraTick(Date.now());
-      showToast('Post Office synced');
+      const nextLive = uid
+        ? queryClient.getQueryData<DeskSyncPayload>(DESK_QUERY_KEYS.sync(uid, 'live'))
+        : undefined;
+      let newCount = 0;
+      if (prevLive && nextLive?.letters) {
+        for (const l of nextLive.letters) {
+          if (l.recipientUserId === uid && !prevIncomingIds.has(l.letterId)) {
+            newCount += 1;
+          }
+        }
+      }
+      return { newCount };
     } catch {
       showToast('Unable to refresh right now');
+      return { message: 'Unable to Refresh' };
     }
-  }, [refetchSession, syncFromServer, showToast]);
+  }, [authSession?.user?.id, queryClient, refetchSession, syncFromServer, showToast]);
 
   const handleCollectAll = useCallback(async () => {
     const targets = buckets.uncollected;
@@ -1741,18 +1763,6 @@ function PostalDeskAppInner({
   return (
     <div className={prefs.gaslampEnabled ? 'gaslamp-mode' : ''}>
       <OpeningCurtain />
-      <PullToRefresh
-        onRefresh={handlePullRefresh}
-        disabled={
-          activeTab === 'atlas' ||
-          stackOpen ||
-          notifOpen ||
-          menuOpen ||
-          !!readerLetter ||
-          !!unsealLetter ||
-          !!ritualLetter
-        }
-      />
 
       <div className="app-shell" data-focus-mode={focusMode && activeTab === 'desk' ? 'true' : undefined}>
         <header className="masthead">
@@ -1808,6 +1818,7 @@ function PostalDeskAppInner({
                   align="right"
                   triggerRef={notifTriggerRef}
                   alwaysPopover
+                  className="notif-popover-panel"
                   footer={
                     notifications.some((n) => !n.read) ? (
                       <button
@@ -2243,6 +2254,18 @@ function PostalDeskAppInner({
           </button>
         </nav>
 
+        <PullToRefresh
+          onRefresh={handlePullRefresh}
+          disabled={
+            activeTab === 'atlas' ||
+            stackOpen ||
+            notifOpen ||
+            menuOpen ||
+            !!readerLetter ||
+            !!unsealLetter ||
+            !!ritualLetter
+          }
+        >
         {visitedTabs.has('desk') && (
           <div className={`view-panel${activeTab === 'desk' ? ' active' : ''}`} hidden={activeTab !== 'desk'}>
             <WritingDesk
@@ -2780,6 +2803,7 @@ function PostalDeskAppInner({
             />
           </section>
         )}
+        </PullToRefresh>
       </div>
 
       {buckets.uncollected.length > 0 && (

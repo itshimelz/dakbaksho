@@ -2,6 +2,7 @@ import { calculate1886Transit } from '@/lib/postal/transit';
 import type {
   DeskContact,
   DeskContactRequest,
+  DeskNotification,
   DeskOutgoingContactRequest,
 } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -823,4 +824,88 @@ export function mergeDevTestOutgoingRequests(
       createdAtMs: nowMs - 9 * 3_600_000,
     },
   ];
+}
+
+export function isDevTestNotificationId(id?: string | null): boolean {
+  return process.env.NODE_ENV === 'development' && Boolean(id?.startsWith(`${DEV_TEST_ID_PREFIX}notif-`));
+}
+
+export function buildDevTestNotifications(nowMs = Date.now()): DeskNotification[] {
+  const min = 60 * 1000;
+  const hour = 60 * min;
+  const day = 24 * hour;
+
+  return [
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-arrived-express`,
+      letterId: `${DEV_TEST_ID_PREFIX}stack-lined`,
+      title: 'Express letter arrived in your Postbox',
+      message: 'A sealed Express packet from London is waiting in your Postbox to be collected.',
+      createdAtMs: nowMs - 14 * min,
+      read: false,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-arrived-aged`,
+      letterId: `${DEV_TEST_ID_PREFIX}stack-aged`,
+      title: 'New letter arrived from Kolkata',
+      message: 'A letter on Old Vintage Paper is ready to collect in your Postbox.',
+      createdAtMs: nowMs - 42 * min,
+      read: false,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-arrived-anon`,
+      letterId: `${DEV_TEST_ID_PREFIX}stack-anon`,
+      title: 'Anonymous letter arrived in your Postbox',
+      message: 'Origin hidden · A wax-sealed letter has been left at your Postbox.',
+      createdAtMs: nowMs - 55 * min,
+      read: false,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-transit-steamer`,
+      letterId: `${DEV_TEST_ID_PREFIX}transit-incoming`,
+      title: 'Mail On The Way',
+      message: 'Ocean Mail Steamer · 4,880 km · ETA 3h 15m.',
+      createdAtMs: nowMs - 2 * hour,
+      read: false,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-transit-coach`,
+      letterId: `${DEV_TEST_ID_PREFIX}transit-coach`,
+      title: 'Express Mail On The Way',
+      message: 'Express · Steam Railway Post · 248 km · ETA 2h.',
+      createdAtMs: nowMs - 3 * hour,
+      read: true,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-delivered-1`,
+      letterId: `${DEV_TEST_ID_PREFIX}contact-afifa-out`,
+      title: 'Your letter was delivered',
+      message: 'Your correspondence to Afifa Tasnim reached her Postbox in Dhaka.',
+      createdAtMs: nowMs - 18 * hour,
+      read: true,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-contact-accepted`,
+      letterId: '',
+      title: 'Contact request accepted',
+      message: 'Arundhati Sen (arundhati@dakbaksho.org) is now a mutual contact.',
+      createdAtMs: nowMs - 1 * day - 2 * hour,
+      read: true,
+    },
+    {
+      id: `${DEV_TEST_ID_PREFIX}notif-delivered-2`,
+      letterId: `${DEV_TEST_ID_PREFIX}keepsake-foreign`,
+      title: 'Your letter was delivered',
+      message: 'Steam Railway Post completed delivery to Delhi GPO.',
+      createdAtMs: nowMs - 3 * day,
+      read: true,
+    },
+  ];
+}
+
+export function mergeDevTestNotifications(notifications: DeskNotification[]): DeskNotification[] {
+  if (!isLocalDevRuntime()) return notifications;
+  const existingIds = new Set(notifications.map((n) => n.id));
+  const fixtures = buildDevTestNotifications().filter((n) => !existingIds.has(n.id));
+  return [...notifications, ...fixtures];
 }
