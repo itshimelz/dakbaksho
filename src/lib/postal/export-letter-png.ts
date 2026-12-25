@@ -587,7 +587,7 @@ async function renderLetterCardCanvas(
   const previewScale = Math.min(1520, Math.max(Math.round(580 * dpr * 1.25), 900)) / outerW;
   const scale =
     options?.scale ?? (mode === 'preview' ? previewScale : LETTER_EXPORT_WIDTH_2K / outerW);
-  const outerPad = 24;
+  const outerPad = 0;
   const track = letter.attachedTrack ?? null;
   const gramophoneH = track ? 66 : 0;
   const gramophoneGap = track ? 14 : 0;
@@ -660,10 +660,10 @@ async function renderLetterCardCanvas(
 
   ctx.scale(scale, scale);
 
-  ctx.fillStyle = parchmentAlt;
-  ctx.fillRect(0, 0, outerW, outerH);
-
   if (track) {
+    ctx.fillStyle = parchmentAlt;
+    ctx.fillRect(0, 0, outerW, sheetY);
+
     drawGramophoneBar(
       ctx,
       track,
