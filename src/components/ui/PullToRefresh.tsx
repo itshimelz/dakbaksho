@@ -3,12 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { triggerNativeHaptic } from '@/lib/native-bridge';
 
-const TRIGGER_PX = 76;
-const HOLD_PX = 104;
-const MAX_PULL_PX = 132;
-const MIN_REFRESH_MS = 560;
-const DONE_HOLD_MS = 480;
-const RING_CIRCUMFERENCE = 226.2;
+const TRIGGER_PX = 68;
+const HOLD_PX = 86;
+const MAX_PULL_PX = 112;
+const MIN_REFRESH_MS = 580;
+const DONE_HOLD_MS = 380;
 
 const BLOCKED_SELECTOR = [
   'input',
@@ -38,7 +37,7 @@ interface PullToRefreshProps {
   children: React.ReactNode;
 }
 
-type PtrPhase = 'idle' | 'pulling' | 'ready' | 'refreshing' | 'done';
+type PtrPhase = 'idle' | 'pulling' | 'ready' | 'refreshing' | 'done' | 'closing';
 
 function hasScrolledAncestor(target: EventTarget | null): boolean {
   let el = target instanceof HTMLElement ? target : null;
@@ -58,7 +57,7 @@ function dampPullDistance(rawDy: number): number {
     return Math.round(linear);
   }
   const extra = linear - TRIGGER_PX;
-  const damped = TRIGGER_PX + (MAX_PULL_PX - TRIGGER_PX) * (1 - Math.exp(-extra / 68));
+  const damped = TRIGGER_PX + (MAX_PULL_PX - TRIGGER_PX) * (1 - Math.exp(-extra / 64));
   return Math.min(MAX_PULL_PX, Math.round(damped));
 }
 
@@ -68,11 +67,9 @@ export const PullToRefresh = React.memo(function PullToRefresh({
   children,
 }: PullToRefreshProps) {
   const [phase, setPhase] = useState<PtrPhase>('idle');
-  const [doneLabel, setDoneLabel] = useState<string>('Postbox Up to Date');
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
-  const ringRef = useRef<SVGCircleElement | null>(null);
   const postboxRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -109,52 +106,47 @@ export const PullToRefresh = React.memo(function PullToRefresh({
       }
     };
 
-    const applyVisual = (pullPx: number, settling: boolean, forceFullRing: boolean) => {
+    const clearInlineStyles = () => {
+      if (stageRef.current) {
+        stageRef.current.style.height = '';
+      }
+      if (innerRef.current) {
+        innerRef.current.style.transform = '';
+        innerRef.current.style.opacity = '';
+      }
+      if (postboxRef.current) {
+        postboxRef.current.style.transform = '';
+      }
+      if (contentRef.current) {
+        contentRef.current.style.transform = '';
+      }
+    };
+
+    const applyDragVisual = (pullPx: number) => {
       const stage = stageRef.current;
       const inner = innerRef.current;
-      const ring = ringRef.current;
       const postbox = postboxRef.current;
       const content = contentRef.current;
 
       const clamped = Math.max(0, Math.min(MAX_PULL_PX, pullPx));
       const progress = Math.min(1, clamped / TRIGGER_PX);
-      const scale = clamped <= 0 ? 0.5 : Math.min(1, Math.max(0.46, clamped / HOLD_PX));
-      const opacity = clamped <= 2 ? 0 : Math.min(1, clamped / 28);
+      const scale = clamped <= 0 ? 0.5 : Math.min(1, Math.max(0.5, clamped / HOLD_PX));
+      const opacity = clamped <= 2 ? 0 : Math.min(1, clamped / 24);
 
       if (stage) {
-        stage.classList.toggle('is-settling', settling);
-        stage.classList.toggle('is-visible', clamped > 2);
         stage.style.height = `${clamped}px`;
       }
-
       if (inner) {
         inner.style.transform = `translate3d(0, 0, 0) scale(${scale.toFixed(3)})`;
         inner.style.opacity = opacity.toFixed(3);
       }
-
-      if (ring) {
-        const ringRatio = forceFullRing ? 1 : progress;
-        const offset = RING_CIRCUMFERENCE * (1 - ringRatio);
-        ring.style.strokeDashoffset = offset.toFixed(2);
-      }
-
-      if (postbox && !forceFullRing) {
+      if (postbox) {
         const tilt = (progress - 0.5) * 6;
         const lift = -Math.round(progress * 3);
         postbox.style.transform = `translate3d(0, ${lift}px, 0) rotate(${tilt.toFixed(1)}deg)`;
-      } else if (postbox) {
-        postbox.style.transform = '';
       }
-
       if (content) {
-        content.classList.toggle('is-settling', settling);
-        if (clamped > 0) {
-          content.style.transform = `translate3d(0, ${clamped}px, 0)`;
-        } else if (settling) {
-          content.style.transform = 'translate3d(0, 0, 0)';
-        } else {
-          content.style.transform = '';
-        }
+        content.style.transform = clamped > 0 ? `translate3d(0, ${clamped}px, 0)` : '';
       }
     };
 
@@ -167,23 +159,17 @@ export const PullToRefresh = React.memo(function PullToRefresh({
       s.crossedThreshold = false;
 
       if (!animate) {
-        applyVisual(0, false, false);
+        clearInlineStyles();
         setPhase('idle');
         return;
       }
 
-      applyVisual(0, true, false);
+      setPhase('closing');
       s.settleTimer = window.setTimeout(() => {
         s.settleTimer = 0;
-        if (contentRef.current) {
-          contentRef.current.classList.remove('is-settling');
-          contentRef.current.style.transform = '';
-        }
-        if (stageRef.current) {
-          stageRef.current.classList.remove('is-settling');
-        }
+        clearInlineStyles();
         setPhase('idle');
-      }, 290);
+      }, 270);
     };
 
     if (disabled) {
@@ -259,7 +245,7 @@ export const PullToRefresh = React.memo(function PullToRefresh({
         if (!s.rafId) {
           s.rafId = window.requestAnimationFrame(() => {
             s.rafId = 0;
-            applyVisual(stateRef.current.pullPx, false, false);
+            applyDragVisual(stateRef.current.pullPx);
           });
         }
         return;
@@ -285,7 +271,7 @@ export const PullToRefresh = React.memo(function PullToRefresh({
         s.rafId = window.requestAnimationFrame(() => {
           s.rafId = 0;
           if (!stateRef.current.refreshing) {
-            applyVisual(stateRef.current.pullPx, false, false);
+            applyDragVisual(stateRef.current.pullPx);
           }
         });
       }
@@ -312,30 +298,19 @@ export const PullToRefresh = React.memo(function PullToRefresh({
 
       s.refreshing = true;
       s.pullPx = HOLD_PX;
-      applyVisual(HOLD_PX, true, true);
+      if (postboxRef.current) {
+        postboxRef.current.style.transform = '';
+      }
       setPhase('refreshing');
 
       const started = Date.now();
-      let result: PullToRefreshResult | void;
       Promise.resolve()
         .then(() => onRefreshRef.current())
-        .then((res) => {
-          result = res;
-        })
         .catch(() => {})
         .finally(() => {
           const elapsed = Date.now() - started;
           const remaining = Math.max(0, MIN_REFRESH_MS - elapsed);
           s.doneTimer = window.setTimeout(() => {
-            if (result && typeof result.message === 'string' && result.message.trim()) {
-              setDoneLabel(result.message.trim());
-            } else if (result && typeof result.newCount === 'number' && result.newCount > 0) {
-              setDoneLabel(
-                result.newCount === 1 ? '1 New Letter Arrived' : `${result.newCount} New Letters Arrived`
-              );
-            } else {
-              setDoneLabel('Postbox Up to Date');
-            }
             triggerNativeHaptic('confirm');
             setPhase('done');
             s.doneTimer = window.setTimeout(() => {
@@ -361,63 +336,41 @@ export const PullToRefresh = React.memo(function PullToRefresh({
   }, [disabled]);
 
   const isActive = phase !== 'idle';
-  const label =
-    phase === 'refreshing'
-      ? 'Checking Postbox...'
-      : phase === 'done'
-        ? doneLabel
-        : phase === 'ready'
-          ? 'Release to Check Postbox'
-          : 'Pull to Check Postbox';
 
   return (
     <div className="dakbaksho-ptr-region">
       <div
         ref={stageRef}
-        className={`dakbaksho-ptr-stage${isActive ? ' is-active' : ''}${phase === 'ready' ? ' is-ready' : ''}${phase === 'refreshing' ? ' is-refreshing' : ''}${phase === 'done' ? ' is-done' : ''}`}
+        className={`dakbaksho-ptr-stage${isActive ? ' is-active' : ''}${phase === 'ready' ? ' is-ready' : ''}${phase === 'refreshing' ? ' is-refreshing' : ''}${phase === 'done' ? ' is-done' : ''}${phase === 'closing' ? ' is-closing' : ''}`}
         role="status"
         aria-live="polite"
+        aria-label={phase === 'refreshing' ? 'Checking postbox' : undefined}
         aria-hidden={!isActive}
       >
-        <div className="dakbaksho-ptr-glow" aria-hidden="true" />
         <div ref={innerRef} className="dakbaksho-ptr-inner">
-          <div className="dakbaksho-ptr-unit" aria-hidden="true">
-            <svg className="dakbaksho-ptr-ring" viewBox="0 0 80 80">
-              <circle className="dakbaksho-ptr-ring-track" cx="40" cy="40" r="36" />
-              <circle
-                ref={ringRef}
-                className="dakbaksho-ptr-ring-progress"
-                cx="40"
-                cy="40"
-                r="36"
-              />
-            </svg>
-            <div ref={postboxRef} className="dakbaksho-ptr-postbox">
-              <div className="dakbaksho-ptr-burst">
-                <span className="dakbaksho-ptr-env e1" />
-                <span className="dakbaksho-ptr-env e2" />
-                <span className="dakbaksho-ptr-env e3" />
-              </div>
-              <img
-                className="dakbaksho-ptr-postbox-img"
-                src="/assets/images/pillar-postbox.webp"
-                alt=""
-                width={48}
-                height={60}
-                decoding="async"
-                draggable={false}
-              />
-              <span className="dakbaksho-ptr-shadow" />
+          <div ref={postboxRef} className="dakbaksho-ptr-postbox" aria-hidden="true">
+            <div className="dakbaksho-ptr-burst">
+              <span className="dakbaksho-ptr-env e1" />
+              <span className="dakbaksho-ptr-env e2" />
+              <span className="dakbaksho-ptr-env e3" />
             </div>
-          </div>
-          <div className="dakbaksho-ptr-plaque">
-            <span className="dakbaksho-ptr-rule" aria-hidden="true" />
-            <span className="dakbaksho-ptr-label">{label}</span>
-            <span className="dakbaksho-ptr-rule" aria-hidden="true" />
+            <img
+              className="dakbaksho-ptr-postbox-img"
+              src="/assets/images/pillar-postbox.webp"
+              alt=""
+              width={50}
+              height={64}
+              loading="eager"
+              decoding="async"
+              draggable={false}
+            />
           </div>
         </div>
       </div>
-      <div ref={contentRef} className={`dakbaksho-ptr-content${isActive ? ' is-active' : ''}`}>
+      <div
+        ref={contentRef}
+        className={`dakbaksho-ptr-content${isActive ? ' is-active' : ''}${phase === 'refreshing' ? ' is-refreshing' : ''}${phase === 'done' ? ' is-done' : ''}${phase === 'closing' ? ' is-closing' : ''}`}
+      >
         {children}
       </div>
     </div>
