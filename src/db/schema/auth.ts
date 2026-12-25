@@ -43,7 +43,7 @@ export const users = pgTable('users', {
     .$type<NameVisibility>()
     .notNull()
     .default('ONLY_ME'),
-  anonDailyCap: smallint('anon_daily_cap').notNull().default(10),
+  anonDailyCap: smallint('anon_daily_cap').notNull().default(1000),
   status: text('status').notNull().default('ACTIVE'),
   version: bigint('version', { mode: 'number' }).notNull().default(1),
 

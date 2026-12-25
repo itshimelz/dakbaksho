@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getClientIp } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 import type { AttachedMusicTrack } from '@/types/postal';
 
 interface ItunesResultItem {
@@ -121,6 +123,15 @@ async function fetchItunesTracks(q: string): Promise<AttachedMusicTrack[]> {
 }
 
 export async function GET(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit(`rl:music:${ip}`, 30, 0.5);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: 'Too many music searches. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': '60' } }
+    );
+  }
+
   const q = (req.nextUrl.searchParams.get('q') ?? '').trim();
   if (q.length < 2) {
     return NextResponse.json({ tracks: [] }, { status: 200 });

@@ -3,22 +3,34 @@ import { streamText } from 'ai';
 import { google } from '@ai-sdk/google';
 import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
-import { hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp, readJsonBody } from '@/lib/security/http';
+import { readJsonBody } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
+
+const GLOBAL_DAILY_AI_LIMIT = 500;
 
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
-    const ip = getClientIp(request);
-    const ua = request.headers.get('user-agent') || 'unknown';
-    const rl = session?.user
-      ? await checkPersistentRateLimit(`rl:ai:user:${session.user.id}`, 10, 600)
-      : await checkPersistentRateLimit(`rl:ai:guest:${hashAnonFingerprint(ip, ua)}`, 4, 600);
-    if (!rl.allowed) {
+    if (!session?.user) {
+      return NextResponse.json(
+        { error: 'Sign in to use the Quill writing assistant.' },
+        { status: 401 }
+      );
+    }
+
+    const userRl = await checkPersistentRateLimit(`rl:ai:user:${session.user.id}`, 10, 600);
+    if (!userRl.allowed) {
       return NextResponse.json(
         { error: 'Quill assistant rate limit reached. Please wait a few minutes.' },
-        { status: 429, headers: { 'Retry-After': String(Math.max(1, rl.retryAfterSec)) } }
+        { status: 429, headers: { 'Retry-After': String(Math.max(1, userRl.retryAfterSec)) } }
+      );
+    }
+
+    const globalRl = await checkPersistentRateLimit('rl:ai:global:day', GLOBAL_DAILY_AI_LIMIT, 86400);
+    if (!globalRl.allowed) {
+      return NextResponse.json(
+        { error: 'Daily Quill assistant limit reached. Please try again tomorrow.' },
+        { status: 429, headers: { 'Retry-After': String(Math.max(1, globalRl.retryAfterSec)) } }
       );
     }
 

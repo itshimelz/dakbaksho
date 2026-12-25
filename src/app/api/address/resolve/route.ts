@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 import { parsePostalAddress } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
-import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
+import { constantTimePadding } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
@@ -25,9 +25,7 @@ export async function GET(request: NextRequest) {
     }
 
     const ip = getClientIp(request);
-    const ua = request.headers.get('user-agent') || 'unknown';
-    const fp = hashAnonFingerprint(ip, ua);
-    const rl = await checkPersistentRateLimit(`rl:addr:resolve:${fp}`, 25, 300);
+    const rl = await checkPersistentRateLimit(`rl:addr:resolve:${ip}`, 25, 300);
     if (!rl.allowed) {
       return NextResponse.json(
         { valid: false, error: 'Too many address verifications. Please wait.' },
@@ -63,6 +61,7 @@ export async function GET(request: NextRequest) {
       }
 
       await constantTimePadding(startedAt, 120);
+      const isSignedIn = Boolean(session?.user);
       return NextResponse.json(
         {
           valid: true,
@@ -71,11 +70,15 @@ export async function GET(request: NextRequest) {
           postalEmail:
             isHandleLookup && !resolved.user.hideHandle ? (resolved.postalAddress ?? null) : null,
           displayName,
-          destinationCitySlug: resolved.user.homeCitySlug,
-          receivingPolicy: resolved.user.receivingPolicy,
-          acceptsAnonymous:
-            resolved.user.allowAnonymousMail && resolved.user.receivingPolicy === 'EVERYONE',
-          isMutualContact,
+          ...(isSignedIn
+            ? {
+                destinationCitySlug: resolved.user.homeCitySlug,
+                receivingPolicy: resolved.user.receivingPolicy,
+                acceptsAnonymous:
+                  resolved.user.allowAnonymousMail && resolved.user.receivingPolicy === 'EVERYONE',
+                isMutualContact,
+              }
+            : {}),
           hasPublicKey: Boolean(resolved.user.e2eeEnabled && resolved.user.publicKeyJwk),
           keyVersion: resolved.user.keyVersion,
         },

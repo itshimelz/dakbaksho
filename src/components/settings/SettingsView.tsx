@@ -74,7 +74,7 @@ const RECEIVING_POLICIES: ReadonlyArray<{
   label: string;
   hint: string;
 }> = [
-  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered and anonymous mail (up to 10 anonymous/day by default).' },
+  { id: 'EVERYONE', label: 'Everyone', hint: 'Accepts registered and anonymous mail (up to 1000 anonymous/day by default).' },
   { id: 'REGISTERED_ONLY', label: 'Registered only', hint: 'Accepts registered accounts. Anonymous mail is silently dropped.' },
   { id: 'CONTACTS_ONLY', label: 'Contacts only', hint: 'Contacts deliver directly; other registered senders go to Mail Requests. Anonymous mail is dropped.' },
   { id: 'PAUSED', label: 'Paused', hint: 'Stops all incoming mail. Anonymous mail is silently dropped.' },

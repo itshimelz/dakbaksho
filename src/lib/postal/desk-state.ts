@@ -77,7 +77,7 @@ export function defaultPrefs(): DeskPrefs {
     allowAnonymousMail: true,
     hideHandle: false,
     nameVisibility: 'ONLY_ME',
-    anonDailyCap: 10,
+    anonDailyCap: 1000,
   };
 }
 
