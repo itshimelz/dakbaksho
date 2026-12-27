@@ -10,8 +10,14 @@ import java.net.URL
 data class ApiResponse(
     val code: Int,
     val body: String,
+    val etag: String? = null,
+    val headers: Map<String, String> = emptyMap(),
 ) {
     val isOk: Boolean get() = code in 200..299
+    val isNotModified: Boolean get() = code == 304
+
+    fun header(name: String): String? =
+        headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 }
 
 class DakbakshoApiClient(
@@ -20,20 +26,35 @@ class DakbakshoApiClient(
     suspend fun get(
         path: String,
         guestToken: String? = null,
-    ): ApiResponse = request(method = "GET", path = path, bodyJson = null, guestToken = guestToken)
+        headers: Map<String, String> = emptyMap(),
+    ): ApiResponse = request(
+        method = "GET",
+        path = path,
+        bodyJson = null,
+        guestToken = guestToken,
+        headers = headers,
+    )
 
     suspend fun mutate(
         method: String,
         path: String,
         bodyJson: String? = null,
         guestToken: String? = null,
-    ): ApiResponse = request(method = method, path = path, bodyJson = bodyJson, guestToken = guestToken)
+        headers: Map<String, String> = emptyMap(),
+    ): ApiResponse = request(
+        method = method,
+        path = path,
+        bodyJson = bodyJson,
+        guestToken = guestToken,
+        headers = headers,
+    )
 
     private suspend fun request(
         method: String,
         path: String,
         bodyJson: String?,
         guestToken: String?,
+        headers: Map<String, String>,
     ): ApiResponse = withContext(Dispatchers.IO) {
         val fullUrl = if (path.startsWith("http")) path else "${baseUrl.trimEnd('/')}$path"
         val connection = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
@@ -49,6 +70,11 @@ class DakbakshoApiClient(
             if (!guestToken.isNullOrBlank()) {
                 setRequestProperty("x-guest-desk-token", guestToken.trim())
             }
+            for ((key, value) in headers) {
+                if (key.isNotBlank() && value.isNotBlank()) {
+                    setRequestProperty(key, value)
+                }
+            }
             if (bodyJson != null && method != "GET") {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -57,13 +83,32 @@ class DakbakshoApiClient(
         }
         try {
             val statusCode = connection.responseCode
-            val stream = if (statusCode in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream
+            val responseHeaders = buildMap<String, String> {
+                for ((key, values) in connection.headerFields) {
+                    if (key != null && !values.isNullOrEmpty()) {
+                        put(key, values.joinToString(", "))
+                    }
+                }
             }
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            ApiResponse(code = statusCode, body = body)
+            val etag = connection.getHeaderField("ETag")?.takeIf { it.isNotBlank() }
+                ?: responseHeaders.entries.firstOrNull { it.key.equals("ETag", ignoreCase = true) }?.value
+                    ?.takeIf { it.isNotBlank() }
+            val body = if (statusCode == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                ""
+            } else {
+                val stream = if (statusCode in 200..299) {
+                    connection.inputStream
+                } else {
+                    connection.errorStream
+                }
+                stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            }
+            ApiResponse(
+                code = statusCode,
+                body = body,
+                etag = etag,
+                headers = responseHeaders,
+            )
         } finally {
             connection.disconnect()
         }

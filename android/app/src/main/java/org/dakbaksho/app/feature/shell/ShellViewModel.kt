@@ -1,0 +1,449 @@
+package org.dakbaksho.app.feature.shell
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.dakbaksho.app.core.model.DakbakshoJson
+import org.dakbaksho.app.core.model.DeskTab
+import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
+import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
+import org.dakbaksho.app.core.model.NativeNoticeItem
+import org.dakbaksho.app.core.model.NativeNoticesPayload
+import org.dakbaksho.app.core.model.NativePickerOption
+import org.dakbaksho.app.core.model.NativePickerSheetRequest
+import org.dakbaksho.app.core.model.NativePostcardSheetRequest
+import org.dakbaksho.app.di.AppContainer
+import org.dakbaksho.app.domain.repository.ShellStateRepository
+import org.dakbaksho.app.domain.repository.SyncRepository
+import org.dakbaksho.app.domain.repository.SyncResult
+import org.dakbaksho.app.domain.repository.SyncScope
+
+class ShellViewModel(
+    private val shellStateRepository: ShellStateRepository,
+    private val syncRepository: SyncRepository,
+    private val appUrl: String,
+) : ViewModel() {
+    private data class ShellLocalState(
+        val activeNativeSheet: ActiveNativeSheet? = null,
+        val isDeskShellRoute: Boolean = true,
+        val webBridgeSynced: Boolean = false,
+        val webModalOverlay: Boolean = false,
+        val hasLoadError: Boolean = false,
+        val noticesOpen: Boolean = false,
+        val menuOpen: Boolean = false,
+        val webViewKey: Int = 0,
+        val pageLoadedOnce: Boolean = false,
+        val loadProgress: Int = 0,
+    )
+
+    private val localState = MutableStateFlow(ShellLocalState())
+
+    val uiState: StateFlow<ShellUiState> = combine(
+        localState,
+        shellStateRepository.chromeState,
+        shellStateRepository.notices,
+    ) { local, chrome, notices ->
+        ShellUiState(
+            chromeState = chrome,
+            notices = notices,
+            activeNativeSheet = local.activeNativeSheet,
+            isDeskShellRoute = local.isDeskShellRoute,
+            webBridgeSynced = local.webBridgeSynced,
+            webModalOverlay = local.webModalOverlay,
+            hasLoadError = local.hasLoadError,
+            noticesOpen = local.noticesOpen,
+            menuOpen = local.menuOpen,
+            webViewKey = local.webViewKey,
+            pageLoadedOnce = local.pageLoadedOnce,
+            loadProgress = local.loadProgress,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = ShellUiState(
+            chromeState = shellStateRepository.chromeState.value,
+            notices = shellStateRepository.notices.value,
+        ),
+    )
+
+    private val _effects = Channel<ShellEffect>(Channel.BUFFERED)
+    val effects: Flow<ShellEffect> = _effects.receiveAsFlow()
+
+    suspend fun fetchSync(
+        scope: SyncScope = SyncScope.ALL,
+        ifNoneMatch: String? = null,
+        beforeSentAt: Long? = null,
+        limit: Int? = null,
+        guestToken: String? = null,
+    ): SyncResult = syncRepository.fetchSync(
+        scope = scope,
+        ifNoneMatch = ifNoneMatch,
+        beforeSentAt = beforeSentAt,
+        limit = limit,
+        guestToken = guestToken,
+    )
+
+    fun onLogoClick() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        navigateToTab(DeskTab.DESK)
+    }
+
+    fun onSelectTab(tab: DeskTab) {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        navigateToTab(tab)
+    }
+
+    fun onToggleNotices() {
+        localState.update { it.copy(menuOpen = false, noticesOpen = !it.noticesOpen) }
+    }
+
+    fun onDismissNotices() {
+        localState.update { it.copy(noticesOpen = false) }
+    }
+
+    fun onToggleMenu() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = !it.menuOpen) }
+    }
+
+    fun onDismissMenu() {
+        localState.update { it.copy(menuOpen = false) }
+    }
+
+    fun onOpenNotice(notice: NativeNoticeItem) {
+        localState.update { it.copy(noticesOpen = false) }
+        val payload = buildJsonObject {
+            put("type", "open_notice")
+            put("id", notice.id)
+            put("letterId", notice.letterId)
+            put("targetTab", notice.targetTab)
+            put("isServerNotification", notice.isServerNotification)
+        }.toString()
+        emitEffect(ShellEffect.DispatchNativeAction(payload))
+    }
+
+    fun onMarkAllNoticesRead() {
+        val payload = buildJsonObject {
+            put("type", "mark_all_notices_read")
+        }.toString()
+        emitEffect(ShellEffect.DispatchNativeAction(payload))
+    }
+
+    fun onRespondContactRequest(requestId: String, action: String) {
+        val payload = buildJsonObject {
+            put("type", "respond_contact_request")
+            put("requestId", requestId)
+            put("action", action)
+        }.toString()
+        emitEffect(ShellEffect.DispatchNativeAction(payload))
+    }
+
+    fun onToggleGaslamp() {
+        val payload = buildJsonObject {
+            put("type", "toggle_gaslamp")
+        }.toString()
+        emitEffect(ShellEffect.DispatchNativeAction(payload))
+    }
+
+    fun onCheckUpdates() {
+        localState.update { it.copy(menuOpen = false) }
+        emitEffect(ShellEffect.CheckForUpdate(silent = false))
+    }
+
+    fun onAuthAction(isSignOut: Boolean) {
+        localState.update { it.copy(menuOpen = false) }
+        if (!isSignOut && !localState.value.webBridgeSynced) {
+            val loginUrl = "${appUrl.trimEnd('/')}/login"
+            onRouteChanged(loginUrl, isDeskShellUrl(loginUrl))
+            emitEffect(ShellEffect.LoadWebUrl(loginUrl))
+        } else {
+            val payload = buildJsonObject {
+                put("type", if (isSignOut) "sign_out" else "open_auth")
+            }.toString()
+            emitEffect(ShellEffect.DispatchNativeAction(payload))
+        }
+    }
+
+    fun onConfirmSheet(sheet: ActiveNativeSheet.Confirm) {
+        localState.update { it.copy(activeNativeSheet = null) }
+        emitEffect(ShellEffect.DispatchSheetResult(sheet.requestId, action = "confirm"))
+    }
+
+    fun onDismissSheet() {
+        val current = localState.value.activeNativeSheet ?: return
+        localState.update { it.copy(activeNativeSheet = null) }
+        val action = when (current) {
+            is ActiveNativeSheet.Confirm -> "cancel"
+            is ActiveNativeSheet.Picker -> "dismiss"
+            is ActiveNativeSheet.Postcard -> "dismiss"
+            is ActiveNativeSheet.ImageShare -> "dismiss"
+        }
+        emitEffect(ShellEffect.DispatchSheetResult(current.requestId, action = action))
+    }
+
+    fun onSelectPickerOption(sheet: ActiveNativeSheet.Picker, option: NativePickerOption) {
+        localState.update { it.copy(activeNativeSheet = null) }
+        emitEffect(
+            ShellEffect.DispatchSheetResult(
+                requestId = sheet.requestId,
+                action = "select",
+                value = option.id,
+            ),
+        )
+    }
+
+    fun onShareImage(dataUrl: String, filename: String, title: String) {
+        emitEffect(ShellEffect.ShareImage(dataUrl = dataUrl, filename = filename, title = title))
+    }
+
+    fun onSaveImage(dataUrl: String, filename: String) {
+        emitEffect(ShellEffect.SaveImage(dataUrl = dataUrl, filename = filename))
+    }
+
+    fun onRetryLoad() {
+        localState.update { it.copy(hasLoadError = false) }
+        emitEffect(ShellEffect.RetryLoad)
+    }
+
+    fun onChromeStateFromBridge(rawJson: String) {
+        val parsed = runCatching { DakbakshoJson.decodeFromString<NativeChromeState>(rawJson) }.getOrNull()
+            ?: return
+        val previousGaslamp = shellStateRepository.chromeState.value.isGaslamp
+        shellStateRepository.updateChromeState(parsed)
+        localState.update { it.copy(webBridgeSynced = true) }
+        if (previousGaslamp != parsed.isGaslamp) {
+            emitEffect(ShellEffect.RequestSystemBarsUpdate(dark = parsed.isGaslamp))
+        }
+    }
+
+    fun onNoticesFromBridge(rawJson: String) {
+        val parsed = runCatching { DakbakshoJson.decodeFromString<NativeNoticesPayload>(rawJson) }.getOrNull()
+            ?: return
+        shellStateRepository.updateNotices(parsed)
+    }
+
+    fun onThemeFromBridge(isGaslamp: Boolean) {
+        val previousGaslamp = shellStateRepository.chromeState.value.isGaslamp
+        shellStateRepository.updateGaslamp(isGaslamp)
+        if (previousGaslamp != isGaslamp) {
+            emitEffect(ShellEffect.RequestSystemBarsUpdate(dark = isGaslamp))
+        }
+    }
+
+    fun onOpenConfirmSheet(rawJson: String) {
+        val parsed = runCatching {
+            DakbakshoJson.decodeFromString<NativeConfirmSheetRequest>(rawJson)
+        }.getOrNull() ?: return
+        openNativeSheet(ActiveNativeSheet.Confirm(parsed))
+    }
+
+    fun onOpenPickerSheet(rawJson: String) {
+        val parsed = runCatching {
+            DakbakshoJson.decodeFromString<NativePickerSheetRequest>(rawJson)
+        }.getOrNull() ?: return
+        openNativeSheet(ActiveNativeSheet.Picker(parsed))
+    }
+
+    fun onOpenPostcardSheet(rawJson: String) {
+        val parsed = runCatching {
+            DakbakshoJson.decodeFromString<NativePostcardSheetRequest>(rawJson)
+        }.getOrNull() ?: return
+        openNativeSheet(ActiveNativeSheet.Postcard(parsed))
+    }
+
+    fun onOpenImageShareSheet(rawJson: String) {
+        val parsed = runCatching {
+            DakbakshoJson.decodeFromString<NativeImageShareSheetRequest>(rawJson)
+        }.getOrNull() ?: return
+        openNativeSheet(ActiveNativeSheet.ImageShare(parsed))
+    }
+
+    fun onWebModalOverlayChange(active: Boolean) {
+        localState.update { it.copy(webModalOverlay = active) }
+    }
+
+    fun onRouteChanged(url: String?, isDeskRoute: Boolean = isDeskShellUrl(url)) {
+        localState.update { it.copy(isDeskShellRoute = isDeskRoute) }
+        if (!localState.value.webBridgeSynced && !url.isNullOrBlank()) {
+            val mapped = tabRouteKeyForPath(extractUrlPath(url))
+            if (mapped != null) {
+                shellStateRepository.updateActiveTab(mapped)
+            }
+        }
+    }
+
+    fun onPageStarted(url: String?) {
+        localState.update {
+            it.copy(
+                hasLoadError = false,
+                webBridgeSynced = false,
+                activeNativeSheet = null,
+                webModalOverlay = false,
+            )
+        }
+        onRouteChanged(url, isDeskShellUrl(url))
+    }
+
+    fun onPageFinished(url: String?) {
+        localState.update {
+            it.copy(
+                pageLoadedOnce = true,
+                loadProgress = 0,
+            )
+        }
+        onRouteChanged(url, isDeskShellUrl(url))
+    }
+
+    fun onPageLoadError() {
+        localState.update {
+            it.copy(
+                hasLoadError = true,
+                loadProgress = 0,
+            )
+        }
+    }
+
+    fun onProgressChanged(progress: Int) {
+        localState.update { current ->
+            val next = when {
+                current.hasLoadError || current.pageLoadedOnce || progress >= 100 -> 0
+                progress > 0 -> progress
+                else -> current.loadProgress
+            }
+            if (next == current.loadProgress) current else current.copy(loadProgress = next)
+        }
+    }
+
+    fun onWebViewRecreated(url: String?) {
+        localState.update { current ->
+            current.copy(
+                pageLoadedOnce = false,
+                webBridgeSynced = false,
+                activeNativeSheet = null,
+                webModalOverlay = false,
+                hasLoadError = false,
+                webViewKey = current.webViewKey + 1,
+            )
+        }
+        if (url != null) {
+            onRouteChanged(url, isDeskShellUrl(url))
+        }
+    }
+
+    fun onBackPressed(): Boolean {
+        val current = localState.value
+        val sheet = current.activeNativeSheet
+        if (sheet != null) {
+            localState.update { it.copy(activeNativeSheet = null) }
+            emitEffect(ShellEffect.DispatchSheetResult(sheet.requestId, action = "dismiss"))
+            return true
+        }
+        if (current.noticesOpen) {
+            localState.update { it.copy(noticesOpen = false) }
+            return true
+        }
+        if (current.menuOpen) {
+            localState.update { it.copy(menuOpen = false) }
+            return true
+        }
+        return false
+    }
+
+    private fun openNativeSheet(sheet: ActiveNativeSheet) {
+        localState.update {
+            it.copy(
+                noticesOpen = false,
+                menuOpen = false,
+                activeNativeSheet = sheet,
+            )
+        }
+    }
+
+    private fun navigateToTab(tab: DeskTab) {
+        shellStateRepository.updateActiveTab(tab.routeKey)
+        val current = localState.value
+        if (current.pageLoadedOnce && !current.hasLoadError && current.webBridgeSynced) {
+            val payload = buildJsonObject {
+                put("type", "navigate_tab")
+                put("tab", tab.routeKey)
+                put("path", tab.path)
+            }.toString()
+            emitEffect(ShellEffect.DispatchNativeAction(payload))
+        } else {
+            val targetUrl = "${appUrl.trimEnd('/')}${tab.path}"
+            onRouteChanged(targetUrl, isDeskShellUrl(targetUrl))
+            emitEffect(ShellEffect.LoadWebUrl(targetUrl))
+        }
+    }
+
+    private fun emitEffect(effect: ShellEffect) {
+        _effects.trySend(effect)
+    }
+
+    companion object {
+        private val DESK_SHELL_PATHS: Set<String> = setOf(
+            "/",
+            "/transit",
+            "/letterbox",
+            "/atlas",
+            "/keepsakes",
+            "/collection",
+            "/contacts",
+            "/profile",
+            "/profile/edit",
+            "/settings",
+        )
+
+        fun isDeskShellUrl(url: String?): Boolean {
+            if (url.isNullOrBlank()) return true
+            return extractUrlPath(url) in DESK_SHELL_PATHS
+        }
+
+        private fun extractUrlPath(url: String): String {
+            val withoutFragment = url.substringBefore('#')
+            val withoutQuery = withoutFragment.substringBefore('?')
+            val schemeEnd = withoutQuery.indexOf("://")
+            val afterAuthority = if (schemeEnd >= 0) {
+                val slashIdx = withoutQuery.indexOf('/', startIndex = schemeEnd + 3)
+                if (slashIdx >= 0) withoutQuery.substring(slashIdx) else "/"
+            } else {
+                withoutQuery
+            }
+            return afterAuthority.trimEnd('/').ifEmpty { "/" }
+        }
+
+        private fun tabRouteKeyForPath(normalizedPath: String): String? = when (normalizedPath) {
+            "/" -> "desk"
+            "/transit" -> "transit"
+            "/letterbox" -> "letterbox"
+            "/atlas" -> "atlas"
+            else -> null
+        }
+
+        fun factory(container: AppContainer): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    require(modelClass.isAssignableFrom(ShellViewModel::class.java)) {
+                        "Unknown ViewModel class: ${modelClass.name}"
+                    }
+                    return ShellViewModel(
+                        shellStateRepository = container.shellStateRepository,
+                        syncRepository = container.syncRepository,
+                        appUrl = container.appUrl,
+                    ) as T
+                }
+            }
+    }
+}

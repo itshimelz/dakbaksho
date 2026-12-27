@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -32,75 +33,39 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.update
-import org.dakbaksho.app.core.model.DakbakshoJson
-import org.dakbaksho.app.core.model.DeskTab
-import org.dakbaksho.app.core.model.NativeChromeState
-import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
-import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
-import org.dakbaksho.app.core.model.NativeNoticesPayload
-import org.dakbaksho.app.core.model.NativePickerSheetRequest
-import org.dakbaksho.app.core.model.NativePostcardSheetRequest
-import org.dakbaksho.app.core.theme.DakbakshoColors
+import kotlinx.coroutines.launch
 import org.dakbaksho.app.core.theme.DakbakshoTheme
-import org.dakbaksho.app.core.ui.ArchivalBottomNavBar
-import org.dakbaksho.app.core.ui.ArchivalConfirmBottomSheet
-import org.dakbaksho.app.core.ui.ArchivalImageShareBottomSheet
-import org.dakbaksho.app.core.ui.ArchivalMenuPopover
-import org.dakbaksho.app.core.ui.ArchivalNoticesPopover
-import org.dakbaksho.app.core.ui.ArchivalOfflineScreen
-import org.dakbaksho.app.core.ui.ArchivalPickerBottomSheet
-import org.dakbaksho.app.core.ui.ArchivalPostcardBottomSheet
-import org.dakbaksho.app.core.ui.ArchivalTopBar
+import org.dakbaksho.app.di.AppContainer
+import org.dakbaksho.app.feature.shell.DakbakshoShellContent
+import org.dakbaksho.app.feature.shell.ShellEffect
+import org.dakbaksho.app.feature.shell.ShellViewModel
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
     companion object {
         private const val ACTION_FCM_TOKEN_UPDATED = "org.dakbaksho.app.FCM_TOKEN_UPDATED"
-        private const val PREFS_SHELL_CACHE = "dakbaksho_shell_cache"
         private const val COLOR_PARCHMENT = "#F5EEDD"
         private const val COLOR_GASLAMP = "#17110E"
         private const val COLOR_DESK_BG = "#16100C"
@@ -109,33 +74,15 @@ class MainActivity : ComponentActivity() {
         private const val BACK_EVAL_TIMEOUT_MS = 350L
     }
 
-    private sealed interface ActiveNativeSheet {
-        val requestId: String
-
-        data class Confirm(val request: NativeConfirmSheetRequest) : ActiveNativeSheet {
-            override val requestId: String get() = request.requestId
-        }
-
-        data class Picker(val request: NativePickerSheetRequest) : ActiveNativeSheet {
-            override val requestId: String get() = request.requestId
-        }
-
-        data class Postcard(val request: NativePostcardSheetRequest) : ActiveNativeSheet {
-            override val requestId: String get() = request.requestId
-        }
-
-        data class ImageShare(val request: NativeImageShareSheetRequest) : ActiveNativeSheet {
-            override val requestId: String get() = request.requestId
-        }
-    }
-
     private val mainHandler = Handler(Looper.getMainLooper())
+    private lateinit var appContainer: AppContainer
+    private lateinit var viewModel: ShellViewModel
     private lateinit var appUpdater: AppUpdater
+
     private var webView: WebView? = null
     private var bridgeRef: DakbakshoBridge? = null
+    @Volatile
     private var initialPageReady = false
-    private var pageLoadedOnce = false
-    private var isGaslamp = false
     private var lastSystemBarDark: Boolean? = null
     private var lastStatusBarDp = 0
     private var lastNavBarDp = 0
@@ -146,23 +93,11 @@ class MainActivity : ComponentActivity() {
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
 
-    private val chromeStateFlow = MutableStateFlow(NativeChromeState())
-    private val noticesFlow = MutableStateFlow(NativeNoticesPayload())
-    private val loadProgressFlow = MutableStateFlow(0)
-    private val hasLoadErrorFlow = MutableStateFlow(false)
-    private val noticesSheetOpenFlow = MutableStateFlow(false)
-    private val menuSheetOpenFlow = MutableStateFlow(false)
-    private val webViewKeyFlow = MutableStateFlow(0)
-    private val isDeskShellRouteFlow = MutableStateFlow(true)
-    private val webBridgeSyncedFlow = MutableStateFlow(false)
-    private val activeNativeSheetFlow = MutableStateFlow<ActiveNativeSheet?>(null)
-    private val webModalOverlayFlow = MutableStateFlow(false)
-
     private val loadWatchdogRunnable = Runnable {
-        if (!pageLoadedOnce && !hasLoadErrorFlow.value) {
+        val state = viewModel.uiState.value
+        if (!state.pageLoadedOnce && !state.hasLoadError) {
             initialPageReady = true
-            hasLoadErrorFlow.value = true
-            loadProgressFlow.value = 0
+            viewModel.onPageLoadError()
         }
     }
 
@@ -202,332 +137,93 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
-        splashScreen.setKeepOnScreenCondition { !initialPageReady && !hasLoadErrorFlow.value }
+        splashScreen.setKeepOnScreenCondition {
+            !initialPageReady && !(::viewModel.isInitialized && viewModel.uiState.value.hasLoadError)
+        }
         super.onCreate(savedInstanceState)
 
+        appContainer = AppContainer(applicationContext)
+        viewModel = ViewModelProvider(
+            this,
+            ShellViewModel.factory(appContainer),
+        )[ShellViewModel::class.java]
+
         DakbakshoBridge.ensureNotificationChannels(this)
-        val cachedChrome = loadCachedChromeState()
-        chromeStateFlow.value = cachedChrome
-        updateSystemBars(cachedChrome.isGaslamp)
+        updateSystemBars(viewModel.uiState.value.chromeState.isGaslamp)
         appUpdater = AppUpdater(this)
 
         val startUrl = resolveAllowedUrl(intent) ?: BuildConfig.APP_URL
         lastKnownUrl = startUrl
-        updateRouteFromUrl(startUrl)
+        viewModel.onRouteChanged(startUrl)
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.effects.collect(::handleShellEffect)
+            }
+        }
 
         val preCreatedWebView = createWebView(this)
         webView = preCreatedWebView
-        armLoadWatchdog()
+        armLoadWatchdog(force = true)
         preCreatedWebView.loadUrl(startUrl)
 
         setContent {
-            val chromeState by chromeStateFlow.collectAsState()
-            val notices by noticesFlow.collectAsState()
-            val hasLoadError by hasLoadErrorFlow.collectAsState()
-            val noticesOpen by noticesSheetOpenFlow.collectAsState()
-            val menuOpen by menuSheetOpenFlow.collectAsState()
-            val webViewKey by webViewKeyFlow.collectAsState()
-            val isDeskShellRoute by isDeskShellRouteFlow.collectAsState()
-            val activeNativeSheet by activeNativeSheetFlow.collectAsState()
-            val webModalOverlay by webModalOverlayFlow.collectAsState()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val density = LocalDensity.current
             val imeVisible = WindowInsets.ime.getBottom(density) > 0
+            val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+            val navBarBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+            val statusBarDp = statusBarTop.value.toInt()
+            val navBarDp = navBarBottom.value.toInt()
 
-            DakbakshoTheme(darkTheme = chromeState.isGaslamp) {
-                val palette = DakbakshoColors.current
-                val showChrome = isDeskShellRoute &&
-                    !chromeState.hideChrome &&
-                    !webModalOverlay &&
-                    !hasLoadError
-                val activeTab = DeskTab.fromRouteKey(chromeState.activeTab)
-                val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-                val navBarBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-                val statusBarDp = statusBarTop.value.toInt()
-                val navBarDp = navBarBottom.value.toInt()
+            LaunchedEffect(statusBarDp, navBarDp) {
+                syncNativeInsetsToWeb(statusBarDp, navBarDp)
+            }
 
-                LaunchedEffect(statusBarDp, navBarDp) {
-                    syncNativeInsetsToWeb(statusBarDp, navBarDp)
-                }
+            LaunchedEffect(uiState.chromeState.isGaslamp, uiState.showChrome) {
+                updateSystemBars(dark = uiState.chromeState.isGaslamp || !uiState.showChrome)
+            }
 
-                LaunchedEffect(chromeState.isGaslamp, showChrome) {
-                    updateSystemBars(dark = chromeState.isGaslamp || !showChrome)
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.deskBg),
+            DakbakshoTheme(darkTheme = uiState.chromeState.isGaslamp) {
+                DakbakshoShellContent(
+                    state = uiState,
+                    imeVisible = imeVisible,
+                    statusBarTop = statusBarTop,
+                    onLogoClick = viewModel::onLogoClick,
+                    onSelectTab = viewModel::onSelectTab,
+                    onToggleNotices = viewModel::onToggleNotices,
+                    onDismissNotices = viewModel::onDismissNotices,
+                    onToggleMenu = viewModel::onToggleMenu,
+                    onDismissMenu = viewModel::onDismissMenu,
+                    onOpenNotice = viewModel::onOpenNotice,
+                    onMarkAllNoticesRead = viewModel::onMarkAllNoticesRead,
+                    onRespondContactRequest = viewModel::onRespondContactRequest,
+                    onToggleGaslamp = viewModel::onToggleGaslamp,
+                    onCheckUpdates = viewModel::onCheckUpdates,
+                    onAuthAction = viewModel::onAuthAction,
+                    onConfirmSheet = viewModel::onConfirmSheet,
+                    onDismissSheet = viewModel::onDismissSheet,
+                    onSelectPickerOption = viewModel::onSelectPickerOption,
+                    onShareImage = viewModel::onShareImage,
+                    onSaveImage = viewModel::onSaveImage,
+                    onRetryLoad = viewModel::onRetryLoad,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .imePadding(),
-                    ) {
-                        key(webViewKey) {
-                            AndroidView(
-                                modifier = Modifier.fillMaxSize(),
-                                factory = { ctx ->
-                                    val existing = webView
-                                    if (existing != null && existing.parent == null) {
-                                        existing
-                                    } else {
-                                        val wv = createWebView(ctx)
-                                        webView = wv
-                                        armLoadWatchdog()
-                                        wv.loadUrl(lastKnownUrl)
-                                        wv
-                                    }
-                                },
-                            )
-                        }
-
-                        if (hasLoadError) {
-                            ArchivalOfflineScreen(
-                                onRetry = {
-                                    hasLoadErrorFlow.value = false
-                                    armLoadWatchdog()
-                                    val current = webView
-                                    if (current == null) {
-                                        webViewKeyFlow.update { it + 1 }
-                                    } else {
-                                        current.reload()
-                                    }
-                                },
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = showChrome,
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        enter = slideInVertically(
-                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                            initialOffsetY = { -it },
-                        ) + fadeIn(
-                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                        ),
-                        exit = slideOutVertically(
-                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-                            targetOffsetY = { -it },
-                        ) + fadeOut(
-                            animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
-                        ),
-                        label = "archival_top_bar",
-                    ) {
-                        ArchivalTopBar(
-                            state = chromeState,
-                            noticesOpen = noticesOpen,
-                            menuOpen = menuOpen,
-                            onLogoClick = {
-                                noticesSheetOpenFlow.value = false
-                                menuSheetOpenFlow.value = false
-                                navigateToTab(DeskTab.DESK)
-                            },
-                            onOpenNotices = {
-                                menuSheetOpenFlow.value = false
-                                noticesSheetOpenFlow.update { !it }
-                            },
-                            onOpenMenu = {
-                                noticesSheetOpenFlow.value = false
-                                menuSheetOpenFlow.update { !it }
-                            },
-                        )
-                    }
-
-                    AnimatedVisibility(
-                        visible = showChrome && !imeVisible,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        enter = slideInVertically(
-                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                            initialOffsetY = { it },
-                        ) + fadeIn(
-                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                        ),
-                        exit = slideOutVertically(
-                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-                            targetOffsetY = { it },
-                        ) + fadeOut(
-                            animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
-                        ),
-                        label = "archival_bottom_bar",
-                    ) {
-                        ArchivalBottomNavBar(
-                            activeTab = activeTab,
-                            inTransitCount = chromeState.inTransitCount,
-                            sealedLetterboxCount = chromeState.sealedLetterboxCount,
-                            onSelectTab = { tab -> navigateToTab(tab) },
-                        )
-                    }
-
-                    PageLoadProgressBar(
-                        progressFlow = loadProgressFlow,
-                        visible = !pageLoadedOnce && !hasLoadError,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = statusBarTop + if (showChrome) 55.dp else 0.dp)
-                            .fillMaxWidth()
-                            .height(2.dp),
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = statusBarTop + 55.dp),
-                    ) {
-                        AnimatedVisibility(
-                            visible = showChrome && (noticesOpen || menuOpen),
-                            enter = fadeIn(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)),
-                            exit = fadeOut(animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing)),
-                            label = "archival_popover_scrim",
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(androidx.compose.ui.graphics.Color(0x5216100C))
-                                    .clickable(
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                    ) {
-                                        noticesSheetOpenFlow.value = false
-                                        menuSheetOpenFlow.value = false
-                                    },
-                                contentAlignment = Alignment.TopEnd,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 12.dp)
-                                        .animateEnterExit(
-                                            enter = scaleIn(
-                                                animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
-                                                initialScale = 0.96f,
-                                                transformOrigin = TransformOrigin(1f, 0f),
-                                            ),
-                                            exit = scaleOut(
-                                                animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
-                                                targetScale = 0.96f,
-                                                transformOrigin = TransformOrigin(1f, 0f),
-                                            ),
-                                        ),
-                                ) {
-                                    if (noticesOpen) {
-                                        ArchivalNoticesPopover(
-                                            payload = notices,
-                                            onDismiss = { noticesSheetOpenFlow.value = false },
-                                            onOpenNotice = { notice ->
-                                                noticesSheetOpenFlow.value = false
-                                                val detail = JSONObject()
-                                                    .put("type", "open_notice")
-                                                    .put("id", notice.id)
-                                                    .put("letterId", notice.letterId)
-                                                    .put("targetTab", notice.targetTab)
-                                                    .put("isServerNotification", notice.isServerNotification)
-                                                dispatchNativeAction(detail.toString())
-                                            },
-                                            onMarkAllRead = {
-                                                val detail = JSONObject().put("type", "mark_all_notices_read")
-                                                dispatchNativeAction(detail.toString())
-                                            },
-                                            onRespondContactRequest = { requestId, action ->
-                                                val detail = JSONObject()
-                                                    .put("type", "respond_contact_request")
-                                                    .put("requestId", requestId)
-                                                    .put("action", action)
-                                                dispatchNativeAction(detail.toString())
-                                            },
-                                        )
-                                    } else if (menuOpen) {
-                                        ArchivalMenuPopover(
-                                            state = chromeState,
-                                            onDismiss = { menuSheetOpenFlow.value = false },
-                                            onNavigate = { tab ->
-                                                menuSheetOpenFlow.value = false
-                                                navigateToTab(tab)
-                                            },
-                                            onToggleGaslamp = {
-                                                val detail = JSONObject().put("type", "toggle_gaslamp")
-                                                dispatchNativeAction(detail.toString())
-                                            },
-                                            onCheckUpdates = {
-                                                menuSheetOpenFlow.value = false
-                                                appUpdater.checkForUpdate(silent = false)
-                                            },
-                                            onAuthAction = { isSignOut ->
-                                                menuSheetOpenFlow.value = false
-                                                if (!isSignOut && !webBridgeSyncedFlow.value) {
-                                                    lastKnownUrl = "${BuildConfig.APP_URL}/login"
-                                                    updateRouteFromUrl(lastKnownUrl)
-                                                    webView?.loadUrl(lastKnownUrl)
-                                                } else {
-                                                    val detail = JSONObject()
-                                                        .put("type", if (isSignOut) "sign_out" else "open_auth")
-                                                    dispatchNativeAction(detail.toString())
-                                                }
-                                            },
-                                        )
-                                    }
+                    key(uiState.webViewKey) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                val existing = webView
+                                if (existing != null && existing.parent == null) {
+                                    existing
+                                } else {
+                                    val wv = createWebView(ctx)
+                                    webView = wv
+                                    armLoadWatchdog(force = true)
+                                    wv.loadUrl(lastKnownUrl)
+                                    wv
                                 }
-                            }
-                        }
-                    }
-
-                    when (val sheet = activeNativeSheet) {
-                        is ActiveNativeSheet.Confirm -> {
-                            ArchivalConfirmBottomSheet(
-                                request = sheet.request,
-                                onConfirm = {
-                                    activeNativeSheetFlow.value = null
-                                    dispatchNativeSheetResult(sheet.requestId, "confirm")
-                                },
-                                onDismiss = {
-                                    activeNativeSheetFlow.value = null
-                                    dispatchNativeSheetResult(sheet.requestId, "cancel")
-                                },
-                            )
-                        }
-                        is ActiveNativeSheet.Picker -> {
-                            ArchivalPickerBottomSheet(
-                                request = sheet.request,
-                                onSelect = { option ->
-                                    activeNativeSheetFlow.value = null
-                                    dispatchNativeSheetResult(sheet.requestId, "select", option.id)
-                                },
-                                onDismiss = {
-                                    activeNativeSheetFlow.value = null
-                                    dispatchNativeSheetResult(sheet.requestId, "dismiss")
-                                },
-                            )
-                        }
-                        is ActiveNativeSheet.Postcard -> {
-                            ArchivalPostcardBottomSheet(
-                                request = sheet.request,
-                                onShareImage = { dataUrl, filename, shareTitle ->
-                                    bridgeRef?.shareImageBase64(dataUrl, filename, shareTitle)
-                                },
-                                onDownloadImage = { dataUrl, filename ->
-                                    bridgeRef?.saveBase64File(dataUrl, filename, "image/png")
-                                },
-                                onDismiss = {
-                                    activeNativeSheetFlow.value = null
-                                    dispatchNativeSheetResult(sheet.requestId, "dismiss")
-                                },
-                            )
-                        }
-                        is ActiveNativeSheet.ImageShare -> {
-                            ArchivalImageShareBottomSheet(
-                                request = sheet.request,
-                                onShareImage = { dataUrl, filename, shareTitle ->
-                                    bridgeRef?.shareImageBase64(dataUrl, filename, shareTitle)
-                                },
-                                onSaveImage = { dataUrl, filename ->
-                                    bridgeRef?.saveBase64File(dataUrl, filename, "image/png")
-                                },
-                                onDismiss = {
-                                    activeNativeSheetFlow.value = null
-                                    dispatchNativeSheetResult(sheet.requestId, "dismiss")
-                                },
-                            )
-                        }
-                        null -> Unit
+                            },
+                        )
                     }
                 }
             }
@@ -561,7 +257,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         val nextUrl = resolveAllowedUrl(intent) ?: return
         lastKnownUrl = nextUrl
-        updateRouteFromUrl(nextUrl)
+        viewModel.onRouteChanged(nextUrl)
         webView?.loadUrl(nextUrl)
     }
 
@@ -592,6 +288,45 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun handleShellEffect(effect: ShellEffect) {
+        when (effect) {
+            is ShellEffect.DispatchNativeAction -> dispatchNativeAction(effect.json)
+            is ShellEffect.DispatchSheetResult -> dispatchNativeSheetResult(
+                requestId = effect.requestId,
+                action = effect.action,
+                value = effect.value,
+            )
+            is ShellEffect.LoadWebUrl -> {
+                lastKnownUrl = effect.url
+                viewModel.onRouteChanged(effect.url)
+                webView?.loadUrl(effect.url)
+            }
+            is ShellEffect.CheckForUpdate -> appUpdater.checkForUpdate(silent = effect.silent)
+            is ShellEffect.ShareImage -> bridgeRef?.shareImageBase64(
+                effect.dataUrl,
+                effect.filename,
+                effect.title,
+            )
+            is ShellEffect.SaveImage -> bridgeRef?.saveBase64File(
+                effect.dataUrl,
+                effect.filename,
+                "image/png",
+            )
+            ShellEffect.RetryLoad -> {
+                armLoadWatchdog(force = true)
+                val current = webView
+                if (current == null) {
+                    viewModel.onWebViewRecreated(lastKnownUrl)
+                } else {
+                    current.reload()
+                }
+            }
+            is ShellEffect.RequestSystemBarsUpdate -> {
+                updateSystemBars(dark = effect.dark || !viewModel.uiState.value.showChrome)
+            }
+        }
+    }
+
     private fun destroyWebView() {
         webView?.apply {
             stopLoading()
@@ -605,15 +340,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recreateWebView(urlToLoad: String) {
-        mainHandler.removeCallbacks(loadWatchdogRunnable)
+        cancelLoadWatchdog()
         destroyWebView()
-        pageLoadedOnce = false
-        webBridgeSyncedFlow.value = false
-        activeNativeSheetFlow.value = null
-        webModalOverlayFlow.value = false
-        hasLoadErrorFlow.value = false
         lastKnownUrl = urlToLoad
-        webViewKeyFlow.update { it + 1 }
+        viewModel.onWebViewRecreated(urlToLoad)
     }
 
     private fun dispatchNativeSheetResult(
@@ -628,32 +358,21 @@ class MainActivity : ComponentActivity() {
         if (value != null) {
             detail.put("value", value)
         }
-        val script = "window.dispatchEvent(new CustomEvent('dakbaksho:native-sheet-result',{detail:$detail}));"
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            wv.evaluateJavascript(script, null)
-        } else {
-            wv.post { wv.evaluateJavascript(script, null) }
-        }
-    }
-
-    private fun navigateToTab(tab: DeskTab) {
-        chromeStateFlow.update { it.copy(activeTab = tab.routeKey) }
-        val detail = JSONObject()
-            .put("type", "navigate_tab")
-            .put("tab", tab.routeKey)
-            .put("path", tab.path)
-        if (pageLoadedOnce && !hasLoadErrorFlow.value && webBridgeSyncedFlow.value) {
-            dispatchNativeAction(detail.toString())
-        } else {
-            lastKnownUrl = "${BuildConfig.APP_URL}${tab.path}"
-            updateRouteFromUrl(lastKnownUrl)
-            webView?.loadUrl(lastKnownUrl)
-        }
+        evaluateOnWebView(
+            wv,
+            "window.dispatchEvent(new CustomEvent('dakbaksho:native-sheet-result',{detail:$detail}));",
+        )
     }
 
     private fun dispatchNativeAction(actionJson: String) {
         val wv = webView ?: return
-        val script = "window.dispatchEvent(new CustomEvent('dakbaksho:native-action',{detail:$actionJson}));"
+        evaluateOnWebView(
+            wv,
+            "window.dispatchEvent(new CustomEvent('dakbaksho:native-action',{detail:$actionJson}));",
+        )
+    }
+
+    private fun evaluateOnWebView(wv: WebView, script: String) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             wv.evaluateJavascript(script, null)
         } else {
@@ -661,34 +380,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadCachedChromeState(): NativeChromeState {
-        val prefs = getSharedPreferences(PREFS_SHELL_CACHE, Context.MODE_PRIVATE)
-        val signedIn = prefs.getBoolean("is_signed_in", false)
-        return NativeChromeState(
-            activeTab = prefs.getString("active_tab", "desk") ?: "desk",
-            isSignedIn = signedIn,
-            isGuest = !signedIn,
-            isGaslamp = prefs.getBoolean("is_gaslamp", false),
-            userName = prefs.getString("user_name", null),
-            poBoxCode = prefs.getString("po_box", null),
-            postalHandle = prefs.getString("postal_handle", null),
-        )
-    }
-
-    private fun saveCachedChromeState(state: NativeChromeState) {
-        getSharedPreferences(PREFS_SHELL_CACHE, Context.MODE_PRIVATE).edit()
-            .putBoolean("is_gaslamp", state.isGaslamp)
-            .putBoolean("is_signed_in", state.isSignedIn)
-            .putString("active_tab", state.activeTab)
-            .putString("user_name", state.userName)
-            .putString("po_box", state.poBoxCode)
-            .putString("postal_handle", state.postalHandle)
-            .apply()
-    }
-
-    private fun armLoadWatchdog() {
+    private fun armLoadWatchdog(force: Boolean = false) {
         mainHandler.removeCallbacks(loadWatchdogRunnable)
-        if (!pageLoadedOnce) {
+        if (force || !viewModel.uiState.value.pageLoadedOnce) {
             mainHandler.postDelayed(loadWatchdogRunnable, PAGE_LOAD_WATCHDOG_MS)
         }
     }
@@ -715,11 +409,7 @@ class MainActivity : ComponentActivity() {
         val topChrome = statusBarDp + 55
         val bottomChrome = navBarDp + 65
         val script = "(function(){var s=document.documentElement.style;s.setProperty('--native-status-bar','${statusBarDp}px');s.setProperty('--native-nav-bar','${navBarDp}px');s.setProperty('--native-chrome-top','${topChrome}px');s.setProperty('--native-chrome-bottom','${bottomChrome}px');})();"
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            wv.evaluateJavascript(script, null)
-        } else {
-            wv.post { wv.evaluateJavascript(script, null) }
-        }
+        evaluateOnWebView(wv, script)
     }
 
     private fun updateSystemBars(dark: Boolean) {
@@ -749,7 +439,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun pushFcmTokenToWeb(token: String) {
-        if (!pageLoadedOnce) return
+        if (!viewModel.uiState.value.pageLoadedOnce) return
         val wv = webView ?: return
         val quoted = JSONObject.quote(token)
         wv.post {
@@ -771,7 +461,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navigateBackOrFinish(wv: WebView?) {
-        if (wv != null && !hasLoadErrorFlow.value && wv.canGoBack()) {
+        if (wv != null && !viewModel.uiState.value.hasLoadError && wv.canGoBack()) {
             wv.goBack()
         } else {
             finish()
@@ -779,22 +469,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleBackPressed() {
-        val currentSheet = activeNativeSheetFlow.value
-        if (currentSheet != null) {
-            activeNativeSheetFlow.value = null
-            dispatchNativeSheetResult(currentSheet.requestId, "dismiss")
-            return
-        }
-        if (noticesSheetOpenFlow.value) {
-            noticesSheetOpenFlow.value = false
-            return
-        }
-        if (menuSheetOpenFlow.value) {
-            menuSheetOpenFlow.value = false
+        if (viewModel.onBackPressed()) {
             return
         }
         val wv = webView
-        if (wv == null || hasLoadErrorFlow.value || !pageLoadedOnce) {
+        val state = viewModel.uiState.value
+        if (wv == null || state.hasLoadError || !state.pageLoadedOnce) {
             navigateBackOrFinish(wv)
             return
         }
@@ -836,42 +516,6 @@ class MainActivity : ComponentActivity() {
     private fun isInternalHost(uri: Uri?): Boolean {
         val host = uri?.host?.lowercase() ?: return false
         return host == "dakbaksho.org" || host == "www.dakbaksho.org"
-    }
-
-    private fun isDeskShellUrl(url: String?): Boolean {
-        if (url.isNullOrBlank()) return true
-        val rawPath = Uri.parse(url).path ?: return true
-        val normalized = rawPath.trimEnd('/').ifEmpty { "/" }
-        return normalized in setOf(
-            "/",
-            "/transit",
-            "/letterbox",
-            "/atlas",
-            "/keepsakes",
-            "/collection",
-            "/contacts",
-            "/profile",
-            "/profile/edit",
-            "/settings",
-        )
-    }
-
-    private fun updateRouteFromUrl(url: String?) {
-        isDeskShellRouteFlow.value = isDeskShellUrl(url)
-        if (!webBridgeSyncedFlow.value && url != null) {
-            val rawPath = Uri.parse(url).path ?: return
-            val normalized = rawPath.trimEnd('/').ifEmpty { "/" }
-            val mapped = when (normalized) {
-                "/" -> "desk"
-                "/transit" -> "transit"
-                "/letterbox" -> "letterbox"
-                "/atlas" -> "atlas"
-                else -> null
-            }
-            if (mapped != null) {
-                chromeStateFlow.update { it.copy(activeTab = mapped) }
-            }
-        }
     }
 
     private fun resolveAllowedUrl(intent: Intent?): String? {
@@ -944,78 +588,27 @@ class MainActivity : ComponentActivity() {
             val bridge = DakbakshoBridge(
                 context = this@MainActivity,
                 hostView = { webView },
-                onThemeChange = { gaslamp ->
-                    if (isGaslamp != gaslamp) {
-                        isGaslamp = gaslamp
-                        updateSystemBars(gaslamp)
-                    }
-                    chromeStateFlow.update { it.copy(isGaslamp = gaslamp) }
-                },
-                onRequestNotificationPermission = { requestNotificationPermissionIfNeeded() },
+                onThemeChange = viewModel::onThemeFromBridge,
+                onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
                 onCheckForUpdate = { appUpdater.checkForUpdate(silent = false) },
                 onDownloadAndInstallUpdate = { url -> appUpdater.downloadAndInstall(url) },
                 onChromeStateChange = { rawJson ->
-                    runCatching {
-                        val parsed = DakbakshoJson.decodeFromString<NativeChromeState>(rawJson)
-                        chromeStateFlow.value = parsed
-                        webBridgeSyncedFlow.value = true
-                        initialPageReady = true
-                        saveCachedChromeState(parsed)
-                        if (isGaslamp != parsed.isGaslamp) {
-                            isGaslamp = parsed.isGaslamp
-                            mainHandler.post {
-                                updateSystemBars(parsed.isGaslamp)
-                            }
-                        }
-                    }
+                    viewModel.onChromeStateFromBridge(rawJson)
+                    initialPageReady = true
                 },
-                onNoticesChange = { rawJson ->
-                    runCatching {
-                        noticesFlow.value = DakbakshoJson.decodeFromString<NativeNoticesPayload>(rawJson)
-                    }
-                },
-                onOpenConfirmSheet = { rawJson ->
-                    runCatching {
-                        val parsed = DakbakshoJson.decodeFromString<NativeConfirmSheetRequest>(rawJson)
-                        noticesSheetOpenFlow.value = false
-                        menuSheetOpenFlow.value = false
-                        activeNativeSheetFlow.value = ActiveNativeSheet.Confirm(parsed)
-                    }
-                },
-                onOpenPickerSheet = { rawJson ->
-                    runCatching {
-                        val parsed = DakbakshoJson.decodeFromString<NativePickerSheetRequest>(rawJson)
-                        noticesSheetOpenFlow.value = false
-                        menuSheetOpenFlow.value = false
-                        activeNativeSheetFlow.value = ActiveNativeSheet.Picker(parsed)
-                    }
-                },
-                onOpenPostcardSheet = { rawJson ->
-                    runCatching {
-                        val parsed = DakbakshoJson.decodeFromString<NativePostcardSheetRequest>(rawJson)
-                        noticesSheetOpenFlow.value = false
-                        menuSheetOpenFlow.value = false
-                        activeNativeSheetFlow.value = ActiveNativeSheet.Postcard(parsed)
-                    }
-                },
-                onOpenImageShareSheet = { rawJson ->
-                    runCatching {
-                        val parsed = DakbakshoJson.decodeFromString<NativeImageShareSheetRequest>(rawJson)
-                        noticesSheetOpenFlow.value = false
-                        menuSheetOpenFlow.value = false
-                        activeNativeSheetFlow.value = ActiveNativeSheet.ImageShare(parsed)
-                    }
-                },
-                onWebModalOverlayChange = { active ->
-                    webModalOverlayFlow.value = active
-                },
+                onNoticesChange = viewModel::onNoticesFromBridge,
+                onOpenConfirmSheet = viewModel::onOpenConfirmSheet,
+                onOpenPickerSheet = viewModel::onOpenPickerSheet,
+                onOpenPostcardSheet = viewModel::onOpenPostcardSheet,
+                onOpenImageShareSheet = viewModel::onOpenImageShareSheet,
+                onWebModalOverlayChange = viewModel::onWebModalOverlayChange,
             )
             bridgeRef = bridge
             addJavascriptInterface(bridge, "DakbakshoNative")
 
             setDownloadListener { url, _, contentDisposition, mimeType, _ ->
                 if (url.startsWith("data:")) {
-                    val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+                    val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
                     bridge.saveBase64File(url, fileName, mimeType)
                 } else {
                     openExternal(Uri.parse(url))
@@ -1039,11 +632,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                    hasLoadErrorFlow.value = false
-                    webBridgeSyncedFlow.value = false
-                    activeNativeSheetFlow.value = null
-                    webModalOverlayFlow.value = false
-                    updateRouteFromUrl(url)
+                    viewModel.onPageStarted(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
@@ -1057,13 +646,11 @@ class MainActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     cancelLoadWatchdog()
                     initialPageReady = true
-                    pageLoadedOnce = true
-                    loadProgressFlow.value = 0
-                    updateRouteFromUrl(url)
+                    viewModel.onPageFinished(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
-                    val isDeskRoute = isDeskShellUrl(url)
+                    val isDeskRoute = ShellViewModel.isDeskShellUrl(url)
                     view?.evaluateJavascript(
                         "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
@@ -1074,7 +661,7 @@ class MainActivity : ComponentActivity() {
 
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                     super.doUpdateVisitedHistory(view, url, isReload)
-                    updateRouteFromUrl(url)
+                    viewModel.onRouteChanged(url)
                 }
 
                 override fun onReceivedError(
@@ -1085,8 +672,7 @@ class MainActivity : ComponentActivity() {
                     if (request?.isForMainFrame == true) {
                         cancelLoadWatchdog()
                         initialPageReady = true
-                        hasLoadErrorFlow.value = true
-                        loadProgressFlow.value = 0
+                        viewModel.onPageLoadError()
                     }
                 }
 
@@ -1104,11 +690,7 @@ class MainActivity : ComponentActivity() {
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    if (hasLoadErrorFlow.value || pageLoadedOnce || newProgress >= 100) {
-                        loadProgressFlow.value = 0
-                    } else if (newProgress > 0) {
-                        loadProgressFlow.value = newProgress
-                    }
+                    viewModel.onProgressChanged(newProgress)
                 }
 
                 override fun onShowFileChooser(
@@ -1159,23 +741,5 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PageLoadProgressBar(
-    progressFlow: StateFlow<Int>,
-    visible: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val progress by progressFlow.collectAsState()
-    if (visible && progress in 1..99) {
-        val palette = DakbakshoColors.current
-        LinearProgressIndicator(
-            progress = { progress / 100f },
-            modifier = modifier,
-            color = palette.waxRed,
-            trackColor = palette.parchmentAlt,
-        )
     }
 }
