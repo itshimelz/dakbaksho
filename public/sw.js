@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dakbaksho-v14';
+const CACHE_NAME = 'dakbaksho-v15';
 const STATIC_ASSETS = [
   '/',
   '/about',

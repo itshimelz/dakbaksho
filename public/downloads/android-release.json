@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 5,
-  "latestVersionName": "0.0.5",
+  "latestVersionCode": 6,
+  "latestVersionName": "0.0.6",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Background PNG download/share with progress toasts, GPU-smooth pull-to-refresh & bottom sheet gestures, redesigned dispatch banners, compact postcard music badge, and instant web auto-updates."
+  "releaseNotes": "Native Jetpack Compose archival top bar with 1886 brass crest, bottom nav bar, Notices & Menu bottom sheets, Dakbaksho-styled Gaslamp switch, and dynamic letter image export sizing."
 }
