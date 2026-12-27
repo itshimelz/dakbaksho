@@ -1480,6 +1480,10 @@ input,
   .mobile-sheet-backdrop.visible {
     position: fixed !important;
     inset: 0 !important;
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    z-index: 260 !important;
     background-color: rgba(16, 11, 8, 0.6) !important;
     animation: nativeSheetBackdropIn 0.14s ease-out both;
   }
@@ -1531,6 +1535,16 @@ input,
     overscroll-behavior: contain !important;
     overflow-y: auto !important;
     animation: nativeSheetSlideUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  }
+
+  .mobile-sheet-backdrop > .popover-panel.mobile-fixed,
+  .mobile-sheet-backdrop > .popover-panel.mobile-fixed.open {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    max-height: 84dvh !important;
   }
 
   #readerModal.reader-sheet-backdrop,

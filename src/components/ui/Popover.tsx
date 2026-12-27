@@ -201,17 +201,17 @@ export function Popover({
 
   if (useSheet && typeof document !== 'undefined') {
     return createPortal(
-      <>
-        <div
-          className="mobile-sheet-backdrop visible"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose();
-          }}
-        />
+      <div
+        className="mobile-sheet-backdrop visible"
+        onClick={(e) => {
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }}
+      >
         {panel}
-      </>,
+      </div>,
       document.body
     );
   }
