@@ -31,6 +31,8 @@ export const DESK_SYNC_STALE_MS: Record<DeskSyncScope, number> = {
 };
 
 export interface DeskSyncPayload {
+  actorScope?: 'ACCOUNT' | 'GUEST';
+  guestDeskId?: string;
   scope?: DeskSyncScope;
   serverNowMs?: number;
   notModified?: boolean;
@@ -71,14 +73,18 @@ export function clearDeskSyncEtags(): void {
 export async function fetchDeskSync(params: {
   userId: string;
   scope: DeskSyncScope;
+  guestToken?: string | null;
   force?: boolean;
   previousData?: DeskSyncPayload;
 }): Promise<DeskSyncPayload> {
   const etagKey = `${params.userId}:${params.scope}`;
-  const headers: HeadersInit = {};
+  const headers: Record<string, string> = {};
   const priorEtag = syncEtagByScope.get(etagKey);
   if (!params.force && priorEtag) {
     headers['If-None-Match'] = priorEtag;
+  }
+  if (params.guestToken) {
+    headers['x-guest-desk-token'] = params.guestToken;
   }
 
   const url = params.scope === 'all' ? '/api/sync' : `/api/sync?scope=${params.scope}`;

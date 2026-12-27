@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { buildReplyCouponUrl } from '@/lib/postal/guest-coupons';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP } from '@/lib/constants/stationery';
 import { ContactCheckIcon, ContactPendingIcon } from '@/components/icons/PostalIcons';
@@ -36,8 +35,6 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onOpen,
   onTrack,
   onRecall,
-  onCopyReplyLink,
-  onOpenLetterbox,
   isNew = false,
 }: {
   letter: LetterRecord;
@@ -47,8 +44,6 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onOpen?: (id: string) => void;
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
-  onCopyReplyLink?: (url: string) => void;
-  onOpenLetterbox?: () => void;
   isNew?: boolean;
 }) {
   const originHidden = isOriginHidden(letter);
@@ -70,19 +65,15 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
   const theme = pickPostcardVariant(letter, mode === 'recalled' ? 'transit' : mode);
   const isExpressLetter = letter.postage.toLowerCase().includes('express');
-  const isCouponLetter = Boolean(letter.replyCoupon);
-  const couponArrived = isCouponLetter && letter.arrivesAtMs <= eraMs;
   const rubberText =
     mode === 'recalled'
       ? 'RECALLED'
       : mode === 'keepsakes'
         ? 'KEEPSAKE'
         : mode === 'transit'
-          ? couponArrived
-            ? 'DELIVERED'
-            : isExpressLetter
-              ? 'EXPRESS'
-              : 'IN TRANSIT'
+          ? isExpressLetter
+            ? 'EXPRESS'
+            : 'IN TRANSIT'
           : isExpressLetter
             ? 'EXPRESS'
             : isOpened
@@ -103,7 +94,6 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const remMs = progress.remainingMs;
   const recallable =
     mode === 'transit' &&
-    !isCouponLetter &&
     letter.direction === 'outgoing' &&
     Boolean(onRecall) &&
     canRecallLetter(letter.sentAtMs, Date.now(), letter.deliveryState);
@@ -276,9 +266,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
         <div className="transit-progress-wrap pc-progress-wrap env-progress-clean">
           <div className="env-progress-top">
             <span className="env-progress-pct">{pct}%</span>
-            <span className="env-progress-rem">
-              {couponArrived ? 'Delivered · Check replies' : formatRemainingMs(remMs)}
-            </span>
+            <span className="env-progress-rem">{formatRemainingMs(remMs)}</span>
           </div>
           <div className="transit-bar-track env-bar-track">
             <div
@@ -312,13 +300,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
           )}
           {mode === 'transit' && (
             <span className={`seal-status-text env-seal-quiet${recallable ? ' is-recallable' : ''}`}>
-              {isCouponLetter
-                ? couponArrived
-                  ? 'Delivered · Check Letterbox'
-                  : 'Private desk · Sealed in transit'
-                : recallable
-                  ? 'Queued · Recallable'
-                  : 'Sealed in transit'}
+              {recallable ? 'Queued · Recallable' : 'Sealed in transit'}
             </span>
           )}
           {mode === 'letterbox' && (
@@ -333,49 +315,19 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
 
         {mode === 'transit' && (
           <div className="env-footer-actions">
-            {isCouponLetter && letter.replyCoupon ? (
-              <>
-                {couponArrived && onOpenLetterbox ? (
-                  <button
-                    type="button"
-                    className="env-track-btn env-coupon-open-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenLetterbox();
-                    }}
-                  >
-                    Letterbox
-                  </button>
-                ) : (
-                  onCopyReplyLink && (
-                    <button
-                      type="button"
-                      className="env-track-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onCopyReplyLink(buildReplyCouponUrl(letter.replyCoupon!));
-                      }}
-                    >
-                      Desk Link
-                    </button>
-                  )
-                )}
-              </>
-            ) : (
-              <>
-                {recallable && (
-                  <button
-                    type="button"
-                    className="env-track-btn env-recall-btn"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRecall?.(letter);
-                    }}
-                  >
-                    Recall
-                  </button>
-                )}
-                {!originHidden && !destHidden && (
+            {recallable && (
+              <button
+                type="button"
+                className="env-track-btn env-recall-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRecall?.(letter);
+                }}
+              >
+                Recall
+              </button>
+            )}
+            {!originHidden && !destHidden && (
                   <button
                     type="button"
                     className="env-track-btn"
@@ -388,8 +340,6 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
                     Track
                   </button>
                 )}
-              </>
-            )}
           </div>
         )}
         {mode === 'recalled' && (

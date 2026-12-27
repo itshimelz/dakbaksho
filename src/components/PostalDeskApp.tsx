@@ -153,13 +153,14 @@ import {
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import { PullToRefresh, type PullToRefreshResult } from '@/components/ui/PullToRefresh';
 import {
-  buildReplyCouponUrl,
-  copyReplyCouponUrl,
-  hideGuestReply,
-  markGuestReplyOpened,
-  setGuestReplyArchived,
-} from '@/lib/postal/guest-coupons';
-import { useGuestDesk } from '@/lib/hooks/useGuestDesk';
+  buildGuestDeskUrl,
+  clearGuestDeskToken,
+  copyGuestDeskUrl,
+  getGuestDeskToken,
+  guestAuthHeaders,
+  isValidGuestDeskToken,
+  setGuestDeskToken,
+} from '@/lib/postal/guest-desk';
 import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   broadcastAuthEvent,
@@ -340,6 +341,10 @@ function PostalDeskAppInner({
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
+  const [issuedCoupon, setIssuedCoupon] = useState<{ token: string; url: string; recipientName?: string } | null>(null);
+  const [guestToken, setGuestTokenState] = useState<string | null>(null);
+  const [guestDeskId, setGuestDeskId] = useState<string | null>(null);
+  const pendingCouponImportRef = useRef<string | null>(null);
 
   useEffect(() => {
     const state = loadPersistedState();
@@ -374,12 +379,23 @@ function PostalDeskAppInner({
     const initialDraft = loadDraft(null, loadedPrefs);
     const params = new URLSearchParams(window.location.search);
     const toParam = params.get('to')?.trim();
+    const couponParam = params.get('coupon')?.trim();
     const tabParam = readTabFromUrl();
     if (toParam) {
       initialDraft.recipientIdentifier = toParam;
       setActiveTab('desk');
     } else if (tabParam) {
       setActiveTab(tabParam);
+    }
+    const storedGuestToken = getGuestDeskToken();
+    if (storedGuestToken) {
+      setGuestTokenState(storedGuestToken);
+    }
+    if (couponParam && isValidGuestDeskToken(couponParam)) {
+      pendingCouponImportRef.current = couponParam;
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('coupon');
+      window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
     }
     setDraft(initialDraft);
     setHydrated(true);
@@ -639,13 +655,15 @@ function PostalDeskAppInner({
   }, [hydrated, notifications]);
 
   const syncFromServer = useCallback(
-    async (opts?: { force?: boolean; scope?: DeskSyncScope }): Promise<boolean> => {
+    async (opts?: { force?: boolean; scope?: DeskSyncScope; guestTokenOverride?: string | null; importedCoupon?: boolean }): Promise<boolean> => {
       const uid = authSession?.user?.id;
-      if (!uid) return false;
+      const activeGuestToken = !uid ? (opts?.guestTokenOverride ?? guestToken) : null;
+      if (!uid && !activeGuestToken) return false;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
 
-      const scope: DeskSyncScope = opts?.scope ?? 'all';
-      const queryKey = DESK_QUERY_KEYS.sync(uid, scope);
+      const actorKey = uid ?? `guest:${activeGuestToken}`;
+      const scope: DeskSyncScope = uid ? (opts?.scope ?? 'all') : 'live';
+      const queryKey = DESK_QUERY_KEYS.sync(actorKey, scope);
       const startEpoch = mutationEpochRef.current;
 
       setSyncFetching(true);
@@ -656,8 +674,9 @@ function PostalDeskAppInner({
           staleTime: opts?.force ? 0 : DESK_SYNC_STALE_MS[scope],
           queryFn: () =>
             fetchDeskSync({
-              userId: uid,
+              userId: actorKey,
               scope,
+              guestToken: activeGuestToken,
               force: opts?.force,
               previousData,
             }),
@@ -666,10 +685,13 @@ function PostalDeskAppInner({
         setEraTick(syncedAt);
         setSyncError(null);
         setHasSyncedOnce(true);
+        if (data.guestDeskId) {
+          setGuestDeskId(data.guestDeskId);
+        }
         if (data.notModified) {
           return true;
         }
-        if (scope === 'all') {
+        if (uid && scope === 'all') {
           queryClient.setQueryData<DeskSyncPayload>(DESK_QUERY_KEYS.sync(uid, 'live'), {
             scope: 'live',
             serverNowMs: data.serverNowMs,
@@ -753,8 +775,9 @@ function PostalDeskAppInner({
           }
 
           if (Array.isArray(data.letters) && mutationEpochRef.current === startEpoch) {
+            const effectiveGuestDeskId = data.guestDeskId ?? guestDeskId;
             const serverLetters = pruneExpiredRecalled(
-              data.letters.map((row) => mapServerLetterToRecord(row, uid))
+              data.letters.map((row) => mapServerLetterToRecord(row, uid ?? '', effectiveGuestDeskId))
             );
             setLetters((prev) => {
               const preservedDev = prev.filter((l) => isDevTestLetter(l.id));
@@ -762,6 +785,25 @@ function PostalDeskAppInner({
                 ? [...serverLetters, ...preservedDev]
                 : mergeDevTestLetters(serverLetters);
             });
+            if (opts?.importedCoupon) {
+              const hasArrivedReply = serverLetters.some(
+                (l) => l.direction === 'incoming' && l.arrivesAtMs <= syncedAt
+              );
+              const hasInTransitReply = serverLetters.some(
+                (l) => l.direction === 'incoming' && l.arrivesAtMs > syncedAt
+              );
+              if (hasArrivedReply) {
+                setActiveTab('letterbox');
+                setToast('Private desk restored · Replies ready in your Letterbox');
+              } else {
+                setActiveTab('transit');
+                setToast(
+                  hasInTransitReply
+                    ? 'Private desk restored · A reply is on its way in In Transit'
+                    : 'Private desk restored in In Transit'
+                );
+              }
+            }
           }
           if (Array.isArray(data.notifications)) {
             setNotifications(mergeDevTestNotifications(data.notifications));
@@ -799,16 +841,21 @@ function PostalDeskAppInner({
           }
         return true;
       } catch {
-        setSyncError('Could not reach the post office. Showing your saved mail.');
+        if (opts?.importedCoupon) {
+          setToast('Private desk link not found or already claimed');
+        } else {
+          setSyncError('Could not reach the post office. Showing your saved mail.');
+        }
         return false;
       } finally {
         setSyncFetching(false);
       }
     },
-    [authSession?.user?.id, queryClient]
+    [authSession?.user?.id, guestToken, guestDeskId, queryClient]
   );
 
-  const syncInitialLoading = Boolean(authSession?.user?.id) && !hasSyncedOnce && syncFetching;
+  const syncInitialLoading =
+    Boolean(authSession?.user?.id || guestToken) && !hasSyncedOnce && syncFetching;
 
   const handleManualRefresh = useCallback(() => {
     void syncFromServer({ force: true, scope: 'live' });
@@ -818,18 +865,38 @@ function PostalDeskAppInner({
     clearDeskSyncEtags();
     setHasSyncedOnce(false);
     setSyncError(null);
-    if (!hydrated || !authSession?.user?.id) return;
-    void syncFromServer({ force: true, scope: 'all' });
-  }, [hydrated, authSession?.user?.id, syncFromServer]);
+    if (!hydrated) return;
+    if (authSession?.user?.id) {
+      void syncFromServer({ force: true, scope: 'all' });
+      return;
+    }
+    const imported = pendingCouponImportRef.current;
+    pendingCouponImportRef.current = null;
+    if (imported) {
+      setGuestDeskToken(imported);
+      setGuestTokenState(imported);
+      void syncFromServer({
+        force: true,
+        scope: 'live',
+        guestTokenOverride: imported,
+        importedCoupon: true,
+      });
+      return;
+    }
+    if (guestToken) {
+      void syncFromServer({ force: true, scope: 'live', guestTokenOverride: guestToken });
+    }
+  }, [hydrated, authSession?.user?.id, guestToken, syncFromServer]);
 
   useEffect(() => {
-    if (!hydrated || !authSession?.user?.id) return;
+    if (!hydrated) return;
+    if (!authSession?.user?.id && !guestToken) return;
     if (notifOpen || activeTab === 'transit' || activeTab === 'letterbox' || activeTab === 'keepsakes') {
       void syncFromServer({ scope: 'live' });
-    } else if (activeTab === 'contacts' || activeTab === 'settings' || activeTab === 'profile') {
+    } else if (authSession?.user?.id && (activeTab === 'contacts' || activeTab === 'settings' || activeTab === 'profile')) {
       void syncFromServer({ scope: 'meta' });
     }
-  }, [hydrated, authSession?.user?.id, activeTab, notifOpen, syncFromServer]);
+  }, [hydrated, authSession?.user?.id, guestToken, activeTab, notifOpen, syncFromServer]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -858,7 +925,7 @@ function PostalDeskAppInner({
     const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
     sw?.addEventListener('message', onSwMessage);
     const pollId = window.setInterval(() => {
-      if (authSession?.user?.id && document.visibilityState === 'visible') {
+      if ((authSession?.user?.id || guestToken) && document.visibilityState === 'visible') {
         void syncFromServer({ scope: 'live' });
       }
     }, 60000);
@@ -868,7 +935,7 @@ function PostalDeskAppInner({
       sw?.removeEventListener('message', onSwMessage);
       window.clearInterval(pollId);
     };
-  }, [syncFromServer, authSession?.user?.id, prefs.soundEnabled]);
+  }, [syncFromServer, authSession?.user?.id, guestToken, prefs.soundEnabled]);
 
   const savedDefaultTheme = useMemo(
     () => resolveSavedDefaultStationery(user, prefs),
@@ -1441,30 +1508,29 @@ function PostalDeskAppInner({
       if (!isDevTestLetter(letter.id)) {
         void fetch(`/api/letters/${encodeURIComponent(letter.id)}/recall`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(!authSession?.user?.id ? guestAuthHeaders(guestToken) : {}),
+          },
           body: JSON.stringify({ version: letter.version }),
         }).catch(() => {});
       }
       showToast('Letter recalled. Kept in Recalled for 7 days.');
     },
-    [confirm, showToast]
+    [authSession?.user?.id, guestToken, confirm, showToast]
   );
 
   const handleBlockSender = useCallback(
     async (letter: LetterRecord) => {
       if (!authSession?.user?.id) {
         const ok = await confirm({
-          title: 'Hide this reply?',
+          title: 'Account required to block',
           message:
-            'This hides this reply on this device. Create a free PO Box account to permanently block senders across devices.',
-          confirmLabel: 'Hide reply',
-          tone: 'danger',
+            'Create a free PO Box account to permanently block senders across devices.',
+          confirmLabel: 'Got it',
+          tone: 'primary',
         });
-        if (!ok) return;
-        hideGuestReply(letter.id);
-        setLetters((prev) => prev.filter((x) => x.id !== letter.id));
-        setReaderLetter(null);
-        showToast('Reply hidden on this device');
+        if (ok) setReaderLetter(null);
         return;
       }
       const ok = await confirm({
@@ -1612,23 +1678,61 @@ function PostalDeskAppInner({
     [confirm, showToast]
   );
 
-  const {
-    issuedCoupon,
-    setIssuedCoupon,
-    guestCoupons,
-    guestPassToken,
-    syncGuestCoupons,
-    recordIssuedCoupon,
-    handleResetGuestDesk,
-  } = useGuestDesk({
-    hydrated,
-    userId: authSession?.user?.id,
-    setLetters,
-    setActiveTab,
-    showToast,
-    confirm,
-    onAfterClaim: handleManualRefresh,
-  });
+  useEffect(() => {
+    if (!hydrated || !authSession?.user?.id) return;
+    const importedToken = pendingCouponImportRef.current;
+    pendingCouponImportRef.current = null;
+    const storedToken = getGuestDeskToken();
+    const tokensToClaim = Array.from(
+      new Set(
+        [importedToken, storedToken].filter(
+          (t): t is string => typeof t === 'string' && isValidGuestDeskToken(t)
+        )
+      )
+    );
+    if (tokensToClaim.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/guest/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tokens: tokensToClaim }),
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { claimedSent?: number; claimedReplies?: number };
+        clearGuestDeskToken();
+        setGuestTokenState(null);
+        setGuestDeskId(null);
+        const total = (data.claimedSent ?? 0) + (data.claimedReplies ?? 0);
+        if (total > 0) {
+          showToast('Your Private Desk letters have been moved to your PO Box');
+          void handleManualRefresh();
+        } else if (importedToken) {
+          showToast('Private desk link not found or already claimed');
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authSession?.user?.id, showToast, handleManualRefresh]);
+
+  const handleResetGuestDesk = useCallback(async () => {
+    const ok = await confirm({
+      title: 'Start a new Private Desk?',
+      message:
+        'This clears your current Private Desk link from this device. Make sure you copied your link first if you still need it.',
+      confirmLabel: 'Start New Desk',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    clearGuestDeskToken();
+    setGuestTokenState(null);
+    setGuestDeskId(null);
+    setLetters((prev) => prev.filter((l) => isDevTestLetter(l.id)));
+    showToast('Started a fresh Private Desk');
+  }, [confirm, showToast]);
 
   const finishRitual = useCallback(() => {
     const letter = ritualLetterRef.current;
@@ -1636,9 +1740,7 @@ function PostalDeskAppInner({
     ritualLetterRef.current = null;
     setRitualLetter(null);
     setEraTick(Date.now());
-    if (authSession?.user || !letter.replyCoupon) {
-      setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
-    }
+    setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
     if (authSession?.user) {
       setNotifications((prev) => [
         {
@@ -1671,8 +1773,23 @@ function PostalDeskAppInner({
     setActiveTab('transit');
     showToast('Letter posted');
     playVintageSound('chime', prefs.soundEnabled);
-    recordIssuedCoupon(letter);
-  }, [authSession?.user, user, prefs, showToast, recordIssuedCoupon]);
+    if (letter.replyCoupon && typeof window !== 'undefined') {
+      const hadExistingPass = Boolean(getGuestDeskToken());
+      setGuestDeskToken(letter.replyCoupon);
+      setGuestTokenState(letter.replyCoupon);
+      const couponUrl = buildGuestDeskUrl(letter.replyCoupon, window.location.origin);
+      if (!hadExistingPass) {
+        setIssuedCoupon({
+          token: letter.replyCoupon,
+          url: couponUrl,
+          recipientName: letter.recipientName,
+        });
+      } else {
+        showToast('Letter posted · Saved to your Private Desk');
+      }
+      void syncFromServer({ force: true, scope: 'live', guestTokenOverride: letter.replyCoupon });
+    }
+  }, [authSession?.user, user, prefs, showToast, syncFromServer]);
 
   const openLetterFlow = useCallback(
     (id: string) => {
@@ -1696,20 +1813,24 @@ function PostalDeskAppInner({
       setUnsealLetter(null);
       setReaderLetter({ ...letter, opened: true, deliveryState: 'OPENED' });
       playVintageSound('paper', prefs.soundEnabled);
-      if (!authSession?.user && !isDevTestLetter(letter.id)) {
-        markGuestReplyOpened(letter.id);
-      }
-      if (authSession?.user && !isDevTestLetter(letter.id)) {
+      if (!isDevTestLetter(letter.id) && (authSession?.user?.id || guestToken)) {
         void fetch(`/api/letters/${encodeURIComponent(letter.id)}/unseal`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(!authSession?.user?.id ? guestAuthHeaders(guestToken) : {}),
+          },
           body: JSON.stringify({ version: letter.version || 1 }),
         })
           .then((res) => (res.ok ? res.json() : null))
           .then((data: { letter?: ServerLetterRow } | null) => {
-            if (data?.letter && authSession.user?.id) {
+            if (data?.letter) {
               const hasServerStatus = Boolean(data.letter.senderContactStatus);
-              const updated = mapServerLetterToRecord(data.letter, authSession.user.id);
+              const updated = mapServerLetterToRecord(
+                data.letter,
+                authSession?.user?.id ?? '',
+                guestDeskId
+              );
               setLetters((prev) =>
                 prev.map((x) => {
                   if (x.id !== updated.id) return x;
@@ -1729,7 +1850,7 @@ function PostalDeskAppInner({
           .catch(() => {});
       }
     },
-    [authSession?.user, prefs.soundEnabled]
+    [authSession?.user, guestToken, guestDeskId, prefs.soundEnabled]
   );
 
   if (!hydrated) {
@@ -2206,17 +2327,11 @@ function PostalDeskAppInner({
           <button type="button" className={`nav-tab${activeTab === 'transit' ? ' active' : ''}`} onClick={() => setActiveTab('transit')}>
             <ClockIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Transit">In Transit</span>
-            {(() => {
-              const activeGuestTransitCount = !authSession?.user
-                ? guestCoupons.filter((c) => c.arrivesAtMs > nowEra).length
-                : 0;
-              const transitBadgeTotal = buckets.inTransit.length + activeGuestTransitCount;
-              return transitBadgeTotal > 0 ? (
-                <span id="badgeTransit" className="tab-badge">
-                  {transitBadgeTotal}
-                </span>
-              ) : null;
-            })()}
+            {buckets.inTransit.length > 0 && (
+              <span id="badgeTransit" className="tab-badge">
+                {buckets.inTransit.length}
+              </span>
+            )}
           </button>
           <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
             <LetterboxIcon className="nav-tab-ico" />
@@ -2294,29 +2409,21 @@ function PostalDeskAppInner({
               refreshing={syncFetching}
               error={syncError}
               onRetry={
-                authSession?.user
-                  ? handleManualRefresh
-                  : guestCoupons.length > 0
-                    ? () => void syncGuestCoupons(guestCoupons.map((c) => c.token))
-                    : undefined
+                authSession?.user || guestToken ? handleManualRefresh : undefined
               }
               onTrack={handleTrackOnAtlas}
               onRecall={handleRecallLetter}
               onJumpDesk={handleJumpDesk}
               onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
               isSignedIn={Boolean(authSession?.user)}
-              guestCoupons={guestCoupons}
               guestPassUrl={
-                !authSession?.user && guestPassToken
-                  ? buildReplyCouponUrl(guestPassToken)
-                  : null
+                !authSession?.user && guestToken ? buildGuestDeskUrl(guestToken) : null
               }
               onCopyGuestCoupon={async (url) => {
-                const copied = await copyReplyCouponUrl(url);
+                const copied = await copyGuestDeskUrl(url);
                 if (copied) showToast('Private desk link copied');
               }}
               onResetGuestDesk={handleResetGuestDesk}
-              onOpenLetterbox={() => setActiveTab('letterbox')}
             />
           </section>
         )}
@@ -2335,18 +2442,16 @@ function PostalDeskAppInner({
               loading={syncInitialLoading}
               refreshing={syncFetching}
               error={syncError}
-              onRetry={authSession?.user ? handleManualRefresh : undefined}
+              onRetry={authSession?.user || guestToken ? handleManualRefresh : undefined}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
               onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
               guestPassUrl={
-                !authSession?.user && guestPassToken
-                  ? buildReplyCouponUrl(guestPassToken)
-                  : null
+                !authSession?.user && guestToken ? buildGuestDeskUrl(guestToken) : null
               }
               onCopyGuestCoupon={async (url) => {
-                const copied = await copyReplyCouponUrl(url);
+                const copied = await copyGuestDeskUrl(url);
                 if (copied) showToast('Private desk link copied');
               }}
               onResetGuestDesk={handleResetGuestDesk}
@@ -2369,7 +2474,7 @@ function PostalDeskAppInner({
               loading={syncInitialLoading}
               refreshing={syncFetching}
               error={syncError}
-              onRetry={authSession?.user ? handleManualRefresh : undefined}
+              onRetry={authSession?.user || guestToken ? handleManualRefresh : undefined}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
@@ -2983,20 +3088,21 @@ function PostalDeskAppInner({
           );
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Moved to Keepsakes');
-          if (!authSession?.user?.id) {
-            setGuestReplyArchived(ltr.id, !ltr.archived);
-          } else if (!isDevTestLetter(ltr.id)) {
-            const uid = authSession.user.id;
+          if (!isDevTestLetter(ltr.id) && (authSession?.user?.id || guestToken)) {
+            const uid = authSession?.user?.id ?? '';
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/archive`, {
               method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                ...(!uid ? guestAuthHeaders(guestToken) : {}),
+              },
               body: JSON.stringify({ archived: !ltr.archived, version: ltr.version || 1 }),
             })
               .then((res) => (res.ok ? res.json() : null))
               .then((data: { letter?: ServerLetterRow } | null) => {
                 if (data?.letter) {
                   const hasServerStatus = Boolean(data.letter.senderContactStatus);
-                  const updated = mapServerLetterToRecord(data.letter, uid);
+                  const updated = mapServerLetterToRecord(data.letter, uid, guestDeskId);
                   setLetters((prev) =>
                     prev.map((x) => {
                       if (x.id !== updated.id) return x;
@@ -3030,7 +3136,7 @@ function PostalDeskAppInner({
               className="icon-btn"
               onClick={async () => {
                 if (!issuedCoupon) return;
-                const copied = await copyReplyCouponUrl(issuedCoupon.url);
+                const copied = await copyGuestDeskUrl(issuedCoupon.url);
                 if (copied) showToast('Private desk link copied');
               }}
             >

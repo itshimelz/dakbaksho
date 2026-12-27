@@ -67,7 +67,7 @@ import {
   POSTAL_EMAIL_DOMAIN,
 } from '@/lib/postal/handles';
 import { resolveSafeCitySlug, UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
-import { getPrimaryGuestPassToken } from '@/lib/postal/guest-coupons';
+import { getGuestDeskToken } from '@/lib/postal/guest-desk';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -946,8 +946,8 @@ export const WritingDesk = React.memo(function WritingDesk({
               challengeToken: dispatchChallenge?.token,
               challengeSolution,
               turnstileToken: turnstileToken ?? undefined,
-              ...(!isCouponReply && getPrimaryGuestPassToken()
-                ? { guestCouponToken: getPrimaryGuestPassToken()! }
+              ...(!isCouponReply && getGuestDeskToken()
+                ? { guestCouponToken: getGuestDeskToken()! }
                 : {}),
             }
           : {}),

@@ -16,11 +16,14 @@ import type {
 export interface ServerLetterRow {
   letterId: string;
   senderType: string;
+  isAnonymous?: boolean;
   senderUserId: string | null;
+  senderGuestDeskId?: string | null;
   senderPostalAddress: string | null;
   senderDisplayName: string;
   senderCitySlug: string;
   recipientUserId: string | null;
+  recipientGuestDeskId?: string | null;
   recipientPoBoxCode: string | null;
   recipientPostalAddress: string | null;
   recipientDisplayName: string;
@@ -71,10 +74,13 @@ function toMs(value: string | Date | null | undefined, fallback: number): number
 
 export function mapServerLetterToRecord(
   row: ServerLetterRow,
-  currentUserId: string
+  currentUserId: string,
+  currentGuestDeskId?: string | null
 ): LetterRecord {
-  const isIncoming = row.recipientUserId === currentUserId;
-  const isAnon = row.senderType === 'ANONYMOUS';
+  const isIncoming =
+    (Boolean(currentUserId) && row.recipientUserId === currentUserId) ||
+    (Boolean(currentGuestDeskId) && row.recipientGuestDeskId === currentGuestDeskId);
+  const isAnon = Boolean(row.isAnonymous) || row.senderType === 'ANONYMOUS';
   const spec = row.stationerySpec ?? {};
   const state = row.deliveryState as DeliveryState;
   const now = Date.now();

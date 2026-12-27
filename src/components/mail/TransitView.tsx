@@ -1,10 +1,6 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import {
-  guestCouponToLetterRecord,
-  type GuestCouponReceipt,
-} from '@/lib/postal/guest-coupons';
 import type { LetterRecord } from '@/types/postal';
 import { isRecalledWithinRetention } from '@/lib/postal/addressing';
 import { hasLetterArrived } from '@/lib/postal/desk-state';
@@ -38,11 +34,9 @@ export const TransitView = React.memo(function TransitView({
   error = null,
   onRetry,
   isSignedIn = true,
-  guestCoupons = [],
   guestPassUrl = null,
   onCopyGuestCoupon,
   onResetGuestDesk,
-  onOpenLetterbox,
 }: {
   letters: LetterRecord[];
   eraMs: number;
@@ -55,39 +49,25 @@ export const TransitView = React.memo(function TransitView({
   error?: string | null;
   onRetry?: () => void;
   isSignedIn?: boolean;
-  guestCoupons?: GuestCouponReceipt[];
   guestPassUrl?: string | null;
   onCopyGuestCoupon?: (url: string) => void;
   onResetGuestDesk?: () => void;
-  onOpenLetterbox?: () => void;
 }) {
   const [filter, setFilter] = useState<TransitFilter>('all');
-  const [hideDeliveredGuest, setHideDeliveredGuest] = useState(false);
 
-  const guestCouponLetters = useMemo(() => {
-    if (isSignedIn || guestCoupons.length === 0) return [];
-    return guestCoupons.map(guestCouponToLetterRecord);
-  }, [isSignedIn, guestCoupons]);
-
-  const activeGuestCoupons = useMemo(
-    () => guestCouponLetters.filter((l) => l.arrivesAtMs > eraMs),
-    [guestCouponLetters, eraMs]
+  const inTransit = useMemo(
+    () =>
+      letters
+        .filter(
+          (l) =>
+            !hasLetterArrived(l, eraMs) &&
+            !l.quarantined &&
+            l.deliveryState !== 'RECALLED' &&
+            l.deliveryState !== 'QUARANTINED'
+        )
+        .sort((a, b) => a.arrivesAtMs - b.arrivesAtMs),
+    [letters, eraMs]
   );
-  const deliveredGuestCoupons = useMemo(
-    () => guestCouponLetters.filter((l) => l.arrivesAtMs <= eraMs),
-    [guestCouponLetters, eraMs]
-  );
-
-  const inTransit = useMemo(() => {
-    const activeLetters = letters.filter(
-      (l) =>
-        !hasLetterArrived(l, eraMs) &&
-        !l.quarantined &&
-        l.deliveryState !== 'RECALLED' &&
-        l.deliveryState !== 'QUARANTINED'
-    );
-    return [...activeGuestCoupons, ...activeLetters].sort((a, b) => a.arrivesAtMs - b.arrivesAtMs);
-  }, [letters, activeGuestCoupons, eraMs]);
 
   const recalled = useMemo(
     () =>
@@ -110,21 +90,16 @@ export const TransitView = React.memo(function TransitView({
     () => inTransit.filter((l) => l.direction === 'outgoing'),
     [inTransit]
   );
-  const outgoingAll = useMemo(
-    () => [...outgoing, ...deliveredGuestCoupons],
-    [outgoing, deliveredGuestCoupons]
-  );
 
-  const hasAny = inTransit.length > 0 || recalled.length > 0 || deliveredGuestCoupons.length > 0;
+  const hasAny = inTransit.length > 0 || recalled.length > 0;
   const visibleList =
     filter === 'incoming'
       ? incoming
       : filter === 'outgoing'
-        ? outgoingAll
+        ? outgoing
         : filter === 'recalled'
           ? recalled
           : inTransit;
-  const showDelivered = !hideDeliveredGuest;
 
   return (
     <>
@@ -194,7 +169,7 @@ export const TransitView = React.memo(function TransitView({
               >
                 <span className="transit-filter-head">
                   <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                  <span className="transit-filter-count">{outgoingAll.length}</span>
+                  <span className="transit-filter-count">{outgoing.length}</span>
                 </span>
                 <span className="transit-filter-label">Sending</span>
               </button>
@@ -240,8 +215,6 @@ export const TransitView = React.memo(function TransitView({
                         eraMs={eraMs}
                         onTrack={onTrack}
                         onRecall={onRecall}
-                        onCopyReplyLink={onCopyGuestCoupon}
-                  onOpenLetterbox={onOpenLetterbox}
                       />
                     ))}
                   </div>
@@ -274,46 +247,9 @@ export const TransitView = React.memo(function TransitView({
                         eraMs={eraMs}
                         onTrack={onTrack}
                         onRecall={onRecall}
-                        onCopyReplyLink={onCopyGuestCoupon}
-                  onOpenLetterbox={onOpenLetterbox}
                       />
                     ))}
                   </div>
-                </div>
-              )}
-
-              {deliveredGuestCoupons.length > 0 && (
-                <div className="transit-group-block">
-                  <div className="transit-group-heading outgoing">
-                    <span className="field-caption-inline">
-                      <span>Delivered · Private Desk ({deliveredGuestCoupons.length})</span>
-                      <button
-                        type="button"
-                        className="env-track-btn"
-                        onClick={() => setHideDeliveredGuest((v) => !v)}
-                      >
-                        {showDelivered ? 'Hide' : 'Show'}
-                      </button>
-                    </span>
-                  </div>
-                  {showDelivered && (
-                    <div
-                      className={`envelope-grid${deliveredGuestCoupons.length === 1 ? ' single-item' : ''}`}
-                    >
-                      {deliveredGuestCoupons.map((l) => (
-                        <EnvelopeCard
-                          key={l.id}
-                          letter={l}
-                          mode="transit"
-                          eraMs={eraMs}
-                          onTrack={onTrack}
-                          onRecall={onRecall}
-                          onCopyReplyLink={onCopyGuestCoupon}
-                          onOpenLetterbox={onOpenLetterbox}
-                        />
-                      ))}
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -395,8 +331,6 @@ export const TransitView = React.memo(function TransitView({
                   eraMs={eraMs}
                   onTrack={onTrack}
                   onRecall={onRecall}
-                  onCopyReplyLink={onCopyGuestCoupon}
-                  onOpenLetterbox={onOpenLetterbox}
                 />
               ))}
             </div>
