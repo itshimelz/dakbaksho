@@ -8,6 +8,7 @@ import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { isDisposableEmail } from '@/lib/postal/handles';
 import { hashEmailLookup } from '@/lib/security/crypto';
 import { formatMonogram } from '@/lib/postal/transit';
+import { checkNameModeration } from '@/lib/security/moderation-store';
 
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const SESSION_TTL_DAYS = 14;
@@ -72,6 +73,14 @@ export const auth = betterAuth({
             throw new Error(
               'Disposable email addresses are not permitted for registering a permanent Dakbaksho account.'
             );
+          }
+          if (user.name) {
+            const nameCheck = await checkNameModeration({ name: user.name });
+            if (!nameCheck.allowed) {
+              throw new Error(
+                'That display name is not permitted on Dakbaksho. Please choose a respectful name.'
+              );
+            }
           }
           const emailHash = hashEmailLookup(user.email);
           const homeCitySlug =

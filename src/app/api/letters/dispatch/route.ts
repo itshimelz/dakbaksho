@@ -17,6 +17,7 @@ import {
   DEFAULT_ANON_DAILY_CAP,
   evaluateReceivingDecision,
   RECALL_WINDOW_MS,
+  resolveSafeCitySlug,
   UNDISCLOSED_ORIGIN_SLUG,
 } from '@/lib/postal/addressing';
 import {
@@ -53,6 +54,7 @@ import {
   normalizeIdempotencyKey,
   trackIdempotentExecution,
 } from '@/lib/security/idempotency';
+import { checkLetterModeration, checkNameModeration } from '@/lib/security/moderation-store';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
 
@@ -79,6 +81,7 @@ export async function POST(request: NextRequest) {
     const input = parsed.data;
     const session = await auth.api.getSession({ headers: request.headers });
     const isAnon = input.anonymous || !session?.user;
+    const hideOrigin = Boolean(input.anonymous);
     const rawIdemKey = normalizeIdempotencyKey(request.headers.get('idempotency-key'));
     const idemScope = rawIdemKey
       ? `dispatch:${session?.user?.id ?? getClientIp(request)}:${rawIdemKey}`
@@ -99,6 +102,33 @@ export async function POST(request: NextRequest) {
           headers: { 'X-Idempotent-Replay': 'true' },
         });
       }
+    }
+
+    const nameModeration = await checkNameModeration({
+      senderName: input.senderName,
+      recipientName: input.recipientName,
+    });
+    if (!nameModeration.allowed) {
+      return NextResponse.json(
+        { error: 'Please use a respectful name. Offensive or abusive names are not permitted on Dakbaksho.' },
+        { status: 400 }
+      );
+    }
+
+    const letterModeration =
+      input.encryptionVersion === 0
+        ? await checkLetterModeration({
+            salutation: input.salutation,
+            body: input.body,
+            closing: input.closing,
+          })
+        : { allowed: true as const, action: 'ALLOW' as const, matches: [], primaryMatch: null };
+
+    if (!letterModeration.allowed && letterModeration.action === 'BLOCK') {
+      return NextResponse.json(
+        { error: 'Your letter contains language that violates Dakbaksho community safety guidelines and cannot be posted.' },
+        { status: 400 }
+      );
     }
 
     const ip = getClientIp(request);
@@ -221,6 +251,7 @@ export async function POST(request: NextRequest) {
     let isProvisionalRecipient = false;
     let couponTargetDisplayName: string | null = null;
     let couponTargetCitySlug: string | null = null;
+    let hideReplyDestination = false;
     let deliveryState: string = 'PENDING_CLAIM';
 
     if (input.replyViaCoupon && input.replyToLetterId) {
@@ -248,7 +279,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (orig.recipientUserId && session?.user?.id !== orig.recipientUserId) {
+      if (!orig.recipientUserId || session?.user?.id !== orig.recipientUserId) {
         return NextResponse.json(
           { error: 'Only the original recipient can reply privately to this letter.' },
           { status: 403 }
@@ -279,7 +310,13 @@ export async function POST(request: NextRequest) {
       }
 
       couponTargetDisplayName = orig.senderDisplayName || 'An Anonymous Correspondent';
-      couponTargetCitySlug = orig.senderCitySlug;
+      hideReplyDestination =
+        Boolean(orig.senderUserId && orig.senderType === 'ANONYMOUS') ||
+        !orig.senderCitySlug ||
+        orig.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG;
+      couponTargetCitySlug = hideReplyDestination
+        ? input.senderCity
+        : resolveSafeCitySlug(orig.senderCitySlug, input.senderCity);
       deliveryState = 'QUEUED';
     } else {
       if (!input.recipientIdentifier) {
@@ -503,13 +540,31 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const shouldIssueReplyCoupon =
-      !input.replyViaCoupon && !session?.user && (input.anonymous || !senderPostalAddress);
-    const replyCoupon = shouldIssueReplyCoupon ? generateAnonReplyCoupon() : null;
+    if (!letterModeration.allowed && letterModeration.action === 'QUARANTINE' && deliveryState !== 'PENDING_CLAIM') {
+      deliveryState = 'QUARANTINED';
+    }
+
+    const shouldIssueReplyCoupon = !input.replyViaCoupon && !session?.user && !senderPostalAddress;
+    const reusedGuestCoupon =
+      shouldIssueReplyCoupon &&
+      typeof input.guestCouponToken === 'string' &&
+      input.guestCouponToken.startsWith('RC-') &&
+      input.guestCouponToken.length >= 12 &&
+      input.guestCouponToken.length <= 128
+        ? input.guestCouponToken.trim()
+        : null;
+    const replyCoupon = shouldIssueReplyCoupon
+      ? (reusedGuestCoupon ?? generateAnonReplyCoupon())
+      : null;
+    const replyCouponIsNew = Boolean(replyCoupon && !reusedGuestCoupon);
     const anonReplyTokenHash = replyCoupon ? hashAnonReplyToken(replyCoupon) : null;
 
-    const effectiveRecipientCity =
-      couponTargetCitySlug || recipientUser?.homeCitySlug || input.recipientCity;
+    const effectiveRecipientCity = hideReplyDestination
+      ? input.senderCity
+      : resolveSafeCitySlug(
+          couponTargetCitySlug || recipientUser?.homeCitySlug || input.recipientCity,
+          input.senderCity
+        );
     const useExpress = Boolean(
       input.expressDelivery &&
         !input.anonymous &&
@@ -518,7 +573,8 @@ export async function POST(request: NextRequest) {
         recipientUser &&
         (await areMutualContacts(session.user.id, recipientUser.id))
     );
-    const transit = calculate1886Transit(input.senderCity, effectiveRecipientCity, {
+    const transitOriginCity = hideOrigin ? effectiveRecipientCity : input.senderCity;
+    const transit = calculate1886Transit(transitOriginCity, effectiveRecipientCity, {
       express: useExpress,
     });
     const sentAt = new Date();
@@ -540,13 +596,13 @@ export async function POST(request: NextRequest) {
           senderUserId: session?.user ? session.user.id : null,
           senderPostalAddress: input.anonymous ? null : senderPostalAddress,
           senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
-          senderDisplayName: input.anonymous
+          senderDisplayName: hideOrigin
             ? input.senderName?.trim() || 'An Anonymous Correspondent'
             : input.senderName?.trim() ||
               senderPostalAddress ||
               senderPoBoxCode ||
-              (isAnon ? 'An Anonymous Correspondent' : 'A Guest Correspondent'),
-          senderCitySlug: isAnon ? UNDISCLOSED_ORIGIN_SLUG : input.senderCity,
+              'A Guest Correspondent',
+          senderCitySlug: hideOrigin ? UNDISCLOSED_ORIGIN_SLUG : input.senderCity,
           senderAnonFpHash: anonFpHash,
           anonReplyTokenHash,
           recipientUserId: recipientUser?.id ?? null,
@@ -561,9 +617,9 @@ export async function POST(request: NextRequest) {
             (recipientUser?.hideHandle ? undefined : recipientPostalAddress) ||
             recipientPoBoxCode ||
             'Correspondent',
-          recipientCitySlug: effectiveRecipientCity,
-          distanceKm: isAnon ? 0 : transit.distanceKm,
-          leagues: isAnon ? 0 : transit.leagues,
+          recipientCitySlug: hideReplyDestination ? UNDISCLOSED_ORIGIN_SLUG : effectiveRecipientCity,
+          distanceKm: hideOrigin || hideReplyDestination ? 0 : transit.distanceKm,
+          leagues: hideOrigin || hideReplyDestination ? 0 : transit.leagues,
           carrierMode: transit.carrier,
           totalHours: transit.totalHours,
           postageTariff: transit.postage,
@@ -701,9 +757,11 @@ export async function POST(request: NextRequest) {
       status: 'accepted',
       letterId: created?.letterId ?? null,
         deliveryState: isAnon ? 'QUEUED' : deliveryState,
-        destinationCitySlug: effectiveRecipientCity,
+        destinationCitySlug: hideReplyDestination ? UNDISCLOSED_ORIGIN_SLUG : effectiveRecipientCity,
+        distanceKm: hideOrigin || hideReplyDestination ? 0 : transit.distanceKm,
         senderPostalAddress: input.anonymous ? null : senderPostalAddress,
         replyCoupon,
+        replyCouponIsNew,
         recipientPostalAddress:
           recipientAddressedByHandle && !recipientUser?.hideHandle
             ? recipientPostalAddress

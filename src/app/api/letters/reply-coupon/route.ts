@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
-import { clientLetterColumns, letters } from '@/db/schema';
-import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { letters } from '@/db/schema';
 import {
   constantTimePadding,
   hashAnonFingerprint,
@@ -10,6 +9,34 @@ import {
 } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
+
+type OriginalDeliveryStatus = 'IN_TRANSIT' | 'ARRIVED' | 'OPENED' | 'RECALLED' | 'DISPATCHED';
+
+function resolveOriginalStatus(
+  deliveryState: string,
+  arrivesAt: Date | string,
+  openedAt: Date | string | null,
+  nowMs: number
+): OriginalDeliveryStatus {
+  if (deliveryState === 'RECALLED') {
+    return 'RECALLED';
+  }
+  if (deliveryState === 'QUARANTINED') {
+    return 'DISPATCHED';
+  }
+  if (openedAt || deliveryState === 'OPENED') {
+    return 'OPENED';
+  }
+  const arrivesMs = new Date(arrivesAt).getTime();
+  if (
+    arrivesMs <= nowMs ||
+    deliveryState === 'ARRIVED_AT_POSTBOX' ||
+    deliveryState === 'COLLECTED'
+  ) {
+    return 'ARRIVED';
+  }
+  return 'IN_TRANSIT';
+}
 
 export async function GET(request: NextRequest) {
   return withDbSession(async () => {
@@ -33,18 +60,25 @@ export async function GET(request: NextRequest) {
     }
 
     const tokenHash = hashAnonReplyToken(token);
-    const [original] = await db
+    const originals = await db
       .select({
         letterId: letters.letterId,
         sentAt: letters.sentAt,
+        arrivesAt: letters.arrivesAt,
+        openedAt: letters.openedAt,
+        deliveryState: letters.deliveryState,
+        carrierMode: letters.carrierMode,
+        distanceKm: letters.distanceKm,
         senderDisplayName: letters.senderDisplayName,
         recipientDisplayName: letters.recipientDisplayName,
         recipientCitySlug: letters.recipientCitySlug,
       })
       .from(letters)
       .where(eq(letters.anonReplyTokenHash, tokenHash))
-      .limit(1);
+      .orderBy(desc(letters.sentAt))
+      .limit(50);
 
+    const original = originals[0];
     if (!original) {
       await constantTimePadding(startedAt, 140);
       return NextResponse.json(
@@ -53,25 +87,83 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const originalIds = originals.map((o) => o.letterId);
     const replies = await db
-      .select(clientLetterColumns)
+      .select({
+        letterId: letters.letterId,
+        replyToLetterId: letters.replyToLetterId,
+        senderDisplayName: letters.senderDisplayName,
+        carrierMode: letters.carrierMode,
+        sentAt: letters.sentAt,
+        arrivesAt: letters.arrivesAt,
+        salutation: letters.salutation,
+        bodyText: letters.bodyText,
+        closing: letters.closing,
+      })
       .from(letters)
-      .where(eq(letters.replyToLetterId, original.letterId))
+      .where(
+        and(
+          inArray(letters.replyToLetterId, originalIds),
+          notInArray(letters.deliveryState, ['RECALLED', 'QUARANTINED'])
+        )
+      )
       .orderBy(asc(letters.sentAt))
-      .limit(20);
+      .limit(100);
+
+    const nowMs = Date.now();
+    const originalStatus = resolveOriginalStatus(
+      original.deliveryState,
+      original.arrivesAt,
+      original.openedAt,
+      nowMs
+    );
+
+    const formattedReplies = replies.map((row) => {
+      const replyArrivesMs = new Date(row.arrivesAt).getTime();
+      const inTransit = replyArrivesMs > nowMs;
+      if (inTransit) {
+        return {
+          letterId: row.letterId,
+          senderDisplayName: row.senderDisplayName,
+          carrierMode: row.carrierMode,
+          sentAt: row.sentAt,
+          arrivesAt: row.arrivesAt,
+          inTransit: true,
+          salutation: null,
+          bodyText: null,
+          closing: null,
+        };
+      }
+      return {
+        letterId: row.letterId,
+        senderDisplayName: row.senderDisplayName,
+        carrierMode: row.carrierMode,
+        sentAt: row.sentAt,
+        arrivesAt: row.arrivesAt,
+        inTransit: false,
+        salutation: row.salutation,
+        bodyText: row.bodyText,
+        closing: row.closing,
+      };
+    });
 
     await constantTimePadding(startedAt, 140);
 
     return NextResponse.json({
       valid: true,
+      serverNowMs: nowMs,
       original: {
         letterId: original.letterId,
         sentAt: original.sentAt,
+        arrivesAt: original.arrivesAt,
+        carrierMode: original.carrierMode,
+        distanceKm: original.distanceKm,
+        status: originalStatus,
         senderDisplayName: original.senderDisplayName,
         recipientDisplayName: original.recipientDisplayName,
         recipientCitySlug: original.recipientCitySlug,
       },
-      replies: replies.map((row) => sanitizeLetterForClient(row)),
+      replies: formattedReplies,
     });
   });
 }

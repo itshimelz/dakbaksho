@@ -1,0 +1,41 @@
+.coupon-saved-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px 9px;
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wax-pine);
+  background-color: rgba(36, 72, 54, 0.1);
+  border: 1px solid rgba(36, 72, 54, 0.28);
+}
+
+.guest-desk-coupon-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background-color: rgba(36, 72, 54, 0.08);
+  border: 1px dashed rgba(36, 72, 54, 0.3);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+a.icon-btn {
+  text-decoration: none;
+}
+
+.env-coupon-open-btn {
+  text-decoration: none;
+  background-color: var(--wax-red);
+  border-color: var(--wax-red);
+  color: #f9f4e8;
+}
+
+.env-coupon-open-btn:hover {
+  background-color: #6d1d1a;
+  border-color: #6d1d1a;
+  color: #ffffff;
+}

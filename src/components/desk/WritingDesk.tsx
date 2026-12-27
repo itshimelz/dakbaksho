@@ -63,12 +63,11 @@ import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { countWords } from '@/lib/atlas/atlas-engine';
 import {
-  formatPostalEmail,
   parsePostalAddress,
   POSTAL_EMAIL_DOMAIN,
-  validateHandle,
 } from '@/lib/postal/handles';
-import { UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
+import { resolveSafeCitySlug, UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
+import { getPrimaryGuestPassToken } from '@/lib/postal/guest-coupons';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -89,20 +88,11 @@ interface AddressCacheEntry {
   verifiedAtMs: number;
 }
 
-interface GuestHandleCacheEntry {
-  available: boolean;
-  reason?: string;
-  postalEmail?: string;
-  checkedAtMs: number;
-}
-
 const ADDRESS_CACHE_TTL_MS = 5 * 60 * 1000;
 const PRE_DISPATCH_FRESH_WINDOW_MS = 10 * 1000;
-const GUEST_HANDLE_CACHE_TTL_MS = 2 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 50;
 
 const addressVerifyCache = new Map<string, AddressCacheEntry>();
-const guestHandleCache = new Map<string, GuestHandleCacheEntry>();
 
 function setBoundedCache<T>(cache: Map<string, T>, key: string, value: T): void {
   if (cache.has(key)) {
@@ -340,11 +330,6 @@ export const WritingDesk = React.memo(function WritingDesk({
     tone: 'idle' | 'checking' | 'ok' | 'warn' | 'err';
     label: string;
   }>({ tone: 'idle', label: '' });
-  const [guestHandleStatus, setGuestHandleStatus] = useState<{
-    tone: 'idle' | 'checking' | 'ok' | 'err';
-    label: string;
-  }>({ tone: 'idle', label: '' });
-  const [showGuestHandle, setShowGuestHandle] = useState(() => Boolean(draft.guestHandle?.trim()));
   const [showRecipientName, setShowRecipientName] = useState(false);
   const [showPostalDetails, setShowPostalDetails] = useState(false);
   const [showSenderDetails, setShowSenderDetails] = useState(false);
@@ -403,20 +388,30 @@ export const WritingDesk = React.memo(function WritingDesk({
   const canUseExpress =
     isMutualContact && !draft.anonymous && !isCouponReply && Boolean(draft.recipientCity);
   const useExpress = canUseExpress && Boolean(draft.expressDelivery);
+  const previewSenderCity = resolveSafeCitySlug(draft.senderCity);
+  const hasVisibleRecipientCity =
+    Boolean(draft.recipientCity) &&
+    draft.recipientCity !== UNDISCLOSED_ORIGIN_SLUG;
+  const isHiddenCouponDestination = isCouponReply && !hasVisibleRecipientCity;
   const standardTransit = useMemo(
-    () => (draft.recipientCity ? calculate1886Transit(draft.senderCity, draft.recipientCity) : null),
-    [draft.senderCity, draft.recipientCity]
+    () =>
+      hasVisibleRecipientCity
+        ? calculate1886Transit(previewSenderCity, resolveSafeCitySlug(draft.recipientCity, previewSenderCity))
+        : null,
+    [hasVisibleRecipientCity, previewSenderCity, draft.recipientCity]
   );
   const expressPreview = useMemo(
     () =>
-      canUseExpress
-        ? calculate1886Transit(draft.senderCity, draft.recipientCity, { express: true })
+      canUseExpress && hasVisibleRecipientCity
+        ? calculate1886Transit(previewSenderCity, resolveSafeCitySlug(draft.recipientCity, previewSenderCity), {
+            express: true,
+          })
         : null,
-    [canUseExpress, draft.senderCity, draft.recipientCity]
+    [canUseExpress, hasVisibleRecipientCity, previewSenderCity, draft.recipientCity]
   );
   const transit = useExpress && expressPreview ? expressPreview : standardTransit;
-  const origin = getCityById(draft.senderCity);
-  const dest = draft.recipientCity ? getCityById(draft.recipientCity) : null;
+  const origin = getCityById(previewSenderCity);
+  const dest = hasVisibleRecipientCity ? getCityById(draft.recipientCity) : null;
   const isUsingDefaultTheme = Boolean(
     savedDefaultTheme && isSameStationeryTheme(draft, savedDefaultTheme)
   );
@@ -746,88 +741,6 @@ export const WritingDesk = React.memo(function WritingDesk({
     );
   }, [draft.anonymous, verifiedAddress]);
 
-  useEffect(() => {
-    if (isSignedIn || draft.anonymous) {
-      setGuestHandleStatus({ tone: 'idle', label: '' });
-      return;
-    }
-    const raw = (draft.guestHandle ?? '').trim();
-    if (!raw) {
-      setGuestHandleStatus({ tone: 'idle', label: '' });
-      return;
-    }
-    const localCheck = validateHandle(raw, { isGuest: true });
-    if (!localCheck.valid || !localCheck.handle) {
-      setGuestHandleStatus({ tone: 'err', label: localCheck.error ?? 'Invalid handle.' });
-      return;
-    }
-
-    const handleKey = localCheck.handle;
-    const cached = guestHandleCache.get(handleKey);
-    if (cached && Date.now() - cached.checkedAtMs < GUEST_HANDLE_CACHE_TTL_MS) {
-      setGuestHandleStatus(
-        cached.available
-          ? {
-              tone: 'ok',
-              label: `${cached.postalEmail ?? formatPostalEmail(handleKey)} available (7-day guest hold)`,
-            }
-          : {
-              tone: 'err',
-              label: cached.reason ?? 'Address unavailable.',
-            }
-      );
-      return;
-    }
-
-    const controller = new AbortController();
-    setGuestHandleStatus({ tone: 'checking', label: 'Checking availability...' });
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `/api/handles/check?handle=${encodeURIComponent(handleKey)}&guest=1`,
-          { signal: controller.signal }
-        );
-        if (res.ok) {
-          const data = (await res.json()) as {
-            available?: boolean;
-            reason?: string;
-            postalEmail?: string;
-          };
-          const available = Boolean(data.available);
-          setBoundedCache(guestHandleCache, handleKey, {
-            available,
-            reason: data.reason,
-            postalEmail: data.postalEmail,
-            checkedAtMs: Date.now(),
-          });
-          if (available) {
-            setGuestHandleStatus({
-              tone: 'ok',
-              label: `${data.postalEmail ?? formatPostalEmail(handleKey)} available (7-day guest hold)`,
-            });
-          } else {
-            setGuestHandleStatus({
-              tone: 'err',
-              label: data.reason ?? 'Address unavailable.',
-            });
-          }
-          return;
-        }
-      } catch {
-        if (controller.signal.aborted) return;
-      }
-      setGuestHandleStatus({
-        tone: 'ok',
-        label: `${localCheck.postalEmail} ready to claim on dispatch`,
-      });
-    }, 450);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [draft.guestHandle, draft.anonymous, isSignedIn]);
-
   function pickStyle(patch: Partial<DeskDraft>, sound: 'paper' | 'stamp' = 'paper') {
     onDraftChange(patch);
     playVintageSound(sound, soundEnabled);
@@ -835,7 +748,7 @@ export const WritingDesk = React.memo(function WritingDesk({
 
   useEffect(() => {
     setDispatchError(null);
-  }, [draft.body, draft.recipientIdentifier, draft.guestHandle, draft.anonymous, draft.replyViaCoupon]);
+  }, [draft.body, draft.recipientIdentifier, draft.anonymous, draft.replyViaCoupon]);
 
   async function handleDispatch() {
     if (submitting) return;
@@ -852,18 +765,8 @@ export const WritingDesk = React.memo(function WritingDesk({
       return;
     }
 
-    const guestHandleTrimmed = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
-    if (guestHandleTrimmed) {
-      const handleCheck = validateHandle(guestHandleTrimmed, { isGuest: true });
-      if (!handleCheck.valid) {
-        setShowSenderDetails(true);
-        setShowGuestHandle(true);
-        setDispatchError(handleCheck.error || 'Please fix your optional reply handle.');
-        return;
-      }
-    }
-
-    let resolvedRecipientCity = draft.recipientCity || draft.senderCity;
+    const safeSenderCity = resolveSafeCitySlug(draft.senderCity);
+    let resolvedRecipientCity = resolveSafeCitySlug(draft.recipientCity, safeSenderCity);
     let resolvedUseExpress = useExpress;
 
     if (!isCouponReply) {
@@ -961,8 +864,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         (userPostalEmail && !hideHandle ? userPostalEmail : '') ||
         (isSignedIn
           ? userPoBox || 'A Correspondent'
-          : (guestHandleTrimmed ? formatPostalEmail(guestHandleTrimmed) : '') ||
-            'A Guest Correspondent');
+          : 'A Guest Correspondent');
     const effectiveRecipientName =
       draft.recipientName.trim() ||
       draft.recipientIdentifier.trim() ||
@@ -972,8 +874,8 @@ export const WritingDesk = React.memo(function WritingDesk({
     const effectiveClosing = draft.closing.trim() || (isBn ? 'ইতি আপনার,' : 'Yours faithfully,');
     const clientDispatchId = crypto.randomUUID();
     const now = Date.now();
-    const effectiveRecipientCity = resolvedRecipientCity;
-    const effectiveTransit = calculate1886Transit(draft.senderCity, effectiveRecipientCity, {
+    const effectiveRecipientCity = resolveSafeCitySlug(resolvedRecipientCity, safeSenderCity);
+    const effectiveTransit = calculate1886Transit(safeSenderCity, effectiveRecipientCity, {
       express: resolvedUseExpress,
     });
     const dispatchedPostcardVariant = resolvedUseExpress
@@ -996,9 +898,9 @@ export const WritingDesk = React.memo(function WritingDesk({
       direction: 'outgoing',
       senderType: draft.anonymous ? 'ANONYMOUS' : 'USER',
       senderName: effectiveSenderName,
-      senderCity: draft.anonymous ? UNDISCLOSED_ORIGIN_SLUG : draft.senderCity,
+      senderCity: draft.anonymous ? UNDISCLOSED_ORIGIN_SLUG : safeSenderCity,
       recipientName: effectiveRecipientName,
-      recipientCity: effectiveRecipientCity,
+      recipientCity: isHiddenCouponDestination ? UNDISCLOSED_ORIGIN_SLUG : effectiveRecipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
       salutation: effectiveSalutation,
       body: draft.body, 
@@ -1032,14 +934,23 @@ export const WritingDesk = React.memo(function WritingDesk({
     try {
       const ident = draft.recipientIdentifier.trim();
       const parsedRecipient = ident ? parsePostalAddress(ident) : null;
-      const guestHandleClean = !isSignedIn && !draft.anonymous ? (draft.guestHandle ?? '').trim() : '';
       const challengeSolution = dispatchChallenge ? await solveBotChallenge(dispatchChallenge.nonce, dispatchChallenge.difficulty) : undefined; const basePayload = {
         clientDispatchId,
         anonymous: draft.anonymous,
         senderName: draft.anonymous ? (draft.anonymousAlias?.trim() ?? '') : letter.senderName,
-        senderCity: draft.senderCity,
-        ...(guestHandleClean ? { guestHandle: guestHandleClean } : {}),
-        ...(!isSignedIn ? { honeypot, formLoadedAtMs: formLoadedAtRef.current, challengeToken: dispatchChallenge?.token, challengeSolution, turnstileToken: turnstileToken ?? undefined } : {}),
+        senderCity: safeSenderCity,
+        ...(!isSignedIn
+          ? {
+              honeypot,
+              formLoadedAtMs: formLoadedAtRef.current,
+              challengeToken: dispatchChallenge?.token,
+              challengeSolution,
+              turnstileToken: turnstileToken ?? undefined,
+              ...(!isCouponReply && getPrimaryGuestPassToken()
+                ? { guestCouponToken: getPrimaryGuestPassToken()! }
+                : {}),
+            }
+          : {}),
         recipientIdentifier: isCouponReply ? undefined : ident || undefined,
         replyToLetterId: draft.replyToId ?? null,
         replyViaCoupon: isCouponReply,
@@ -1146,12 +1057,34 @@ export const WritingDesk = React.memo(function WritingDesk({
       const dispatchData = (await res.json().catch(() => ({}))) as {
         letterId?: string | null;
         replyCoupon?: string | null;
+        arrivesAt?: string | null;
+        carrier?: string | null;
+        postage?: string | null;
+        distanceKm?: number | null;
+        destinationCitySlug?: string | null;
       };
+      const serverArrivesAtMs = dispatchData.arrivesAt
+        ? new Date(dispatchData.arrivesAt).getTime()
+        : NaN;
       setDispatchError(null);
       onRequestDispatch({
         ...letter,
         id: dispatchData.letterId || letter.id,
         replyCoupon: dispatchData.replyCoupon ?? null,
+        arrivesAtMs: Number.isFinite(serverArrivesAtMs) ? serverArrivesAtMs : letter.arrivesAtMs,
+        carrier:
+          dispatchData.carrier === 'City Foot Post' ||
+          dispatchData.carrier === 'Horse Mail Coach' ||
+          dispatchData.carrier === 'Steam Railway Post' ||
+          dispatchData.carrier === 'Ocean Mail Steamer'
+            ? dispatchData.carrier
+            : letter.carrier,
+        postage: dispatchData.postage || letter.postage,
+        distanceKm:
+          typeof dispatchData.distanceKm === 'number'
+            ? dispatchData.distanceKm
+            : letter.distanceKm,
+        recipientCity: dispatchData.destinationCitySlug || letter.recipientCity,
       });
     } catch {
       setDispatchError('Unable to reach the postal server. Please try again.');
@@ -2202,7 +2135,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               })()}
 
               {(() => {
-                const senderExpanded = showSenderDetails || guestHandleStatus.tone === 'err';
+                const senderExpanded = showSenderDetails;
                 const senderSummary = draft.anonymous
                   ? draft.anonymousAlias?.trim()
                     ? `${draft.anonymousAlias.trim()} · Origin hidden`
@@ -2230,7 +2163,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                             checked={draft.anonymous}
                             onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
                           />
-                          <span>Anonymous</span>
+                          <span>{isSignedIn ? 'Anonymous' : 'Hide city'}</span>
                         </label>
                         <button
                           type="button"
@@ -2347,57 +2280,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                               From: {publicSenderAddress}
                             </div>
                           )}
-                          {!isSignedIn && !draft.anonymous && (
-                            <div className="desk-top-gap">
-                              {!showGuestHandle ? (
-                                <button
-                                  type="button"
-                                  className="guest-handle-toggle-btn"
-                                  tabIndex={senderExpanded ? 0 : -1}
-                                  onClick={() => setShowGuestHandle(true)}
-                                >
-                                  <span>Optional: reserve a @{POSTAL_EMAIL_DOMAIN} reply address</span>
-                                  <span aria-hidden="true">+</span>
-                                </button>
-                              ) : (
-                                <>
-                                  <div className="guest-handle-head">
-                                    <label htmlFor="guestHandleInput" className="field-caption caption-flush">
-                                      Guest handle (7-day hold)
-                                    </label>
-                                    <button
-                                      type="button"
-                                      className="icon-btn guest-handle-remove-btn"
-                                      tabIndex={senderExpanded ? 0 : -1}
-                                      onClick={() => {
-                                        setShowGuestHandle(false);
-                                        onDraftChange({ guestHandle: '' });
-                                      }}
-                                    >
-                                      Remove
-                                    </button>
-                                  </div>
-                                  <div className="handle-input-row guest-handle-input-row">
-                                    <input
-                                      id="guestHandleInput"
-                                      type="text"
-                                      tabIndex={senderExpanded ? 0 : -1}
-                                      className="postcard-line-input"
-                                      value={draft.guestHandle ?? ''}
-                                      onChange={(e) => onDraftChange({ guestHandle: e.target.value })}
-                                      placeholder="yourname"
-                                      autoComplete="off"
-                                      spellCheck={false}
-                                    />
-                                    <span className="handle-domain-suffix">@{POSTAL_EMAIL_DOMAIN}</span>
-                                  </div>
-                                  {guestHandleStatus.tone !== 'idle' && (
-                                    <div className={`addr-resolve-pill tone-${guestHandleStatus.tone}`} role="status">
-                                      {guestHandleStatus.label}
-                                    </div>
-                                  )}
-                                </>
-                              )}
+                          {!isSignedIn && (
+                            <div className="guest-desk-coupon-note" role="note">
+                              No account needed · After posting, you will get a private link saved on this device to track delivery and read replies.
                             </div>
                           )}
                         </div>

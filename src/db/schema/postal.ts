@@ -357,3 +357,25 @@ export const postalPrompts = pgTable(
     index('idx_postal_prompts_lang_kind_active').on(t.lang, t.kind, t.isActive),
   ]
 );
+
+export const contentModerationTerms = pgTable(
+  'content_moderation_terms',
+  {
+    termId: uuid('term_id').primaryKey().defaultRandom(),
+    term: text('term').notNull(),
+    normalizedTerm: text('normalized_term').notNull().unique(),
+    category: text('category').notNull().default('SLANG'),
+    matchMode: text('match_mode').notNull().default('WORD'),
+    scope: text('scope').notNull().default('ALL'),
+    severity: text('severity').notNull().default('BLOCK'),
+    isActive: boolean('is_active').notNull().default(true),
+    notes: text('notes'),
+    createdByEmail: text('created_by_email'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_moderation_terms_active_scope').on(t.isActive, t.scope),
+    index('idx_moderation_terms_category').on(t.category, t.isActive),
+  ]
+);

@@ -16,7 +16,7 @@ import {
   type GeoProjection,
 } from 'd3-geo';
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
-import { isOriginHidden } from '@/lib/postal/addressing';
+import { isDestinationHidden, isOriginHidden } from '@/lib/postal/addressing';
 import {
   computeTransitProgress,
   formatDurationMinutes,
@@ -408,7 +408,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const inTransitItems = useMemo(() => {
     const now = eraMs ?? Date.now();
     return letters
-      .filter((l) => l.arrivesAtMs > now && !isOriginHidden(l))
+      .filter((l) => l.arrivesAtMs > now && !isOriginHidden(l) && !isDestinationHidden(l))
       .map((l) => {
         const from = getCityById(l.senderCity);
         const to = getCityById(l.recipientCity);
@@ -429,7 +429,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       return null;
     }
     const found = letters.find((l) => l.id === routeId) || null;
-    return found && !isOriginHidden(found) ? found : null;
+    return found && !isOriginHidden(found) && !isDestinationHidden(found) ? found : null;
   }, [letters, routeId]);
 
   const endpoints = useMemo(
@@ -1625,7 +1625,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       });
     }
     for (const l of letters) {
-      if (isOriginHidden(l)) continue;
+      if (isOriginHidden(l) || isDestinationHidden(l)) continue;
       opts.push({
         id: l.id,
         label: `${shortCityName(getCityById(l.senderCity))} → ${shortCityName(getCityById(l.recipientCity))}`,

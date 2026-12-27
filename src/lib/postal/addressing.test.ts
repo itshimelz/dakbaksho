@@ -16,7 +16,9 @@ import {
   formatRecalledRemaining,
   isAcceptedPoBoxCode,
   isCanonicalPoBoxCode,
+  isDestinationHidden,
   isOriginHidden,
+  resolveSafeCitySlug,
   isRecalledWithinRetention,
   isValidEmailAddress,
   normalizePoBoxCode,
@@ -292,7 +294,8 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
 });
 
 test('isOriginHidden detects anonymous sender type and undisclosed origin slug', () => {
-  assert.equal(isOriginHidden({ senderType: 'ANONYMOUS', senderCity: 'dhaka' }), true);
+  assert.equal(isOriginHidden({ senderType: 'ANONYMOUS' }), true);
+  assert.equal(isOriginHidden({ senderType: 'ANONYMOUS', senderCity: 'dhaka' }), false);
   assert.equal(isOriginHidden({ senderType: 'USER', senderCity: UNDISCLOSED_ORIGIN_SLUG }), true);
   assert.equal(
     isOriginHidden({ senderType: 'USER', senderCitySlug: UNDISCLOSED_ORIGIN_SLUG }),
@@ -993,4 +996,42 @@ test('formatCooldownRemaining formats 24h declined contact cooldown clearly', ()
   assert.equal(formatCooldownRemaining(60 * 60 * 1000), '1 hour');
   assert.equal(formatCooldownRemaining(45 * 60 * 1000), '45 minutes');
   assert.equal(formatCooldownRemaining(10_000), '1 minute');
+});
+
+test('isDestinationHidden and resolveSafeCitySlug protect undisclosed and invalid cities', () => {
+  assert.equal(isDestinationHidden({ recipientCity: UNDISCLOSED_ORIGIN_SLUG }), true);
+  assert.equal(isDestinationHidden({ recipientCitySlug: UNDISCLOSED_ORIGIN_SLUG }), true);
+  assert.equal(isDestinationHidden({ recipientCity: 'dhaka' }), false);
+
+  assert.equal(resolveSafeCitySlug(UNDISCLOSED_ORIGIN_SLUG, 'sylhet'), 'sylhet');
+  assert.equal(resolveSafeCitySlug('', 'khulna'), 'khulna');
+  assert.equal(resolveSafeCitySlug('nonexistent-city', 'dhaka'), 'dhaka');
+  assert.equal(resolveSafeCitySlug('rajshahi', 'dhaka'), 'rajshahi');
+});
+
+test('guest with Hide City unchecked preserves origin city while signed-in anonymous still hides it', () => {
+  assert.equal(
+    isOriginHidden({ senderType: 'ANONYMOUS', senderCitySlug: 'dhanmondi' }),
+    false
+  );
+  assert.equal(
+    isOriginHidden({ senderType: 'ANONYMOUS', senderCitySlug: UNDISCLOSED_ORIGIN_SLUG }),
+    true
+  );
+  assert.equal(isOriginHidden({ senderType: 'ANONYMOUS' }), true);
+
+  const guestVisibleCity = sanitizeLetterForClient({
+    letterId: 'guest-visible-1',
+    senderType: 'ANONYMOUS',
+    senderUserId: null,
+    senderPostalAddress: null,
+    senderCitySlug: 'dhanmondi',
+    distanceKm: 217,
+    leagues: 45,
+    senderDisplayName: '',
+  });
+  assert.equal(guestVisibleCity.senderCitySlug, 'dhanmondi');
+  assert.equal(guestVisibleCity.distanceKm, 217);
+  assert.equal(guestVisibleCity.leagues, 45);
+  assert.equal(guestVisibleCity.senderDisplayName, 'A Guest Correspondent');
 });

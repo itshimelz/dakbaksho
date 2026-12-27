@@ -1,0 +1,93 @@
+import type {
+  ModerationCategory,
+  ModerationMatchMode,
+  ModerationScope,
+  ModerationSeverity,
+} from './moderation';
+
+export interface DefaultModerationSeed {
+  term: string;
+  category: ModerationCategory;
+  matchMode: ModerationMatchMode;
+  scope: ModerationScope;
+  severity: ModerationSeverity;
+  notes?: string;
+}
+
+export const DEFAULT_MODERATION_SEEDS: readonly DefaultModerationSeed[] = [
+  { term: 'মাগি', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'মাগী', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'খানকি', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'খানকী', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'বেশ্যা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'রেন্ডি', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'রান্ডি', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'চুদা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'চোদা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'চুদ', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'মাদারচোদ', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'মাঙ্গিরপোলা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'খানকিরপোলা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'বাইনচোদ', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'ভোদাই', category: 'BENGALI_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'গুদ', category: 'BENGALI_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'ধোন', category: 'BENGALI_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'নুনু', category: 'BENGALI_GALI', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'বাঁড়া', category: 'BENGALI_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'বালছাল', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'হারামজাদা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'হারামজাদি', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'কুত্তারবাচ্চা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'শুয়োরেরবাচ্চা', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'নষ্টা', category: 'BENGALI_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'ছিনাল', category: 'BENGALI_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+
+  { term: 'magi', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'khanki', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'khankirpola', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'beshya', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'beshsha', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'rendi', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'randi', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'chuda', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'choda', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'chudi', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'madarchod', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'bhenchod', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'bainchod', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'bc', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'mc', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'bhodai', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'vodai', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'gud', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'dhon', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'bara', category: 'BANGLISH_GALI', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'haramzada', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'haramzadi', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'chinal', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'kuttarchoda', category: 'BANGLISH_GALI', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+
+  { term: 'send nudes', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'nude patha', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'nude de', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'sex korbi', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'sex korbo', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'বুক দেখা', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'নুড পাঠা', category: 'SEXUAL_HARASSMENT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'horny', category: 'SEXUAL_HARASSMENT', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'sexygirl', category: 'SEXUAL_HARASSMENT', matchMode: 'SUBSTRING', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'hotgirl', category: 'SEXUAL_HARASSMENT', matchMode: 'SUBSTRING', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'callgirl', category: 'SEXUAL_HARASSMENT', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+
+  { term: 'fuck', category: 'SLANG', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'bitch', category: 'SLANG', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'slut', category: 'SLANG', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'whore', category: 'SLANG', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'cunt', category: 'SLANG', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'dick', category: 'SLANG', matchMode: 'WORD', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'pussy', category: 'SLANG', matchMode: 'WORD', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'porn', category: 'SLANG', matchMode: 'SUBSTRING', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+  { term: 'rapist', category: 'HATE_THREAT', matchMode: 'SUBSTRING', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'rape you', category: 'HATE_THREAT', matchMode: 'PHRASE', scope: 'ALL', severity: 'BLOCK' },
+  { term: 'ধর্ষণ', category: 'HATE_THREAT', matchMode: 'SUBSTRING', scope: 'NAMES_ONLY', severity: 'BLOCK' },
+];

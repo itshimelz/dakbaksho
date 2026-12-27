@@ -10737,6 +10737,29 @@
       margin-bottom: 6px;
     }
 
+    .guest-pass-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      margin-bottom: 12px;
+      background: rgba(247, 241, 227, 0.92);
+      border: 1px solid rgba(58, 42, 29, 0.22);
+    }
+    .guest-pass-strip-text {
+      font-family: var(--font-mono, monospace);
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft, #4b3b2d);
+    }
+    .guest-pass-strip-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .coupon-voucher-box {
       padding: 12px 14px;
       background-color: var(--parchment-alt);

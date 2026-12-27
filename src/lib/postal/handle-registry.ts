@@ -13,6 +13,7 @@ import {
   PROVISIONAL_HOLD_MS,
   validateHandle,
 } from './handles';
+import { checkNameModeration } from '@/lib/security/moderation-store';
 
 export function isPgUniqueViolation(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
@@ -39,6 +40,21 @@ export async function checkHandleAvailability(
       available: false,
       code: validation.code ?? 'INVALID_FORMAT',
       reason: validation.error ?? 'Invalid postal handle.',
+    };
+  }
+
+  const modCheck = await checkNameModeration({
+    handle: validation.handle,
+    canonical: validation.canonical,
+  });
+  if (!modCheck.allowed) {
+    return {
+      available: false,
+      handle: validation.handle,
+      canonical: validation.canonical,
+      postalEmail: validation.postalEmail,
+      code: 'RESERVED_HANDLE',
+      reason: 'This postal address is not permitted under Dakbaksho community safety guidelines.',
     };
   }
 
@@ -112,6 +128,19 @@ export async function claimPermanentHandle(
       status: 400,
       code: validation.code ?? 'INVALID_FORMAT',
       error: validation.error ?? 'Invalid postal handle.',
+    };
+  }
+
+  const modCheck = await checkNameModeration({
+    handle: validation.handle,
+    canonical: validation.canonical,
+  });
+  if (!modCheck.allowed) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'RESERVED_HANDLE',
+      error: 'This postal address is not permitted under Dakbaksho community safety guidelines.',
     };
   }
 
@@ -279,6 +308,19 @@ export async function claimProvisionalGuestHandle(
       status: 400,
       code: validation.code ?? 'INVALID_FORMAT',
       error: validation.error ?? 'Invalid postal handle.',
+    };
+  }
+
+  const modCheck = await checkNameModeration({
+    handle: validation.handle,
+    canonical: validation.canonical,
+  });
+  if (!modCheck.allowed) {
+    return {
+      ok: false,
+      status: 400,
+      code: 'RESERVED_HANDLE',
+      error: 'This postal address is not permitted under Dakbaksho community safety guidelines.',
     };
   }
 

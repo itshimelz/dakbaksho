@@ -152,6 +152,25 @@ import {
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import { PullToRefresh, type PullToRefreshResult } from '@/components/ui/PullToRefresh';
+import {
+  buildReplyCouponUrl,
+  clearGuestDeskStorage,
+  copyReplyCouponUrl,
+  getPrimaryGuestPassToken,
+  guestReplyToLetterRecord,
+  hideGuestReply,
+  isValidCouponToken,
+  loadArchivedGuestReplyIds,
+  loadGuestCoupons,
+  loadHiddenGuestReplyIds,
+  loadOpenedGuestReplyIds,
+  markGuestReplyOpened,
+  saveGuestCoupon,
+  setGuestReplyArchived,
+  setPrimaryGuestPassToken,
+  type GuestCouponReceipt,
+  type SyncedGuestReply,
+} from '@/lib/postal/guest-coupons';
 import { signIn, signOut, signUp, useSession } from '@/lib/auth-client';
 import {
   broadcastAuthEvent,
@@ -192,6 +211,7 @@ import {
   stripDevTestLetters,
 } from '@/lib/postal/dev-fixtures';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
+import { isOriginHidden, UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
 import { usePostalLocation } from '@/lib/location/use-postal-location';
@@ -331,22 +351,10 @@ function PostalDeskAppInner({
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
-  const [issuedCoupon, setIssuedCoupon] = useState<{ token: string; url: string } | null>(null);
-  const [couponView, setCouponView] = useState<{
-    token: string;
-    loading: boolean;
-    error: string | null;
-    originalName: string | null;
-    replies: Array<{
-      letterId: string;
-      senderDisplayName: string;
-      salutation: string | null;
-      bodyText: string | null;
-      closing: string | null;
-      sentAt: string;
-      carrierMode: string;
-    }>;
-  } | null>(null);
+  const [issuedCoupon, setIssuedCoupon] = useState<{ token: string; url: string; recipientName?: string } | null>(null);
+  const [guestCoupons, setGuestCoupons] = useState<GuestCouponReceipt[]>([]);
+  const [guestPassToken, setGuestPassToken] = useState<string | null>(null);
+  const pendingCouponImportRef = useRef<string | null>(null);
 
   useEffect(() => {
     const state = loadPersistedState();
@@ -389,59 +397,13 @@ function PostalDeskAppInner({
     } else if (tabParam) {
       setActiveTab(tabParam);
     }
-    if (couponParam && couponParam.startsWith('RC-')) {
-      setCouponView({
-        token: couponParam,
-        loading: true,
-        error: null,
-        originalName: null,
-        replies: [],
-      });
-      void fetch(`/api/letters/reply-coupon?token=${encodeURIComponent(couponParam)}`, {
-        cache: 'no-store',
-      })
-        .then(async (res) => {
-          const data = (await res.json().catch(() => ({}))) as {
-            valid?: boolean;
-            error?: string;
-            original?: { senderDisplayName?: string };
-            replies?: Array<{
-              letterId: string;
-              senderDisplayName: string;
-              salutation: string | null;
-              bodyText: string | null;
-              closing: string | null;
-              sentAt: string;
-              carrierMode: string;
-            }>;
-          };
-          if (!res.ok || !data.valid) {
-            setCouponView({
-              token: couponParam,
-              loading: false,
-              error: data.error || 'Return coupon not found or expired.',
-              originalName: null,
-              replies: [],
-            });
-            return;
-          }
-          setCouponView({
-            token: couponParam,
-            loading: false,
-            error: null,
-            originalName: data.original?.senderDisplayName ?? 'An Anonymous Correspondent',
-            replies: Array.isArray(data.replies) ? data.replies : [],
-          });
-        })
-        .catch(() => {
-          setCouponView({
-            token: couponParam,
-            loading: false,
-            error: 'Unable to check return coupon right now.',
-            originalName: null,
-            replies: [],
-          });
-        });
+    setGuestCoupons(loadGuestCoupons());
+    setGuestPassToken(getPrimaryGuestPassToken());
+    if (couponParam && isValidCouponToken(couponParam)) {
+      pendingCouponImportRef.current = couponParam;
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('coupon');
+      window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
     }
     setDraft(initialDraft);
     setHydrated(true);
@@ -1532,7 +1494,9 @@ function PostalDeskAppInner({
       setBlockedSenders((prev) => [entry, ...prev]);
       setLetters((prev) => prev.filter((x) => x.id !== letter.id));
       setReaderLetter(null);
-      if (!isDevTestLetter(letter.id)) {
+      if (!authSession?.user?.id) {
+        hideGuestReply(letter.id);
+      } else if (!isDevTestLetter(letter.id)) {
         void fetch('/api/users/block', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1541,7 +1505,7 @@ function PostalDeskAppInner({
       }
       showToast(`Blocked ${letter.senderName}`);
     },
-    [confirm, showToast]
+    [authSession?.user?.id, confirm, showToast]
   );
 
   const handleBlockPoBox = useCallback(
@@ -1659,24 +1623,237 @@ function PostalDeskAppInner({
     [confirm, showToast]
   );
 
-  const finishRitual = useCallback(() => {
+  const syncGuestCoupons = useCallback(
+    async (tokens: string[], options?: { importedToken?: string | null }) => {
+      const uniqueTokens = Array.from(new Set(tokens.filter(isValidCouponToken))).slice(0, 15);
+      if (uniqueTokens.length === 0) return;
+      try {
+        const res = await fetch('/api/letters/reply-coupon/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tokens: uniqueTokens }),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          items?: Array<{
+            token: string;
+            original: {
+              letterId: string;
+              sentAt: string;
+              arrivesAt: string;
+              carrierMode: string;
+              distanceKm: number;
+              postageTariff: string;
+              senderType: 'USER' | 'ANONYMOUS';
+              senderDisplayName: string;
+              senderCitySlug: string;
+              recipientDisplayName: string;
+              recipientCitySlug: string;
+              stationerySpec?: Partial<LetterRecord>;
+            };
+            replies: SyncedGuestReply[];
+          }>;
+        };
+        const items = data.items ?? [];
+        const openedIds = loadOpenedGuestReplyIds();
+        const archivedIds = loadArchivedGuestReplyIds();
+        const hiddenIds = loadHiddenGuestReplyIds();
+        const syncedReplyRecords: LetterRecord[] = [];
+        let latestCoupons: GuestCouponReceipt[] | null = null;
+
+        for (const item of items) {
+          if (item.token && isValidCouponToken(item.token)) {
+            const spec = item.original.stationerySpec ?? {};
+            latestCoupons = saveGuestCoupon({
+              letterId: item.original.letterId,
+              token: item.token,
+              url: buildReplyCouponUrl(item.token, window.location.origin),
+              recipientName: item.original.recipientDisplayName || 'Correspondent',
+              carrier: item.original.carrierMode || 'City Foot Post',
+              sentAtMs: new Date(item.original.sentAt).getTime(),
+              arrivesAtMs: new Date(item.original.arrivesAt).getTime(),
+              distanceKm: item.original.distanceKm ?? 0,
+              senderName: item.original.senderDisplayName,
+              senderCity: item.original.senderCitySlug,
+              recipientCity: item.original.recipientCitySlug,
+              paper: spec.paper,
+              frame: spec.frame,
+              ink: spec.ink,
+              font: spec.font,
+              stamp: spec.stamp,
+              seal: spec.seal,
+              waxColor: spec.waxColor,
+              postcardVariant: spec.postcardVariant,
+              postage: item.original.postageTariff,
+              anonymous: isOriginHidden(item.original),
+            });
+          }
+          for (const reply of item.replies) {
+            if (hiddenIds.has(reply.letterId)) continue;
+            syncedReplyRecords.push(guestReplyToLetterRecord(reply, openedIds, archivedIds));
+          }
+        }
+
+        if (latestCoupons) {
+          setGuestCoupons(latestCoupons);
+        }
+
+        if (syncedReplyRecords.length > 0) {
+          setLetters((prev) => {
+            const byId = new Map(prev.map((l) => [l.id, l]));
+            for (const rec of syncedReplyRecords) {
+              const existing = byId.get(rec.id);
+              const isArchived = rec.archived || Boolean(existing?.archived);
+              const isOpened = isArchived || rec.opened || Boolean(existing?.opened);
+              byId.set(rec.id, {
+                ...rec,
+                archived: isArchived,
+                opened: isOpened,
+                deliveryState:
+                  rec.deliveryState === 'IN_TRANSIT'
+                    ? 'IN_TRANSIT'
+                    : isArchived
+                      ? 'ARCHIVED'
+                      : isOpened
+                        ? 'OPENED'
+                        : rec.deliveryState,
+              });
+            }
+            return Array.from(byId.values());
+          });
+        }
+
+        const imported = options?.importedToken;
+        if (imported) {
+          const matchedItems = items.filter((i) => i.token === imported);
+          if (matchedItems.length === 0) {
+            showToast('Private desk link not found or expired');
+          } else {
+            if (!getPrimaryGuestPassToken()) {
+              setPrimaryGuestPassToken(imported);
+              setGuestPassToken(imported);
+            }
+            const hasArrivedReply = matchedItems.some((m) =>
+              m.replies.some((r) => !r.inTransit)
+            );
+            const hasAnyReply = matchedItems.some((m) => m.replies.length > 0);
+            if (hasArrivedReply) {
+              setActiveTab('letterbox');
+              showToast('Private desk restored · Replies ready in your Letterbox');
+            } else {
+              setActiveTab('transit');
+              showToast(
+                hasAnyReply
+                  ? 'Private desk restored · A reply is on its way in In Transit'
+                  : 'Private desk restored in In Transit'
+              );
+            }
+          }
+        }
+      } catch {}
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (!hydrated || authSession?.user) return;
+    const importedToken = pendingCouponImportRef.current;
+    pendingCouponImportRef.current = null;
+    const primaryToken = getPrimaryGuestPassToken();
+    const savedTokens = loadGuestCoupons().map((c) => c.token);
+    const tokensToSync = Array.from(
+      new Set([importedToken, primaryToken, ...savedTokens].filter((t): t is string => Boolean(t)))
+    );
+    if (tokensToSync.length > 0) {
+      void syncGuestCoupons(tokensToSync, { importedToken });
+    }
+  }, [hydrated, authSession?.user, syncGuestCoupons]);
+
+  useEffect(() => {
+    if (!hydrated || authSession?.user) return;
+    const tokens = Array.from(
+      new Set([guestPassToken, ...guestCoupons.map((c) => c.token)].filter((t): t is string => Boolean(t)))
+    );
+    if (tokens.length === 0) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncGuestCoupons(tokens);
+      }
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [hydrated, authSession?.user, guestPassToken, guestCoupons, syncGuestCoupons]);
+
+  useEffect(() => {
+    if (!hydrated || !authSession?.user?.id) return;
+    const primaryToken = getPrimaryGuestPassToken();
+    const savedTokens = loadGuestCoupons().map((c) => c.token);
+    const tokensToClaim = Array.from(
+      new Set([primaryToken, ...savedTokens].filter((t): t is string => Boolean(t)))
+    ).slice(0, 15);
+    if (tokensToClaim.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/letters/reply-coupon/claim', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tokens: tokensToClaim }),
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { claimedSent?: number; claimedReplies?: number };
+        clearGuestDeskStorage();
+        setGuestCoupons([]);
+        setGuestPassToken(null);
+        const total = (data.claimedSent ?? 0) + (data.claimedReplies ?? 0);
+        if (total > 0) {
+          showToast('Your Private Desk letters have been moved to your PO Box');
+          void handleManualRefresh();
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, authSession?.user?.id, showToast, handleManualRefresh]);
+
+  const handleResetGuestDesk = useCallback(async () => {
+    const ok = await confirm({
+      title: 'Start a new Private Desk?',
+      message:
+        'This clears your current Private Desk link and local receipts from this device. Make sure you copied your link first if you still need it.',
+      confirmLabel: 'Start New Desk',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    clearGuestDeskStorage();
+    setGuestCoupons([]);
+    setGuestPassToken(null);
+    setLetters((prev) => prev.filter((l) => isDevTestLetter(l.id)));
+    showToast('Started a fresh Private Desk');
+  }, [confirm, showToast]);
+
+    const finishRitual = useCallback(() => {
     const letter = ritualLetterRef.current;
     if (!letter) return;
     ritualLetterRef.current = null;
     setRitualLetter(null);
     setEraTick(Date.now());
-    setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
-    setNotifications((prev) => [
-      {
-        id: `ntf_${letter.id}`,
-        letterId: letter.id,
-        title: `Dispatched to ${letter.recipientName}`,
-        message: `${letter.carrier} · ${letter.distanceKm} km · arrives ${format1886Date(letter.arrivesAtMs)}`,
-        createdAtMs: Date.now(),
-        read: false,
-      },
-      ...prev,
-    ]);
+    if (authSession?.user || !letter.replyCoupon) {
+      setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
+    }
+    if (authSession?.user) {
+      setNotifications((prev) => [
+        {
+          id: `ntf_${letter.id}`,
+          letterId: letter.id,
+          title: `Dispatched to ${letter.recipientName}`,
+          message: `${letter.carrier} · ${letter.distanceKm} km · arrives ${format1886Date(letter.arrivesAtMs)}`,
+          createdAtMs: Date.now(),
+          read: false,
+        },
+        ...prev,
+      ]);
+    }
     setDraft((d) => ({
       ...defaultDraft(user, prefs, {
         randomStyle: true,
@@ -1697,10 +1874,44 @@ function PostalDeskAppInner({
     showToast('Letter posted');
     playVintageSound('chime', prefs.soundEnabled);
     if (letter.replyCoupon && typeof window !== 'undefined') {
-      const couponUrl = `${window.location.origin}/?coupon=${encodeURIComponent(letter.replyCoupon)}`;
-      setIssuedCoupon({ token: letter.replyCoupon, url: couponUrl });
+      const hadExistingPass = Boolean(getPrimaryGuestPassToken());
+      setPrimaryGuestPassToken(letter.replyCoupon);
+      setGuestPassToken(letter.replyCoupon);
+      const couponUrl = buildReplyCouponUrl(letter.replyCoupon, window.location.origin);
+      const updatedCoupons = saveGuestCoupon({
+        letterId: letter.id,
+        token: letter.replyCoupon,
+        url: couponUrl,
+        recipientName: letter.recipientName,
+        carrier: letter.carrier,
+        sentAtMs: letter.sentAtMs,
+        arrivesAtMs: letter.arrivesAtMs,
+        distanceKm: letter.distanceKm,
+        senderName: letter.senderName,
+        senderCity: letter.senderCity,
+        recipientCity: letter.recipientCity,
+        paper: letter.paper,
+        ink: letter.ink,
+        font: letter.font,
+        stamp: letter.stamp,
+        seal: letter.seal,
+        waxColor: letter.waxColor,
+        postcardVariant: letter.postcardVariant,
+        postage: letter.postage,
+        anonymous: isOriginHidden(letter),
+      });
+      setGuestCoupons(updatedCoupons);
+      if (!hadExistingPass) {
+        setIssuedCoupon({
+          token: letter.replyCoupon,
+          url: couponUrl,
+          recipientName: letter.recipientName,
+        });
+      } else {
+        showToast('Letter posted · Saved to your Private Desk');
+      }
     }
-  }, [user, prefs, showToast]);
+  }, [authSession?.user, user, prefs, showToast]);
 
   const openLetterFlow = useCallback(
     (id: string) => {
@@ -1724,6 +1935,9 @@ function PostalDeskAppInner({
       setUnsealLetter(null);
       setReaderLetter({ ...letter, opened: true, deliveryState: 'OPENED' });
       playVintageSound('paper', prefs.soundEnabled);
+      if (!authSession?.user && !isDevTestLetter(letter.id)) {
+        markGuestReplyOpened(letter.id);
+      }
       if (authSession?.user && !isDevTestLetter(letter.id)) {
         void fetch(`/api/letters/${encodeURIComponent(letter.id)}/unseal`, {
           method: 'POST',
@@ -2231,7 +2445,17 @@ function PostalDeskAppInner({
           <button type="button" className={`nav-tab${activeTab === 'transit' ? ' active' : ''}`} onClick={() => setActiveTab('transit')}>
             <ClockIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Transit">In Transit</span>
-            {buckets.inTransit.length > 0 && <span id="badgeTransit" className="tab-badge">{buckets.inTransit.length}</span>}
+            {(() => {
+              const activeGuestTransitCount = !authSession?.user
+                ? guestCoupons.filter((c) => c.arrivesAtMs > nowEra).length
+                : 0;
+              const transitBadgeTotal = buckets.inTransit.length + activeGuestTransitCount;
+              return transitBadgeTotal > 0 ? (
+                <span id="badgeTransit" className="tab-badge">
+                  {transitBadgeTotal}
+                </span>
+              ) : null;
+            })()}
           </button>
           <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
             <LetterboxIcon className="nav-tab-ico" />
@@ -2308,11 +2532,30 @@ function PostalDeskAppInner({
               loading={syncInitialLoading}
               refreshing={syncFetching}
               error={syncError}
-              onRetry={authSession?.user ? handleManualRefresh : undefined}
+              onRetry={
+                authSession?.user
+                  ? handleManualRefresh
+                  : guestCoupons.length > 0
+                    ? () => void syncGuestCoupons(guestCoupons.map((c) => c.token))
+                    : undefined
+              }
               onTrack={handleTrackOnAtlas}
               onRecall={handleRecallLetter}
               onJumpDesk={handleJumpDesk}
               onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
+              isSignedIn={Boolean(authSession?.user)}
+              guestCoupons={guestCoupons}
+              guestPassUrl={
+                !authSession?.user && guestPassToken
+                  ? buildReplyCouponUrl(guestPassToken)
+                  : null
+              }
+              onCopyGuestCoupon={async (url) => {
+                const copied = await copyReplyCouponUrl(url);
+                if (copied) showToast('Private desk link copied');
+              }}
+              onResetGuestDesk={handleResetGuestDesk}
+              onOpenLetterbox={() => setActiveTab('letterbox')}
             />
           </section>
         )}
@@ -2926,10 +3169,14 @@ function PostalDeskAppInner({
 
           const hasHandleOrBox = Boolean(ltr.senderPostalAddress);
           const useCoupon = !hasHandleOrBox && Boolean(ltr.hasReplyCoupon);
+          const safeReplyCity =
+            ltr.senderCity && ltr.senderCity !== UNDISCLOSED_ORIGIN_SLUG
+              ? ltr.senderCity
+              : '';
           setDraft((d) => ({
             ...d,
             recipientName: ltr.senderName,
-            recipientCity: ltr.senderCity,
+            recipientCity: safeReplyCity,
             recipientIdentifier: hasHandleOrBox ? (ltr.senderPostalAddress ?? '') : '',
             salutation: `My Dear ${ltr.senderName.split(' ')[0]},`,
             replyToId: ltr.id,
@@ -2965,7 +3212,9 @@ function PostalDeskAppInner({
           );
           setReaderLetter(null);
           showToast(ltr.archived ? 'Returned to Letterbox' : 'Moved to Keepsakes');
-          if (authSession?.user?.id && !isDevTestLetter(ltr.id)) {
+          if (!authSession?.user?.id) {
+            setGuestReplyArchived(ltr.id, !ltr.archived);
+          } else if (!isDevTestLetter(ltr.id)) {
             const uid = authSession.user.id;
             void fetch(`/api/letters/${encodeURIComponent(ltr.id)}/archive`, {
               method: 'PATCH',
@@ -3000,8 +3249,8 @@ function PostalDeskAppInner({
       <ModalSheet
         open={Boolean(issuedCoupon)}
         onClose={() => setIssuedCoupon(null)}
-        title="Private reply link"
-        subtitle="No account or handle was shared with the recipient. Save this link to check for replies without revealing who you are."
+        title="Your Private Desk Link"
+        subtitle="One private link for all letters you send and every reply you receive on this desk—no account needed."
         size="sm"
         footer={
           <>
@@ -3010,15 +3259,11 @@ function PostalDeskAppInner({
               className="icon-btn"
               onClick={async () => {
                 if (!issuedCoupon) return;
-                try {
-                  await navigator.clipboard.writeText(issuedCoupon.url);
-                  showToast('Private reply link copied');
-                } catch {
-                  window.prompt('Copy your private reply link:', issuedCoupon.url);
-                }
+                const copied = await copyReplyCouponUrl(issuedCoupon.url);
+                if (copied) showToast('Private desk link copied');
               }}
             >
-              Copy link
+              Copy desk link
             </button>
             <button
               type="button"
@@ -3033,64 +3278,12 @@ function PostalDeskAppInner({
         {issuedCoupon && (
           <div className="coupon-voucher-box">
             <span className="field-caption coupon-voucher-caption">
-              Private reply link
+              Private desk link · Keep private
             </span>
             <div className="coupon-url-text">{issuedCoupon.url}</div>
-          </div>
-        )}
-      </ModalSheet>
-
-      <ModalSheet
-        open={Boolean(couponView)}
-        onClose={() => {
-          setCouponView(null);
-          const url = new URL(window.location.href);
-          url.searchParams.delete('coupon');
-          window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-        }}
-        title={`Replies to ${couponView?.originalName || 'your letter'}`}
-        size="md"
-        footer={
-          <button
-            type="button"
-            className="icon-btn btn-crimson"
-            onClick={() => {
-              setCouponView(null);
-              const url = new URL(window.location.href);
-              url.searchParams.delete('coupon');
-              window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-            }}
-          >
-            Close
-          </button>
-        }
-      >
-        {couponView?.loading ? (
-          <p className="confirm-message">Checking the General Post Office for replies...</p>
-        ) : couponView?.error ? (
-          <p className="confirm-message is-error">
-            {couponView.error}
-          </p>
-        ) : !couponView || couponView.replies.length === 0 ? (
-          <p className="confirm-message">
-            No replies have arrived yet. Keep this private link and check back later.
-          </p>
-        ) : (
-          <div className="coupon-replies-list">
-            {couponView.replies.map((r) => (
-              <div key={r.letterId} className="coupon-reply-sheet">
-                <div className="coupon-reply-meta">
-                  From: {r.senderDisplayName} · {r.carrierMode}
-                </div>
-                {r.salutation && (
-                  <div className="coupon-reply-salutation">{r.salutation}</div>
-                )}
-                <div className="coupon-reply-body">
-                  {r.bodyText || '(Encrypted correspondence)'}
-                </div>
-                {r.closing && <div className="coupon-reply-closing">{r.closing}</div>}
-              </div>
-            ))}
+            <div className="coupon-saved-badge">
+              Saved on this device · Future letters automatically reuse this link
+            </div>
           </div>
         )}
       </ModalSheet>

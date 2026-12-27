@@ -98,6 +98,7 @@ const baseDispatchFields = {
   senderName: z.string().trim().max(80).optional().default(''),
   senderCity: cityIdSchema,
   guestHandle: z.string().trim().min(3).max(64).optional(),
+  guestCouponToken: z.string().trim().min(12).max(128).optional(),
   turnstileToken: z.string().trim().max(2048).optional(),
   honeypot: z.string().max(120).optional(),
   formLoadedAtMs: z.number().int().positive().optional(),

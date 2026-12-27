@@ -1,4 +1,4 @@
-import { getCityById } from '@/lib/constants/cities';
+import { CITY_MAP, getCityById } from '@/lib/constants/cities';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import type { NameVisibility, ReceivingPolicy } from '@/types/postal';
 
@@ -39,11 +39,39 @@ export function isOriginHidden(letter: {
   senderCity?: string | null;
   senderCitySlug?: string | null;
 }): boolean {
-  return (
-    letter.senderType === 'ANONYMOUS' ||
+  const city = (letter.senderCity ?? letter.senderCitySlug ?? '').trim();
+  if (
     letter.senderCity === UNDISCLOSED_ORIGIN_SLUG ||
     letter.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG
+  ) {
+    return true;
+  }
+  return letter.senderType === 'ANONYMOUS' && !city;
+}
+
+export function isDestinationHidden(letter: {
+  recipientCity?: string | null;
+  recipientCitySlug?: string | null;
+}): boolean {
+  return (
+    letter.recipientCity === UNDISCLOSED_ORIGIN_SLUG ||
+    letter.recipientCitySlug === UNDISCLOSED_ORIGIN_SLUG
   );
+}
+
+export function resolveSafeCitySlug(
+  slug: string | null | undefined,
+  fallback = 'dhaka'
+): string {
+  const trimmed = (slug ?? '').trim();
+  if (
+    trimmed &&
+    trimmed !== UNDISCLOSED_ORIGIN_SLUG &&
+    Object.prototype.hasOwnProperty.call(CITY_MAP, trimmed)
+  ) {
+    return trimmed;
+  }
+  return Object.prototype.hasOwnProperty.call(CITY_MAP, fallback) ? fallback : 'dhaka';
 }
 
 const CITY_COUNTRY_ISO2: Record<string, string> = {
@@ -293,14 +321,20 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
     }
   }
   if (clean.senderType === 'ANONYMOUS') {
+    const hadAccountSender = Boolean(row.senderUserId);
+    const citySlug = typeof clean.senderCitySlug === 'string' ? clean.senderCitySlug.trim() : '';
+    const hideCity = hadAccountSender || !citySlug || citySlug === UNDISCLOSED_ORIGIN_SLUG;
     clean.senderUserId = null;
     clean.senderPostalAddress = null;
-    clean.senderCitySlug = UNDISCLOSED_ORIGIN_SLUG;
-    clean.originGpoId = null;
-    clean.distanceKm = 0;
-    clean.leagues = 0;
+    if (hideCity) {
+      clean.senderCitySlug = UNDISCLOSED_ORIGIN_SLUG;
+      clean.originGpoId = null;
+      clean.distanceKm = 0;
+      clean.leagues = 0;
+    }
     const rawName = typeof clean.senderDisplayName === 'string' ? clean.senderDisplayName.trim() : '';
-    clean.senderDisplayName = rawName || 'An Anonymous Correspondent';
+    clean.senderDisplayName =
+      rawName || (hideCity ? 'An Anonymous Correspondent' : 'A Guest Correspondent');
   }
   return clean as Omit<T, 'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
 }

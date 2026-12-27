@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
-import { isOriginHidden } from '@/lib/postal/addressing';
+import { isDestinationHidden, isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   format1886Date,
@@ -434,6 +434,7 @@ export function LetterReaderModal({
   };
 
   const originHidden = isOriginHidden(letter);
+  const destHidden = isDestinationHidden(letter);
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
   const pMeta = PAPER_MAP[letter.paper];
@@ -478,7 +479,7 @@ export function LetterReaderModal({
               {letter.senderName}
             </h2>
             <span className="reader-topbar-sub">
-              {originHidden ? 'Origin hidden' : originShort} &rarr; {destShort} · {format1886Date(letter.sentAtMs)}
+              {originHidden ? 'Origin hidden' : originShort} &rarr; {destHidden ? 'Private destination' : destShort} · {format1886Date(letter.sentAtMs)}
             </span>
           </div>
           <div className="reader-topbar-actions">
@@ -531,7 +532,7 @@ export function LetterReaderModal({
                   <div className="reader-details-heading-copy">
                     <div className="reader-details-title">Postal Details</div>
                     <div className="reader-details-summary">
-                      {letter.carrier} · {originHidden ? 'Origin Hidden' : `${letter.distanceKm.toLocaleString()} km`} ·{' '}
+                      {letter.carrier} · {originHidden ? 'Origin Hidden' : destHidden ? 'Private Destination' : `${letter.distanceKm.toLocaleString()} km`} ·{' '}
                       {formatDurationMs(letter.arrivesAtMs - letter.sentAtMs)}
                     </div>
                   </div>

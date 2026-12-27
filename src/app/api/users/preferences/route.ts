@@ -7,6 +7,7 @@ import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import { readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkNameModeration } from '@/lib/security/moderation-store';
 import { updatePreferencesSchema } from '@/lib/security/validation';
 
 export async function GET(request: NextRequest) {
@@ -84,6 +85,16 @@ export async function PATCH(request: NextRequest) {
   }
 
   const data = parsed.data;
+
+  if (data.name !== undefined) {
+    const nameCheck = await checkNameModeration({ name: data.name });
+    if (!nameCheck.allowed) {
+      return NextResponse.json(
+        { error: 'That display name is not permitted on Dakbaksho. Please choose a respectful name.' },
+        { status: 400 }
+      );
+    }
+  }
 
   const updated = await db.transaction(async (tx) => {
     const [current] = await tx
