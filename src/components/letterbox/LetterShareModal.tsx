@@ -115,10 +115,7 @@ export function LetterShareModal({
       <div className="reader-share-dialog" style={isMobile ? dragStyle : undefined}>
         <div className="reader-share-handle" aria-hidden="true" {...dragHandlers} />
         <div className="reader-share-head" {...dragHandlers}>
-          <div>
-            <h3 className="reader-share-title">Share letter image</h3>
-            <p className="reader-share-sub">Auto-sized letter PNG · Crisp HD export</p>
-          </div>
+          <h3 className="reader-share-title">Share letter image</h3>
           <IconButton
             variant="ghost"
             size="sm"
