@@ -2327,6 +2327,16 @@ function PostalDeskAppInner({
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
               onCopyPoBox={user?.poBox ? handleCopyPoBox : undefined}
+              guestPassUrl={
+                !authSession?.user && guestPassToken
+                  ? buildReplyCouponUrl(guestPassToken)
+                  : null
+              }
+              onCopyGuestCoupon={async (url) => {
+                const copied = await copyReplyCouponUrl(url);
+                if (copied) showToast('Private desk link copied');
+              }}
+              onResetGuestDesk={handleResetGuestDesk}
             />
           </section>
         )}

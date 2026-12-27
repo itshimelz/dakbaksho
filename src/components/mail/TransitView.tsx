@@ -22,6 +22,7 @@ import {
   SkeletonEnvelopeGrid,
 } from '@/components/ui/AsyncPrimitives';
 import { InfoTip } from '@/components/ui/InfoTip';
+import { GuestPassStrip } from '@/components/mail/GuestPassStrip';
 
 type TransitFilter = 'all' | 'incoming' | 'outgoing' | 'recalled';
 
@@ -61,7 +62,7 @@ export const TransitView = React.memo(function TransitView({
   onOpenLetterbox?: () => void;
 }) {
   const [filter, setFilter] = useState<TransitFilter>('all');
-  const [showDeliveredGuest, setShowDeliveredGuest] = useState(false);
+  const [hideDeliveredGuest, setHideDeliveredGuest] = useState(false);
 
   const guestCouponLetters = useMemo(() => {
     if (isSignedIn || guestCoupons.length === 0) return [];
@@ -109,16 +110,21 @@ export const TransitView = React.memo(function TransitView({
     () => inTransit.filter((l) => l.direction === 'outgoing'),
     [inTransit]
   );
+  const outgoingAll = useMemo(
+    () => [...outgoing, ...deliveredGuestCoupons],
+    [outgoing, deliveredGuestCoupons]
+  );
 
   const hasAny = inTransit.length > 0 || recalled.length > 0 || deliveredGuestCoupons.length > 0;
   const visibleList =
     filter === 'incoming'
       ? incoming
       : filter === 'outgoing'
-        ? outgoing
+        ? outgoingAll
         : filter === 'recalled'
           ? recalled
           : inTransit;
+  const showDelivered = !hideDeliveredGuest;
 
   return (
     <>
@@ -188,7 +194,7 @@ export const TransitView = React.memo(function TransitView({
               >
                 <span className="transit-filter-head">
                   <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                  <span className="transit-filter-count">{outgoing.length}</span>
+                  <span className="transit-filter-count">{outgoingAll.length}</span>
                 </span>
                 <span className="transit-filter-label">Sending</span>
               </button>
@@ -210,29 +216,11 @@ export const TransitView = React.memo(function TransitView({
             {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
           </div>
           {!isSignedIn && guestPassUrl && onCopyGuestCoupon && (
-            <div className="guest-pass-strip">
-              <span className="guest-pass-strip-text">
-                Private Desk · One link for all sent letters &amp; replies
-              </span>
-              <div className="guest-pass-strip-actions">
-                <button
-                  type="button"
-                  className="env-track-btn"
-                  onClick={() => onCopyGuestCoupon(guestPassUrl)}
-                >
-                  Copy Desk Link
-                </button>
-                {onResetGuestDesk && (
-                  <button
-                    type="button"
-                    className="env-track-btn"
-                    onClick={onResetGuestDesk}
-                  >
-                    New Desk
-                  </button>
-                )}
-              </div>
-            </div>
+            <GuestPassStrip
+              guestPassUrl={guestPassUrl}
+              onCopyGuestCoupon={onCopyGuestCoupon}
+              onResetGuestDesk={onResetGuestDesk}
+            />
           )}
 
           {filter === 'all' ? (
@@ -253,7 +241,7 @@ export const TransitView = React.memo(function TransitView({
                         onTrack={onTrack}
                         onRecall={onRecall}
                         onCopyReplyLink={onCopyGuestCoupon}
-                        onOpenLetterbox={onOpenLetterbox}
+                  onOpenLetterbox={onOpenLetterbox}
                       />
                     ))}
                   </div>
@@ -287,7 +275,7 @@ export const TransitView = React.memo(function TransitView({
                         onTrack={onTrack}
                         onRecall={onRecall}
                         onCopyReplyLink={onCopyGuestCoupon}
-                        onOpenLetterbox={onOpenLetterbox}
+                  onOpenLetterbox={onOpenLetterbox}
                       />
                     ))}
                   </div>
@@ -302,13 +290,13 @@ export const TransitView = React.memo(function TransitView({
                       <button
                         type="button"
                         className="env-track-btn"
-                        onClick={() => setShowDeliveredGuest((v) => !v)}
+                        onClick={() => setHideDeliveredGuest((v) => !v)}
                       >
-                        {showDeliveredGuest || inTransit.length === 0 ? 'Hide' : 'Show'}
+                        {showDelivered ? 'Hide' : 'Show'}
                       </button>
                     </span>
                   </div>
-                  {(showDeliveredGuest || inTransit.length === 0) && (
+                  {showDelivered && (
                     <div
                       className={`envelope-grid${deliveredGuestCoupons.length === 1 ? ' single-item' : ''}`}
                     >
@@ -408,7 +396,7 @@ export const TransitView = React.memo(function TransitView({
                   onTrack={onTrack}
                   onRecall={onRecall}
                   onCopyReplyLink={onCopyGuestCoupon}
-                        onOpenLetterbox={onOpenLetterbox}
+                  onOpenLetterbox={onOpenLetterbox}
                 />
               ))}
             </div>

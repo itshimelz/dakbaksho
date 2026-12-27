@@ -14,6 +14,7 @@ import {
   UnreadMailIcon,
 } from '@/components/icons/PostalIcons';
 import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
+import { GuestPassStrip } from '@/components/mail/GuestPassStrip';
 import { Button, EmptyState } from '@/components/ui/primitives';
 import {
   InlineErrorBanner,
@@ -68,6 +69,9 @@ export const LetterGridView = React.memo(function LetterGridView({
   refreshing = false,
   error = null,
   onRetry,
+  guestPassUrl = null,
+  onCopyGuestCoupon,
+  onResetGuestDesk,
 }: {
   letters: LetterRecord[];
   mode: 'letterbox' | 'keepsakes';
@@ -82,6 +86,9 @@ export const LetterGridView = React.memo(function LetterGridView({
   refreshing?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  guestPassUrl?: string | null;
+  onCopyGuestCoupon?: (url: string) => void;
+  onResetGuestDesk?: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const deferredQuery = useDeferredValue(query);
@@ -250,6 +257,13 @@ export const LetterGridView = React.memo(function LetterGridView({
     <>
       {error && (
         <InlineErrorBanner message={error} onRetry={onRetry} retrying={refreshing} />
+      )}
+      {mode === 'letterbox' && guestPassUrl && onCopyGuestCoupon && (
+        <GuestPassStrip
+          guestPassUrl={guestPassUrl}
+          onCopyGuestCoupon={onCopyGuestCoupon}
+          onResetGuestDesk={onResetGuestDesk}
+        />
       )}
       {mode === 'letterbox' && baseList.length > 0 && (
         <div className="filter-bar letterbox-filter-bar">
