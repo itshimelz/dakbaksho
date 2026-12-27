@@ -2116,7 +2116,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                                   type="button"
                                   id="previewOnAtlasBtn"
                                   className="icon-btn desk-full-btn preview-atlas-btn"
-                                  disabled={draft.anonymous}
+                                  disabled={draft.anonymous || isHiddenCouponDestination}
                                   tabIndex={routeReady && showPostalDetails ? 0 : -1}
                                   onClick={onPreviewAtlas}
                                 >
@@ -2124,7 +2124,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                                   <span>
                                     {draft.anonymous
                                       ? 'Route Atlas unavailable for anonymous mail'
-                                      : 'Preview on Route Atlas'}
+                                      : isHiddenCouponDestination
+                                        ? 'Route Atlas unavailable for hidden-city mail'
+                                        : 'Preview on Route Atlas'}
                                   </span>
                                 </button>
                               </div>

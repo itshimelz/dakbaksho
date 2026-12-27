@@ -201,7 +201,11 @@ import {
   stripDevTestLetters,
 } from '@/lib/postal/dev-fixtures';
 import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
-import { UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
+import {
+  isDestinationHidden,
+  isOriginHidden,
+  UNDISCLOSED_ORIGIN_SLUG,
+} from '@/lib/postal/addressing';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
 import { usePostalLocation } from '@/lib/location/use-postal-location';
@@ -1048,10 +1052,18 @@ function PostalDeskAppInner({
     setFocusMode((prev) => !prev);
   }, []);
 
-  const handleTrackOnAtlas = useCallback((id: string) => {
-    setAtlasLetterId(id);
-    setActiveTab('atlas');
-  }, []);
+  const handleTrackOnAtlas = useCallback(
+    (id: string) => {
+      const target = letters.find((l) => l.id === id);
+      if (target && (isOriginHidden(target) || isDestinationHidden(target))) {
+        setToast('Route hidden on Atlas for private-city mail');
+        return;
+      }
+      setAtlasLetterId(id);
+      setActiveTab('atlas');
+    },
+    [letters]
+  );
 
   const handleJumpDesk = useCallback(() => {
     setActiveTab('desk');
@@ -1462,9 +1474,18 @@ function PostalDeskAppInner({
   }, []);
 
   const handlePreviewAtlas = useCallback(() => {
+    if (
+      draft.anonymous ||
+      !draft.recipientCity ||
+      draft.senderCity === UNDISCLOSED_ORIGIN_SLUG ||
+      draft.recipientCity === UNDISCLOSED_ORIGIN_SLUG
+    ) {
+      setToast('Route Atlas unavailable for hidden-city mail');
+      return;
+    }
     setAtlasLetterId('desk_draft');
     setActiveTab('atlas');
-  }, []);
+  }, [draft.anonymous, draft.senderCity, draft.recipientCity]);
 
   const prewarmAtlas = useCallback(() => {
     void loadWorldAtlasGeometry();
@@ -1473,7 +1494,10 @@ function PostalDeskAppInner({
 
   const draftRoute = useMemo(
     () =>
-      draft.recipientCity && !draft.anonymous
+      draft.recipientCity &&
+      !draft.anonymous &&
+      draft.senderCity !== UNDISCLOSED_ORIGIN_SLUG &&
+      draft.recipientCity !== UNDISCLOSED_ORIGIN_SLUG
         ? {
             senderCity: draft.senderCity,
             recipientCity: draft.recipientCity,

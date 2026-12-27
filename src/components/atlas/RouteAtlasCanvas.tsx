@@ -16,7 +16,11 @@ import {
   type GeoProjection,
 } from 'd3-geo';
 import { getCityById, type PostalCity } from '@/lib/constants/cities';
-import { isDestinationHidden, isOriginHidden } from '@/lib/postal/addressing';
+import {
+  isDestinationHidden,
+  isOriginHidden,
+  UNDISCLOSED_ORIGIN_SLUG,
+} from '@/lib/postal/addressing';
 import {
   computeTransitProgress,
   formatDurationMinutes,
@@ -315,15 +319,27 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const [playing, setPlaying] = useState(false);
   const [live, setLive] = useState(() => {
     const now = eraMs ?? Date.now();
-    return letters.some((l) => l.arrivesAtMs > now);
+    return letters.some((l) => l.arrivesAtMs > now && !isOriginHidden(l) && !isDestinationHidden(l));
   });
   const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
   const [routeId, setRouteId] = useState<string>(() => {
-    if (selectedLetterId) return selectedLetterId;
+    if (selectedLetterId) {
+      const sel = letters.find((l) => l.id === selectedLetterId);
+      if (sel && (isOriginHidden(sel) || isDestinationHidden(sel))) return 'atlas_overview';
+      return selectedLetterId;
+    }
     const now = eraMs ?? Date.now();
-    if (letters.some((l) => l.arrivesAtMs > now)) return 'all_in_transit';
-    if (letters[0]?.id) return letters[0].id;
-    if (draftRoute && draftRoute.senderCity !== draftRoute.recipientCity) return 'desk_draft';
+    const visibleLetters = letters.filter((l) => !isOriginHidden(l) && !isDestinationHidden(l));
+    if (visibleLetters.some((l) => l.arrivesAtMs > now)) return 'all_in_transit';
+    if (visibleLetters[0]?.id) return visibleLetters[0].id;
+    if (
+      draftRoute &&
+      draftRoute.senderCity !== UNDISCLOSED_ORIGIN_SLUG &&
+      draftRoute.recipientCity !== UNDISCLOSED_ORIGIN_SLUG &&
+      draftRoute.senderCity !== draftRoute.recipientCity
+    ) {
+      return 'desk_draft';
+    }
     return 'atlas_overview';
   });
   const [geoReady, setGeoReady] = useState<boolean>(() => Boolean(getCachedWorldAtlasGeometry()));
@@ -401,9 +417,45 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const rafRef = useRef<number>(0);
   const scheduleRenderRef = useRef<() => void>(() => {});
 
+  const safeDraftRoute = useMemo(
+    () =>
+      draftRoute &&
+      draftRoute.senderCity !== UNDISCLOSED_ORIGIN_SLUG &&
+      draftRoute.recipientCity !== UNDISCLOSED_ORIGIN_SLUG
+        ? draftRoute
+        : null,
+    [draftRoute]
+  );
+
   useEffect(() => {
-    if (selectedLetterId) setRouteId(selectedLetterId);
-  }, [selectedLetterId]);
+    if (!selectedLetterId) return;
+    if (
+      selectedLetterId === 'desk_draft' ||
+      selectedLetterId === 'all_in_transit' ||
+      selectedLetterId === 'atlas_overview'
+    ) {
+      setRouteId(selectedLetterId);
+      return;
+    }
+    const found = letters.find((l) => l.id === selectedLetterId);
+    if (found && (isOriginHidden(found) || isDestinationHidden(found))) {
+      setRouteId('atlas_overview');
+      return;
+    }
+    setRouteId(selectedLetterId);
+  }, [selectedLetterId, letters]);
+
+  const hiddenInTransitCount = useMemo(() => {
+    const now = eraMs ?? Date.now();
+    return letters.filter(
+      (l) =>
+        l.arrivesAtMs > now &&
+        !l.quarantined &&
+        l.deliveryState !== 'RECALLED' &&
+        l.deliveryState !== 'QUARANTINED' &&
+        (isOriginHidden(l) || isDestinationHidden(l))
+    ).length;
+  }, [letters, eraMs]);
 
   const inTransitItems = useMemo(() => {
     const now = eraMs ?? Date.now();
@@ -436,9 +488,9 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
     () =>
       resolveRouteEndpoints(
         activeLetter || (isAllInTransit ? inTransitItems[0]?.letter || null : null),
-        draftRoute
+        safeDraftRoute
       ),
-    [activeLetter, isAllInTransit, inTransitItems, draftRoute]
+    [activeLetter, isAllInTransit, inTransitItems, safeDraftRoute]
   );
 
   const hasActiveRoute =
@@ -1617,10 +1669,10 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         region: 'LIVE',
       });
     }
-    if (draftRoute && draftRoute.senderCity !== draftRoute.recipientCity) {
+    if (safeDraftRoute && safeDraftRoute.senderCity !== safeDraftRoute.recipientCity) {
       opts.push({
         id: 'desk_draft',
-        label: `${shortCityName(getCityById(draftRoute.senderCity))} → ${shortCityName(getCityById(draftRoute.recipientCity))}`,
+        label: `${shortCityName(getCityById(safeDraftRoute.senderCity))} → ${shortCityName(getCityById(safeDraftRoute.recipientCity))}`,
         region: 'DRAFT',
       });
     }
@@ -1640,7 +1692,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
       });
     }
     return opts;
-  }, [letters, draftRoute, eraMs, inTransitItems.length]);
+  }, [letters, safeDraftRoute, eraMs, inTransitItems.length]);
 
   const transitLog = useMemo(() => {
     const pct = milestoneStage === 3 ? 100 : milestoneStage === 2 ? 70 : milestoneStage === 1 ? 35 : 5;
@@ -1835,8 +1887,10 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         </div>
         <div id="atlasBulletin" className="atlas-bulletin">
           {hasActiveRoute
-            ? `1886 Dispatch · ${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues)`
-            : 'Dakbaksho Atlas · Address a letter to plot a dispatch route'}
+            ? `1886 Dispatch · ${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues)${hiddenInTransitCount > 0 ? ` · ${hiddenInTransitCount} private ${hiddenInTransitCount === 1 ? 'route' : 'routes'} hidden` : ''}`
+            : hiddenInTransitCount > 0
+              ? `Private mail in transit (${hiddenInTransitCount}) · Route hidden on Atlas to protect city privacy`
+              : 'Dakbaksho Atlas · Address a letter to plot a dispatch route'}
         </div>
 
         <div className="atlas-zoom-controls" aria-label="Map Zoom Controls">
