@@ -10741,24 +10741,125 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 8px 12px;
-      margin-bottom: 12px;
-      background: rgba(247, 241, 227, 0.92);
-      border: 1px solid rgba(58, 42, 29, 0.22);
+      gap: 12px;
+      padding: 7px 12px;
+      margin-bottom: 10px;
+      background: var(--desk-surface);
+      border: 1px solid var(--desk-border);
+      border-left: 3px solid var(--brass);
     }
-    .guest-pass-strip-text {
-      font-family: var(--font-mono, monospace);
+    .guest-pass-strip-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .guest-pass-strip-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--brass);
+      flex-shrink: 0;
+    }
+    .guest-pass-strip-title {
+      font-family: var(--font-stamp);
       font-size: 0.7rem;
-      letter-spacing: 0.08em;
+      font-weight: 600;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: var(--ink-soft, #4b3b2d);
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+    .guest-pass-strip-sep {
+      color: var(--brass);
+      opacity: 0.7;
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+    .guest-pass-strip-sub {
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: rgba(246, 239, 224, 0.7);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .guest-pass-strip-actions {
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
+    }
+    .guest-pass-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      font-family: var(--font-stamp);
+      font-size: 0.66rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      min-height: 28px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .guest-pass-btn.primary {
+      background: var(--parchment);
+      color: var(--ink-primary);
+      border: 1px solid var(--brass);
+    }
+    .guest-pass-btn.primary:hover {
+      background: var(--envelope-kraft);
+    }
+    .guest-pass-btn.primary.copied {
+      background: var(--wax-pine);
+      color: var(--parchment);
+      border-color: var(--wax-pine);
+    }
+    .guest-pass-btn.secondary {
+      background: transparent;
+      color: rgba(246, 239, 224, 0.8);
+      border: 1px solid var(--desk-border);
+    }
+    .guest-pass-btn.secondary:hover {
+      background: rgba(246, 239, 224, 0.08);
+      color: var(--parchment);
+      border-color: var(--brass);
+    }
+    .guest-pass-label-short {
+      display: none;
+    }
+    @media (max-width: 640px) {
+      .guest-pass-strip {
+        padding: 6px 8px;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .guest-pass-strip-sep,
+      .guest-pass-strip-sub {
+        display: none;
+      }
+      .guest-pass-strip-title {
+        font-size: 0.64rem;
+        letter-spacing: 0.08em;
+      }
+      .guest-pass-btn {
+        font-size: 0.62rem;
+        padding: 4px 8px;
+        min-height: 28px;
+        gap: 4px;
+      }
+      .guest-pass-label-full {
+        display: none;
+      }
+      .guest-pass-label-short {
+        display: inline;
+      }
     }
     .coupon-voucher-box {
       padding: 12px 14px;

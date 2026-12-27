@@ -14,7 +14,6 @@ import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
 import { Button } from '@/components/ui/primitives';
 import {
   InlineErrorBanner,
-  RefreshButton,
   SkeletonEnvelopeGrid,
 } from '@/components/ui/AsyncPrimitives';
 import { InfoTip } from '@/components/ui/InfoTip';
@@ -106,6 +105,13 @@ export const TransitView = React.memo(function TransitView({
       {error && (
         <InlineErrorBanner message={error} onRetry={onRetry} retrying={refreshing} />
       )}
+      {!isSignedIn && guestPassUrl && onCopyGuestCoupon && (
+        <GuestPassStrip
+          guestPassUrl={guestPassUrl}
+          onCopyGuestCoupon={onCopyGuestCoupon}
+          onResetGuestDesk={onResetGuestDesk}
+        />
+      )}
       {loading && !hasAny ? (
         <SkeletonEnvelopeGrid count={4} />
       ) : !hasAny ? (
@@ -188,15 +194,7 @@ export const TransitView = React.memo(function TransitView({
                 <span className="transit-filter-label">Recalled</span>
               </button>
             </div>
-            {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
           </div>
-          {!isSignedIn && guestPassUrl && onCopyGuestCoupon && (
-            <GuestPassStrip
-              guestPassUrl={guestPassUrl}
-              onCopyGuestCoupon={onCopyGuestCoupon}
-              onResetGuestDesk={onResetGuestDesk}
-            />
-          )}
 
           {filter === 'all' ? (
             <div className="transit-grouped-lists">

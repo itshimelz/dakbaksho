@@ -139,7 +139,6 @@ const FoldDispatchRitual = dynamic(
 import {
   AnonymousMailIcon,
   ArrowDownLeftIcon,
-  ArrowUpRightIcon,
   AtlasIcon,
   CheckIcon,
   ClockIcon,
@@ -200,7 +199,12 @@ import {
   mergeDevTestOutgoingRequests,
   stripDevTestLetters,
 } from '@/lib/postal/dev-fixtures';
-import { format1886Date, format1886ShortDate } from '@/lib/postal/transit';
+import { format1886ShortDate } from '@/lib/postal/transit';
+import {
+  loadGuestReadNotificationIds,
+  resolveDeskNotifications,
+  saveGuestReadNotificationIds,
+} from '@/lib/postal/notifications';
 import {
   isDestinationHidden,
   isOriginHidden,
@@ -284,6 +288,7 @@ function PostalDeskAppInner({
   const [outgoingContactRequests, setOutgoingContactRequests] = useState<DeskOutgoingContactRequest[]>([]);
   const [pendingContactLetterIds, setPendingContactLetterIds] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<DeskNotification[]>([]);
+  const [guestReadNotifIds, setGuestReadNotifIds] = useState<Set<string>>(() => new Set());
   const [mailboxCounters, setMailboxCounters] = useState<DeskMailboxCounters | null>(null);
   const prefs = useDeskStore((s) => s.prefs);
   const setPrefs = useDeskStore((s) => s.setPrefs);
@@ -359,6 +364,7 @@ function PostalDeskAppInner({
     setOutgoingContactRequests(mergeDevTestOutgoingRequests([]));
     setBlockedSenders(loadBlockedSenders());
     setNotifications(mergeDevTestNotifications(loadNotifications()));
+    setGuestReadNotifIds(loadGuestReadNotificationIds());
     const loadedPrefs = loadPrefs();
     setPrefs(loadedPrefs);
     try {
@@ -1021,18 +1027,39 @@ function PostalDeskAppInner({
     return Number.isFinite(earliest) ? earliest : null;
   }, [buckets.inTransit]);
 
+  const hasShortDurationTransit = useMemo(
+    () => buckets.inTransit.some((l) => l.arrivesAtMs - l.sentAtMs <= 30 * 60 * 1000),
+    [buckets.inTransit]
+  );
+  const isNearArrival = nextArrivalMs !== null && nextArrivalMs - nowEra <= 10 * 60 * 1000;
+  const needsSecondTick = hasShortDurationTransit || isNearArrival;
+
   useEffect(() => {
     if (!hasActiveTransit && !hasRecalledRetention) return;
+    const intervalMs = needsSecondTick ? 1000 : 30000;
     const tick = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         setEraTick(Date.now());
       }
     };
-    const id = window.setInterval(tick, 30000);
-    return () => {
-      window.clearInterval(id);
+    let intervalId: number | null = null;
+    const alignMs = Math.max(50, intervalMs - (Date.now() % intervalMs));
+    const timeoutId = window.setTimeout(() => {
+      tick();
+      intervalId = window.setInterval(tick, intervalMs);
+    }, alignMs);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+      }
     };
-  }, [hasActiveTransit, hasRecalledRetention]);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (intervalId !== null) window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [hasActiveTransit, hasRecalledRetention, needsSecondTick]);
 
   useEffect(() => {
     if (nextArrivalMs === null) return;
@@ -1079,9 +1106,21 @@ function PostalDeskAppInner({
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  const resolvedNotifications = useMemo(
+    () =>
+      resolveDeskNotifications({
+        serverNotifications: notifications,
+        letters,
+        nowMs: nowEra,
+        isSignedIn: Boolean(authSession?.user),
+        guestReadIds: guestReadNotifIds,
+      }),
+    [notifications, letters, nowEra, authSession?.user, guestReadNotifIds]
+  );
+
   const unreadNotifs = useMemo(
-    () => notifications.filter((n) => !n.read).length + incomingContactRequests.length,
-    [notifications, incomingContactRequests.length]
+    () => resolvedNotifications.filter((n) => !n.read).length + incomingContactRequests.length,
+    [resolvedNotifications, incomingContactRequests.length]
   );
   const seenTransitSet = useMemo(() => new Set(seenTransitIds), [seenTransitIds]);
   const unseenIncomingTransitIds = useMemo(
@@ -1765,19 +1804,6 @@ function PostalDeskAppInner({
     setRitualLetter(null);
     setEraTick(Date.now());
     setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
-    if (authSession?.user) {
-      setNotifications((prev) => [
-        {
-          id: `ntf_${letter.id}`,
-          letterId: letter.id,
-          title: `Dispatched to ${letter.recipientName}`,
-          message: `${letter.carrier} · ${letter.distanceKm} km · arrives ${format1886Date(letter.arrivesAtMs)}`,
-          createdAtMs: Date.now(),
-          read: false,
-        },
-        ...prev,
-      ]);
-    }
     setDraft((d) => ({
       ...defaultDraft(user, prefs, {
         randomStyle: true,
@@ -1941,15 +1967,15 @@ function PostalDeskAppInner({
                   alwaysPopover
                   className="notif-popover-panel"
                   footer={
-                    notifications.some((n) => !n.read) ? (
+                    resolvedNotifications.some((n) => !n.read) ? (
                       <button
                         type="button"
                         id="markAllReadBtn"
                         className="icon-btn notif-mark-read-btn"
                         onClick={() => {
-                          const previous = notifications;
-                          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
                           if (authSession?.user) {
+                            const previous = notifications;
+                            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
                             void fetch('/api/notifications', {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
@@ -1965,6 +1991,13 @@ function PostalDeskAppInner({
                                 setNotifications(previous);
                                 showToast('Could not mark notifications read');
                               });
+                          } else {
+                            setGuestReadNotifIds((prev) => {
+                              const next = new Set(prev);
+                              for (const item of resolvedNotifications) next.add(item.id);
+                              saveGuestReadNotificationIds(next);
+                              return next;
+                            });
                           }
                         }}
                       >
@@ -1987,7 +2020,7 @@ function PostalDeskAppInner({
                             <div className="notif-item-content">
                               <strong className="notif-item-title">{req.requesterName}</strong>
                               <span className="notif-item-msg">
-                                {req.requesterAddress} wants to exchange postal addresses.
+                                {req.requesterAddress} wants to connect.
                               </span>
                               <div className="notif-request-actions">
                                 <button
@@ -2011,69 +2044,60 @@ function PostalDeskAppInner({
                         ))}
                       </div>
                     )}
-                    {notifications.length === 0 && incomingContactRequests.length === 0 && (
+                    {resolvedNotifications.length === 0 && incomingContactRequests.length === 0 && (
                       <div className="empty-ledger">No notices yet.</div>
                     )}
-                    {notifications.map((n) => {
-                      const titleLower = n.title.toLowerCase();
-                      const isDelivered = titleLower.includes('delivered');
-                      const isContact = titleLower.includes('contact');
-                      const isArrived = titleLower.includes('arrived');
-                      const isAnonymous = titleLower.includes('anonymous');
-                      const isExpress = titleLower.includes('express');
-                      const isOutgoing =
-                        isDelivered ||
-                        titleLower.includes('dispatched to') ||
-                        titleLower.includes('sent');
+                    {resolvedNotifications.map((n) => {
+                      const isContact = n.kind === 'contact_accepted';
+                      const isArrived = n.kind === 'mail_arrived';
+                      const isAnonymous = n.isAnonymous;
+                      const isExpress = n.isExpress;
                       const avatarTone = isContact
                         ? 'tone-contact'
-                        : isDelivered
-                          ? 'tone-delivered'
-                          : isAnonymous
-                            ? 'tone-anonymous'
-                            : isExpress
-                              ? 'tone-express'
-                              : isArrived
-                                ? 'tone-arrived'
-                                : 'tone-transit';
-                      const badgeTone = isContact
-                        ? 'badge-pine'
-                        : isDelivered
-                          ? 'badge-pine'
+                        : isAnonymous
+                          ? 'tone-anonymous'
                           : isExpress
-                            ? 'badge-crimson'
+                            ? 'tone-express'
                             : isArrived
-                              ? 'badge-pine'
-                              : 'badge-brass';
+                              ? 'tone-arrived'
+                              : 'tone-transit';
+                      const badgeTone = isContact || isArrived
+                        ? 'badge-pine'
+                        : isExpress
+                          ? 'badge-crimson'
+                          : 'badge-brass';
                       return (
                         <button
                           key={n.id}
                           type="button"
                           className={`notif-item${n.read ? '' : ' unread'}`}
                           onClick={() => {
-                            setNotifications((prev) =>
-                              prev.map((x) => (x.id === n.id ? { ...x, read: true } : x))
-                            );
-                            if (authSession?.user && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.id)) {
-                              void fetch('/api/notifications', {
-                                method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ id: n.id }),
-                              }).catch(() => {});
-                            }
-                            if (isContact) {
-                              setActiveTab('contacts');
-                            } else if (isDelivered) {
-                              if (n.letterId) setAtlasLetterId(n.letterId);
-                              setActiveTab('atlas');
-                            } else if (isArrived) {
-                              setActiveTab('letterbox');
-                            } else if (titleLower.includes('on the way') || titleLower.includes('dispatched')) {
-                              setActiveTab('transit');
+                            if (n.isServerNotification) {
+                              setNotifications((prev) =>
+                                prev.map((x) => (x.id === n.id ? { ...x, read: true } : x))
+                              );
+                              if (
+                                authSession?.user &&
+                                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(n.id)
+                              ) {
+                                void fetch('/api/notifications', {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: n.id }),
+                                }).catch(() => {});
+                              }
                             } else {
-                              if (n.letterId) setAtlasLetterId(n.letterId);
-                              setActiveTab('atlas');
+                              setGuestReadNotifIds((prev) => {
+                                const next = new Set(prev);
+                                next.add(n.id);
+                                saveGuestReadNotificationIds(next);
+                                return next;
+                              });
                             }
+                            if (n.targetTab === 'atlas' && n.letterId) {
+                              setAtlasLetterId(n.letterId);
+                            }
+                            setActiveTab(n.targetTab);
                             setNotifOpen(false);
                           }}
                         >
@@ -2084,22 +2108,18 @@ function PostalDeskAppInner({
                               <AnonymousMailIcon className="notif-avatar-ico" />
                             ) : isExpress ? (
                               <AtlasIcon className="notif-avatar-ico" />
-                            ) : isArrived || isDelivered ? (
+                            ) : isArrived ? (
                               <LetterboxIcon className="notif-avatar-ico" />
-                            ) : isOutgoing ? (
-                              <QuillIcon className="notif-avatar-ico" />
                             ) : (
                               <ClockIcon className="notif-avatar-ico" />
                             )}
                             <span className={`notif-avatar-badge ${badgeTone}`}>
-                              {isContact || isDelivered ? (
+                              {isContact ? (
                                 <CheckIcon className="notif-badge-ico" />
                               ) : isArrived ? (
                                 <ArrowDownLeftIcon className="notif-badge-ico" />
                               ) : isAnonymous || isExpress ? (
                                 <ClockIcon className="notif-badge-ico" />
-                              ) : isOutgoing ? (
-                                <ArrowUpRightIcon className="notif-badge-ico" />
                               ) : (
                                 <ArrowDownLeftIcon className="notif-badge-ico" />
                               )}

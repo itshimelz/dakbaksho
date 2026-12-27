@@ -6,7 +6,7 @@ import { useModalLock } from '@/lib/hooks/useModalLock';
 import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP } from '@/lib/constants/stationery';
-import { isOriginHidden } from '@/lib/postal/addressing';
+import { isDefaultAnonymousSenderName, isOriginHidden } from '@/lib/postal/addressing';
 import { stripInlineFormat } from '@/lib/postal/inline-format';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
@@ -226,7 +226,7 @@ export function FoldDispatchRitual({
   const dest = getCityById(letter.recipientCity);
   const destShort = dest.name.split(' (')[0];
   const sealInitials =
-    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+    letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
       ? 'AN'
       : getInitials(letter.senderName);
   const stepIndex =

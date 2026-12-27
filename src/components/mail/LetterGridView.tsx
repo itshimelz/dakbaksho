@@ -18,7 +18,6 @@ import { GuestPassStrip } from '@/components/mail/GuestPassStrip';
 import { Button, EmptyState } from '@/components/ui/primitives';
 import {
   InlineErrorBanner,
-  RefreshButton,
   SkeletonEnvelopeGrid,
 } from '@/components/ui/AsyncPrimitives';
 import { Popover } from '@/components/ui/Popover';
@@ -297,7 +296,6 @@ export const LetterGridView = React.memo(function LetterGridView({
           </div>
 
           <div className="letterbox-toolbar-actions">
-            {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
             <div className="popover-anchor letterbox-cal-anchor">
             <button
               ref={calendarTriggerRef}
@@ -433,7 +431,6 @@ export const LetterGridView = React.memo(function LetterGridView({
           <span id="keepsakeCountLabel" className="word-count">
             {list.length} archived
           </span>
-          {onRetry && <RefreshButton isFetching={refreshing} onRefresh={onRetry} />}
         </div>
       )}
 

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
-import { isOriginHidden } from '@/lib/postal/addressing';
+import { isDefaultAnonymousSenderName, isOriginHidden } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import { format1886Date, format1886ShortDate, getInitials } from '@/lib/postal/transit';
@@ -163,7 +163,7 @@ export function MailStackOverlay({
             const iMeta = INK_MAP[letter.ink];
             const theme = pickPostcardVariant(letter, 'stack');
             const initials =
-              letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+              letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
                 ? 'AN'
                 : getInitials(letter.senderName);
 

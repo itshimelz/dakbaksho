@@ -256,7 +256,7 @@ test('sanitizeLetterForClient scrubs sender identity on anonymous letters', () =
   assert.equal(clean.originGpoId, null);
   assert.equal(clean.distanceKm, 0);
   assert.equal(clean.leagues, 0);
-  assert.equal(clean.senderDisplayName, 'An Anonymous Correspondent');
+  assert.equal(clean.senderDisplayName, 'Anonymous');
   assert.equal('senderGuestSessionHash' in clean, false);
   assert.equal('senderAnonFpHash' in clean, false);
 
@@ -336,8 +336,17 @@ test('sanitizeLetterForClient scrubs senderGuestDeskId when isAnonymous is true 
   assert.equal(anonGuest.senderGuestDeskId, null);
   assert.equal(anonGuest.senderCitySlug, UNDISCLOSED_ORIGIN_SLUG);
   assert.equal(anonGuest.distanceKm, 0);
-  assert.equal(anonGuest.senderDisplayName, 'An Anonymous Correspondent');
+  assert.equal(anonGuest.senderDisplayName, 'Anonymous');
   assert.equal(isOriginHidden({ isAnonymous: true, senderCity: 'dhaka' }), true);
+
+  const legacyAnon = sanitizeLetterForClient({
+    letterId: 'anon-legacy',
+    senderType: 'ANONYMOUS',
+    isAnonymous: true,
+    senderCitySlug: 'dhaka',
+    senderDisplayName: 'An Anonymous Correspondent',
+  });
+  assert.equal(legacyAnon.senderDisplayName, 'Anonymous');
 
   const namedGuest = sanitizeLetterForClient({
     letterId: 'named-guest-1',
@@ -1120,7 +1129,7 @@ test('formatBlockedSenderForClient masks identity on anonymous-origin blocks eve
     blockedPoBox: 'BD-1204-AQ234',
   });
   assert.equal(anonFromSignedInUser.isAnonymous, true);
-  assert.equal(anonFromSignedInUser.label, 'Anonymous Correspondent');
+  assert.equal(anonFromSignedInUser.label, 'Anonymous');
   assert.equal(anonFromSignedInUser.poBoxCode, null);
 
   const regularUserBlock = formatBlockedSenderForClient({

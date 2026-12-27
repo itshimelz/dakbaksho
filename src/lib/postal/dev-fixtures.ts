@@ -11,6 +11,7 @@ export const DEV_TEST_ID_PREFIX = 'dev-test-';
 
 function isLocalDevRuntime(): boolean {
   if (process.env.NODE_ENV !== 'development') return false;
+  if (process.env.NEXT_PUBLIC_ENABLE_DEV_FIXTURES !== 'true') return false;
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname;
   return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.endsWith('.local');
@@ -265,7 +266,7 @@ export function buildDevTestLetters(nowMs = Date.now()): LetterRecord[] {
       id: 'stack-anon',
       direction: 'incoming',
       senderType: 'ANONYMOUS',
-      senderName: 'An Anonymous Correspondent',
+      senderName: 'Anonymous',
       senderCity: 'sylhet',
       recipientName: 'Desk Correspondent',
       recipientCity: 'dhaka',
@@ -510,7 +511,7 @@ export function buildDevTestLetters(nowMs = Date.now()): LetterRecord[] {
       id: 'inbox-opened-aged',
       direction: 'incoming',
       senderType: 'ANONYMOUS',
-      senderName: 'An Anonymous Correspondent',
+      senderName: 'Anonymous',
       senderCity: 'cairo',
       recipientName: 'Desk Correspondent',
       recipientCity: 'dhaka',
@@ -585,7 +586,7 @@ export function buildDevTestLetters(nowMs = Date.now()): LetterRecord[] {
       id: 'held-anon',
       direction: 'incoming',
       senderType: 'ANONYMOUS',
-      senderName: 'An Anonymous Correspondent',
+      senderName: 'Anonymous',
       senderCity: 'rangpur',
       recipientName: 'Desk Correspondent',
       recipientCity: 'dhaka',

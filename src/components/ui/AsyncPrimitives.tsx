@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import { onlineManager, useIsFetching, useIsMutating } from '@tanstack/react-query';
-import { RefreshIcon } from '@/components/icons/PostalIcons';
 import { Button } from '@/components/ui/primitives';
 
 export function SkeletonLine({
@@ -171,32 +170,5 @@ export function InlineErrorBanner({
         </Button>
       )}
     </div>
-  );
-}
-
-export function RefreshButton({
-  isFetching,
-  onRefresh,
-  label = 'Refresh',
-  className = '',
-}: {
-  isFetching: boolean;
-  onRefresh: () => void;
-  label?: string;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={`async-refresh-btn${isFetching ? ' is-fetching' : ''}${className ? ` ${className}` : ''}`}
-      onClick={onRefresh}
-      disabled={isFetching}
-      aria-busy={isFetching || undefined}
-      aria-label={isFetching ? 'Refreshing' : label}
-      title={isFetching ? 'Refreshing…' : label}
-    >
-      <RefreshIcon className="async-refresh-ico" />
-      <span className="async-refresh-label">{isFetching ? 'Syncing' : label}</span>
-    </button>
   );
 }

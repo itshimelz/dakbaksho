@@ -19,6 +19,7 @@ import {
 } from '@/lib/postal/addressing';
 import { constantTimePadding } from '@/lib/security/crypto';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
+import { buildContactAcceptedNotificationCopy } from '@/lib/postal/notifications';
 import {
   formatPostalEmail,
   getPostalEmailCandidates,
@@ -348,17 +349,19 @@ export async function POST(request: NextRequest) {
 
           await upsertMutualContacts(tx, requester, target);
 
+          const acceptedCopy = buildContactAcceptedNotificationCopy(requesterMutualLabel);
           await tx.insert(notifications).values({
             userId: target.id,
             letterId: reversePending.letterId ?? sourceLetterId,
-            title: 'Contact added',
-            message: `${requesterMutualLabel} accepted your contact request and is now in your Contacts.`,
+            title: acceptedCopy.title,
+            message: acceptedCopy.message,
           });
         });
 
+        const acceptedPushCopy = buildContactAcceptedNotificationCopy(requesterMutualLabel);
         await sendPushToUser(target.id, {
-          title: `${requesterMutualLabel} accepted your request`,
-          body: 'You can now send letters directly from your Contacts.',
+          title: acceptedPushCopy.pushTitle,
+          body: acceptedPushCopy.pushBody,
           url: '/profile',
           tag: 'dakbaksho-contact',
           kind: 'contact',
@@ -439,20 +442,13 @@ export async function POST(request: NextRequest) {
         })
         .returning({ requestId: contactRequests.requestId });
 
-      await tx.insert(notifications).values({
-        userId: targetUser.id,
-        letterId: sourceLetterId,
-        title: 'Contact request',
-        message: `${requesterPublicLabel} wants to exchange postal addresses with you.`,
-      });
-
       return [reqRow];
     });
 
     if (created) {
       await sendPushToUser(targetUser.id, {
-        title: 'New postal address request',
-        body: `${requesterPublicLabel} wants to exchange postal addresses with you.`,
+        title: 'Contact request',
+        body: `${requesterPublicLabel} wants to connect.`,
         url: '/profile',
         tag: 'dakbaksho-contact',
         kind: 'contact',
@@ -564,17 +560,19 @@ export async function PATCH(request: NextRequest) {
 
       await upsertMutualContacts(tx, requester, target);
 
+      const acceptedCopy = buildContactAcceptedNotificationCopy(targetMutualLabel);
       await tx.insert(notifications).values({
         userId: requester.id,
         letterId: reqRow.letterId,
-        title: 'Contact added',
-        message: `${targetMutualLabel} accepted your contact request and is now in your Contacts.`,
+        title: acceptedCopy.title,
+        message: acceptedCopy.message,
       });
     });
 
+    const acceptedPushCopy = buildContactAcceptedNotificationCopy(targetMutualLabel);
     await sendPushToUser(requester.id, {
-      title: `${targetMutualLabel} accepted your request`,
-      body: 'You can now send letters directly from your Contacts.',
+      title: acceptedPushCopy.pushTitle,
+      body: acceptedPushCopy.pushBody,
       url: '/profile',
       tag: 'dakbaksho-contact',
       kind: 'contact',

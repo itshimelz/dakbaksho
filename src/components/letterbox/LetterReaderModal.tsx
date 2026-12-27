@@ -4,7 +4,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
-import { isDestinationHidden, isOriginHidden } from '@/lib/postal/addressing';
+import {
+  isDefaultAnonymousSenderName,
+  isDestinationHidden,
+  isOriginHidden,
+} from '@/lib/postal/addressing';
 import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   format1886Date,
@@ -444,7 +448,7 @@ export function LetterReaderModal({
   const originShort = origin.name.split(' (')[0];
   const destShort = dest.name.split(' (')[0];
   const sealInitials =
-    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+    letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
       ? 'AN'
       : getInitials(letter.senderName);
 

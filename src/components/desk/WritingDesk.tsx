@@ -66,7 +66,11 @@ import {
   parsePostalAddress,
   POSTAL_EMAIL_DOMAIN,
 } from '@/lib/postal/handles';
-import { resolveSafeCitySlug, UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
+import {
+  DEFAULT_ANONYMOUS_SENDER_NAME,
+  resolveSafeCitySlug,
+  UNDISCLOSED_ORIGIN_SLUG,
+} from '@/lib/postal/addressing';
 import { getGuestDeskToken, guestAuthHeaders } from '@/lib/postal/guest-desk';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
@@ -859,7 +863,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     }
 
     const effectiveSenderName = draft.anonymous
-      ? (draft.anonymousAlias?.trim() || 'An Anonymous Correspondent')
+      ? (draft.anonymousAlias?.trim() || DEFAULT_ANONYMOUS_SENDER_NAME)
       : draft.senderName.trim() ||
         (userPostalEmail && !hideHandle ? userPostalEmail : '') ||
         (isSignedIn
@@ -1060,12 +1064,16 @@ export const WritingDesk = React.memo(function WritingDesk({
       const dispatchData = (await res.json().catch(() => ({}))) as {
         letterId?: string | null;
         replyCoupon?: string | null;
+        sentAt?: string | null;
         arrivesAt?: string | null;
         carrier?: string | null;
         postage?: string | null;
         distanceKm?: number | null;
         destinationCitySlug?: string | null;
       };
+      const serverSentAtMs = dispatchData.sentAt
+        ? new Date(dispatchData.sentAt).getTime()
+        : NaN;
       const serverArrivesAtMs = dispatchData.arrivesAt
         ? new Date(dispatchData.arrivesAt).getTime()
         : NaN;
@@ -1074,6 +1082,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         ...letter,
         id: dispatchData.letterId || letter.id,
         replyCoupon: dispatchData.replyCoupon ?? null,
+        sentAtMs: Number.isFinite(serverSentAtMs) ? serverSentAtMs : letter.sentAtMs,
         arrivesAtMs: Number.isFinite(serverArrivesAtMs) ? serverArrivesAtMs : letter.arrivesAtMs,
         carrier:
           dispatchData.carrier === 'City Foot Post' ||
@@ -1573,7 +1582,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   />
                   <div id="signaturePreview" className="signature-preview">
                     {draft.anonymous
-                      ? activeSenderDisplay || 'An Anonymous Correspondent'
+                      ? activeSenderDisplay || DEFAULT_ANONYMOUS_SENDER_NAME
                       : activeSenderDisplay || 'Correspondent'}
                   </div>
                 </div>

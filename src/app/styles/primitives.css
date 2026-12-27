@@ -980,70 +980,6 @@ body.gaslamp-mode .ui-switch-track.is-checked {
   color: var(--ink-secondary);
 }
 
-.async-refresh-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--rule-dark);
-  background-color: var(--parchment-alt);
-  color: var(--ink-secondary);
-  font-family: var(--font-stamp);
-  font-size: 0.64rem;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  text-transform: uppercase;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  transition:
-    background-color 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease,
-    opacity 0.14s ease,
-    transform 0.08s ease;
-}
-
-.async-refresh-btn:hover:not(:disabled) {
-  background-color: var(--parchment);
-  border-color: var(--ink-primary);
-  color: var(--ink-primary);
-}
-
-.async-refresh-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
-}
-
-.async-refresh-btn:focus-visible {
-  outline: 2px solid var(--wax-red);
-  outline-offset: 2px;
-}
-
-.async-refresh-btn:disabled {
-  opacity: 0.68;
-  cursor: wait;
-}
-
-.async-refresh-ico {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  display: block;
-}
-
-.async-refresh-label {
-  line-height: 1;
-}
-
-.async-refresh-btn.is-fetching .async-refresh-ico {
-  animation: async-spin 0.9s linear infinite;
-}
-
 .async-skeleton-line {
   display: block;
   background-color: var(--rule-light);
@@ -1321,10 +1257,6 @@ body.gaslamp-mode .ui-switch-track.is-checked {
   outline-offset: 2px;
 }
 
-.transit-bar-row .async-refresh-btn {
-  border-width: 1.5px;
-}
-
 .letterbox-toolbar-actions {
   display: inline-flex;
   align-items: center;
@@ -1358,58 +1290,9 @@ body.gaslamp-mode .ui-switch-track.is-checked {
     min-height: 40px;
     padding: 0 6px;
   }
-
-  .transit-bar-row .async-refresh-btn {
-    height: 40px;
-    min-height: 40px;
-    width: 40px;
-    padding: 0;
-  }
-
-  .transit-bar-row .async-refresh-label {
-    display: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .letterbox-filter-bar .async-refresh-btn {
-    height: 34px;
-    min-height: 34px;
-    width: 34px;
-    padding: 0;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background-color: transparent;
-    color: var(--ink-secondary);
-  }
-
-  .letterbox-filter-bar .async-refresh-btn:hover:not(:disabled) {
-    background-color: transparent;
-    border-color: transparent;
-    border-bottom-color: var(--ink-primary);
-    color: var(--ink-primary);
-  }
-
-  .letterbox-filter-bar .async-refresh-ico {
-    width: 16px;
-    height: 16px;
-  }
-
-  .letterbox-filter-bar .async-refresh-label {
-    display: none;
-  }
 }
 
 @media (max-width: 600px) {
-  .async-refresh-btn {
-    width: 32px;
-    padding: 0;
-  }
-
-  .async-refresh-label {
-    display: none;
-  }
-
   .async-admin-kpi-grid {
     grid-template-columns: 1fr;
   }
@@ -1419,8 +1302,7 @@ body.gaslamp-mode .ui-switch-track.is-checked {
   .async-skeleton-line,
   .async-skeleton-circle,
   .async-skeleton-stamp,
-  .async-top-sync-bar-fill,
-  .async-refresh-btn.is-fetching .async-refresh-ico {
+  .async-top-sync-bar-fill {
     animation: none;
   }
 }

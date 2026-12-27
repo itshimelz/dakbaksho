@@ -1,3 +1,7 @@
+import {
+  DEFAULT_ANONYMOUS_SENDER_NAME,
+  isDefaultAnonymousSenderName,
+} from '@/lib/postal/addressing';
 import type {
   AttachedMusicTrack,
   CarrierMode,
@@ -86,11 +90,17 @@ export function mapServerLetterToRecord(
   const state = row.deliveryState as DeliveryState;
   const now = Date.now();
 
+  const rawSenderName = row.senderDisplayName?.trim() || '';
+  const senderName =
+    isAnon && (!rawSenderName || isDefaultAnonymousSenderName(rawSenderName))
+      ? DEFAULT_ANONYMOUS_SENDER_NAME
+      : rawSenderName || (isAnon ? DEFAULT_ANONYMOUS_SENDER_NAME : 'Correspondent');
+
   return {
     id: row.letterId,
     direction: isIncoming ? 'incoming' : 'outgoing',
     senderType: isAnon ? 'ANONYMOUS' : 'USER',
-    senderName: row.senderDisplayName || (isAnon ? 'An Anonymous Correspondent' : 'Correspondent'),
+    senderName,
     senderCity: row.senderCitySlug || 'dhaka',
     senderPostalAddress: isAnon ? undefined : (row.senderPostalAddress ?? undefined),
     recipientName: row.recipientDisplayName || 'Correspondent',

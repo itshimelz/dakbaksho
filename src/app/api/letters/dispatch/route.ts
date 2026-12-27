@@ -15,7 +15,9 @@ import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web
 import { auth } from '@/lib/auth';
 import {
   DEFAULT_ANON_DAILY_CAP,
+  DEFAULT_ANONYMOUS_SENDER_NAME,
   evaluateReceivingDecision,
+  normalizeAnonymousSenderName,
   RECALL_WINDOW_MS,
   resolveSafeCitySlug,
   UNDISCLOSED_ORIGIN_SLUG,
@@ -26,7 +28,8 @@ import {
   parsePostalAddress,
 } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
-import { calculate1886Transit, formatDurationMinutes } from '@/lib/postal/transit';
+import { buildDispatchNotificationCopy } from '@/lib/postal/notifications';
+import { calculate1886Transit } from '@/lib/postal/transit';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import {
   constantTimePadding,
@@ -53,6 +56,12 @@ import {
 import { runDispatchModeration } from '@/lib/postal/dispatch-moderation';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
+
+const LOCAL_DEV_TRANSIT_MS = 3 * 60 * 1000;
+
+function resolveTransitDurationMs(durationMs: number): number {
+  return process.env.NODE_ENV === 'development' ? LOCAL_DEV_TRANSIT_MS : durationMs;
+}
 
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
@@ -265,7 +274,9 @@ export async function POST(request: NextRequest) {
         recipientGuestDeskId = orig.senderGuestDeskId;
       }
 
-      couponTargetDisplayName = orig.senderDisplayName || 'An Anonymous Correspondent';
+      couponTargetDisplayName = orig.isAnonymous
+        ? normalizeAnonymousSenderName(orig.senderDisplayName)
+        : orig.senderDisplayName || DEFAULT_ANONYMOUS_SENDER_NAME;
       hideReplyDestination =
         orig.isAnonymous ||
         Boolean(orig.senderUserId && orig.senderType === 'ANONYMOUS') ||
@@ -327,7 +338,9 @@ export async function POST(request: NextRequest) {
           input.senderCity,
           resolveSafeCitySlug(input.recipientCity, input.senderCity)
         );
-        const fallbackArrival = new Date(Date.now() + fallbackTransit.durationMs);
+        const fallbackArrival = new Date(
+          Date.now() + resolveTransitDurationMs(fallbackTransit.durationMs)
+        );
         if (isAnon) {
           await constantTimePadding(startedAt, 150);
           return NextResponse.json(
@@ -365,7 +378,9 @@ export async function POST(request: NextRequest) {
               encrypted: input.encryptionVersion === 1,
               carrier: 'City Foot Post',
               postage: '1d',
-              arrivesAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+              arrivesAt: new Date(
+                Date.now() + resolveTransitDurationMs(20 * 60 * 1000)
+              ).toISOString(),
             },
             { status: 202 }
           );
@@ -474,7 +489,9 @@ export async function POST(request: NextRequest) {
               encrypted: input.encryptionVersion === 1,
               carrier: 'City Foot Post',
               postage: '1d',
-              arrivesAt: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+              arrivesAt: new Date(
+                Date.now() + resolveTransitDurationMs(20 * 60 * 1000)
+              ).toISOString(),
             },
             { status: 202 }
           );
@@ -515,8 +532,26 @@ export async function POST(request: NextRequest) {
       express: useExpress,
     });
     const sentAt = new Date();
-    const arrivesAt = new Date(sentAt.getTime() + transit.durationMs);
+    const effectiveDurationMs = resolveTransitDurationMs(transit.durationMs);
+    const effectiveDurationMinutes = Math.max(1, Math.round(effectiveDurationMs / 60_000));
+    const arrivesAt = new Date(sentAt.getTime() + effectiveDurationMs);
     const recallUntil = new Date(sentAt.getTime() + RECALL_WINDOW_MS);
+
+    const resolvedSenderDisplayName = hideOrigin
+      ? normalizeAnonymousSenderName(input.senderName)
+      : input.senderName?.trim() ||
+        senderPostalAddress ||
+        senderPoBoxCode ||
+        'A Guest Correspondent';
+
+    const dispatchNotifCopy = buildDispatchNotificationCopy({
+      senderName: hideOrigin ? null : resolvedSenderDisplayName,
+      isAnonymous: hideOrigin,
+      isExpress: useExpress,
+      carrier: transit.carrier,
+      distanceKm: transit.distanceKm,
+      durationMinutes: effectiveDurationMinutes,
+    });
 
     const isEncrypted = input.encryptionVersion === 1;
     const wordCount = isEncrypted
@@ -535,12 +570,7 @@ export async function POST(request: NextRequest) {
           senderGuestDeskId,
           senderPostalAddress: input.anonymous ? null : senderPostalAddress,
           senderGuestSessionHash: null,
-          senderDisplayName: hideOrigin
-            ? input.senderName?.trim() || 'An Anonymous Correspondent'
-            : input.senderName?.trim() ||
-              senderPostalAddress ||
-              senderPoBoxCode ||
-              'A Guest Correspondent',
+          senderDisplayName: resolvedSenderDisplayName,
           senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,
           anonReplyTokenHash,
@@ -635,16 +665,8 @@ export async function POST(request: NextRequest) {
         await tx.insert(notifications).values({
           userId: recipientUser.id,
           letterId: inserted.letterId,
-          title: useExpress
-            ? 'Express Mail On The Way'
-            : isAnon
-              ? 'Anonymous Mail On The Way'
-              : 'Mail On The Way',
-          message: useExpress
-            ? `Express · ${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`
-            : isAnon
-              ? `${transit.carrier} · Origin Hidden · ETA ${formatDurationMinutes(transit.totalMinutes)}.`
-              : `${transit.carrier} · ${transit.distanceKm.toLocaleString()} km · ETA ${formatDurationMinutes(transit.totalMinutes)}.`,
+          title: dispatchNotifCopy.title,
+          message: dispatchNotifCopy.message,
         });
       }
       return inserted;
@@ -667,14 +689,8 @@ export async function POST(request: NextRequest) {
           subs.map(async (sub) => {
             try {
               const result = await sendWebPushNotification(sub, {
-                title: useExpress
-                  ? 'Express letter on its way to you'
-                  : isAnon
-                    ? 'Anonymous letter on its way to you'
-                    : 'A letter is on its way to you',
-                body: isAnon
-                  ? `Dispatched via ${transit.carrier} (origin sealed) · Arrives in ${formatDurationMinutes(transit.totalMinutes)}.`
-                  : `Dispatched via ${transit.carrier} (${transit.distanceKm.toLocaleString()} km) · Arrives in ${formatDurationMinutes(transit.totalMinutes)}.`,
+                title: dispatchNotifCopy.pushTitle,
+                body: dispatchNotifCopy.pushBody,
                 url: '/transit',
                 tag: 'dakbaksho-dispatch',
                 kind: 'dispatch',
@@ -711,6 +727,7 @@ export async function POST(request: NextRequest) {
         encrypted: isEncrypted,
         carrier: transit.carrier,
         postage: transit.postage,
+        sentAt: sentAt.toISOString(),
         arrivesAt: arrivesAt.toISOString(),
         recallUntil: deliveryState === 'QUEUED' || isAnon ? recallUntil.toISOString() : null,
     };

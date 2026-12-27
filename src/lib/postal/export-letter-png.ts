@@ -1,6 +1,6 @@
 import { blobToDataUrl, getNativeBridge } from '@/lib/native-bridge';
 import { getCityById } from '@/lib/constants/cities';
-import { isOriginHidden } from '@/lib/postal/addressing';
+import { isDefaultAnonymousSenderName, isOriginHidden } from '@/lib/postal/addressing';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import { parseInlineFormat, type FormatStyle } from '@/lib/postal/inline-format';
 import {
@@ -638,7 +638,7 @@ async function renderLetterCardCanvas(
   const outerH = sheetY + sheetH + outerPad;
 
   const sealInitials =
-    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+    letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
       ? 'AN'
       : getInitials(letter.senderName);
   const liveWaxSvg = sheetElement?.querySelector('.reader-clean-seal svg') as SVGElement | null;

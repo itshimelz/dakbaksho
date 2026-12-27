@@ -7,6 +7,26 @@ export const RECALL_WINDOW_MS = 5 * 60 * 1000;
 export const RECALLED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const CONTACT_DECLINED_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export const UNDISCLOSED_ORIGIN_SLUG = 'undisclosed';
+export const DEFAULT_ANONYMOUS_SENDER_NAME = 'Anonymous';
+
+const LEGACY_ANONYMOUS_SENDER_NAMES = new Set([
+  'anonymous',
+  'an anonymous correspondent',
+  'anonymous correspondent',
+]);
+
+export function isDefaultAnonymousSenderName(name?: string | null): boolean {
+  const normalized = (name ?? '').trim().toLowerCase();
+  return LEGACY_ANONYMOUS_SENDER_NAMES.has(normalized);
+}
+
+export function normalizeAnonymousSenderName(name?: string | null): string {
+  const trimmed = (name ?? '').trim();
+  if (!trimmed || isDefaultAnonymousSenderName(trimmed)) {
+    return DEFAULT_ANONYMOUS_SENDER_NAME;
+  }
+  return trimmed;
+}
 
 export function isRecalledWithinRetention(
   letter: {
@@ -346,8 +366,9 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
     }
     clean.senderPostalAddress = null;
     const rawName = typeof clean.senderDisplayName === 'string' ? clean.senderDisplayName.trim() : '';
-    clean.senderDisplayName =
-      rawName || (hideCity ? 'An Anonymous Correspondent' : 'A Guest Correspondent');
+    clean.senderDisplayName = hideCity
+      ? normalizeAnonymousSenderName(rawName)
+      : rawName || 'A Guest Correspondent';
   }
   if (clean.hideDestination === true || clean.recipientCitySlug === UNDISCLOSED_ORIGIN_SLUG) {
     clean.recipientCitySlug = UNDISCLOSED_ORIGIN_SLUG;
@@ -400,7 +421,7 @@ export function formatBlockedSenderForClient(row: {
   const isAnonymous = Boolean(row.hasAnonHash) || !row.blockedUserId;
   return {
     id: row.id,
-    label: isAnonymous ? 'Anonymous Correspondent' : row.blockedName || 'Correspondent',
+    label: isAnonymous ? DEFAULT_ANONYMOUS_SENDER_NAME : row.blockedName || 'Correspondent',
     poBoxCode: isAnonymous ? null : (row.blockedPoBox ?? null),
     isAnonymous,
     reason: row.reason ?? null,

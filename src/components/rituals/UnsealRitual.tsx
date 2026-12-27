@@ -5,7 +5,11 @@ import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP } from '@/lib/constants/stationery';
-import { isOriginHidden } from '@/lib/postal/addressing';
+import {
+  DEFAULT_ANONYMOUS_SENDER_NAME,
+  isDefaultAnonymousSenderName,
+  isOriginHidden,
+} from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
@@ -80,7 +84,7 @@ export function UnsealRitual({
   const isExpressLetter = letter.postage.toLowerCase().includes('express');
   const sealColor = letter.waxColor || '#7A1F1F';
   const initials =
-    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+    letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
       ? 'AN'
       : getInitials(letter.senderName);
   const paperClass = letter.paper || 'stock-cream';
@@ -118,7 +122,7 @@ export function UnsealRitual({
   const closingLabel = letter.closing?.trim() || 'Yours faithfully,';
   const senderDisplay =
     letter.senderType === 'ANONYMOUS'
-      ? letter.senderName || 'An Anonymous Correspondent'
+      ? letter.senderName || DEFAULT_ANONYMOUS_SENDER_NAME
       : letter.senderName || 'Correspondent';
 
   const linerPatternId = `flap-liner-${patternUid}`;

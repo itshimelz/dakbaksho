@@ -7,6 +7,7 @@ import { ContactCheckIcon, ContactPendingIcon } from '@/components/icons/PostalI
 import {
   canRecallLetter,
   formatRecalledRemaining,
+  isDefaultAnonymousSenderName,
   isDestinationHidden,
   isOriginHidden,
 } from '@/lib/postal/addressing';
@@ -55,7 +56,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const isOpened = mode === 'keepsakes' || (mode === 'letterbox' && !!letter.opened);
   const isIncoming = letter.direction === 'incoming';
   const initials =
-    letter.senderType === 'ANONYMOUS' && letter.senderName === 'An Anonymous Correspondent'
+    letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
       ? 'AN'
       : getInitials(letter.senderName);
   const postmarkDate =
