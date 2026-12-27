@@ -247,6 +247,9 @@ export function useGuestDesk({
       let anyBatchFailed = false;
       const processedTokens: string[] = [];
 
+      const openedReplyIds = Array.from(loadOpenedGuestReplyIds());
+      const archivedReplyIds = Array.from(loadArchivedGuestReplyIds());
+
       for (let i = 0; i < allTokens.length; i += CLAIM_BATCH_SIZE) {
         if (cancelled) return;
         const batch = allTokens.slice(i, i + CLAIM_BATCH_SIZE);
@@ -254,7 +257,11 @@ export function useGuestDesk({
           const res = await fetch('/api/letters/reply-coupon/claim', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tokens: batch }),
+            body: JSON.stringify({
+              tokens: batch,
+              openedReplyIds,
+              archivedReplyIds,
+            }),
           });
           if (!res.ok) {
             anyBatchFailed = true;

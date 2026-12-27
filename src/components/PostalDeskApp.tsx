@@ -1452,6 +1452,21 @@ function PostalDeskAppInner({
 
   const handleBlockSender = useCallback(
     async (letter: LetterRecord) => {
+      if (!authSession?.user?.id) {
+        const ok = await confirm({
+          title: 'Hide this reply?',
+          message:
+            'This hides this reply on this device. Create a free PO Box account to permanently block senders across devices.',
+          confirmLabel: 'Hide reply',
+          tone: 'danger',
+        });
+        if (!ok) return;
+        hideGuestReply(letter.id);
+        setLetters((prev) => prev.filter((x) => x.id !== letter.id));
+        setReaderLetter(null);
+        showToast('Reply hidden on this device');
+        return;
+      }
       const ok = await confirm({
         title: 'Block sender?',
         message: `Block "${letter.senderName}"? Future letters from this sender will be silently blocked, and this letter will be removed.`,
@@ -1470,9 +1485,7 @@ function PostalDeskAppInner({
       setBlockedSenders((prev) => [entry, ...prev]);
       setLetters((prev) => prev.filter((x) => x.id !== letter.id));
       setReaderLetter(null);
-      if (!authSession?.user?.id) {
-        hideGuestReply(letter.id);
-      } else if (!isDevTestLetter(letter.id)) {
+      if (!isDevTestLetter(letter.id)) {
         void fetch('/api/users/block', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

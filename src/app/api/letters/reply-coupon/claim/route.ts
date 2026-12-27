@@ -17,6 +17,8 @@ export const dynamic = 'force-dynamic';
 
 const claimSchema = z.object({
   tokens: z.array(z.string().trim().min(12).max(128)).min(1).max(15),
+  openedReplyIds: z.array(z.string().uuid()).max(200).optional(),
+  archivedReplyIds: z.array(z.string().uuid()).max(200).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -135,6 +137,49 @@ export async function POST(request: NextRequest) {
           arrivesAt: letters.arrivesAt,
         });
 
+      const openedIdSet = new Set(parsed.data.openedReplyIds ?? []);
+      const archivedIdSet = new Set(parsed.data.archivedReplyIds ?? []);
+      const now = new Date();
+      const postStates = new Map<string, string>();
+      const archivedToApply: string[] = [];
+      const openedToApply: string[] = [];
+
+      for (const r of claimedReplyRows) {
+        const isInTransit = r.deliveryState === 'QUEUED' || r.deliveryState === 'IN_TRANSIT';
+        if (!isInTransit && archivedIdSet.has(r.letterId)) {
+          archivedToApply.push(r.letterId);
+          postStates.set(r.letterId, 'ARCHIVED');
+        } else if (!isInTransit && openedIdSet.has(r.letterId)) {
+          openedToApply.push(r.letterId);
+          postStates.set(r.letterId, 'OPENED');
+        } else {
+          postStates.set(r.letterId, r.deliveryState);
+        }
+      }
+
+      if (archivedToApply.length > 0) {
+        await tx
+          .update(letters)
+          .set({
+            deliveryState: 'ARCHIVED',
+            archivedAt: now,
+            openedAt: sql`COALESCE(${letters.openedAt}, NOW())`,
+            collectedAt: sql`COALESCE(${letters.collectedAt}, NOW())`,
+          })
+          .where(inArray(letters.letterId, archivedToApply));
+      }
+
+      if (openedToApply.length > 0) {
+        await tx
+          .update(letters)
+          .set({
+            deliveryState: 'OPENED',
+            openedAt: sql`COALESCE(${letters.openedAt}, NOW())`,
+            collectedAt: sql`COALESCE(${letters.collectedAt}, NOW())`,
+          })
+          .where(inArray(letters.letterId, openedToApply));
+      }
+
       const sentDistanceDelta = unclaimedOriginals.reduce(
         (sum, r) => sum + Math.max(0, Number(r.distanceKm) || 0),
         0
@@ -143,12 +188,14 @@ export async function POST(request: NextRequest) {
         (sum, r) => sum + Math.max(0, Number(r.distanceKm) || 0),
         0
       );
-      const uncollectedDelta = claimedReplyRows.filter(
-        (r) => r.deliveryState === 'ARRIVED_AT_POSTBOX'
-      ).length;
-      const inTransitDelta = claimedReplyRows.filter(
-        (r) => r.deliveryState === 'QUEUED' || r.deliveryState === 'IN_TRANSIT'
-      ).length;
+      let uncollectedDelta = 0;
+      let keepsakeDelta = 0;
+      let inTransitDelta = 0;
+      for (const state of postStates.values()) {
+        if (state === 'ARRIVED_AT_POSTBOX') uncollectedDelta += 1;
+        else if (state === 'ARCHIVED') keepsakeDelta += 1;
+        else if (state === 'QUEUED' || state === 'IN_TRANSIT') inTransitDelta += 1;
+      }
       const totalDistanceDelta = sentDistanceDelta + replyDistanceDelta;
 
       await tx
@@ -158,9 +205,10 @@ export async function POST(request: NextRequest) {
           sentCount: originalIds.length,
           receivedCount: claimedReplyRows.length,
           uncollectedCount: uncollectedDelta,
+          keepsakeCount: keepsakeDelta,
           inTransitCount: inTransitDelta,
           totalDistanceKm: totalDistanceDelta,
-          updatedAt: new Date(),
+          updatedAt: now,
         })
         .onConflictDoUpdate({
           target: userMailboxCounters.userId,
@@ -168,9 +216,10 @@ export async function POST(request: NextRequest) {
             sentCount: sql`${userMailboxCounters.sentCount} + ${originalIds.length}`,
             receivedCount: sql`${userMailboxCounters.receivedCount} + ${claimedReplyRows.length}`,
             uncollectedCount: sql`${userMailboxCounters.uncollectedCount} + ${uncollectedDelta}`,
+            keepsakeCount: sql`${userMailboxCounters.keepsakeCount} + ${keepsakeDelta}`,
             inTransitCount: sql`${userMailboxCounters.inTransitCount} + ${inTransitDelta}`,
             totalDistanceKm: sql`${userMailboxCounters.totalDistanceKm} + ${totalDistanceDelta}`,
-            updatedAt: new Date(),
+            updatedAt: now,
           },
         });
 
