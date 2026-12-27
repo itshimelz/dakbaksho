@@ -1,14 +1,15 @@
+import { hasLetterContent } from '@/lib/postal/server-letter';
 import type { LetterRecord } from '@/types/postal';
 
 function preserveLoadedBody(
   prevById: Map<string, LetterRecord>,
   incoming: LetterRecord
 ): LetterRecord {
-  if (incoming.bodyLoaded !== false) {
+  if (incoming.bodyLoaded === true && hasLetterContent(incoming)) {
     return incoming;
   }
   const existing = prevById.get(incoming.id);
-  if (!existing || existing.bodyLoaded === false) {
+  if (!existing || existing.bodyLoaded !== true || !hasLetterContent(existing)) {
     return incoming;
   }
   return {

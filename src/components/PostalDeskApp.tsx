@@ -218,7 +218,11 @@ import {
   UNDISCLOSED_ORIGIN_SLUG,
 } from '@/lib/postal/addressing';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
-import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
+import {
+  mapServerLetterToRecord,
+  needsLetterBodyFetch,
+  type ServerLetterRow,
+} from '@/lib/postal/server-letter';
 import { appendOlderLetters, mergeHeadSyncLetters } from '@/lib/postal/pagination';
 import { usePostalLocation } from '@/lib/location/use-postal-location';
 import { hydrateVaultKeyringForUser, lockVaultForUser } from '@/lib/security/e2ee';
@@ -361,6 +365,7 @@ function PostalDeskAppInner({
 
   const [readerLetter, setReaderLetter] = useState<LetterRecord | null>(null);
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
+  const [bodyLoadingId, setBodyLoadingId] = useState<string | null>(null);
   const [bodyLoadErrorId, setBodyLoadErrorId] = useState<string | null>(null);
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
@@ -2144,13 +2149,15 @@ function PostalDeskAppInner({
 
   const hydrateLetterBody = useCallback(
     (letter: LetterRecord) => {
-      if (letter.bodyLoaded !== false || isDevTestLetter(letter.id)) return;
+      if (!needsLetterBodyFetch(letter) || isDevTestLetter(letter.id)) return;
       const uid = authSession?.user?.id ?? '';
       if (!uid && !guestToken) {
+        setBodyLoadingId((prev) => (prev === letter.id ? null : prev));
         setBodyLoadErrorId(letter.id);
         return;
       }
       if (letterBodyInFlightRef.current.has(letter.id)) return;
+      setBodyLoadingId(letter.id);
       setBodyLoadErrorId((prev) => (prev === letter.id ? null : prev));
 
       const req = fetch(`/api/letters/${encodeURIComponent(letter.id)}`, {
@@ -2194,6 +2201,7 @@ function PostalDeskAppInner({
         })
         .finally(() => {
           letterBodyInFlightRef.current.delete(letter.id);
+          setBodyLoadingId((prev) => (prev === letter.id ? null : prev));
         });
 
       letterBodyInFlightRef.current.set(letter.id, req);
@@ -2208,7 +2216,7 @@ function PostalDeskAppInner({
       if (hasNativeAndroidChrome()) {
         setNativeWebModalOverlay(true);
       }
-      if (letter.bodyLoaded === false) {
+      if (needsLetterBodyFetch(letter)) {
         hydrateLetterBody(letter);
       }
       if (!letter.opened) {
@@ -3449,9 +3457,11 @@ function PostalDeskAppInner({
         currentUserId={authSession?.user?.id ?? null}
         onVaultUnlocked={() => setDeviceVaultUnlocked(true)}
         letter={activeReaderLetter}
+        bodyLoading={Boolean(activeReaderLetter && bodyLoadingId === activeReaderLetter.id)}
         bodyLoadError={Boolean(activeReaderLetter && bodyLoadErrorId === activeReaderLetter.id)}
         onRetryBody={activeReaderLetter ? () => hydrateLetterBody(activeReaderLetter) : undefined}
         onClose={() => {
+          setBodyLoadingId(null);
           setBodyLoadErrorId(null);
           setReaderLetter(null);
         }}

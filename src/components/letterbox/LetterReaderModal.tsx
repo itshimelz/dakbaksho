@@ -60,6 +60,7 @@ export function LetterReaderModal({
   onRequestContact,
   currentUserId = null,
   onVaultUnlocked,
+  bodyLoading = false,
   bodyLoadError = false,
   onRetryBody,
 }: {
@@ -72,6 +73,7 @@ export function LetterReaderModal({
   onRequestContact?: (letter: LetterRecord) => Promise<void> | void;
   currentUserId?: string | null;
   onVaultUnlocked?: () => void;
+  bodyLoading?: boolean;
   bodyLoadError?: boolean;
   onRetryBody?: () => void;
 }) {
@@ -136,7 +138,7 @@ export function LetterReaderModal({
     };
   }, [letter, shareOpen, moreOpen, handleClose]);
 
-  const isBodyLoading = letter?.bodyLoaded === false;
+  const isBodyLoading = Boolean(letter && (letter.bodyLoaded === false || bodyLoading));
   const isEncrypted =
     !isBodyLoading &&
     letter?.encryptionVersion === 1 &&

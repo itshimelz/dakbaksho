@@ -1,5 +1,6 @@
 import { pickRandomStationery, type StationeryTheme } from '@/lib/constants/stationery';
 import { isRecalledWithinRetention } from '@/lib/postal/addressing';
+import { hasLetterContent } from '@/lib/postal/server-letter';
 import type { LetterFontId, LetterRecord } from '@/types/postal';
 import type {
   BlockedSenderEntry,
@@ -112,7 +113,11 @@ export function loadPersistedState(): DeskPersistedState {
     return { letters: [], almanacOffsetMs: 0, currentUserId: null };
   }
   return {
-    letters: Array.isArray(saved.letters) ? pruneExpiredRecalled(saved.letters) : [],
+    letters: Array.isArray(saved.letters)
+      ? pruneExpiredRecalled(saved.letters).map((l) =>
+          hasLetterContent(l) ? l : { ...l, bodyLoaded: false }
+        )
+      : [],
     almanacOffsetMs: saved.almanacOffsetMs || 0,
     currentUserId: saved.currentUserId ?? null,
   };

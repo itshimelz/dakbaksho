@@ -77,6 +77,23 @@ function toMs(value: string | Date | null | undefined, fallback: number): number
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+export function hasLetterContent(
+  letter: Pick<
+    LetterRecord,
+    'salutation' | 'body' | 'closing' | 'encryptedPayload' | 'payloadIv'
+  >
+): boolean {
+  const hasPlaintext = Boolean(
+    letter.body.trim() || letter.salutation.trim() || letter.closing.trim()
+  );
+  const hasEncrypted = Boolean(letter.encryptedPayload && letter.payloadIv);
+  return hasPlaintext || hasEncrypted;
+}
+
+export function needsLetterBodyFetch(letter: LetterRecord): boolean {
+  return letter.bodyLoaded === false || !hasLetterContent(letter);
+}
+
 export function mapServerLetterToRecord(
   row: ServerLetterRow,
   currentUserId: string,
@@ -96,11 +113,20 @@ export function mapServerLetterToRecord(
       ? DEFAULT_ANONYMOUS_SENDER_NAME
       : rawSenderName || (isAnon ? DEFAULT_ANONYMOUS_SENDER_NAME : 'Correspondent');
 
-  const bodyLoaded =
+  const hasBodyFields =
     'bodyText' in row ||
     'encryptedPayload' in row ||
     'salutation' in row ||
     'closing' in row;
+  const hasRowContent = Boolean(
+    (typeof row.bodyText === 'string' && row.bodyText.trim()) ||
+      (typeof row.salutation === 'string' && row.salutation.trim()) ||
+      (typeof row.closing === 'string' && row.closing.trim()) ||
+      (row.encryptedPayload && row.payloadIv)
+  );
+  const isMaskedIncoming =
+    isIncoming && (state === 'QUEUED' || state === 'IN_TRANSIT') && !hasRowContent;
+  const bodyLoaded = hasBodyFields && !isMaskedIncoming;
 
   return {
     id: row.letterId,

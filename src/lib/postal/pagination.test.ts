@@ -96,3 +96,41 @@ test('mergeHeadSyncLetters preserves already-loaded letter body when head sync r
   assert.equal(merged[0].salutation, 'My Dear Friend,');
   assert.equal(merged[0].closing, 'Ever yours,');
 });
+
+test('mergeHeadSyncLetters does not poison summary rows with empty legacy or masked bodies', () => {
+  const prev = [
+    {
+      ...makeLetter('legacy-empty', 300),
+      body: '',
+      salutation: '',
+      closing: '',
+      bodyLoaded: undefined,
+    },
+    {
+      ...makeLetter('poisoned-empty', 250),
+      body: '',
+      salutation: '',
+      closing: '',
+      bodyLoaded: true,
+    },
+  ];
+  const summaryHead = [
+    {
+      ...makeLetter('legacy-empty', 300),
+      body: '',
+      salutation: '',
+      closing: '',
+      bodyLoaded: false,
+    },
+    {
+      ...makeLetter('poisoned-empty', 250),
+      body: '',
+      salutation: '',
+      closing: '',
+      bodyLoaded: false,
+    },
+  ];
+  const merged = mergeHeadSyncLetters(prev, summaryHead, false);
+  assert.equal(merged[0].bodyLoaded, false);
+  assert.equal(merged[1].bodyLoaded, false);
+});
