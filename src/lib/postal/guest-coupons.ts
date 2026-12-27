@@ -11,6 +11,7 @@ import type {
   StationerySpec,
 } from '@/types/postal';
 import { UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
+import type { OriginalDeliveryStatus } from '@/lib/postal/reply-coupon-status';
 
 export interface GuestCouponReceipt {
   letterId?: string;
@@ -34,6 +35,7 @@ export interface GuestCouponReceipt {
   postcardVariant?: PostcardVariantId;
   postage?: string;
   anonymous?: boolean;
+  serverStatus?: OriginalDeliveryStatus;
 }
 
 export interface SyncedGuestReply {
@@ -172,6 +174,14 @@ export function loadGuestCoupons(): GuestCouponReceipt[] {
             : undefined,
         postage: typeof item.postage === 'string' ? item.postage : undefined,
         anonymous: typeof item.anonymous === 'boolean' ? item.anonymous : undefined,
+        serverStatus:
+          item.serverStatus === 'IN_TRANSIT' ||
+          item.serverStatus === 'ARRIVED' ||
+          item.serverStatus === 'OPENED' ||
+          item.serverStatus === 'RECALLED' ||
+          item.serverStatus === 'DISPATCHED'
+            ? item.serverStatus
+            : undefined,
       }))
       .slice(0, MAX_SAVED_COUPONS);
   } catch {
@@ -223,6 +233,25 @@ export function removeGuestCoupon(token: string): GuestCouponReceipt[] {
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  return next;
+}
+
+export function removeGuestCouponsByTokens(tokens: readonly string[]): GuestCouponReceipt[] {
+  const dropSet = new Set(tokens.map((t) => t.trim()).filter(Boolean));
+  const next = loadGuestCoupons().filter((x) => !dropSet.has(x.token));
+  if (typeof window !== 'undefined') {
+    try {
+      if (next.length === 0) {
+        clearGuestDeskStorage();
+      } else {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        const primary = window.localStorage.getItem(PRIMARY_PASS_KEY)?.trim() ?? '';
+        if (primary && dropSet.has(primary)) {
+          window.localStorage.setItem(PRIMARY_PASS_KEY, next[0].token);
+        }
+      }
     } catch {}
   }
   return next;
@@ -336,10 +365,17 @@ export function guestCouponToLetterRecord(receipt: GuestCouponReceipt): LetterRe
     carrier: normalizeCarrierMode(receipt.carrier),
     totalHours: Math.round((totalMs / 3600000) * 10) / 10,
     postage: receipt.postage || '1d',
-    opened: false,
+    opened: receipt.serverStatus === 'OPENED',
     archived: false,
     collected: true,
-    deliveryState: 'IN_TRANSIT',
+    deliveryState:
+      receipt.serverStatus === 'RECALLED'
+        ? 'RECALLED'
+        : receipt.serverStatus === 'OPENED'
+          ? 'OPENED'
+          : receipt.serverStatus === 'ARRIVED'
+            ? 'ARRIVED_AT_POSTBOX'
+            : 'IN_TRANSIT',
     version: 1,
     replyCoupon: receipt.token,
   };
