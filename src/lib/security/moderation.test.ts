@@ -117,3 +117,15 @@ test('normalizeModerationText strips diacritics, zero-width chars, and repeated 
   assert.equal(normalizeModerationText('M\u200B4giii!!'), 'magii');
   assert.equal(normalizeModerationText('  খানকীীী  '), 'খানকি');
 });
+
+test('avoids substring false positives and catches Cyrillic homoglyph evasion', () => {
+  const compiled = compileDefaults();
+
+  assert.equal(evaluateTextModeration('brandish', compiled, 'LETTERS').allowed, true);
+  assert.equal(evaluateTextModeration('brandish', compiled, 'NAMES').allowed, true);
+  assert.equal(evaluateTextModeration('Chudamani', compiled, 'NAMES').allowed, true);
+  assert.equal(evaluateTextModeration('for and i went home', compiled, 'LETTERS').allowed, true);
+  assert.equal(evaluateTextModeration('amar dhon sompod', compiled, 'LETTERS').allowed, true);
+  assert.equal(evaluateTextModeration('fu\u0441k', compiled, 'LETTERS').allowed, false);
+  assert.equal(evaluateTextModeration('m\u0430gi', compiled, 'NAMES').allowed, false);
+});

@@ -144,6 +144,19 @@ export const auth = betterAuth({
           });
         },
       },
+      update: {
+        before: async (user) => {
+          if (user.name) {
+            const nameCheck = await checkNameModeration({ name: user.name });
+            if (!nameCheck.allowed) {
+              throw new Error(
+                'That display name is not permitted on Dakbaksho. Please choose a respectful name.'
+              );
+            }
+          }
+          return { data: user };
+        },
+      },
     },
   },
   session: {

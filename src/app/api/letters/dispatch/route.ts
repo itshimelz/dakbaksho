@@ -541,7 +541,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!letterModeration.allowed && letterModeration.action === 'QUARANTINE' && deliveryState !== 'PENDING_CLAIM') {
+    if (!letterModeration.allowed && letterModeration.action === 'QUARANTINE') {
       deliveryState = 'QUARANTINED';
     }
 

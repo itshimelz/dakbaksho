@@ -83,6 +83,27 @@ const REPEATED_LATIN_RE = /([a-z])\1{2,}/g;
 const REPEATED_BENGALI_RE = /([\u0980-\u09FF])\1{2,}/g;
 const BENGALI_CHAR_RE = /[\u0980-\u09FF]/;
 
+const HOMOGLYPH_MAP: Record<string, string> = {
+  '\u0430': 'a',
+  '\u0435': 'e',
+  '\u043E': 'o',
+  '\u0440': 'p',
+  '\u0441': 'c',
+  '\u0445': 'x',
+  '\u0456': 'i',
+  '\u0443': 'y',
+  '\u03BA': 'k',
+  '\u03BD': 'v',
+};
+
+function mapHomoglyphs(input: string): string {
+  let out = '';
+  for (const ch of input) {
+    out += HOMOGLYPH_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
 const LEET_MAP: Record<string, string> = {
   '0': 'o',
   '1': 'i',
@@ -145,9 +166,11 @@ function stripLatinDiacritics(input: string): string {
 
 export function normalizeModerationText(raw: string): string {
   if (!raw) return '';
-  const cleaned = stripLatinDiacritics(raw.normalize('NFC'))
-    .replace(ZERO_WIDTH_RE, '')
-    .toLowerCase();
+  const cleaned = mapHomoglyphs(
+    stripLatinDiacritics(raw.normalize('NFC'))
+      .replace(ZERO_WIDTH_RE, '')
+      .toLowerCase()
+  );
   const deLeeted = mapLeetspeak(cleaned);
   const bnNormalized = normalizeBengaliVariants(deLeeted);
   return bnNormalized
@@ -244,7 +267,7 @@ function matchesCompiledRule(
 
   if (rule.matchMode === 'SUBSTRING') {
     if (normalizedText.includes(normalized)) return true;
-    if (compact.length >= 3 && compactText.includes(compact)) return true;
+    if (compact.length >= 5 && compactText.includes(compact)) return true;
     return false;
   }
 
