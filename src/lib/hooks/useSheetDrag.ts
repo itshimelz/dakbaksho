@@ -39,13 +39,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/**
- * Native Android-style bottom sheet drag-to-dismiss hook.
- * Mutates `transform` directly on the sheet DOM node inside `requestAnimationFrame`
- * (zero React re-renders during drag), tracks instantaneous flick velocity, triggers
- * a haptic tick at the dismiss threshold, and plays a smooth slide-out exit before
- * invoking `onClose()`.
- */
 export function useSheetDrag(enabled: boolean, onClose: () => void) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;

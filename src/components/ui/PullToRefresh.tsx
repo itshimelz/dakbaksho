@@ -61,13 +61,6 @@ function dampPullDistance(rawDy: number): number {
   return Math.min(MAX_PULL_PX, Math.round(damped));
 }
 
-/**
- * Fully imperative, GPU-composited pull-to-refresh.
- * All drag, release, bounce, celebrate, and close transitions mutate DOM refs
- * directly (`transform` & `opacity` only — never `height` or React state), so
- * releasing the gesture starts animating on the very next compositor frame
- * without re-rendering the app subtree or stalling on low-end WebViews.
- */
 export const PullToRefresh = React.memo(function PullToRefresh({
   onRefresh,
   disabled = false,
@@ -351,14 +344,11 @@ export const PullToRefresh = React.memo(function PullToRefresh({
       s.refreshing = true;
       s.pullPx = HOLD_PX;
 
-      // Immediately hand off the settle spring & bounce to the GPU compositor.
       if (postboxRef.current) {
         postboxRef.current.style.transform = '';
       }
       setStageClasses({ active: true, refreshing: true });
 
-      // Defer JS/network refresh work by one animation frame so frame 1 of the
-      // release animation starts smoothly with zero stutter or pause.
       s.rafId = window.requestAnimationFrame(() => {
         s.rafId = 0;
         s.kickoffTimer = window.setTimeout(() => {

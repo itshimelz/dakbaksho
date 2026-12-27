@@ -67,7 +67,7 @@ export const EditProfileView = React.memo(function EditProfileView({
   hideHandle,
   nameVisibility,
   receivingPolicy,
-  allowAnonymousMail,
+  allowAnonymousMail: _allowAnonymousMail,
   postalLocation,
   onSave,
   onClaimedHandle,

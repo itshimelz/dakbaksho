@@ -42,12 +42,6 @@ function setProbeBodyText(el: HTMLDivElement, text: string) {
   el.innerHTML = inlineMarkupToSafeHtml(text);
 }
 
-/**
- * Measures actual rendered glyph height inside a hidden mirror of the real
- * reader folio sheet so every page fills down to the bottom ruled line
- * regardless of font family, script (English/Bengali), inline formatting, or
- * viewport size.
- */
 export function measureAndPaginateLetter(input: MeasurePaginateInput): string[] {
   return measureLetterLayout(input).pages;
 }
@@ -71,7 +65,6 @@ export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetter
 
   const mountParent = input.host ?? document.body;
 
-  // Mirror #readerModal .reader-flipbook-stage so exact scoped CSS rules apply.
   const modalWrap = document.createElement('div');
   modalWrap.id = 'readerModal';
   modalWrap.setAttribute('aria-hidden', 'true');
@@ -97,7 +90,6 @@ export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetter
   const headerSlot = document.createElement('div');
   const bodyEl = document.createElement('div');
   bodyEl.className = 'reader-body-text reader-clean-body';
-  // Allow natural height growth during measurement while keeping identical padding/font/line-height.
   bodyEl.style.flex = '0 0 auto';
   bodyEl.style.overflow = 'visible';
 
@@ -211,7 +203,6 @@ export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetter
       return bodyEl.scrollHeight <= maxH;
     };
 
-    // Fast path: check if entire letter + signoff fits cleanly on a single page.
     const singlePageMaxH = measureOverhead(true, true, false);
     if (fitsInHeight(clean, singlePageMaxH)) {
       const naturalH = measureTotalSheetHeight(clean, true, true, false);
@@ -271,7 +262,6 @@ export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetter
           break;
         }
 
-        // Binary search the maximum number of words from this line that still fit.
         let lo = 1;
         let hi = remainingWords.length;
         let best = 0;
@@ -293,7 +283,6 @@ export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetter
             flushPage();
             continue;
           }
-          // Guarantee forward progress even if a single word is taller than the box.
           curLines.push(joinFormattedWords(remainingWords.slice(0, 1)));
           wordOffset += 1;
           flushPage();
@@ -317,8 +306,6 @@ export function measureLetterLayout(input: MeasurePaginateInput): MeasuredLetter
       };
     }
 
-    // If the final page doesn't have room for the signoff + wax seal, move its
-    // trailing lines onto a new final page so the signature never clips or overflows.
     const lastText = pages[pages.length - 1];
     if (!fitsInHeight(lastText, lastWithSignoffMaxH)) {
       const lastLines = lastText.split('\n');
