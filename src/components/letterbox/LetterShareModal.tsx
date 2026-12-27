@@ -117,7 +117,7 @@ export function LetterShareModal({
         <div className="reader-share-head" {...dragHandlers}>
           <div>
             <h3 className="reader-share-title">Share letter image</h3>
-            <p className="reader-share-sub">Exact letter PNG · Exports in 2K</p>
+            <p className="reader-share-sub">Auto-sized letter PNG · Crisp HD export</p>
           </div>
           <IconButton
             variant="ghost"
@@ -165,7 +165,7 @@ export function LetterShareModal({
                 const filename = `dakbaksho-letter-${letter.id}.png`;
                 const nativeBridge = getNativeBridge();
                 if (nativeBridge?.shareImageBase64) {
-                  setShareStatus('Preparing 2K PNG for sharing…');
+                  setShareStatus('Preparing HD PNG for sharing…');
                   await new Promise((r) => window.setTimeout(r, 0));
                   const dataUrl = await blobToDataUrl(exportBlob);
                   nativeBridge.haptic?.('confirm');
@@ -184,7 +184,7 @@ export function LetterShareModal({
                         ? `A letter via Dakbaksho · ♪ ${letter.attachedTrack.title}`
                         : 'A letter via Dakbaksho',
                     });
-                    setShareStatus('Shared 2K PNG successfully.');
+                    setShareStatus('Shared PNG successfully.');
                     return;
                   } catch (err) {
                     if (err instanceof DOMException && err.name === 'AbortError') {
@@ -198,7 +198,7 @@ export function LetterShareModal({
                 a.href = url;
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
-                setShareStatus('Saved 2K PNG — ready to upload to your post or story.');
+                setShareStatus('Saved PNG — ready to upload to your post or story.');
               } finally {
                 setExportBusy(false);
               }
@@ -229,12 +229,12 @@ export function LetterShareModal({
                       `dakbaksho-letter-${letter.id}.png`,
                       'image/png'
                     );
-                    setShareStatus('Saved 2K PNG to Downloads/Dakbaksho.');
+                    setShareStatus('Saved PNG to Downloads/Dakbaksho.');
                   }
                   return;
                 }
                 await exportLetterAsPng(letter, sheetRef.current);
-                setShareStatus('Saved 2K PNG to your device.');
+                setShareStatus('Saved PNG to your device.');
               } finally {
                 setExportBusy(false);
               }
@@ -267,7 +267,7 @@ export function LetterShareModal({
                     new ClipboardItem({ 'image/png': exportBlob }),
                   ]);
                   setCopiedImage(true);
-                  setShareStatus('2K image copied — paste directly into any post or chat.');
+                  setShareStatus('HD image copied — paste directly into any post or chat.');
                   window.setTimeout(() => setCopiedImage(false), 2000);
                   return;
                 }

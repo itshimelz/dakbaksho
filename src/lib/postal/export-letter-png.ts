@@ -506,6 +506,129 @@ function drawGramophoneBar(
 
 export const LETTER_EXPORT_WIDTH_2K = 2048;
 
+export interface LetterExportLayout {
+  outerW: number;
+  padX: number;
+  padTop: number;
+  padBottom: number;
+  fontBoost: number;
+  bodyFontSize: number;
+  bodyLineHeight: number;
+  salutationSize: number;
+  closingSize: number;
+  sigSize: number;
+  datelineFontSize: number;
+  sealSize: number;
+  minBodyLines: number;
+  minSheetH: number;
+  exportTargetWidth: number;
+}
+
+export function computeLetterExportLayout(input: {
+  body: string;
+  salutation?: string;
+  closing?: string;
+  hasTrack: boolean;
+  baseBodyFontSize: number;
+  baseLineHeight?: number;
+  isBanglaFont: boolean;
+  isLinedPaper: boolean;
+  isCreamPaper: boolean;
+  minDatelineContentW?: number;
+}): LetterExportLayout {
+  const plain = parseInlineFormat(input.body || '')
+    .map((t) => t.text)
+    .join('')
+    .trim();
+  const charCount = plain.length;
+  const explicitLines = plain ? plain.split(/\r?\n/).length : 0;
+
+  let outerW: number;
+  let fontBoost: number;
+  let padX: number;
+  let padTop: number;
+  let padBottom: number;
+  let minBodyLines: number;
+  let minSheetH: number;
+
+  if (charCount <= 90 && explicitLines <= 4) {
+    const t = Math.min(1, charCount / 90);
+    outerW = Math.round(420 + t * 50);
+    fontBoost = Number((1.3 - t * 0.12).toFixed(3));
+    padX = 26;
+    padTop = 22;
+    padBottom = 20;
+    minBodyLines = 2;
+    minSheetH = 230;
+  } else if (charCount <= 340 && explicitLines <= 9) {
+    const t = Math.min(1, Math.max(0, charCount - 90) / 250);
+    outerW = Math.round(500 + t * 100);
+    fontBoost = Number((1.14 - t * 0.08).toFixed(3));
+    padX = 30;
+    padTop = 25;
+    padBottom = 22;
+    minBodyLines = 3;
+    minSheetH = 270;
+  } else if (charCount <= 900) {
+    const t = Math.min(1, Math.max(0, charCount - 340) / 560);
+    outerW = Math.round(620 + t * 80);
+    fontBoost = Number((1.04 - t * 0.04).toFixed(3));
+    padX = 34;
+    padTop = 28;
+    padBottom = 24;
+    minBodyLines = 3;
+    minSheetH = 310;
+  } else {
+    outerW = 760;
+    fontBoost = 1;
+    padX = 36;
+    padTop = 28;
+    padBottom = 24;
+    minBodyLines = 3;
+    minSheetH = 340;
+  }
+
+  if (input.hasTrack) {
+    outerW = Math.max(outerW, 460);
+  }
+  if (input.minDatelineContentW && Number.isFinite(input.minDatelineContentW)) {
+    outerW = Math.max(outerW, Math.ceil(input.minDatelineContentW + padX * 2));
+  }
+  outerW = Math.min(760, Math.max(420, outerW));
+
+  const bodyFontSize = Math.round(Math.min(26, Math.max(17, input.baseBodyFontSize * fontBoost)) * 10) / 10;
+  const salutationSize = Math.round(bodyFontSize * 1.06 * 10) / 10;
+  const closingSize = Math.round(bodyFontSize * 0.94 * 10) / 10;
+  const sigSize = Math.round(bodyFontSize * 0.96 * 10) / 10;
+  const baseLh = input.baseLineHeight ?? Math.round(input.baseBodyFontSize * 1.72);
+  const bodyLineHeight = input.isLinedPaper
+    ? Math.max(32, Math.round(bodyFontSize * 1.62))
+    : input.isCreamPaper
+      ? Math.max(30, Math.round(bodyFontSize * 1.6))
+      : Math.max(Math.round(bodyFontSize * 1.56), Math.round(baseLh * fontBoost));
+  const datelineFontSize = outerW <= 480 ? 10 : 10.5;
+  const sealSize = outerW <= 480 ? 34 : 32;
+  const exportTargetWidth = Math.round(Math.min(LETTER_EXPORT_WIDTH_2K, Math.max(1360, outerW * 3)));
+
+  return {
+    outerW,
+    padX,
+    padTop,
+    padBottom,
+    fontBoost,
+    bodyFontSize,
+    bodyLineHeight,
+    salutationSize,
+    closingSize,
+    sigSize,
+    datelineFontSize,
+    sealSize,
+    minBodyLines,
+    minSheetH,
+    exportTargetWidth,
+  };
+}
+
 export interface LetterRenderOptions {
   mode?: 'preview' | 'export';
   scale?: number;
@@ -549,13 +672,9 @@ async function renderLetterCardCanvas(
   const liveSalutationEl = sheetElement?.querySelector(
     '.reader-clean-salutation'
   ) as HTMLElement | null;
-  const liveClosingEl = sheetElement?.querySelector('.reader-closing') as HTMLElement | null;
-  const liveSignatureEl = sheetElement?.querySelector('.signature-preview') as HTMLElement | null;
 
   const liveBodyStyle = liveBodyEl ? getComputedStyle(liveBodyEl) : null;
   const liveSalStyle = liveSalutationEl ? getComputedStyle(liveSalutationEl) : null;
-  const liveClosingStyle = liveClosingEl ? getComputedStyle(liveClosingEl) : null;
-  const liveSigStyle = liveSignatureEl ? getComputedStyle(liveSignatureEl) : null;
 
   const bodyFont = liveBodyStyle?.fontFamily || resolveCssFont(fnMeta.cssFamily, 'Georgia, serif');
   const isBanglaFont = fnMeta.lang === 'bn';
@@ -563,32 +682,64 @@ async function renderLetterCardCanvas(
   const isCreamPaper = letter.paper === 'stock-cream';
   const isAgedPaper = letter.paper === 'stock-aged';
 
-  const bodyFontSize = parsePx(liveBodyStyle?.fontSize, isBanglaFont ? 18 : 17.5);
-  const computedLineHeight = parsePx(liveBodyStyle?.lineHeight, Math.round(bodyFontSize * 1.72));
-  const bodyLineHeight = isLinedPaper
-    ? 32
-    : isCreamPaper
-      ? 30
-      : Math.max(Math.round(bodyFontSize * 1.48), Math.round(computedLineHeight));
-
-  const salutationSize = parsePx(liveSalStyle?.fontSize, Math.round(bodyFontSize * 1.06));
+  const baseBodyFontSize = parsePx(liveBodyStyle?.fontSize, isBanglaFont ? 18 : 17.5);
+  const computedLineHeight = parsePx(liveBodyStyle?.lineHeight, Math.round(baseBodyFontSize * 1.72));
   const greetingItalic =
     liveSalStyle?.fontStyle === 'italic' ||
     (!liveSalStyle && !isBanglaFont && (letter.font === 'font-literary' || letter.font === 'font-chancery' || letter.font === 'font-gazette'));
-  const closingSize = parsePx(liveClosingStyle?.fontSize, Math.round(bodyFontSize * 0.96));
-  const sigSize = parsePx(liveSigStyle?.fontSize, closingSize);
 
-  const outerW = 760;
+  const measureCanvas = document.createElement('canvas');
+  const mCtx = measureCanvas.getContext('2d');
+  if (!mCtx) return null;
+
+  const rawLeftDateline = (
+    originHidden ? 'Origin hidden · Anonymous' : `${originShort}, ${origin.region}`
+  ).toUpperCase();
+  const rightDateline = format1886Date(letter.sentAtMs).toUpperCase();
+  mCtx.font = `400 10px ${stampFont}`;
+  const minDatelineContentW =
+    mCtx.measureText(rawLeftDateline).width + mCtx.measureText(rightDateline).width + 24;
+
+  const track = letter.attachedTrack ?? null;
+  const layout = computeLetterExportLayout({
+    body: letter.body,
+    salutation: letter.salutation,
+    closing: letter.closing,
+    hasTrack: Boolean(track),
+    baseBodyFontSize,
+    baseLineHeight: computedLineHeight,
+    isBanglaFont,
+    isLinedPaper,
+    isCreamPaper,
+    minDatelineContentW,
+  });
+
+  const {
+    outerW,
+    padX,
+    padTop,
+    padBottom,
+    bodyFontSize,
+    bodyLineHeight,
+    salutationSize,
+    closingSize,
+    sigSize,
+    datelineFontSize,
+    sealSize,
+    minBodyLines,
+    minSheetH,
+    exportTargetWidth,
+  } = layout;
+
   const mode = options?.mode ?? 'export';
   const dpr =
     typeof window !== 'undefined'
       ? Math.min(Math.max(window.devicePixelRatio || 1, 1), 2)
       : 1;
-  const previewScale = Math.min(1520, Math.max(Math.round(580 * dpr * 1.25), 900)) / outerW;
+  const previewScale = Math.min(1400, Math.max(Math.round(outerW * dpr * 1.35), 760)) / outerW;
   const scale =
-    options?.scale ?? (mode === 'preview' ? previewScale : LETTER_EXPORT_WIDTH_2K / outerW);
+    options?.scale ?? (mode === 'preview' ? previewScale : exportTargetWidth / outerW);
   const outerPad = 0;
-  const track = letter.attachedTrack ?? null;
   const gramophoneH = track ? 66 : 0;
   const gramophoneGap = track ? 14 : 0;
 
@@ -596,21 +747,15 @@ async function renderLetterCardCanvas(
   const sheetY = outerPad + gramophoneH + gramophoneGap;
   const sheetW = outerW - outerPad * 2;
   const borderInset = letter.frame === 'frame-airmail' ? 4 : letter.frame === 'frame-ornate' ? 7 : 3;
-  const padTop = 28;
-  const padX = 36;
-  const padBottom = 24;
   const contentLeft = sheetX + padX;
   const contentRight = sheetX + sheetW - padX;
   const contentW = contentRight - contentLeft;
   const bodyIndentLeft = isLinedPaper ? 14 : 0;
   const bodyWrapW = contentW - bodyIndentLeft;
 
-  const measureCanvas = document.createElement('canvas');
-  const mCtx = measureCanvas.getContext('2d');
-  if (!mCtx) return null;
-
   const bodyLines = wrapFormattedLines(mCtx, letter.body, bodyWrapW, bodyFontSize, bodyFont);
-  const bodyBlockH = Math.max(bodyLines.length * bodyLineHeight, bodyLineHeight * 3);
+  const bodyLineCount = Math.max(bodyLines.length, minBodyLines);
+  const bodyBlockH = bodyLineCount * bodyLineHeight;
 
   const hasSalutation = Boolean(letter.salutation && letter.salutation.trim());
   const datelineH = 26;
@@ -624,7 +769,7 @@ async function renderLetterCardCanvas(
   const signoffTopPad = 16;
 
   const sheetH = Math.max(
-    340,
+    minSheetH,
     padTop +
       datelineH +
       datelineGap +
@@ -717,17 +862,20 @@ async function renderLetterCardCanvas(
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = 0.92;
   }
-  ctx.font = `400 10.5px ${stampFont}`;
+  ctx.font = `400 ${datelineFontSize}px ${stampFont}`;
   ctx.fillStyle = inkMuted;
   ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  const leftDateline = (
-    originHidden ? 'Origin hidden · Anonymous' : `${originShort}, ${origin.region}`
-  ).toUpperCase();
-  ctx.fillText(leftDateline, contentLeft, datelineY);
-
   ctx.textAlign = 'right';
-  ctx.fillText(format1886Date(letter.sentAtMs).toUpperCase(), contentRight, datelineY);
+  const rightW = ctx.measureText(rightDateline).width;
+  ctx.fillText(rightDateline, contentRight, datelineY);
+
+  ctx.textAlign = 'left';
+  const leftDateline = truncateText(
+    ctx,
+    rawLeftDateline,
+    Math.max(80, contentW - rightW - 14)
+  );
+  ctx.fillText(leftDateline, contentLeft, datelineY);
   ctx.restore();
 
   const datelineRuleY = datelineY + datelineH - 4;
@@ -750,7 +898,7 @@ async function renderLetterCardCanvas(
     ctx.textBaseline = 'top';
     ctx.fillStyle = inkHex;
     ctx.font = `${greetingItalic ? 'italic ' : ''}400 ${salutationSize}px ${bodyFont}`;
-    ctx.fillText(letter.salutation, contentLeft, cursorY);
+    ctx.fillText(letter.salutation, contentLeft, cursorY, contentW);
     ctx.restore();
     cursorY += salutationBlockH;
   }
@@ -760,7 +908,7 @@ async function renderLetterCardCanvas(
   if (isLinedPaper || isCreamPaper) {
     ctx.save();
     const ruleStep = bodyLineHeight;
-    const ruleCount = Math.max(bodyLines.length, 3);
+    const ruleCount = bodyLineCount;
     ctx.strokeStyle = isLinedPaper
       ? isGaslamp
         ? 'rgba(92, 102, 114, 0.3)'
@@ -842,7 +990,6 @@ async function renderLetterCardCanvas(
   ctx.restore();
 
   const signoffContentBottom = sheetY + sheetH - padBottom - borderInset * 0.25;
-  const sealSize = 32;
   if (waxImg) {
     ctx.save();
     ctx.globalAlpha = 0.92;
@@ -859,14 +1006,20 @@ async function renderLetterCardCanvas(
   ctx.textBaseline = 'top';
   ctx.fillStyle = inkHex;
   const sigStartY = signoffRuleY + signoffTopPad;
+  const sigMaxW = Math.max(120, contentW - sealSize - 16);
   if (hasClosing) {
     ctx.font = `${greetingItalic ? 'italic ' : ''}400 ${closingSize}px ${bodyFont}`;
-    ctx.fillText(letter.closing, contentRight, sigStartY);
+    ctx.fillText(letter.closing, contentRight, sigStartY, sigMaxW);
     ctx.font = `400 ${sigSize}px ${bodyFont}`;
-    ctx.fillText(letter.senderName, contentRight, sigStartY + Math.round(closingSize * 1.35) + 6);
+    ctx.fillText(
+      letter.senderName,
+      contentRight,
+      sigStartY + Math.round(closingSize * 1.35) + 6,
+      sigMaxW
+    );
   } else {
     ctx.font = `400 ${sigSize}px ${bodyFont}`;
-    ctx.fillText(letter.senderName, contentRight, sigStartY + 4);
+    ctx.fillText(letter.senderName, contentRight, sigStartY + 4, sigMaxW);
   }
   ctx.restore();
 
