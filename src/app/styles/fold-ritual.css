@@ -1,0 +1,846 @@
+#ritualModal.fold-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px 16px !important;
+  background: rgba(10, 7, 5, 0.9) !important;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 320 !important;
+  overflow-y: auto;
+}
+
+html.android-webview #ritualModal.fold-modal-backdrop {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-shell {
+  width: 100%;
+  max-width: 480px;
+  margin: auto;
+  padding: 16px 8px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  animation: foldStageIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-shell.is-handoff {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+@keyframes foldStageIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-header {
+  position: relative;
+  z-index: 10;
+  margin-bottom: 6px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-kicker {
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brass);
+  margin-bottom: 5px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-caption {
+  font-size: clamp(1.18rem, 4.2vw, 1.44rem);
+  font-weight: 400;
+  margin: 0 0 5px;
+  color: #F6EFE0;
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-sub {
+  max-width: 440px;
+  min-height: 1.45em;
+  margin: 0 auto;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: rgba(246, 239, 224, 0.74);
+}
+
+#ritualModal.fold-modal-backdrop .fold-step-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-step-dot {
+  width: 18px;
+  height: 2.5px;
+  background-color: rgba(246, 239, 224, 0.22);
+  transition: background-color 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-step-dot.active {
+  background-color: var(--wax-red);
+  transform: scaleY(1.25);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap {
+  position: relative;
+  width: min(100%, 440px);
+  height: auto;
+  aspect-ratio: 440 / 268;
+  margin: clamp(104px, 15vh, 144px) auto 24px;
+  perspective: 1400px;
+  overflow: visible;
+  transform: scale(1);
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-present,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking {
+  transform: scale(0.985);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff {
+  transform: scale(1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-back {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid rgba(36, 28, 24, 0.65);
+  z-index: 1;
+  overflow: hidden;
+  background-color: #E7DCC5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-liner {
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(36, 28, 24, 0.14);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(122, 94, 58, 0.08) 0,
+    rgba(122, 94, 58, 0.08) 2px,
+    transparent 2px,
+    transparent 10px
+  );
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-back.pc-paper-stock-parchment {
+  background-color: #DFCFAF;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-back.pc-paper-stock-foreign {
+  background-color: #E5E1D8;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-back.pc-paper-stock-botanical {
+  background-color: #DFE2D2;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-back.pc-paper-stock-aged {
+  background-color: #C9AE80;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-back.pc-paper-stock-lined {
+  background-color: #EAE4D5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip {
+  --slip-bg: #FAF4E6;
+  position: absolute;
+  left: 6.5%;
+  right: 6.5%;
+  top: 14%;
+  height: 80%;
+  z-index: 8;
+  opacity: 1;
+  visibility: visible;
+  text-align: left;
+  perspective: 1100px;
+  transform: translateY(-20%) scale(1.04);
+  transform-origin: center center;
+  will-change: transform, opacity;
+  transition:
+    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    visibility 0.24s ease;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-parchment {
+  --slip-bg: #F2E7CF;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-foreign {
+  --slip-bg: #F7F5F0;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-botanical {
+  --slip-bg: #F3F4EA;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-aged {
+  --slip-bg: #E4CFA6;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-lined {
+  --slip-bg: #FCF9F2;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-upper {
+  position: relative;
+  z-index: 2;
+  height: 60%;
+  padding: 13px 16px 10px;
+  border: 1.5px solid rgba(36, 28, 24, 0.42);
+  border-bottom-color: rgba(36, 28, 24, 0.14);
+  overflow: hidden;
+  background-color: var(--slip-bg);
+  display: flex;
+  flex-direction: column;
+}
+
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-lined .fold-slip-upper,
+#ritualModal.fold-modal-backdrop .fold-letter-slip.stock-lined .fold-slip-lower {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 21px,
+    rgba(72, 102, 128, 0.16) 21px,
+    rgba(72, 102, 128, 0.16) 22px
+  );
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-lower {
+  position: relative;
+  z-index: 1;
+  height: 40%;
+  padding: 10px 16px 12px;
+  border: 1.5px solid rgba(36, 28, 24, 0.42);
+  border-top: none;
+  background-color: var(--slip-bg);
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  transform-origin: top center;
+  transform: rotateX(0deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-header-rule {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 5px;
+  margin-bottom: 7px;
+  border-bottom: 1px solid rgba(36, 28, 24, 0.12);
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-origin-place,
+#ritualModal.fold-modal-backdrop .fold-slip-origin-line {
+  font-family: var(--font-stamp);
+  font-size: 0.54rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-salutation {
+  font-size: 0.94rem;
+  font-weight: 400;
+  line-height: 1.3;
+  margin: 0 0 5px;
+  color: inherit;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-excerpt {
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  max-height: 3.1em;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-crease-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  height: 18px;
+  background: linear-gradient(to bottom, transparent, var(--slip-bg));
+  pointer-events: none;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-crease-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgba(36, 28, 24, 0.1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-lower-seal {
+  flex-shrink: 0;
+  opacity: 0.92;
+  line-height: 0;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-signoff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin-left: auto;
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-closing {
+  font-size: 0.8rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--ink-secondary);
+}
+
+#ritualModal.fold-modal-backdrop .fold-slip-signature {
+  font-size: 0.94rem;
+  font-weight: 400;
+  color: inherit;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-letter-slip {
+  z-index: 8;
+  transform: translateY(-44%) scale(1);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-slip-lower,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-slip-lower,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-slip-lower,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-slip-lower,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-slip-lower {
+  transform: rotateX(176deg);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-letter-slip {
+  z-index: 2;
+  opacity: 0.92;
+  transform: translateY(10%) scale(0.96);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-letter-slip,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-letter-slip,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-letter-slip {
+  z-index: 2;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14%) scale(0.95);
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-wing {
+  fill: #EFE5CE;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-bottom-fold {
+  fill: #F6EFE0;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-seam {
+  fill: none;
+  stroke: rgba(36, 28, 24, 0.2);
+  stroke-width: 1.2;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-seam-pocket {
+  stroke: rgba(36, 28, 24, 0.28);
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-outer-stroke {
+  fill: none;
+  stroke: rgba(36, 28, 24, 0.45);
+  stroke-width: 1.5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-parchment .fold-env-wing {
+  fill: #E6D6B7;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-parchment .fold-env-bottom-fold {
+  fill: #EFE2C8;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-foreign .fold-env-wing {
+  fill: #ECE8DF;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-foreign .fold-env-bottom-fold {
+  fill: #F5F2EB;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-botanical .fold-env-wing {
+  fill: #E6E8D9;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-botanical .fold-env-bottom-fold {
+  fill: #F0F1E6;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-aged .fold-env-wing {
+  fill: #D4B788;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-aged .fold-env-bottom-fold {
+  fill: #DFC89E;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-lined .fold-env-wing {
+  fill: #EFEADB;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-pocket.pc-paper-stock-lined .fold-env-bottom-fold {
+  fill: #F8F4EA;
+}
+
+#ritualModal.fold-modal-backdrop .fold-pc-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0 18px 18px;
+  text-align: center;
+  background: transparent;
+}
+
+#ritualModal.fold-modal-backdrop .fold-pc-recipient {
+  font-family: var(--letter-font, var(--font-literary));
+  font-size: 1.04rem;
+  font-weight: 400;
+  color: var(--ink-primary);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+#ritualModal.fold-modal-backdrop .fold-pc-route {
+  font-family: var(--letter-font, var(--font-literary));
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  line-height: 1.25;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 49.25%;
+  transform-origin: top center !important;
+  transform-style: preserve-3d;
+  transform: rotateX(176deg);
+  will-change: transform;
+  z-index: 1;
+  pointer-events: none;
+  filter: none;
+  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), filter 0.42s ease;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-env-flap,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-env-flap,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-env-flap {
+  z-index: 5;
+  transform: rotateX(0deg);
+  filter: drop-shadow(0 6px 10px rgba(18, 12, 8, 0.22));
+}
+
+html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-env-flap,
+html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-env-flap,
+html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-env-flap {
+  filter: none;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-front {
+  transform: rotateX(0deg);
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-back {
+  inset: 0;
+  height: 100%;
+  transform-origin: 50% 50%;
+  transform: rotateX(180deg);
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-liner-stripe {
+  stroke: rgba(122, 94, 58, 0.16);
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-content {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 15px 24% 0;
+  gap: 5px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-flap-emblem-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink-secondary);
+  opacity: 0.82;
+}
+
+#ritualModal.fold-modal-backdrop .fold-flap-wordmark {
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+#ritualModal.fold-modal-backdrop .fold-flap-express {
+  font-family: var(--font-stamp);
+  font-size: 0.54rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--wax-red);
+  border: 1px solid rgba(134, 32, 29, 0.55);
+  padding: 2px 7px;
+  line-height: 1.1;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-poly {
+  fill: #F6EFE0;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-inner-poly {
+  fill: #E7DCC5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap-edge {
+  fill: none;
+  stroke: rgba(36, 28, 24, 0.42);
+  stroke-width: 1.5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-parchment .fold-env-flap-poly {
+  fill: #EDE0C6;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-parchment .fold-env-flap-inner-poly {
+  fill: #DFCFAF;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-foreign .fold-env-flap-poly {
+  fill: #F4F1EA;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-foreign .fold-env-flap-inner-poly {
+  fill: #E5E1D8;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-botanical .fold-env-flap-poly {
+  fill: #EFF0E5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-botanical .fold-env-flap-inner-poly {
+  fill: #DFE2D2;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-aged .fold-env-flap-poly {
+  fill: #DEC599;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-aged .fold-env-flap-inner-poly {
+  fill: #C9AE80;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-lined .fold-env-flap-poly {
+  fill: #F8F4EA;
+}
+
+#ritualModal.fold-modal-backdrop .fold-env-flap.pc-paper-stock-lined .fold-env-flap-inner-poly {
+  fill: #EAE4D5;
+}
+
+#ritualModal.fold-modal-backdrop .fold-stamp-mark {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  opacity: 0;
+  transform: scale(1.28) rotate(8deg);
+  will-change: transform, opacity;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  z-index: 6;
+}
+
+#ritualModal.fold-modal-backdrop .fold-postmark-ring {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(36, 28, 24, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-stamp);
+  font-size: 0.44rem;
+  line-height: 1.18;
+  letter-spacing: 0.05em;
+  color: var(--ink-primary);
+  background-color: rgba(246, 239, 224, 0.72);
+  opacity: 0;
+  transform: scale(1.38) rotate(-14deg);
+  will-change: transform, opacity;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.07s,
+    opacity 0.22s ease 0.07s;
+  z-index: 6;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-stamp-mark,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-stamp-mark {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-postmark-ring,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-postmark-ring {
+  opacity: 0.88;
+  transform: scale(1) rotate(-8deg);
+}
+
+#ritualModal.fold-modal-backdrop .fold-wax-seal {
+  position: absolute;
+  left: 50%;
+  top: 48.5%;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%) scale(1.65);
+  opacity: 0;
+  z-index: 7;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#ritualModal.fold-modal-backdrop .fold-wax-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--wax-red);
+  opacity: 0;
+  transform: scale(0.8);
+  pointer-events: none;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-wax-seal,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-wax-seal {
+  opacity: 1;
+  animation: foldSealPress 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-wax-ripple,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-wax-ripple {
+  animation: foldSealRipple 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
+}
+
+@keyframes foldSealPress {
+  0% {
+    transform: translate(-50%, -62%) scale(1.68);
+    opacity: 0.18;
+  }
+  52% {
+    transform: translate(-50%, -50%) scale(0.91);
+    opacity: 1;
+  }
+  78% {
+    transform: translate(-50%, -50%) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes foldSealRipple {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+#ritualModal.fold-modal-backdrop .fold-stage-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-route-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px dashed rgba(246, 239, 224, 0.28);
+  background-color: rgba(246, 239, 224, 0.06);
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 224, 0.8);
+}
+
+#ritualModal.fold-modal-backdrop .fold-skip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid rgba(246, 239, 224, 0.34);
+  color: rgba(246, 239, 224, 0.88);
+  font-family: var(--font-stamp);
+  font-size: 0.64rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+#ritualModal.fold-modal-backdrop .fold-skip-btn:hover {
+  border-color: rgba(246, 239, 224, 0.72);
+  background-color: rgba(246, 239, 224, 0.08);
+  color: #F6EFE0;
+}
+
+@media (max-width: 520px) {
+  #ritualModal.fold-modal-backdrop .fold-envelope-wrap {
+    margin: clamp(76px, 12vh, 108px) auto 20px;
+  }
+
+  #ritualModal.fold-modal-backdrop .fold-env-flap-content {
+    padding: 10px 22% 0;
+    gap: 3px;
+  }
+
+  #ritualModal.fold-modal-backdrop .fold-pc-footer {
+    padding: 0 14px 12px;
+  }
+
+  #ritualModal.fold-modal-backdrop .fold-pc-recipient {
+    font-size: 0.94rem;
+  }
+
+  #ritualModal.fold-modal-backdrop .fold-slip-upper {
+    padding: 10px 12px 8px;
+  }
+
+  #ritualModal.fold-modal-backdrop .fold-slip-lower {
+    padding: 8px 12px 10px;
+  }
+}
+
+.pillar-mailbox-stage {
+  bottom: 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ritualModal.fold-modal-backdrop .fold-stage-shell,
+  #ritualModal.fold-modal-backdrop .fold-envelope-wrap,
+  #ritualModal.fold-modal-backdrop .fold-letter-slip,
+  #ritualModal.fold-modal-backdrop .fold-slip-lower,
+  #ritualModal.fold-modal-backdrop .fold-env-flap,
+  #ritualModal.fold-modal-backdrop .fold-stamp-mark,
+  #ritualModal.fold-modal-backdrop .fold-postmark-ring,
+  #ritualModal.fold-modal-backdrop .fold-wax-seal,
+  #ritualModal.fold-modal-backdrop .fold-wax-ripple {
+    animation: none !important;
+    transition: none !important;
+  }
+}

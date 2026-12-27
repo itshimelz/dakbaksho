@@ -1,6 +1,6 @@
 'use client';
 
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   clearDeskSyncEtags,
@@ -207,6 +207,7 @@ import {
 } from '@/lib/postal/notifications';
 import {
   hasNativeAndroidChrome,
+  setNativeWebModalOverlay,
   syncNativeChromeState,
   syncNativeNotices,
 } from '@/lib/native-bridge';
@@ -1203,6 +1204,13 @@ function PostalDeskAppInner({
     };
   }, [hydrated]);
 
+  const hasModalOverlay = Boolean(unsealLetter || ritualLetter || readerLetter || stackVisible);
+
+  useLayoutEffect(() => {
+    if (!hydrated || !hasNativeAndroidChrome()) return;
+    setNativeWebModalOverlay(hasModalOverlay);
+  }, [hydrated, hasModalOverlay]);
+
   useEffect(() => {
     if (!hydrated || !hasNativeAndroidChrome()) return;
     syncNativeChromeState({
@@ -1216,7 +1224,7 @@ function PostalDeskAppInner({
       userName: user?.name ?? null,
       poBoxCode: user?.poBox ?? null,
       postalHandle: user?.handle ? formatPostalEmail(user.handle) : null,
-      hideChrome: Boolean(unsealLetter || ritualLetter || readerLetter),
+      hideChrome: hasModalOverlay,
     });
   }, [
     hydrated,
@@ -1229,9 +1237,7 @@ function PostalDeskAppInner({
     user?.name,
     user?.poBox,
     user?.handle,
-    unsealLetter,
-    ritualLetter,
-    readerLetter,
+    hasModalOverlay,
   ]);
 
   useEffect(() => {
@@ -2116,6 +2122,9 @@ function PostalDeskAppInner({
     (id: string) => {
       const letter = letters.find((l) => l.id === id);
       if (!letter) return;
+      if (hasNativeAndroidChrome()) {
+        setNativeWebModalOverlay(true);
+      }
       if (!letter.opened) {
         setUnsealLetter(letter);
         return;

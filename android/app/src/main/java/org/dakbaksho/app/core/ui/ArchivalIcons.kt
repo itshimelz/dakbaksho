@@ -96,22 +96,22 @@ object ArchivalIcons {
         ImageVector.Builder("Bell", 24.dp, 24.dp, 24f, 24f).apply {
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.7f,
+                strokeLineWidth = 1.6f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(12f, 3.5f)
-                curveTo(8.6f, 3.5f, 6.5f, 6f, 6.5f, 9.3f)
-                verticalLineTo(14f)
-                lineTo(4.5f, 16.8f)
-                horizontalLineTo(19.5f)
-                lineTo(17.5f, 14f)
-                verticalLineTo(9.3f)
-                curveTo(17.5f, 6f, 15.4f, 3.5f, 12f, 3.5f)
+                moveTo(12f, 2.5f)
+                verticalLineTo(4f)
+                moveTo(6.4f, 9.6f)
+                curveTo(6.4f, 6.4f, 8.9f, 4f, 12f, 4f)
+                curveTo(15.1f, 4f, 17.6f, 6.4f, 17.6f, 9.6f)
+                curveTo(17.6f, 13.6f, 18.6f, 15.6f, 19.8f, 17f)
+                horizontalLineTo(4.2f)
+                curveTo(5.4f, 15.6f, 6.4f, 13.6f, 6.4f, 9.6f)
                 close()
-                moveTo(9.8f, 18.4f)
-                curveTo(10.3f, 19.6f, 11.1f, 20.3f, 12f, 20.3f)
-                curveTo(12.9f, 20.3f, 13.7f, 19.6f, 14.2f, 18.4f)
+                moveTo(10.2f, 19.4f)
+                curveTo(10.6f, 20.5f, 11.2f, 21f, 12f, 21f)
+                curveTo(12.8f, 21f, 13.4f, 20.5f, 13.8f, 19.4f)
             }
         }.build()
     }

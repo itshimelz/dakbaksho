@@ -1861,8 +1861,25 @@ html.android-native-chrome .nav-bar {
 }
 
 html.android-native-chrome .app-shell {
-  padding-top: 8px !important;
-  padding-bottom: 18px !important;
+  padding-top: calc(var(--native-chrome-top, 84px) + 8px) !important;
+  padding-bottom: calc(var(--native-chrome-bottom, 84px) + 18px) !important;
+}
+
+html.android-native-chrome .arrival-mailbox-btn {
+  bottom: calc(var(--native-chrome-bottom, 84px) + 14px) !important;
+}
+
+html.android-native-chrome .toast-bar {
+  bottom: calc(var(--native-chrome-bottom, 84px) + 16px) !important;
+}
+
+html.android-native-chrome .pillar-mailbox-stage {
+  bottom: calc(var(--native-chrome-bottom, 84px) + 14px) !important;
+}
+
+html.android-webview:not(.android-native-chrome) body {
+  padding-top: var(--native-status-bar, 0px);
+  padding-bottom: var(--native-nav-bar, 0px);
 }
 
 .popover-dismiss-backdrop {

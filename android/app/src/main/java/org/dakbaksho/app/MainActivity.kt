@@ -35,12 +35,10 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -48,8 +46,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,8 +55,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -69,7 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -141,6 +136,9 @@ class MainActivity : ComponentActivity() {
     private var initialPageReady = false
     private var pageLoadedOnce = false
     private var isGaslamp = false
+    private var lastSystemBarDark: Boolean? = null
+    private var lastStatusBarDp = 0
+    private var lastNavBarDp = 0
     private var isKeyboardOpen = false
     private var fcmReceiverRegistered = false
     private var lastKnownUrl: String = BuildConfig.APP_URL
@@ -242,107 +240,29 @@ class MainActivity : ComponentActivity() {
                     !webModalOverlay &&
                     !hasLoadError
                 val activeTab = DeskTab.fromRouteKey(chromeState.activeTab)
+                val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+                val navBarBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+                val statusBarDp = statusBarTop.value.toInt()
+                val navBarDp = navBarBottom.value.toInt()
 
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Scaffold(
-                    containerColor = palette.deskBg,
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    topBar = {
-                        AnimatedVisibility(
-                            visible = showChrome,
-                            enter = slideInVertically(
-                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                                initialOffsetY = { -it },
-                            ) + expandVertically(
-                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                                expandFrom = Alignment.Top,
-                            ) + fadeIn(
-                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                            ),
-                            exit = slideOutVertically(
-                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                                targetOffsetY = { -it },
-                            ) + shrinkVertically(
-                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                                shrinkTowards = Alignment.Top,
-                            ) + fadeOut(
-                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                            ),
-                            label = "archival_top_bar",
-                        ) {
-                            ArchivalTopBar(
-                                state = chromeState,
-                                noticesOpen = noticesOpen,
-                                menuOpen = menuOpen,
-                                onLogoClick = {
-                                    noticesSheetOpenFlow.value = false
-                                    menuSheetOpenFlow.value = false
-                                    navigateToTab(DeskTab.DESK)
-                                },
-                                onOpenNotices = {
-                                    menuSheetOpenFlow.value = false
-                                    noticesSheetOpenFlow.update { !it }
-                                },
-                                onOpenMenu = {
-                                    noticesSheetOpenFlow.value = false
-                                    menuSheetOpenFlow.update { !it }
-                                },
-                            )
-                        }
-                    },
-                    bottomBar = {
-                        AnimatedVisibility(
-                            visible = showChrome && !imeVisible,
-                            enter = slideInVertically(
-                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                                initialOffsetY = { it },
-                            ) + expandVertically(
-                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                                expandFrom = Alignment.Bottom,
-                            ) + fadeIn(
-                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-                            ),
-                            exit = slideOutVertically(
-                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                                targetOffsetY = { it },
-                            ) + shrinkVertically(
-                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-                                shrinkTowards = Alignment.Bottom,
-                            ) + fadeOut(
-                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                            ),
-                            label = "archival_bottom_bar",
-                        ) {
-                            ArchivalBottomNavBar(
-                                activeTab = activeTab,
-                                inTransitCount = chromeState.inTransitCount,
-                                sealedLetterboxCount = chromeState.sealedLetterboxCount,
-                                onSelectTab = { tab -> navigateToTab(tab) },
-                            )
-                        }
-                    },
-                ) { innerPadding ->
-                    val layoutDirection = LocalLayoutDirection.current
-                    val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
-                    val navBarBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
-                    val contentTop = maxOf(innerPadding.calculateTopPadding(), statusBarTop)
-                    val contentBottom = if (imeVisible) {
-                        innerPadding.calculateBottomPadding()
-                    } else {
-                        maxOf(innerPadding.calculateBottomPadding(), navBarBottom)
-                    }
-                    val contentModifier = Modifier
+                LaunchedEffect(statusBarDp, navBarDp) {
+                    syncNativeInsetsToWeb(statusBarDp, navBarDp)
+                }
+
+                LaunchedEffect(chromeState.isGaslamp, showChrome) {
+                    updateSystemBars(dark = chromeState.isGaslamp || !showChrome)
+                }
+
+                Box(
+                    modifier = Modifier
                         .fillMaxSize()
-                        .background(palette.deskBg)
-                        .padding(
-                            start = innerPadding.calculateStartPadding(layoutDirection),
-                            top = contentTop,
-                            end = innerPadding.calculateEndPadding(layoutDirection),
-                            bottom = contentBottom,
-                        )
-                        .imePadding()
-
-                    Box(modifier = contentModifier) {
+                        .background(palette.deskBg),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .imePadding(),
+                    ) {
                         key(webViewKey) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
@@ -361,15 +281,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        PageLoadProgressBar(
-                            progressFlow = loadProgressFlow,
-                            visible = !pageLoadedOnce && !hasLoadError,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.dp)
-                                .align(Alignment.TopCenter),
-                        )
-
                         if (hasLoadError) {
                             ArchivalOfflineScreen(
                                 onRetry = {
@@ -384,7 +295,85 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
+                    }
 
+                    AnimatedVisibility(
+                        visible = showChrome,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        enter = slideInVertically(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            initialOffsetY = { -it },
+                        ) + fadeIn(
+                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        ),
+                        exit = slideOutVertically(
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                            targetOffsetY = { -it },
+                        ) + fadeOut(
+                            animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                        ),
+                        label = "archival_top_bar",
+                    ) {
+                        ArchivalTopBar(
+                            state = chromeState,
+                            noticesOpen = noticesOpen,
+                            menuOpen = menuOpen,
+                            onLogoClick = {
+                                noticesSheetOpenFlow.value = false
+                                menuSheetOpenFlow.value = false
+                                navigateToTab(DeskTab.DESK)
+                            },
+                            onOpenNotices = {
+                                menuSheetOpenFlow.value = false
+                                noticesSheetOpenFlow.update { !it }
+                            },
+                            onOpenMenu = {
+                                noticesSheetOpenFlow.value = false
+                                menuSheetOpenFlow.update { !it }
+                            },
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = showChrome && !imeVisible,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = slideInVertically(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            initialOffsetY = { it },
+                        ) + fadeIn(
+                            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        ),
+                        exit = slideOutVertically(
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                            targetOffsetY = { it },
+                        ) + fadeOut(
+                            animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                        ),
+                        label = "archival_bottom_bar",
+                    ) {
+                        ArchivalBottomNavBar(
+                            activeTab = activeTab,
+                            inTransitCount = chromeState.inTransitCount,
+                            sealedLetterboxCount = chromeState.sealedLetterboxCount,
+                            onSelectTab = { tab -> navigateToTab(tab) },
+                        )
+                    }
+
+                    PageLoadProgressBar(
+                        progressFlow = loadProgressFlow,
+                        visible = !pageLoadedOnce && !hasLoadError,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = statusBarTop + if (showChrome) 55.dp else 0.dp)
+                            .fillMaxWidth()
+                            .height(2.dp),
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = statusBarTop + 55.dp),
+                    ) {
                         AnimatedVisibility(
                             visible = showChrome && (noticesOpen || menuOpen),
                             enter = fadeIn(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)),
@@ -480,7 +469,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                }
 
                     when (val sheet = activeNativeSheet) {
                         is ActiveNativeSheet.Confirm -> {
@@ -719,8 +707,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun syncNativeInsetsToWeb(statusBarDp: Int, navBarDp: Int, force: Boolean = false) {
+        if (!force && statusBarDp == lastStatusBarDp && navBarDp == lastNavBarDp) return
+        lastStatusBarDp = statusBarDp
+        lastNavBarDp = navBarDp
+        val wv = webView ?: return
+        val topChrome = statusBarDp + 55
+        val bottomChrome = navBarDp + 65
+        val script = "(function(){var s=document.documentElement.style;s.setProperty('--native-status-bar','${statusBarDp}px');s.setProperty('--native-nav-bar','${navBarDp}px');s.setProperty('--native-chrome-top','${topChrome}px');s.setProperty('--native-chrome-bottom','${bottomChrome}px');})();"
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            wv.evaluateJavascript(script, null)
+        } else {
+            wv.post { wv.evaluateJavascript(script, null) }
+        }
+    }
+
     private fun updateSystemBars(dark: Boolean) {
-        isGaslamp = dark
+        if (lastSystemBarDark == dark) return
+        lastSystemBarDark = dark
         val topColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
         val navColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_DESK_BG)
         enableEdgeToEdge(
@@ -942,6 +946,7 @@ class MainActivity : ComponentActivity() {
                 hostView = { webView },
                 onThemeChange = { gaslamp ->
                     if (isGaslamp != gaslamp) {
+                        isGaslamp = gaslamp
                         updateSystemBars(gaslamp)
                     }
                     chromeStateFlow.update { it.copy(isGaslamp = gaslamp) }
@@ -957,10 +962,9 @@ class MainActivity : ComponentActivity() {
                         initialPageReady = true
                         saveCachedChromeState(parsed)
                         if (isGaslamp != parsed.isGaslamp) {
+                            isGaslamp = parsed.isGaslamp
                             mainHandler.post {
-                                if (isGaslamp != parsed.isGaslamp) {
-                                    updateSystemBars(parsed.isGaslamp)
-                                }
+                                updateSystemBars(parsed.isGaslamp)
                             }
                         }
                     }
@@ -1064,6 +1068,7 @@ class MainActivity : ComponentActivity() {
                         "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
                     )
+                    syncNativeInsetsToWeb(lastStatusBarDp, lastNavBarDp, force = true)
                     mainHandler.post { fetchAndSyncFcmToken() }
                 }
 

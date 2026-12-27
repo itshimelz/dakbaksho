@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,40 +158,45 @@ private fun TopBarIconButton(
     val borderColor = if (isActive) palette.waxRed else palette.ruleDark
     val borderWidth = if (isActive) 1.5.dp else 1.dp
     val iconTint = if (isActive) palette.parchment else palette.inkPrimary
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .border(borderWidth, borderColor)
-            .background(bgColor)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = iconTint,
-            modifier = Modifier.size(19.dp),
-        )
+    Box(contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .border(borderWidth, borderColor)
+                .background(bgColor)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(19.dp),
+            )
+        }
         if (badgeCount > 0) {
             val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 4.dp, y = (-4).dp)
-                    .background(palette.waxRed)
-                    .border(1.dp, palette.surfaceTopBar)
+                    .offset(x = 6.dp, y = (-6).dp)
+                    .defaultMinSize(minWidth = 18.dp, minHeight = 17.dp)
+                    .background(palette.waxRed, shape = RectangleShape)
+                    .border(1.dp, palette.surfaceTopBar, shape = RectangleShape)
                     .padding(horizontal = 4.dp, vertical = 1.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = badgeText,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
                         letterSpacing = 0.sp,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                     color = palette.onWax,
                     maxLines = 1,
+                    modifier = Modifier.offset(y = 0.5.dp),
                 )
             }
         }
@@ -290,18 +297,22 @@ fun ArchivalBottomNavBar(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(top = if (selected) 5.dp else 4.dp, end = 5.dp)
+                                .defaultMinSize(minWidth = 17.dp, minHeight = 16.dp)
                                 .background(badgeColor, shape = RectangleShape)
-                                .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                                .padding(horizontal = 4.dp, vertical = 1.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.sp,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 10.sp,
                                     letterSpacing = 0.sp,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                                 color = badgeTextColor,
                                 maxLines = 1,
+                                modifier = Modifier.offset(y = 0.5.dp),
                             )
                         }
                     }
