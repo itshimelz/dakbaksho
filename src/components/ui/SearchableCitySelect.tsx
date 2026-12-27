@@ -8,7 +8,12 @@ import { Button } from '@/components/ui/primitives';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
-import { registerNativeBackHandler, triggerNativeHaptic } from '@/lib/native-bridge';
+import {
+  hasNativeBottomSheets,
+  openNativePickerSheet,
+  registerNativeBackHandler,
+  triggerNativeHaptic,
+} from '@/lib/native-bridge';
 
 const SEARCH_INDEX = CITIES.map((city) => ({
   city,
@@ -185,6 +190,24 @@ export const SearchableCitySelect = React.memo(function SearchableCitySelect({
         type="button"
         className={`dropdown-trigger${open ? ' open' : ''}`}
         onClick={() => {
+          if (isMobile && hasNativeBottomSheets()) {
+            void openNativePickerSheet({
+              title: label,
+              searchPlaceholder: 'Search city or post code...',
+              selectedId: value,
+              searchable: true,
+              options: CITIES.map((c) => ({
+                id: c.id,
+                label: c.name,
+                subtitle: c.district
+                  ? `${c.postCode} · ${c.district} · ${c.region}`
+                  : `${c.postCode} · ${c.region}`,
+              })),
+            }).then((picked) => {
+              if (picked) onChange(picked);
+            });
+            return;
+          }
           if (open) close();
           else setOpen(true);
         }}

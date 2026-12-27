@@ -6,7 +6,12 @@ import { Button } from '@/components/ui/primitives';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
-import { registerNativeBackHandler, triggerNativeHaptic } from '@/lib/native-bridge';
+import {
+  hasNativeBottomSheets,
+  openNativePickerSheet,
+  registerNativeBackHandler,
+  triggerNativeHaptic,
+} from '@/lib/native-bridge';
 import {
   geoEquirectangular,
   geoGraticule10,
@@ -155,7 +160,24 @@ function AtlasRouteDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label="Atlas route"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (isMobile && hasNativeBottomSheets()) {
+            void openNativePickerSheet({
+              title: 'Atlas Route',
+              selectedId: routeId,
+              searchable: options.length > 6,
+              options: options.map((o) => ({
+                id: o.id,
+                label: o.label,
+                subtitle: o.region,
+              })),
+            }).then((picked) => {
+              if (picked) onChange(picked);
+            });
+            return;
+          }
+          setOpen((o) => !o);
+        }}
       >
         <span className="dropdown-trigger-text">{current?.label || 'Select Route'}</span>
         <ChevronDownIcon className="dropdown-caret btn-svg-ico btn-ico-xs" />

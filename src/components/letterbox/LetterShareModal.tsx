@@ -20,6 +20,8 @@ import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
 import {
   blobToDataUrl,
   getNativeBridge,
+  hasNativeBottomSheets,
+  openNativeImageShareSheet,
   registerNativeBackHandler,
   triggerNativeHaptic,
 } from '@/lib/native-bridge';
@@ -73,6 +75,38 @@ export function LetterShareModal({
     setShareStatus(null);
     setCopiedImage(false);
 
+    if (hasNativeBottomSheets()) {
+      void renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })
+        .then(async (blob) => {
+          if (cancelled || !blob) {
+            if (!cancelled) onClose();
+            return;
+          }
+          const dataUrl = await blobToDataUrl(blob);
+          if (cancelled) return;
+          const result = openNativeImageShareSheet({
+            title: 'Share letter image',
+            imageDataUrl: dataUrl,
+            filename: `dakbaksho-letter-${letter.id}.png`,
+            shareTitle: `Letter from ${letter.senderName}`,
+          });
+          if (result) {
+            await result;
+            if (!cancelled) onClose();
+          }
+        })
+        .catch(() => {
+          if (!cancelled) onClose();
+        })
+        .finally(() => {
+          if (!cancelled) setShareBusy(false);
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
     void renderLetterPngBlob(letter, sheetRef.current, { mode: 'preview' })
       .then((blob) => {
         if (cancelled) return;
@@ -101,6 +135,7 @@ export function LetterShareModal({
   }, []);
 
   if (!open || typeof document === 'undefined') return null;
+  if (hasNativeBottomSheets()) return null;
 
   return createPortal(
     <div

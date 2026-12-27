@@ -24,8 +24,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticeItem
 import org.dakbaksho.app.core.model.NativeNoticesPayload
+import org.dakbaksho.app.core.model.NativePickerOption
+import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 
@@ -273,6 +276,140 @@ fun MenuPopoverPreview() {
                     onAuthAction = {},
                 )
             }
+        }
+    }
+}
+
+@Preview(name = "Daylight", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun ConfirmBottomSheetPreview() {
+    val isDark = isSystemInDarkTheme()
+    val sampleState = NativeChromeState(
+        activeTab = "letterbox",
+        isSignedIn = true,
+        isGuest = false,
+        isGaslamp = isDark,
+        inTransitCount = 1,
+        sealedLetterboxCount = 3,
+    )
+    DakbakshoTheme(darkTheme = isDark) {
+        val palette = DakbakshoColors.current
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = palette.deskBg,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    ArchivalTopBar(
+                        state = sampleState,
+                        onLogoClick = {},
+                        onOpenNotices = {},
+                        onOpenMenu = {},
+                    )
+                },
+                bottomBar = {
+                    ArchivalBottomNavBar(
+                        activeTab = DeskTab.LETTERBOX,
+                        inTransitCount = 1,
+                        sealedLetterboxCount = 3,
+                        onSelectTab = {},
+                    )
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.deskBg)
+                        .padding(innerPadding),
+                )
+            }
+            ArchivalConfirmBottomSheet(
+                request = NativeConfirmSheetRequest(
+                    requestId = "preview-confirm",
+                    title = "Sign out?",
+                    message = "Sign out of your account on this device? Your sealed letters remain safely stored in your postbox.",
+                    confirmLabel = "Sign out",
+                    cancelLabel = "Cancel",
+                    tone = "danger",
+                ),
+                onConfirm = {},
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Daylight", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun PickerBottomSheetPreview() {
+    val isDark = isSystemInDarkTheme()
+    val sampleState = NativeChromeState(
+        activeTab = "desk",
+        isSignedIn = true,
+        isGuest = false,
+        isGaslamp = isDark,
+    )
+    DakbakshoTheme(darkTheme = isDark) {
+        val palette = DakbakshoColors.current
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                containerColor = palette.deskBg,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    ArchivalTopBar(
+                        state = sampleState,
+                        onLogoClick = {},
+                        onOpenNotices = {},
+                        onOpenMenu = {},
+                    )
+                },
+                bottomBar = {
+                    ArchivalBottomNavBar(
+                        activeTab = DeskTab.DESK,
+                        inTransitCount = 0,
+                        sealedLetterboxCount = 0,
+                        onSelectTab = {},
+                    )
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.deskBg)
+                        .padding(innerPadding),
+                )
+            }
+            ArchivalPickerBottomSheet(
+                request = NativePickerSheetRequest(
+                    requestId = "preview-picker",
+                    title = "Select Destination Post Office",
+                    searchPlaceholder = "Search city or post code...",
+                    selectedId = "dhaka",
+                    searchable = true,
+                    options = listOf(
+                        NativePickerOption("dhaka", "Dhaka", "1000 · Dhaka Div."),
+                        NativePickerOption("jatrabari", "Jatrabari", "1204 · Dhaka · Dhaka Div."),
+                        NativePickerOption("bogura", "Bogura", "5800 · Bogura · Rajshahi Div."),
+                        NativePickerOption("chattogram", "Chattogram", "4000 · Chattogram Div."),
+                        NativePickerOption("sylhet", "Sylhet", "3100 · Sylhet Div."),
+                    ),
+                ),
+                onSelect = {},
+                onDismiss = {},
+            )
         }
     }
 }

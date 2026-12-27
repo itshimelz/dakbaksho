@@ -74,3 +74,52 @@ data class NativeNoticesPayload(
     val notices: List<NativeNoticeItem> = emptyList(),
     val contactRequests: List<NativeContactRequestItem> = emptyList(),
 )
+
+@Serializable
+data class NativeConfirmSheetRequest(
+    val requestId: String,
+    val title: String,
+    val message: String,
+    val confirmLabel: String = "Confirm",
+    val cancelLabel: String = "Cancel",
+    val tone: String = "primary",
+)
+
+@Serializable
+data class NativePickerOption(
+    val id: String,
+    val label: String,
+    val subtitle: String = "",
+)
+
+@Serializable
+data class NativePickerSheetRequest(
+    val requestId: String,
+    val title: String,
+    val searchPlaceholder: String = "Search...",
+    val selectedId: String = "",
+    val searchable: Boolean = true,
+    val options: List<NativePickerOption> = emptyList(),
+)
+
+@Serializable
+data class NativePostcardSheetRequest(
+    val requestId: String,
+    val title: String = "Shareable Postcard",
+    val frontDataUrl: String,
+    val backDataUrl: String,
+    val shareTitle: String = "",
+    val shareText: String = "",
+    val shareUrl: String = "",
+    val frontFilename: String = "dakbaksho-postcard.png",
+    val backFilename: String = "dakbaksho-qr-card.png",
+)
+
+@Serializable
+data class NativeImageShareSheetRequest(
+    val requestId: String,
+    val title: String = "Share letter image",
+    val imageDataUrl: String,
+    val filename: String = "dakbaksho-letter.png",
+    val shareTitle: String = "Dakbaksho Letter",
+)

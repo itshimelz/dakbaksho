@@ -5,7 +5,11 @@ import { createPortal } from 'react-dom';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
-import { registerNativeBackHandler } from '@/lib/native-bridge';
+import {
+  hasNativeBottomSheets,
+  openNativeConfirmSheet,
+  registerNativeBackHandler,
+} from '@/lib/native-bridge';
 import { Button } from '@/components/ui/primitives';
 
 export interface ConfirmOptions {
@@ -46,6 +50,18 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const { dragHandlers, dragStyle } = useSheetDrag(Boolean(pending) && isMobile, dismiss);
 
   const confirm = useCallback<ConfirmFn>((options) => {
+    if (hasNativeBottomSheets()) {
+      return openNativeConfirmSheet(options).then((result) => {
+        if (result !== null) return result;
+        if (resolverRef.current) {
+          resolverRef.current(false);
+        }
+        setPending(options);
+        return new Promise<boolean>((resolve) => {
+          resolverRef.current = resolve;
+        });
+      });
+    }
     if (resolverRef.current) {
       resolverRef.current(false);
     }

@@ -6,7 +6,11 @@ import { CloseIcon } from '@/components/icons/PostalIcons';
 import { IconButton } from '@/components/ui/primitives';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
-import { registerNativeBackHandler } from '@/lib/native-bridge';
+import {
+  hasNativeBottomSheets,
+  registerNativeBackHandler,
+  setNativeWebModalOverlay,
+} from '@/lib/native-bridge';
 
 export interface ModalSheetProps {
   open: boolean;
@@ -31,6 +35,14 @@ export function ModalSheet({
   const { dragHandlers, dragStyle } = useSheetDrag(open, onClose);
 
   useModalLock(open);
+
+  useEffect(() => {
+    if (!open || !hasNativeBottomSheets()) return;
+    setNativeWebModalOverlay(true);
+    return () => {
+      setNativeWebModalOverlay(false);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || typeof document === 'undefined') return;

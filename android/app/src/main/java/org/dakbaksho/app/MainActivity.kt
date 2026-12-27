@@ -32,11 +32,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,16 +58,18 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -63,17 +78,26 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.dakbaksho.app.core.model.DakbakshoJson
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
+import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticesPayload
+import org.dakbaksho.app.core.model.NativePickerSheetRequest
+import org.dakbaksho.app.core.model.NativePostcardSheetRequest
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.ui.ArchivalBottomNavBar
+import org.dakbaksho.app.core.ui.ArchivalConfirmBottomSheet
+import org.dakbaksho.app.core.ui.ArchivalImageShareBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalMenuPopover
 import org.dakbaksho.app.core.ui.ArchivalNoticesPopover
 import org.dakbaksho.app.core.ui.ArchivalOfflineScreen
+import org.dakbaksho.app.core.ui.ArchivalPickerBottomSheet
+import org.dakbaksho.app.core.ui.ArchivalPostcardBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalTopBar
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
@@ -81,17 +105,39 @@ import java.util.concurrent.atomic.AtomicBoolean
 class MainActivity : ComponentActivity() {
     companion object {
         private const val ACTION_FCM_TOKEN_UPDATED = "org.dakbaksho.app.FCM_TOKEN_UPDATED"
+        private const val PREFS_SHELL_CACHE = "dakbaksho_shell_cache"
         private const val COLOR_PARCHMENT = "#F5EEDD"
         private const val COLOR_GASLAMP = "#17110E"
         private const val COLOR_DESK_BG = "#16100C"
-        private const val SPLASH_FAILSAFE_MS = 6000L
+        private const val SPLASH_FAILSAFE_MS = 2200L
         private const val PAGE_LOAD_WATCHDOG_MS = 14000L
         private const val BACK_EVAL_TIMEOUT_MS = 350L
+    }
+
+    private sealed interface ActiveNativeSheet {
+        val requestId: String
+
+        data class Confirm(val request: NativeConfirmSheetRequest) : ActiveNativeSheet {
+            override val requestId: String get() = request.requestId
+        }
+
+        data class Picker(val request: NativePickerSheetRequest) : ActiveNativeSheet {
+            override val requestId: String get() = request.requestId
+        }
+
+        data class Postcard(val request: NativePostcardSheetRequest) : ActiveNativeSheet {
+            override val requestId: String get() = request.requestId
+        }
+
+        data class ImageShare(val request: NativeImageShareSheetRequest) : ActiveNativeSheet {
+            override val requestId: String get() = request.requestId
+        }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var appUpdater: AppUpdater
     private var webView: WebView? = null
+    private var bridgeRef: DakbakshoBridge? = null
     private var initialPageReady = false
     private var pageLoadedOnce = false
     private var isGaslamp = false
@@ -111,6 +157,8 @@ class MainActivity : ComponentActivity() {
     private val webViewKeyFlow = MutableStateFlow(0)
     private val isDeskShellRouteFlow = MutableStateFlow(true)
     private val webBridgeSyncedFlow = MutableStateFlow(false)
+    private val activeNativeSheetFlow = MutableStateFlow<ActiveNativeSheet?>(null)
+    private val webModalOverlayFlow = MutableStateFlow(false)
 
     private val loadWatchdogRunnable = Runnable {
         if (!pageLoadedOnce && !hasLoadErrorFlow.value) {
@@ -141,7 +189,7 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             dispatchNotificationPermissionEvent(granted)
             if (granted) {
-                fetchAndSyncFcmToken()
+                mainHandler.post { fetchAndSyncFcmToken() }
             }
         }
 
@@ -160,35 +208,68 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         DakbakshoBridge.ensureNotificationChannels(this)
-        updateSystemBars(false)
+        val cachedChrome = loadCachedChromeState()
+        chromeStateFlow.value = cachedChrome
+        updateSystemBars(cachedChrome.isGaslamp)
         appUpdater = AppUpdater(this)
 
         val startUrl = resolveAllowedUrl(intent) ?: BuildConfig.APP_URL
         lastKnownUrl = startUrl
         updateRouteFromUrl(startUrl)
 
+        val preCreatedWebView = createWebView(this)
+        webView = preCreatedWebView
+        armLoadWatchdog()
+        preCreatedWebView.loadUrl(startUrl)
+
         setContent {
             val chromeState by chromeStateFlow.collectAsState()
             val notices by noticesFlow.collectAsState()
-            val progress by loadProgressFlow.collectAsState()
             val hasLoadError by hasLoadErrorFlow.collectAsState()
             val noticesOpen by noticesSheetOpenFlow.collectAsState()
             val menuOpen by menuSheetOpenFlow.collectAsState()
             val webViewKey by webViewKeyFlow.collectAsState()
             val isDeskShellRoute by isDeskShellRouteFlow.collectAsState()
-            val webBridgeSynced by webBridgeSyncedFlow.collectAsState()
-            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val activeNativeSheet by activeNativeSheetFlow.collectAsState()
+            val webModalOverlay by webModalOverlayFlow.collectAsState()
+            val density = LocalDensity.current
+            val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
             DakbakshoTheme(darkTheme = chromeState.isGaslamp) {
                 val palette = DakbakshoColors.current
-                val showChrome = isDeskShellRoute && webBridgeSynced && !chromeState.hideChrome && !hasLoadError
+                val showChrome = isDeskShellRoute &&
+                    !chromeState.hideChrome &&
+                    !webModalOverlay &&
+                    !hasLoadError
                 val activeTab = DeskTab.fromRouteKey(chromeState.activeTab)
 
-                Scaffold(
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Scaffold(
                     containerColor = palette.deskBg,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = {
-                        if (showChrome) {
+                        AnimatedVisibility(
+                            visible = showChrome,
+                            enter = slideInVertically(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                initialOffsetY = { -it },
+                            ) + expandVertically(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                expandFrom = Alignment.Top,
+                            ) + fadeIn(
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                            ),
+                            exit = slideOutVertically(
+                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                                targetOffsetY = { -it },
+                            ) + shrinkVertically(
+                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                                shrinkTowards = Alignment.Top,
+                            ) + fadeOut(
+                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                            ),
+                            label = "archival_top_bar",
+                        ) {
                             ArchivalTopBar(
                                 state = chromeState,
                                 noticesOpen = noticesOpen,
@@ -210,7 +291,28 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     bottomBar = {
-                        if (showChrome && !imeVisible) {
+                        AnimatedVisibility(
+                            visible = showChrome && !imeVisible,
+                            enter = slideInVertically(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                initialOffsetY = { it },
+                            ) + expandVertically(
+                                animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                expandFrom = Alignment.Bottom,
+                            ) + fadeIn(
+                                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                            ),
+                            exit = slideOutVertically(
+                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                                targetOffsetY = { it },
+                            ) + shrinkVertically(
+                                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                                shrinkTowards = Alignment.Bottom,
+                            ) + fadeOut(
+                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                            ),
+                            label = "archival_bottom_bar",
+                        ) {
                             ArchivalBottomNavBar(
                                 activeTab = activeTab,
                                 inTransitCount = chromeState.inTransitCount,
@@ -220,46 +322,53 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) { innerPadding ->
+                    val layoutDirection = LocalLayoutDirection.current
+                    val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+                    val navBarBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+                    val contentTop = maxOf(innerPadding.calculateTopPadding(), statusBarTop)
+                    val contentBottom = if (imeVisible) {
+                        innerPadding.calculateBottomPadding()
+                    } else {
+                        maxOf(innerPadding.calculateBottomPadding(), navBarBottom)
+                    }
                     val contentModifier = Modifier
                         .fillMaxSize()
                         .background(palette.deskBg)
-                        .padding(innerPadding)
-                        .then(
-                            if (showChrome) {
-                                Modifier.imePadding()
-                            } else {
-                                Modifier
-                                    .windowInsetsPadding(WindowInsets.statusBars)
-                                    .windowInsetsPadding(WindowInsets.navigationBars)
-                                    .imePadding()
-                            },
+                        .padding(
+                            start = innerPadding.calculateStartPadding(layoutDirection),
+                            top = contentTop,
+                            end = innerPadding.calculateEndPadding(layoutDirection),
+                            bottom = contentBottom,
                         )
+                        .imePadding()
 
                     Box(modifier = contentModifier) {
                         key(webViewKey) {
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { ctx ->
-                                    val wv = createWebView(ctx)
-                                    webView = wv
-                                    armLoadWatchdog()
-                                    wv.loadUrl(lastKnownUrl)
-                                    wv
+                                    val existing = webView
+                                    if (existing != null && existing.parent == null) {
+                                        existing
+                                    } else {
+                                        val wv = createWebView(ctx)
+                                        webView = wv
+                                        armLoadWatchdog()
+                                        wv.loadUrl(lastKnownUrl)
+                                        wv
+                                    }
                                 },
                             )
                         }
 
-                        if (progress in 1..99 && !pageLoadedOnce && !hasLoadError) {
-                            LinearProgressIndicator(
-                                progress = { progress / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(2.dp)
-                                    .align(Alignment.TopCenter),
-                                color = palette.waxRed,
-                                trackColor = palette.parchmentAlt,
-                            )
-                        }
+                        PageLoadProgressBar(
+                            progressFlow = loadProgressFlow,
+                            visible = !pageLoadedOnce && !hasLoadError,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .align(Alignment.TopCenter),
+                        )
 
                         if (hasLoadError) {
                             ArchivalOfflineScreen(
@@ -276,7 +385,12 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        if (showChrome && (noticesOpen || menuOpen)) {
+                        AnimatedVisibility(
+                            visible = showChrome && (noticesOpen || menuOpen),
+                            enter = fadeIn(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)),
+                            exit = fadeOut(animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing)),
+                            label = "archival_popover_scrim",
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -292,7 +406,19 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .padding(horizontal = 12.dp),
+                                        .padding(horizontal = 12.dp)
+                                        .animateEnterExit(
+                                            enter = scaleIn(
+                                                animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
+                                                initialScale = 0.96f,
+                                                transformOrigin = TransformOrigin(1f, 0f),
+                                            ),
+                                            exit = scaleOut(
+                                                animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing),
+                                                targetScale = 0.96f,
+                                                transformOrigin = TransformOrigin(1f, 0f),
+                                            ),
+                                        ),
                                 ) {
                                     if (noticesOpen) {
                                         ArchivalNoticesPopover(
@@ -355,6 +481,67 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+
+                    when (val sheet = activeNativeSheet) {
+                        is ActiveNativeSheet.Confirm -> {
+                            ArchivalConfirmBottomSheet(
+                                request = sheet.request,
+                                onConfirm = {
+                                    activeNativeSheetFlow.value = null
+                                    dispatchNativeSheetResult(sheet.requestId, "confirm")
+                                },
+                                onDismiss = {
+                                    activeNativeSheetFlow.value = null
+                                    dispatchNativeSheetResult(sheet.requestId, "cancel")
+                                },
+                            )
+                        }
+                        is ActiveNativeSheet.Picker -> {
+                            ArchivalPickerBottomSheet(
+                                request = sheet.request,
+                                onSelect = { option ->
+                                    activeNativeSheetFlow.value = null
+                                    dispatchNativeSheetResult(sheet.requestId, "select", option.id)
+                                },
+                                onDismiss = {
+                                    activeNativeSheetFlow.value = null
+                                    dispatchNativeSheetResult(sheet.requestId, "dismiss")
+                                },
+                            )
+                        }
+                        is ActiveNativeSheet.Postcard -> {
+                            ArchivalPostcardBottomSheet(
+                                request = sheet.request,
+                                onShareImage = { dataUrl, filename, shareTitle ->
+                                    bridgeRef?.shareImageBase64(dataUrl, filename, shareTitle)
+                                },
+                                onDownloadImage = { dataUrl, filename ->
+                                    bridgeRef?.saveBase64File(dataUrl, filename, "image/png")
+                                },
+                                onDismiss = {
+                                    activeNativeSheetFlow.value = null
+                                    dispatchNativeSheetResult(sheet.requestId, "dismiss")
+                                },
+                            )
+                        }
+                        is ActiveNativeSheet.ImageShare -> {
+                            ArchivalImageShareBottomSheet(
+                                request = sheet.request,
+                                onShareImage = { dataUrl, filename, shareTitle ->
+                                    bridgeRef?.shareImageBase64(dataUrl, filename, shareTitle)
+                                },
+                                onSaveImage = { dataUrl, filename ->
+                                    bridgeRef?.saveBase64File(dataUrl, filename, "image/png")
+                                },
+                                onDismiss = {
+                                    activeNativeSheetFlow.value = null
+                                    dispatchNativeSheetResult(sheet.requestId, "dismiss")
+                                },
+                            )
+                        }
+                        null -> Unit
+                    }
+                }
             }
         }
 
@@ -378,7 +565,7 @@ class MainActivity : ComponentActivity() {
         )
         fcmReceiverRegistered = true
 
-        fetchAndSyncFcmToken()
+        mainHandler.post { fetchAndSyncFcmToken() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -425,6 +612,7 @@ class MainActivity : ComponentActivity() {
             (parent as? ViewGroup)?.removeView(this)
             destroy()
         }
+        bridgeRef = null
         webView = null
     }
 
@@ -433,12 +621,35 @@ class MainActivity : ComponentActivity() {
         destroyWebView()
         pageLoadedOnce = false
         webBridgeSyncedFlow.value = false
+        activeNativeSheetFlow.value = null
+        webModalOverlayFlow.value = false
         hasLoadErrorFlow.value = false
         lastKnownUrl = urlToLoad
         webViewKeyFlow.update { it + 1 }
     }
 
+    private fun dispatchNativeSheetResult(
+        requestId: String,
+        action: String,
+        value: String? = null,
+    ) {
+        val wv = webView ?: return
+        val detail = JSONObject()
+            .put("requestId", requestId)
+            .put("action", action)
+        if (value != null) {
+            detail.put("value", value)
+        }
+        val script = "window.dispatchEvent(new CustomEvent('dakbaksho:native-sheet-result',{detail:$detail}));"
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            wv.evaluateJavascript(script, null)
+        } else {
+            wv.post { wv.evaluateJavascript(script, null) }
+        }
+    }
+
     private fun navigateToTab(tab: DeskTab) {
+        chromeStateFlow.update { it.copy(activeTab = tab.routeKey) }
         val detail = JSONObject()
             .put("type", "navigate_tab")
             .put("tab", tab.routeKey)
@@ -454,12 +665,37 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchNativeAction(actionJson: String) {
         val wv = webView ?: return
-        wv.post {
-            wv.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('dakbaksho:native-action',{detail:$actionJson}));",
-                null,
-            )
+        val script = "window.dispatchEvent(new CustomEvent('dakbaksho:native-action',{detail:$actionJson}));"
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            wv.evaluateJavascript(script, null)
+        } else {
+            wv.post { wv.evaluateJavascript(script, null) }
         }
+    }
+
+    private fun loadCachedChromeState(): NativeChromeState {
+        val prefs = getSharedPreferences(PREFS_SHELL_CACHE, Context.MODE_PRIVATE)
+        val signedIn = prefs.getBoolean("is_signed_in", false)
+        return NativeChromeState(
+            activeTab = prefs.getString("active_tab", "desk") ?: "desk",
+            isSignedIn = signedIn,
+            isGuest = !signedIn,
+            isGaslamp = prefs.getBoolean("is_gaslamp", false),
+            userName = prefs.getString("user_name", null),
+            poBoxCode = prefs.getString("po_box", null),
+            postalHandle = prefs.getString("postal_handle", null),
+        )
+    }
+
+    private fun saveCachedChromeState(state: NativeChromeState) {
+        getSharedPreferences(PREFS_SHELL_CACHE, Context.MODE_PRIVATE).edit()
+            .putBoolean("is_gaslamp", state.isGaslamp)
+            .putBoolean("is_signed_in", state.isSignedIn)
+            .putString("active_tab", state.activeTab)
+            .putString("user_name", state.userName)
+            .putString("po_box", state.poBoxCode)
+            .putString("postal_handle", state.postalHandle)
+            .apply()
     }
 
     private fun armLoadWatchdog() {
@@ -539,6 +775,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleBackPressed() {
+        val currentSheet = activeNativeSheetFlow.value
+        if (currentSheet != null) {
+            activeNativeSheetFlow.value = null
+            dispatchNativeSheetResult(currentSheet.requestId, "dismiss")
+            return
+        }
         if (noticesSheetOpenFlow.value) {
             noticesSheetOpenFlow.value = false
             return
@@ -572,7 +814,7 @@ class MainActivity : ComponentActivity() {
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             dispatchNotificationPermissionEvent(true)
-            fetchAndSyncFcmToken()
+            mainHandler.post { fetchAndSyncFcmToken() }
             return
         }
         val granted = ContextCompat.checkSelfPermission(
@@ -581,7 +823,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) {
             dispatchNotificationPermissionEvent(true)
-            fetchAndSyncFcmToken()
+            mainHandler.post { fetchAndSyncFcmToken() }
         } else {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -672,7 +914,6 @@ class MainActivity : ComponentActivity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 setSupportZoom(false)
@@ -713,8 +954,14 @@ class MainActivity : ComponentActivity() {
                         val parsed = DakbakshoJson.decodeFromString<NativeChromeState>(rawJson)
                         chromeStateFlow.value = parsed
                         webBridgeSyncedFlow.value = true
+                        initialPageReady = true
+                        saveCachedChromeState(parsed)
                         if (isGaslamp != parsed.isGaslamp) {
-                            updateSystemBars(parsed.isGaslamp)
+                            mainHandler.post {
+                                if (isGaslamp != parsed.isGaslamp) {
+                                    updateSystemBars(parsed.isGaslamp)
+                                }
+                            }
                         }
                     }
                 },
@@ -723,7 +970,43 @@ class MainActivity : ComponentActivity() {
                         noticesFlow.value = DakbakshoJson.decodeFromString<NativeNoticesPayload>(rawJson)
                     }
                 },
+                onOpenConfirmSheet = { rawJson ->
+                    runCatching {
+                        val parsed = DakbakshoJson.decodeFromString<NativeConfirmSheetRequest>(rawJson)
+                        noticesSheetOpenFlow.value = false
+                        menuSheetOpenFlow.value = false
+                        activeNativeSheetFlow.value = ActiveNativeSheet.Confirm(parsed)
+                    }
+                },
+                onOpenPickerSheet = { rawJson ->
+                    runCatching {
+                        val parsed = DakbakshoJson.decodeFromString<NativePickerSheetRequest>(rawJson)
+                        noticesSheetOpenFlow.value = false
+                        menuSheetOpenFlow.value = false
+                        activeNativeSheetFlow.value = ActiveNativeSheet.Picker(parsed)
+                    }
+                },
+                onOpenPostcardSheet = { rawJson ->
+                    runCatching {
+                        val parsed = DakbakshoJson.decodeFromString<NativePostcardSheetRequest>(rawJson)
+                        noticesSheetOpenFlow.value = false
+                        menuSheetOpenFlow.value = false
+                        activeNativeSheetFlow.value = ActiveNativeSheet.Postcard(parsed)
+                    }
+                },
+                onOpenImageShareSheet = { rawJson ->
+                    runCatching {
+                        val parsed = DakbakshoJson.decodeFromString<NativeImageShareSheetRequest>(rawJson)
+                        noticesSheetOpenFlow.value = false
+                        menuSheetOpenFlow.value = false
+                        activeNativeSheetFlow.value = ActiveNativeSheet.ImageShare(parsed)
+                    }
+                },
+                onWebModalOverlayChange = { active ->
+                    webModalOverlayFlow.value = active
+                },
             )
+            bridgeRef = bridge
             addJavascriptInterface(bridge, "DakbakshoNative")
 
             setDownloadListener { url, _, contentDisposition, mimeType, _ ->
@@ -754,11 +1037,17 @@ class MainActivity : ComponentActivity() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                     hasLoadErrorFlow.value = false
                     webBridgeSyncedFlow.value = false
+                    activeNativeSheetFlow.value = null
+                    webModalOverlayFlow.value = false
                     updateRouteFromUrl(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
                     armLoadWatchdog()
+                }
+
+                override fun onPageCommitVisible(view: WebView?, url: String?) {
+                    initialPageReady = true
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -775,7 +1064,7 @@ class MainActivity : ComponentActivity() {
                         "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
                     )
-                    fetchAndSyncFcmToken()
+                    mainHandler.post { fetchAndSyncFcmToken() }
                 }
 
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
@@ -865,5 +1154,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PageLoadProgressBar(
+    progressFlow: StateFlow<Int>,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val progress by progressFlow.collectAsState()
+    if (visible && progress in 1..99) {
+        val palette = DakbakshoColors.current
+        LinearProgressIndicator(
+            progress = { progress / 100f },
+            modifier = modifier,
+            color = palette.waxRed,
+            trackColor = palette.parchmentAlt,
+        )
     }
 }

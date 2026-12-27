@@ -18,7 +18,11 @@ import {
 import { CheckIcon, DownloadIcon, ShareIcon } from '@/components/icons/PostalIcons';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Button } from '@/components/ui/primitives';
-import { getNativeBridge } from '@/lib/native-bridge';
+import {
+  getNativeBridge,
+  hasNativeBottomSheets,
+  openNativePostcardSheet,
+} from '@/lib/native-bridge';
 import type { DeskUser } from '@/types/desk';
 import type { NameVisibility, ReceivingPolicy, StampId } from '@/types/postal';
 
@@ -122,6 +126,41 @@ export function CallingCardModal({
 
   useEffect(() => {
     if (!open) return;
+    if (hasNativeBottomSheets()) {
+      let cancelled = false;
+      const safeName = user.poBox.replace(/[^a-zA-Z0-9_-]/g, '-');
+      void (async () => {
+        try {
+          const frontCanvas = document.createElement('canvas');
+          const backCanvas = document.createElement('canvas');
+          await renderPostcardFrontCanvas(frontCanvas, renderSpec, { scale: 0.75 });
+          await renderPostcardQrBackCanvas(backCanvas, renderSpec, { scale: 0.75 });
+          if (cancelled) return;
+          const result = openNativePostcardSheet({
+            title: 'Shareable Postcard',
+            frontDataUrl: frontCanvas.toDataURL('image/png'),
+            backDataUrl: backCanvas.toDataURL('image/png'),
+            shareTitle: `${user.name} · Dakbaksho`,
+            shareText: `Send me a letter at ${user.poBox}`,
+            shareUrl: cardLink,
+            frontFilename: `dakbaksho-postcard-${safeName}.png`,
+            backFilename: `dakbaksho-qr-${safeName}.png`,
+          });
+          if (result) {
+            await result;
+            if (!cancelled) onClose();
+          }
+        } catch {
+          if (!cancelled) {
+            onToast('Could not prepare postcard preview.');
+            onClose();
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
     if (frontCanvasRef.current) {
       const scale = getPostcardPreviewScale(frontCanvasRef.current);
       void renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec, { scale });
@@ -130,7 +169,7 @@ export function CallingCardModal({
       const scale = getPostcardPreviewScale(backCanvasRef.current);
       void renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec, { scale });
     }
-  }, [open, renderSpec]);
+  }, [open, renderSpec, user.poBox, user.name, cardLink, onClose, onToast]);
 
   async function handleShare() {
     const side: 'front' | 'back' = flipped ? 'back' : 'front';
@@ -221,6 +260,8 @@ export function CallingCardModal({
       setDownloadingSide(null);
     }
   }
+
+  if (open && hasNativeBottomSheets()) return null;
 
   return (
     <ModalSheet

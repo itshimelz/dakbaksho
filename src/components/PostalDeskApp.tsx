@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   clearDeskSyncEtags,
@@ -1577,7 +1577,10 @@ function PostalDeskAppInner({
       const detail = (event as CustomEvent<Record<string, unknown>>).detail;
       if (!detail || typeof detail.type !== 'string') return;
       if (detail.type === 'navigate_tab' && typeof detail.tab === 'string') {
-        setActiveTab(detail.tab as ActiveTab);
+        const nextTab = detail.tab as ActiveTab;
+        startTransition(() => {
+          setActiveTab(nextTab);
+        });
         return;
       }
       if (detail.type === 'toggle_gaslamp') {

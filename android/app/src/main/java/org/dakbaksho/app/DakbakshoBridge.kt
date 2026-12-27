@@ -35,6 +35,11 @@ class DakbakshoBridge(
     private val onDownloadAndInstallUpdate: (String?) -> Unit = {},
     private val onChromeStateChange: (String) -> Unit = {},
     private val onNoticesChange: (String) -> Unit = {},
+    private val onOpenConfirmSheet: (String) -> Unit = {},
+    private val onOpenPickerSheet: (String) -> Unit = {},
+    private val onOpenPostcardSheet: (String) -> Unit = {},
+    private val onOpenImageShareSheet: (String) -> Unit = {},
+    private val onWebModalOverlayChange: (Boolean) -> Unit = {},
 ) {
     companion object {
         const val CHANNEL_MAIL = "dakbaksho_mail"
@@ -75,13 +80,45 @@ class DakbakshoBridge(
     @JavascriptInterface
     fun syncChromeState(json: String?) {
         if (json.isNullOrBlank()) return
-        hostView()?.post { onChromeStateChange(json) }
+        onChromeStateChange(json)
     }
 
     @JavascriptInterface
     fun syncNotices(json: String?) {
         if (json.isNullOrBlank()) return
-        hostView()?.post { onNoticesChange(json) }
+        onNoticesChange(json)
+    }
+
+    @JavascriptInterface
+    fun hasNativeBottomSheets(): Boolean = true
+
+    @JavascriptInterface
+    fun openConfirmSheet(rawJson: String?) {
+        if (rawJson.isNullOrBlank()) return
+        onOpenConfirmSheet(rawJson)
+    }
+
+    @JavascriptInterface
+    fun openPickerSheet(rawJson: String?) {
+        if (rawJson.isNullOrBlank()) return
+        onOpenPickerSheet(rawJson)
+    }
+
+    @JavascriptInterface
+    fun openPostcardSheet(rawJson: String?) {
+        if (rawJson.isNullOrBlank()) return
+        onOpenPostcardSheet(rawJson)
+    }
+
+    @JavascriptInterface
+    fun openImageShareSheet(rawJson: String?) {
+        if (rawJson.isNullOrBlank()) return
+        onOpenImageShareSheet(rawJson)
+    }
+
+    @JavascriptInterface
+    fun setWebModalOverlay(active: Boolean) {
+        onWebModalOverlayChange(active)
     }
 
     @JavascriptInterface

@@ -1,8 +1,14 @@
 export interface DakbakshoNativeBridge {
   isNativeApp?: () => boolean;
   hasNativeChrome?: () => boolean;
+  hasNativeBottomSheets?: () => boolean;
   syncChromeState?: (json: string) => void;
   syncNotices?: (json: string) => void;
+  openConfirmSheet?: (json: string) => void;
+  openPickerSheet?: (json: string) => void;
+  openPostcardSheet?: (json: string) => void;
+  openImageShareSheet?: (json: string) => void;
+  setWebModalOverlay?: (active: boolean) => void;
   getAppVersion?: () => string;
   getVersionCode?: () => number;
   checkForUpdate?: () => void;
@@ -69,11 +75,17 @@ export function hasNativeAndroidChrome(): boolean {
   }
 }
 
+let lastChromePayloadJson = '';
+let lastNoticesPayloadJson = '';
+
 export function syncNativeChromeState(payload: Record<string, unknown>): void {
   const bridge = getNativeBridge();
   if (!bridge?.syncChromeState) return;
   try {
-    bridge.syncChromeState(JSON.stringify(payload));
+    const serialized = JSON.stringify(payload);
+    if (serialized === lastChromePayloadJson) return;
+    lastChromePayloadJson = serialized;
+    bridge.syncChromeState(serialized);
   } catch {}
 }
 
@@ -81,8 +93,207 @@ export function syncNativeNotices(payload: Record<string, unknown>): void {
   const bridge = getNativeBridge();
   if (!bridge?.syncNotices) return;
   try {
-    bridge.syncNotices(JSON.stringify(payload));
+    const serialized = JSON.stringify(payload);
+    if (serialized === lastNoticesPayloadJson) return;
+    lastNoticesPayloadJson = serialized;
+    bridge.syncNotices(serialized);
   } catch {}
+}
+
+export interface NativeSheetResultDetail {
+  requestId: string;
+  action: string;
+  value?: string;
+}
+
+export interface NativePickerOptionPayload {
+  id: string;
+  label: string;
+  subtitle?: string;
+}
+
+const sheetResultListeners = new Map<string, (detail: NativeSheetResultDetail) => void>();
+let sheetListenerBound = false;
+let sheetRequestCounter = 0;
+
+function ensureSheetResultListener(): void {
+  if (typeof window === 'undefined' || sheetListenerBound) return;
+  sheetListenerBound = true;
+  window.addEventListener('dakbaksho:native-sheet-result', (event: Event) => {
+    const detail = (event as CustomEvent<NativeSheetResultDetail>).detail;
+    if (!detail || typeof detail.requestId !== 'string') return;
+    const listener = sheetResultListeners.get(detail.requestId);
+    if (!listener) return;
+    sheetResultListeners.delete(detail.requestId);
+    listener(detail);
+  });
+}
+
+function nextSheetRequestId(prefix: string): string {
+  sheetRequestCounter += 1;
+  return `${prefix}-${Date.now()}-${sheetRequestCounter}`;
+}
+
+export function hasNativeBottomSheets(): boolean {
+  const bridge = getNativeBridge();
+  if (!bridge?.hasNativeBottomSheets) return false;
+  try {
+    return Boolean(bridge.hasNativeBottomSheets());
+  } catch {
+    return false;
+  }
+}
+
+export function setNativeWebModalOverlay(active: boolean): void {
+  const bridge = getNativeBridge();
+  if (!bridge?.setWebModalOverlay) return;
+  try {
+    bridge.setWebModalOverlay(active);
+  } catch {}
+}
+
+export function openNativeConfirmSheet(options: {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: 'danger' | 'primary';
+}): Promise<boolean | null> {
+  const bridge = getNativeBridge();
+  if (!bridge?.openConfirmSheet || !hasNativeBottomSheets()) {
+    return Promise.resolve(null);
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('confirm');
+  return new Promise<boolean | null>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      resolve(detail.action === 'confirm');
+    });
+    try {
+      bridge.openConfirmSheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title,
+          message: options.message,
+          confirmLabel: options.confirmLabel ?? 'Confirm',
+          cancelLabel: options.cancelLabel ?? 'Cancel',
+          tone: options.tone ?? 'primary',
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve(null);
+    }
+  });
+}
+
+export function openNativePickerSheet(options: {
+  title: string;
+  searchPlaceholder?: string;
+  selectedId?: string;
+  searchable?: boolean;
+  options: NativePickerOptionPayload[];
+}): Promise<string | null> {
+  const bridge = getNativeBridge();
+  if (!bridge?.openPickerSheet || !hasNativeBottomSheets()) {
+    return Promise.resolve(null);
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('picker');
+  return new Promise<string | null>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      resolve(detail.action === 'select' && typeof detail.value === 'string' ? detail.value : null);
+    });
+    try {
+      bridge.openPickerSheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title,
+          searchPlaceholder: options.searchPlaceholder ?? 'Search...',
+          selectedId: options.selectedId ?? '',
+          searchable: options.searchable ?? true,
+          options: options.options.map((opt) => ({
+            id: opt.id,
+            label: opt.label,
+            subtitle: opt.subtitle ?? '',
+          })),
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve(null);
+    }
+  });
+}
+
+export function openNativePostcardSheet(options: {
+  title?: string;
+  frontDataUrl: string;
+  backDataUrl: string;
+  shareTitle?: string;
+  shareText?: string;
+  shareUrl?: string;
+  frontFilename?: string;
+  backFilename?: string;
+}): Promise<void> | null {
+  const bridge = getNativeBridge();
+  if (!bridge?.openPostcardSheet || !hasNativeBottomSheets()) {
+    return null;
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('postcard');
+  return new Promise<void>((resolve) => {
+    sheetResultListeners.set(requestId, () => resolve());
+    try {
+      bridge.openPostcardSheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title ?? 'Shareable Postcard',
+          frontDataUrl: options.frontDataUrl,
+          backDataUrl: options.backDataUrl,
+          shareTitle: options.shareTitle ?? '',
+          shareText: options.shareText ?? '',
+          shareUrl: options.shareUrl ?? '',
+          frontFilename: options.frontFilename ?? 'dakbaksho-postcard.png',
+          backFilename: options.backFilename ?? 'dakbaksho-qr-card.png',
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve();
+    }
+  });
+}
+
+export function openNativeImageShareSheet(options: {
+  title?: string;
+  imageDataUrl: string;
+  filename?: string;
+  shareTitle?: string;
+}): Promise<void> | null {
+  const bridge = getNativeBridge();
+  if (!bridge?.openImageShareSheet || !hasNativeBottomSheets()) {
+    return null;
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('imgshare');
+  return new Promise<void>((resolve) => {
+    sheetResultListeners.set(requestId, () => resolve());
+    try {
+      bridge.openImageShareSheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title ?? 'Share letter image',
+          imageDataUrl: options.imageDataUrl,
+          filename: options.filename ?? 'dakbaksho-letter.png',
+          shareTitle: options.shareTitle ?? 'Dakbaksho Letter',
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve();
+    }
+  });
 }
 
 export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' | 'page_turn' = 'tap'): void {
