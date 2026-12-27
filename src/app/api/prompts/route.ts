@@ -44,7 +44,8 @@ export async function GET(request: NextRequest) {
           body: postalPrompts.body,
         })
         .from(postalPrompts)
-        .where(and(...conditions));
+        .where(and(...conditions))
+        .limit(200);
     });
 
     if (rows.length > 0) {

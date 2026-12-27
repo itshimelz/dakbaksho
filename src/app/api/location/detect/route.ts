@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { CITIES, CITY_MAP, findNearestCityByCoords } from '@/lib/constants/cities';
 import { resolveCityIdFromTimezone } from '@/lib/location/timezone';
+import { hashAnonFingerprint } from '@/lib/security/crypto';
+import { getClientIp } from '@/lib/security/http';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,8 +66,10 @@ function isPublicIp(ip: string): boolean {
 
 async function resolveFromClientIp(request: NextRequest) {
   try {
-    const ip = request.headers.get('cf-connecting-ip')?.trim() || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
+    const ip = getClientIp(request);
     if (!isPublicIp(ip)) return null;
+    const rl = await checkRateLimit(`rl:loc:ip:${hashAnonFingerprint(ip, 'loc')}`, 20, 20 / 300);
+    if (!rl.allowed) return null;
     const response = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(3000) });
     if (!response.ok) return null;
     const data = (await response.json()) as IpWhoFields;

@@ -10,6 +10,7 @@ import {
   hashAnonFingerprint,
   hashAnonReplyToken,
 } from '@/lib/security/crypto';
+import { isValidCouponFormat } from '@/lib/security/guest-token';
 import { getClientIp, readJsonBody } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
@@ -51,7 +52,7 @@ export async function POST(request: NextRequest) {
     }
 
     const validTokens = Array.from(
-      new Set(parsed.data.tokens.filter((t) => t.startsWith('RC-')))
+      new Set(parsed.data.tokens.filter((t) => isValidCouponFormat(t)))
     ).slice(0, 15);
     if (validTokens.length === 0) {
       await constantTimePadding(startedAt, 80);
@@ -160,10 +161,12 @@ export async function POST(request: NextRequest) {
         0
       );
       let uncollectedDelta = 0;
+      let unreadInboxDelta = 0;
       let keepsakeDelta = 0;
       let inTransitDelta = 0;
       for (const row of claimedReplyRows) {
         if (row.deliveryState === 'ARRIVED_AT_POSTBOX') uncollectedDelta += 1;
+        else if (row.deliveryState === 'COLLECTED') unreadInboxDelta += 1;
         else if (row.deliveryState === 'ARCHIVED') keepsakeDelta += 1;
         else if (row.deliveryState === 'QUEUED' || row.deliveryState === 'IN_TRANSIT') {
           inTransitDelta += 1;
@@ -178,6 +181,7 @@ export async function POST(request: NextRequest) {
           sentCount: originalIds.length,
           receivedCount: claimedReplyRows.length,
           uncollectedCount: uncollectedDelta,
+          unreadInboxCount: unreadInboxDelta,
           keepsakeCount: keepsakeDelta,
           inTransitCount: inTransitDelta,
           totalDistanceKm: totalDistanceDelta,
@@ -189,6 +193,7 @@ export async function POST(request: NextRequest) {
             sentCount: sql`${userMailboxCounters.sentCount} + ${originalIds.length}`,
             receivedCount: sql`${userMailboxCounters.receivedCount} + ${claimedReplyRows.length}`,
             uncollectedCount: sql`${userMailboxCounters.uncollectedCount} + ${uncollectedDelta}`,
+            unreadInboxCount: sql`${userMailboxCounters.unreadInboxCount} + ${unreadInboxDelta}`,
             keepsakeCount: sql`${userMailboxCounters.keepsakeCount} + ${keepsakeDelta}`,
             inTransitCount: sql`${userMailboxCounters.inTransitCount} + ${inTransitDelta}`,
             totalDistanceKm: sql`${userMailboxCounters.totalDistanceKm} + ${totalDistanceDelta}`,

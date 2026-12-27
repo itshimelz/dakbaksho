@@ -411,12 +411,25 @@ async function buildSyncPayload(
       return 'can_request';
     };
 
-    payload.letters = letterRows.map((row) =>
-      sanitizeLetterForClient({
-        ...row,
+    payload.letters = letterRows.map((row) => {
+      const isIncomingInTransit =
+        row.recipientUserId === userId &&
+        row.senderUserId !== userId &&
+        row.arrivesAt.getTime() > nowMs &&
+        (row.deliveryState === 'QUEUED' || row.deliveryState === 'IN_TRANSIT');
+      const maskedRow = isIncomingInTransit
+        ? {
+            ...row,
+            salutation: null,
+            bodyText: null,
+            closing: null,
+          }
+        : row;
+      return sanitizeLetterForClient({
+        ...maskedRow,
         senderContactStatus: resolveSenderContactStatus(row),
-      })
-    );
+      });
+    });
     payload.notifications = notifRows.map((r) => ({
       id: r.id,
       letterId: r.letterId ?? '',

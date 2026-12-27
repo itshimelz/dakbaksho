@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 import { PostalDeskApp } from '@/components/PostalDeskApp';
 import { getInitialDeskUser } from '@/lib/auth-server';
 
@@ -13,8 +12,5 @@ export const metadata: Metadata = {
 
 export default async function KeepsakesPage() {
   const initialUser = await getInitialDeskUser();
-  if (!initialUser) {
-    redirect('/login?next=/keepsakes');
-  }
   return <PostalDeskApp initialTab="keepsakes" initialUser={initialUser} />;
 }

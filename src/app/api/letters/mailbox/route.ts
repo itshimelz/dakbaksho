@@ -109,9 +109,25 @@ export async function GET(request: NextRequest) {
         .limit(limit);
     }
 
+    const nowMs = Date.now();
     return NextResponse.json({
       bucket,
-      letters: rows.map((row) => sanitizeLetterForClient(row)),
+      letters: rows.map((row) => {
+        const isIncomingInTransit =
+          row.recipientUserId === session.user.id &&
+          row.senderUserId !== session.user.id &&
+          row.arrivesAt.getTime() > nowMs &&
+          (row.deliveryState === 'QUEUED' || row.deliveryState === 'IN_TRANSIT');
+        const maskedRow = isIncomingInTransit
+          ? {
+              ...row,
+              salutation: null,
+              bodyText: null,
+              closing: null,
+            }
+          : row;
+        return sanitizeLetterForClient(maskedRow);
+      }),
     });
   });
 }

@@ -5,6 +5,7 @@ import { letters, userBlockedSenders, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { severMutualContactsAndPendingRequests } from '@/lib/postal/mutual-contact';
+import { hashAnonFingerprint } from '@/lib/security/crypto';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { quarantineActionSchema } from '@/lib/security/validation';
@@ -101,22 +102,31 @@ export async function POST(
         .returning();
 
       if (row && parsed.data.blockSender) {
+        const isAnonOrigin = row.isAnonymous || row.senderType === 'ANONYMOUS';
+        const anonHash = isAnonOrigin
+          ? (row.senderAnonFpHash ?? hashAnonFingerprint('anon-letter', row.letterId))
+          : null;
         if (row.senderUserId) {
           await tx
             .insert(userBlockedSenders)
             .values({
               userId: session.user.id,
               blockedUserId: row.senderUserId,
-              reason: 'Rejected from quarantine',
+              blockedAnonFpHash: anonHash,
+              reason: isAnonOrigin
+                ? 'Rejected anonymous sender from quarantine'
+                : 'Rejected from quarantine',
             })
             .onConflictDoNothing();
-          await severMutualContactsAndPendingRequests(tx, session.user.id, row.senderUserId);
-        } else if (row.senderAnonFpHash) {
+          if (!isAnonOrigin) {
+            await severMutualContactsAndPendingRequests(tx, session.user.id, row.senderUserId);
+          }
+        } else if (anonHash) {
           await tx
             .insert(userBlockedSenders)
             .values({
               userId: session.user.id,
-              blockedAnonFpHash: row.senderAnonFpHash,
+              blockedAnonFpHash: anonHash,
               reason: 'Rejected anonymous sender from quarantine',
             })
             .onConflictDoNothing();

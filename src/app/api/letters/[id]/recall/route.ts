@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { resolvePostalActor } from '@/lib/security/actor';
@@ -58,6 +58,7 @@ export async function POST(
           senderMatch,
           eq(letters.deliveryState, 'QUEUED'),
           gte(letters.sentAt, recallCutoff),
+          gt(letters.arrivesAt, sql`NOW()`),
           ...(parsed.data.version !== undefined ? [eq(letters.version, parsed.data.version)] : [])
         )
       )

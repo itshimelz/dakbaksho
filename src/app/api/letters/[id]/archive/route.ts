@@ -69,7 +69,13 @@ export async function PATCH(
           openedAt: sql`COALESCE(${letters.openedAt}, NOW())`,
           version: sql`${letters.version} + 1`,
         })
-        .where(and(eq(letters.letterId, id), recipientMatch))
+        .where(
+          and(
+            eq(letters.letterId, id),
+            recipientMatch,
+            eq(letters.deliveryState, existing.deliveryState)
+          )
+        )
         .returning();
 
       if (updated && actor.scope === 'ACCOUNT') {

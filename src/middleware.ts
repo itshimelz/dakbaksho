@@ -9,13 +9,11 @@ const JSON_API_PREFIXES = ['/api/letters', '/api/users', '/api/address', '/api/h
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 const AUTH_PROTECTED_PREFIXES = [
   '/profile',
-  '/letterbox',
-  '/transit',
-  '/keepsakes',
   '/contacts',
   '/collection',
   '/settings',
 ];
+const GUEST_DESK_NO_STORE_PREFIXES = ['/letterbox', '/transit', '/keepsakes'];
 const AUTH_ENTRY_PATHS = new Set(['/login', '/signup']);
 
 function isProtectedPath(pathname: string): boolean {
@@ -24,9 +22,16 @@ function isProtectedPath(pathname: string): boolean {
   );
 }
 
+function isGuestDeskNoStorePath(pathname: string): boolean {
+  return GUEST_DESK_NO_STORE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 function isPrivateNoStorePath(pathname: string): boolean {
   return (
     isProtectedPath(pathname) ||
+    isGuestDeskNoStorePath(pathname) ||
     AUTH_ENTRY_PATHS.has(pathname) ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/')
