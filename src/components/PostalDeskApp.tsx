@@ -361,12 +361,14 @@ function PostalDeskAppInner({
 
   const [readerLetter, setReaderLetter] = useState<LetterRecord | null>(null);
   const [unsealLetter, setUnsealLetter] = useState<LetterRecord | null>(null);
+  const [bodyLoadErrorId, setBodyLoadErrorId] = useState<string | null>(null);
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
   const [issuedCoupon, setIssuedCoupon] = useState<{ token: string; url: string; recipientName?: string } | null>(null);
   const [guestToken, setGuestTokenState] = useState<string | null>(null);
   const [guestDeskId, setGuestDeskId] = useState<string | null>(null);
   const pendingCouponImportRef = useRef<string | null>(null);
+  const letterBodyInFlightRef = useRef<Map<string, Promise<LetterRecord | null>>>(new Map());
 
   useEffect(() => {
     const state = loadPersistedState();
@@ -2140,6 +2142,65 @@ function PostalDeskAppInner({
     }
   }, [authSession?.user, user, prefs, showToast, syncFromServer]);
 
+  const hydrateLetterBody = useCallback(
+    (letter: LetterRecord) => {
+      if (letter.bodyLoaded !== false || isDevTestLetter(letter.id)) return;
+      const uid = authSession?.user?.id ?? '';
+      if (!uid && !guestToken) {
+        setBodyLoadErrorId(letter.id);
+        return;
+      }
+      if (letterBodyInFlightRef.current.has(letter.id)) return;
+      setBodyLoadErrorId((prev) => (prev === letter.id ? null : prev));
+
+      const req = fetch(`/api/letters/${encodeURIComponent(letter.id)}`, {
+        method: 'GET',
+        headers: !uid ? guestAuthHeaders(guestToken) : undefined,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { letter?: ServerLetterRow } | null) => {
+          if (!data?.letter) {
+            setBodyLoadErrorId(letter.id);
+            return null;
+          }
+          setBodyLoadErrorId((prev) => (prev === letter.id ? null : prev));
+          const full = mapServerLetterToRecord(data.letter, uid, guestDeskId);
+          const hasServerStatus = Boolean(data.letter.senderContactStatus);
+          setLetters((prev) =>
+            prev.map((x) => {
+              if (x.id !== full.id) return x;
+              return hasServerStatus
+                ? full
+                : { ...full, contactStatus: x.contactStatus ?? full.contactStatus };
+            })
+          );
+          setUnsealLetter((prev) => {
+            if (!prev || prev.id !== full.id) return prev;
+            return hasServerStatus
+              ? full
+              : { ...full, contactStatus: prev.contactStatus ?? full.contactStatus };
+          });
+          setReaderLetter((prev) => {
+            if (!prev || prev.id !== full.id) return prev;
+            return hasServerStatus
+              ? full
+              : { ...full, contactStatus: prev.contactStatus ?? full.contactStatus };
+          });
+          return full;
+        })
+        .catch(() => {
+          setBodyLoadErrorId(letter.id);
+          return null;
+        })
+        .finally(() => {
+          letterBodyInFlightRef.current.delete(letter.id);
+        });
+
+      letterBodyInFlightRef.current.set(letter.id, req);
+    },
+    [authSession?.user?.id, guestToken, guestDeskId]
+  );
+
   const openLetterFlow = useCallback(
     (id: string) => {
       const letter = letters.find((l) => l.id === id);
@@ -2147,13 +2208,16 @@ function PostalDeskAppInner({
       if (hasNativeAndroidChrome()) {
         setNativeWebModalOverlay(true);
       }
+      if (letter.bodyLoaded === false) {
+        hydrateLetterBody(letter);
+      }
       if (!letter.opened) {
         setUnsealLetter(letter);
         return;
       }
       setReaderLetter(letter);
     },
-    [letters]
+    [letters, hydrateLetterBody]
   );
 
   const onUnsealed = useCallback(
@@ -3385,7 +3449,12 @@ function PostalDeskAppInner({
         currentUserId={authSession?.user?.id ?? null}
         onVaultUnlocked={() => setDeviceVaultUnlocked(true)}
         letter={activeReaderLetter}
-        onClose={() => setReaderLetter(null)}
+        bodyLoadError={Boolean(activeReaderLetter && bodyLoadErrorId === activeReaderLetter.id)}
+        onRetryBody={activeReaderLetter ? () => hydrateLetterBody(activeReaderLetter) : undefined}
+        onClose={() => {
+          setBodyLoadErrorId(null);
+          setReaderLetter(null);
+        }}
         contactState={resolveContactStateForLetter(activeReaderLetter)}
         onRequestContact={handleRequestContact}
         onReply={(ltr) => {

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import {
-  clientLetterColumns,
+  clientLetterSummaryColumns,
   contactRequests,
   contacts,
   letters,
@@ -128,7 +128,7 @@ async function buildSyncPayload(
       includeLive
         ? db
             .select({
-              ...clientLetterColumns,
+              ...clientLetterSummaryColumns,
               hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
               canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
             })
@@ -146,7 +146,7 @@ async function buildSyncPayload(
       includeLive
         ? db
             .select({
-              ...clientLetterColumns,
+              ...clientLetterSummaryColumns,
               hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
               canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
             })
@@ -525,25 +525,12 @@ async function buildSyncPayload(
       return 'can_request';
     };
 
-    payload.letters = letterRows.map((row) => {
-      const isIncomingInTransit =
-        row.recipientUserId === userId &&
-        row.senderUserId !== userId &&
-        row.arrivesAt.getTime() > nowMs &&
-        (row.deliveryState === 'QUEUED' || row.deliveryState === 'IN_TRANSIT');
-      const maskedRow = isIncomingInTransit
-        ? {
-            ...row,
-            salutation: null,
-            bodyText: null,
-            closing: null,
-          }
-        : row;
-      return sanitizeLetterForClient({
-        ...maskedRow,
+    payload.letters = letterRows.map((row) =>
+      sanitizeLetterForClient({
+        ...row,
         senderContactStatus: resolveSenderContactStatus(row),
-      });
-    });
+      })
+    );
     payload.hasMoreLetters = hasMoreLetters;
     payload.nextBeforeSentAt = nextBeforeSentAt;
     payload.notifications = notifRows.map((r) => ({
@@ -568,7 +555,7 @@ async function buildGuestSyncPayload(
   const recalledCutoff = new Date(nowMs - RECALLED_RETENTION_MS);
 
   const selectColumns = {
-    ...clientLetterColumns,
+    ...clientLetterSummaryColumns,
     hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
     canRequestContact: sql<boolean>`false`,
   };
@@ -655,26 +642,13 @@ async function buildGuestSyncPayload(
     nextBeforeSentAt,
     letters: letterRows.map((row) => {
       const isIncoming = row.recipientGuestDeskId === guestDeskId;
-      const inTransit = row.arrivesAt.getTime() > nowMs;
       const resolvedAddr =
         isIncoming && !row.isAnonymous && row.senderUserId
           ? (senderAddressById.get(row.senderUserId) ?? row.senderPostalAddress)
           : row.senderPostalAddress;
-      const masked =
-        isIncoming && inTransit
-          ? {
-              ...row,
-              senderPostalAddress: resolvedAddr,
-              salutation: null,
-              bodyText: null,
-              closing: null,
-            }
-          : {
-              ...row,
-              senderPostalAddress: resolvedAddr,
-            };
       return sanitizeLetterForClient({
-        ...masked,
+        ...row,
+        senderPostalAddress: resolvedAddr,
         senderContactStatus: 'none' as ContactStatus,
       });
     }),

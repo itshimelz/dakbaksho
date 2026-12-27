@@ -60,6 +60,8 @@ export function LetterReaderModal({
   onRequestContact,
   currentUserId = null,
   onVaultUnlocked,
+  bodyLoadError = false,
+  onRetryBody,
 }: {
   letter: LetterRecord | null;
   onClose: () => void;
@@ -70,6 +72,8 @@ export function LetterReaderModal({
   onRequestContact?: (letter: LetterRecord) => Promise<void> | void;
   currentUserId?: string | null;
   onVaultUnlocked?: () => void;
+  bodyLoadError?: boolean;
+  onRetryBody?: () => void;
 }) {
   const confirm = useConfirm();
   const sheetRef = useRef<HTMLDivElement | null>(null);
@@ -132,8 +136,11 @@ export function LetterReaderModal({
     };
   }, [letter, shareOpen, moreOpen, handleClose]);
 
+  const isBodyLoading = letter?.bodyLoaded === false;
   const isEncrypted =
-    letter?.encryptionVersion === 1 && Boolean(letter.encryptedPayload && letter.payloadIv);
+    !isBodyLoading &&
+    letter?.encryptionVersion === 1 &&
+    Boolean(letter.encryptedPayload && letter.payloadIv);
   const wrappedKey =
     letter?.direction === 'incoming'
       ? (letter.recipientWrappedKey ?? null)
@@ -576,7 +583,28 @@ export function LetterReaderModal({
             </div>
           </div>
 
-          {isLockedEncrypted ? (
+          {isBodyLoading ? (
+            <div className="e2ee-unlock-panel">
+              <span className="e2ee-unlock-eyebrow">Post room</span>
+              <h3 className="e2ee-unlock-title">
+                {bodyLoadError ? 'Could not retrieve letter' : 'Retrieving letter...'}
+              </h3>
+              <p className="e2ee-unlock-desc">
+                {bodyLoadError
+                  ? 'Check your connection and try again.'
+                  : 'Fetching the full manuscript for reading.'}
+              </p>
+              {bodyLoadError && onRetryBody && (
+                <button
+                  type="button"
+                  className="icon-btn btn-crimson e2ee-unlock-btn"
+                  onClick={onRetryBody}
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : isLockedEncrypted ? (
             <div className="e2ee-unlock-panel">
               <span className="e2ee-unlock-eyebrow">Private mail</span>
               <h3 className="e2ee-unlock-title">

@@ -70,3 +70,29 @@ test('appendOlderLetters deduplicates and keeps descending sentAtMs order', () =
     ['a', 'b', 'c', 'd']
   );
 });
+
+test('mergeHeadSyncLetters preserves already-loaded letter body when head sync returns summaries', () => {
+  const prev = [
+    {
+      ...makeLetter('a', 300),
+      body: 'Full loaded body',
+      salutation: 'My Dear Friend,',
+      closing: 'Ever yours,',
+      bodyLoaded: true,
+    },
+  ];
+  const summaryHead = [
+    {
+      ...makeLetter('a', 300),
+      body: '',
+      salutation: '',
+      closing: '',
+      bodyLoaded: false,
+    },
+  ];
+  const merged = mergeHeadSyncLetters(prev, summaryHead, false);
+  assert.equal(merged[0].bodyLoaded, true);
+  assert.equal(merged[0].body, 'Full loaded body');
+  assert.equal(merged[0].salutation, 'My Dear Friend,');
+  assert.equal(merged[0].closing, 'Ever yours,');
+});

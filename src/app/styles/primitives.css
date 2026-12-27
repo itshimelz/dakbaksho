@@ -1873,6 +1873,10 @@ html.android-native-chrome .toast-bar {
   bottom: calc(var(--native-chrome-bottom, 84px) + 16px) !important;
 }
 
+html.android-native-chrome .dispatch-banner-stack {
+  bottom: calc(var(--native-chrome-bottom, 84px) + 12px) !important;
+}
+
 html.android-native-chrome .pillar-mailbox-stage {
   bottom: calc(var(--native-chrome-bottom, 84px) + 14px) !important;
 }

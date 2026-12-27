@@ -43,9 +43,9 @@ export interface ServerLetterRow {
   collectedAt?: string | Date | null;
   openedAt?: string | Date | null;
   archivedAt?: string | Date | null;
-  salutation: string | null;
-  bodyText: string | null;
-  closing: string | null;
+  salutation?: string | null;
+  bodyText?: string | null;
+  closing?: string | null;
   encryptionVersion?: number;
   encryptedPayload?: string | null;
   payloadIv?: string | null;
@@ -96,6 +96,12 @@ export function mapServerLetterToRecord(
       ? DEFAULT_ANONYMOUS_SENDER_NAME
       : rawSenderName || (isAnon ? DEFAULT_ANONYMOUS_SENDER_NAME : 'Correspondent');
 
+  const bodyLoaded =
+    'bodyText' in row ||
+    'encryptedPayload' in row ||
+    'salutation' in row ||
+    'closing' in row;
+
   return {
     id: row.letterId,
     direction: isIncoming ? 'incoming' : 'outgoing',
@@ -109,11 +115,14 @@ export function mapServerLetterToRecord(
     recipientPostalAddress: row.recipientPostalAddress ?? undefined,
     salutation: row.salutation ?? '',
     body:
-      row.bodyText ??
-      (row.encryptionVersion === 1
-        ? '(Encrypted letter — unlock with your vault passphrase to read.)'
-        : ''),
+      bodyLoaded
+        ? (row.bodyText ??
+          (row.encryptionVersion === 1
+            ? '(Encrypted letter — unlock with your vault passphrase to read.)'
+            : ''))
+        : '',
     closing: row.closing ?? '',
+    bodyLoaded,
     encryptionVersion: row.encryptionVersion ?? 0,
     encryptedPayload: row.encryptedPayload ?? null,
     payloadIv: row.payloadIv ?? null,

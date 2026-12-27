@@ -120,6 +120,7 @@ export interface LetterRecord {
   salutation: string;
   body: string;
   closing: string;
+  bodyLoaded?: boolean;
   encryptionVersion?: number;
   encryptedPayload?: string | null;
   payloadIv?: string | null;

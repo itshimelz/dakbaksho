@@ -140,7 +140,7 @@ export const letters = pgTable(
   ]
 );
 
-export const clientLetterColumns = {
+export const clientLetterSummaryColumns = {
   letterId: letters.letterId,
   sentAt: letters.sentAt,
   clientDispatchId: letters.clientDispatchId,
@@ -166,15 +166,8 @@ export const clientLetterColumns = {
   totalHours: letters.totalHours,
   postageTariff: letters.postageTariff,
   arrivesAt: letters.arrivesAt,
-  salutation: letters.salutation,
-  bodyText: letters.bodyText,
   wordCount: letters.wordCount,
-  closing: letters.closing,
   encryptionVersion: letters.encryptionVersion,
-  encryptedPayload: letters.encryptedPayload,
-  payloadIv: letters.payloadIv,
-  recipientWrappedKey: letters.recipientWrappedKey,
-  senderWrappedKey: letters.senderWrappedKey,
   stationerySpec: letters.stationerySpec,
   replyToLetterId: letters.replyToLetterId,
   deliveryState: letters.deliveryState,
@@ -182,6 +175,17 @@ export const clientLetterColumns = {
   openedAt: letters.openedAt,
   archivedAt: letters.archivedAt,
   version: letters.version,
+};
+
+export const clientLetterColumns = {
+  ...clientLetterSummaryColumns,
+  salutation: letters.salutation,
+  bodyText: letters.bodyText,
+  closing: letters.closing,
+  encryptedPayload: letters.encryptedPayload,
+  payloadIv: letters.payloadIv,
+  recipientWrappedKey: letters.recipientWrappedKey,
+  senderWrappedKey: letters.senderWrappedKey,
 };
 
 export const letterRouteLegs = pgTable(

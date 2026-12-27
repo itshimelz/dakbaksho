@@ -1,16 +1,42 @@
 import type { LetterRecord } from '@/types/postal';
 
+function preserveLoadedBody(
+  prevById: Map<string, LetterRecord>,
+  incoming: LetterRecord
+): LetterRecord {
+  if (incoming.bodyLoaded !== false) {
+    return incoming;
+  }
+  const existing = prevById.get(incoming.id);
+  if (!existing || existing.bodyLoaded === false) {
+    return incoming;
+  }
+  return {
+    ...incoming,
+    salutation: existing.salutation,
+    body: existing.body,
+    closing: existing.closing,
+    bodyLoaded: true,
+    encryptedPayload: existing.encryptedPayload ?? incoming.encryptedPayload,
+    payloadIv: existing.payloadIv ?? incoming.payloadIv,
+    recipientWrappedKey: existing.recipientWrappedKey ?? incoming.recipientWrappedKey,
+    senderWrappedKey: existing.senderWrappedKey ?? incoming.senderWrappedKey,
+  };
+}
+
 export function mergeHeadSyncLetters(
   prev: LetterRecord[],
   serverLetters: LetterRecord[],
   preserveOlder: boolean
 ): LetterRecord[] {
-  if (!preserveOlder || serverLetters.length === 0) {
-    return serverLetters;
+  const prevById = new Map(prev.map((l) => [l.id, l]));
+  const hydratedHead = serverLetters.map((letter) => preserveLoadedBody(prevById, letter));
+  if (!preserveOlder || hydratedHead.length === 0) {
+    return hydratedHead;
   }
-  const serverIds = new Set(serverLetters.map((l) => l.id));
+  const serverIds = new Set(hydratedHead.map((l) => l.id));
   let oldestServerSentAtMs = Infinity;
-  for (const letter of serverLetters) {
+  for (const letter of hydratedHead) {
     if (letter.sentAtMs < oldestServerSentAtMs) {
       oldestServerSentAtMs = letter.sentAtMs;
     }
@@ -19,9 +45,9 @@ export function mergeHeadSyncLetters(
     (letter) => !serverIds.has(letter.id) && letter.sentAtMs <= oldestServerSentAtMs
   );
   if (olderKept.length === 0) {
-    return serverLetters;
+    return hydratedHead;
   }
-  return [...serverLetters, ...olderKept].sort((a, b) => b.sentAtMs - a.sentAtMs);
+  return [...hydratedHead, ...olderKept].sort((a, b) => b.sentAtMs - a.sentAtMs);
 }
 
 export function appendOlderLetters(
