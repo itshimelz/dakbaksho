@@ -28,6 +28,9 @@ type SyncScope = 'all' | 'live' | 'meta';
 
 const RECALLED_PRUNE_COOLDOWN_MS = 10 * 60_000;
 const MAX_TRACKED_USERS = 5_000;
+const DEFAULT_SYNC_PAGE_SIZE = 30;
+const MIN_SYNC_PAGE_SIZE = 12;
+const MAX_SYNC_PAGE_SIZE = 60;
 
 const globalSyncState = globalThis as unknown as {
   syncLastPruneMs?: Map<string, number>;
@@ -64,6 +67,7 @@ async function buildSyncPayload(
   userId: string,
   userEmail: string | null | undefined,
   scope: SyncScope,
+  pageSize: number,
   beforeSentAt?: Date
 ): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
@@ -135,7 +139,7 @@ async function buildSyncPayload(
               )
             )
             .orderBy(desc(letters.sentAt))
-            .limit(120)
+            .limit(pageSize + 1)
         : Promise.resolve([]),
       includeLive
         ? db
@@ -156,7 +160,7 @@ async function buildSyncPayload(
               )
             )
             .orderBy(desc(letters.sentAt))
-            .limit(120)
+            .limit(pageSize + 1)
         : Promise.resolve([]),
       includeLive
         ? db
@@ -333,9 +337,14 @@ async function buildSyncPayload(
         mergedLetterMap.set(row.letterId, row);
       }
     }
-    const letterRows = Array.from(mergedLetterMap.values())
-      .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())
-      .slice(0, 120);
+    const mergedList = Array.from(mergedLetterMap.values())
+      .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime());
+    const hasMoreLetters = mergedList.length > pageSize;
+    const letterRows = mergedList.slice(0, pageSize);
+    const nextBeforeSentAt =
+      hasMoreLetters && letterRows.length > 0
+        ? letterRows[letterRows.length - 1].sentAt.getTime()
+        : null;
 
     const counterRow = counterRows[0];
     if (counterRow) {
@@ -430,6 +439,8 @@ async function buildSyncPayload(
         senderContactStatus: resolveSenderContactStatus(row),
       });
     });
+    payload.hasMoreLetters = hasMoreLetters;
+    payload.nextBeforeSentAt = nextBeforeSentAt;
     payload.notifications = notifRows.map((r) => ({
       id: r.id,
       letterId: r.letterId ?? '',
@@ -445,6 +456,7 @@ async function buildSyncPayload(
 
 async function buildGuestSyncPayload(
   guestDeskId: string,
+  pageSize: number,
   beforeSentAt?: Date
 ): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
@@ -468,7 +480,7 @@ async function buildGuestSyncPayload(
         )
       )
       .orderBy(desc(letters.sentAt))
-      .limit(120),
+      .limit(pageSize + 1),
     db
       .select(selectColumns)
       .from(letters)
@@ -483,7 +495,7 @@ async function buildGuestSyncPayload(
         )
       )
       .orderBy(desc(letters.sentAt))
-      .limit(120),
+      .limit(pageSize + 1),
   ]);
 
   const merged = new Map<string, (typeof receivedRows)[number]>();
@@ -491,9 +503,14 @@ async function buildGuestSyncPayload(
   for (const row of sentRows) {
     if (!merged.has(row.letterId)) merged.set(row.letterId, row);
   }
-  const letterRows = Array.from(merged.values())
-    .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())
-    .slice(0, 120);
+  const mergedList = Array.from(merged.values())
+    .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime());
+  const hasMoreLetters = mergedList.length > pageSize;
+  const letterRows = mergedList.slice(0, pageSize);
+  const nextBeforeSentAt =
+    hasMoreLetters && letterRows.length > 0
+      ? letterRows[letterRows.length - 1].sentAt.getTime()
+      : null;
 
   const replySenderIds = Array.from(
     new Set(
@@ -529,6 +546,8 @@ async function buildGuestSyncPayload(
     actorScope: 'GUEST',
     guestDeskId,
     scope: 'live',
+    hasMoreLetters,
+    nextBeforeSentAt,
     letters: letterRows.map((row) => {
       const isIncoming = row.recipientGuestDeskId === guestDeskId;
       const inTransit = row.arrivesAt.getTime() > nowMs;
@@ -568,23 +587,28 @@ export async function GET(request: NextRequest) {
     const rawBefore = Number(request.nextUrl.searchParams.get('beforeSentAt'));
     const beforeSentAt =
       Number.isFinite(rawBefore) && rawBefore > 0 ? new Date(rawBefore) : undefined;
+    const rawLimit = Number(request.nextUrl.searchParams.get('limit'));
+    const pageSize =
+      Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(Math.max(MIN_SYNC_PAGE_SIZE, Math.floor(rawLimit)), MAX_SYNC_PAGE_SIZE)
+        : DEFAULT_SYNC_PAGE_SIZE;
     const actorKey = actor.scope === 'ACCOUNT' ? `usr:${actor.userId}` : `gst:${actor.guestDeskId}`;
     const rl = await checkRateLimit(`rl:sync:${actorKey}`, 60, 1);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many sync requests.' }, { status: 429 });
     }
 
-    const inFlightKey = `${actorKey}:${actor.scope === 'GUEST' ? 'live' : scope}:${beforeSentAt ? beforeSentAt.getTime() : 'head'}`;
+    const inFlightKey = `${actorKey}:${actor.scope === 'GUEST' ? 'live' : scope}:${pageSize}:${beforeSentAt ? beforeSentAt.getTime() : 'head'}`;
     const inFlight = (globalSyncState.syncInFlight ??= new Map());
     let pending = inFlight.get(inFlightKey);
     if (!pending) {
       pending = (
         actor.scope === 'ACCOUNT'
-          ? buildSyncPayload(actor.userId, actor.email, scope, beforeSentAt).then((p) => ({
+          ? buildSyncPayload(actor.userId, actor.email, scope, pageSize, beforeSentAt).then((p) => ({
               actorScope: 'ACCOUNT',
               ...p,
             }))
-          : buildGuestSyncPayload(actor.guestDeskId, beforeSentAt)
+          : buildGuestSyncPayload(actor.guestDeskId, pageSize, beforeSentAt)
       ).finally(() => {
         if (inFlight.get(inFlightKey) === pending) {
           inFlight.delete(inFlightKey);

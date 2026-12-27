@@ -53,6 +53,8 @@ export interface DeskSyncPayload {
     isAdmin?: boolean;
   } | null;
   letters?: ServerLetterRow[];
+  hasMoreLetters?: boolean;
+  nextBeforeSentAt?: number | null;
   counters?: DeskMailboxCounters;
   notifications?: DeskNotification[];
   contacts?: DeskContact[];
@@ -76,18 +78,32 @@ export async function fetchDeskSync(params: {
   guestToken?: string | null;
   force?: boolean;
   previousData?: DeskSyncPayload;
+  beforeSentAt?: number;
+  limit?: number;
 }): Promise<DeskSyncPayload> {
+  const isPaginated = typeof params.beforeSentAt === 'number' && params.beforeSentAt > 0;
   const etagKey = `${params.userId}:${params.scope}`;
   const headers: Record<string, string> = {};
   const priorEtag = syncEtagByScope.get(etagKey);
-  if (!params.force && priorEtag) {
+  if (!isPaginated && !params.force && priorEtag) {
     headers['If-None-Match'] = priorEtag;
   }
   if (params.guestToken) {
     headers['x-guest-desk-token'] = params.guestToken;
   }
 
-  const url = params.scope === 'all' ? '/api/sync' : `/api/sync?scope=${params.scope}`;
+  const search = new URLSearchParams();
+  if (params.scope !== 'all') {
+    search.set('scope', params.scope);
+  }
+  if (isPaginated) {
+    search.set('beforeSentAt', String(params.beforeSentAt));
+    search.set('limit', String(params.limit ?? 24));
+  } else if (typeof params.limit === 'number' && params.limit > 0) {
+    search.set('limit', String(params.limit));
+  }
+  const qs = search.toString();
+  const url = qs ? `/api/sync?${qs}` : '/api/sync';
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 12_000);
   let res: Response;
@@ -112,7 +128,7 @@ export async function fetchDeskSync(params: {
   }
 
   const nextEtag = res.headers.get('etag');
-  if (nextEtag) {
+  if (!isPaginated && nextEtag) {
     syncEtagByScope.set(etagKey, nextEtag);
   }
 

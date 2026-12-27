@@ -68,6 +68,9 @@ export const LetterGridView = React.memo(function LetterGridView({
   refreshing = false,
   error = null,
   onRetry,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
   guestPassUrl = null,
   onCopyGuestCoupon,
   onResetGuestDesk,
@@ -85,13 +88,16 @@ export const LetterGridView = React.memo(function LetterGridView({
   refreshing?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   guestPassUrl?: string | null;
   onCopyGuestCoupon?: (url: string) => void;
   onResetGuestDesk?: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const deferredQuery = useDeferredValue(query);
-  const [visibleCount, setVisibleCount] = useState(24);
+  const [visibleCount, setVisibleCount] = useState(16);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [letterboxFilter, setLetterboxFilter] = useState<LetterboxFilter>('all');
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
@@ -216,27 +222,33 @@ export const LetterGridView = React.memo(function LetterGridView({
   }, [baseList, getContactState, letterboxFilter, mode, deferredQuery, selectedDateKey]);
 
   useEffect(() => {
-    setVisibleCount(24);
+    setVisibleCount(16);
   }, [mode, letterboxFilter, selectedDateKey, deferredQuery]);
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
-    if (!sentinel || visibleCount >= list.length) return;
+    if (!sentinel || (visibleCount >= list.length && !hasMore)) return;
     if (typeof IntersectionObserver === 'undefined') {
-      setVisibleCount(list.length);
+      if (visibleCount < list.length) {
+        setVisibleCount(list.length);
+      }
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisibleCount((prev) => Math.min(list.length, prev + 24));
+        if (!entries.some((e) => e.isIntersecting)) return;
+        if (visibleCount < list.length) {
+          setVisibleCount((prev) => Math.min(list.length, prev + 16));
+        }
+        if (visibleCount + 8 >= list.length && hasMore && !loadingMore && onLoadMore) {
+          onLoadMore();
         }
       },
       { rootMargin: '400px 0px' }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [visibleCount, list.length]);
+  }, [visibleCount, list.length, hasMore, loadingMore, onLoadMore]);
 
   const visibleList = useMemo(
     () => (visibleCount >= list.length ? list : list.slice(0, visibleCount)),
@@ -456,6 +468,18 @@ export const LetterGridView = React.memo(function LetterGridView({
                     Reset filters
                   </Button>
                 }
+                secondaryAction={
+                  hasMore && onLoadMore ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={loadingMore}
+                      onClick={() => onLoadMore()}
+                    >
+                      {loadingMore ? 'Loading older…' : 'Load older letters'}
+                    </Button>
+                  ) : undefined
+                }
               />
             ) : (
               <EmptyState
@@ -526,9 +550,10 @@ export const LetterGridView = React.memo(function LetterGridView({
               />
             ))}
           </div>
-          {visibleCount < list.length && (
+          {(visibleCount < list.length || hasMore) && (
             <div ref={loadMoreRef} aria-hidden="true" className="scroll-sentinel" />
           )}
+          {loadingMore && <SkeletonEnvelopeGrid count={2} />}
         </>
       )}
     </>

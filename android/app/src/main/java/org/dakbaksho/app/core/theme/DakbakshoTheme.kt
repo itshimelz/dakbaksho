@@ -13,10 +13,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.dakbaksho.app.R
 
 @Immutable
 data class DakbakshoPalette(
@@ -92,6 +94,13 @@ private val ArchivalShapes = Shapes(
     extraLarge = RoundedCornerShape(0.dp),
 )
 
+val SpecialEliteFontFamily = FontFamily(
+    Font(R.font.special_elite, FontWeight.Normal),
+    Font(R.font.special_elite, FontWeight.Medium),
+    Font(R.font.special_elite, FontWeight.SemiBold),
+    Font(R.font.special_elite, FontWeight.Bold),
+)
+
 val DakbakshoTypography = Typography(
     titleLarge = TextStyle(
         fontFamily = FontFamily.Serif,
@@ -111,17 +120,23 @@ val DakbakshoTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
+    labelLarge = TextStyle(
+        fontFamily = SpecialEliteFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        letterSpacing = 0.8.sp,
+    ),
     labelMedium = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Medium,
+        fontFamily = SpecialEliteFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = 11.sp,
         letterSpacing = 0.9.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Medium,
+        fontFamily = SpecialEliteFontFamily,
+        fontWeight = FontWeight.Normal,
         fontSize = 10.sp,
-        letterSpacing = 0.8.sp,
+        letterSpacing = 0.7.sp,
     ),
 )
 

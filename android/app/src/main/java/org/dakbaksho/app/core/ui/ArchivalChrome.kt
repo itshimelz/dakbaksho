@@ -216,8 +216,10 @@ fun ArchivalBottomNavBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .height(56.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             DeskTab.primaryTabs.forEach { tab ->
                 val selected = activeTab == tab
@@ -232,16 +234,28 @@ fun ArchivalBottomNavBar(
                     DeskTab.LETTERBOX -> ArchivalIcons.Envelope
                     else -> ArchivalIcons.Globe
                 }
-                val contentColor = if (selected) {
-                    Color(0xFFF6EFE0)
+                val tabBackground = if (selected) {
+                    if (palette.isDark) palette.parchmentAlt else palette.parchment
                 } else {
-                    Color(0xFFA99B87)
+                    Color(0xFF1C1510)
+                }
+                val tabBorder = if (selected) {
+                    if (palette.isDark) palette.brass else palette.ruleDark
+                } else {
+                    Color(0xFF5A4837)
+                }
+                val contentColor = if (selected) {
+                    palette.inkPrimary
+                } else {
+                    Color(0xFFE7DBC5)
                 }
 
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
+                        .background(tabBackground, shape = RectangleShape)
+                        .border(1.dp, tabBorder, shape = RectangleShape)
                         .semantics {
                             this.selected = selected
                             this.role = Role.Tab
@@ -256,58 +270,57 @@ fun ArchivalBottomNavBar(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .fillMaxWidth(0.58f)
-                                .height(2.5.dp)
+                                .fillMaxWidth()
+                                .height(3.dp)
                                 .background(palette.waxRed),
                         )
                     }
+                    if (badgeCount > 0) {
+                        val badgeColor = if (tab == DeskTab.LETTERBOX) {
+                            palette.waxRed
+                        } else {
+                            palette.brass
+                        }
+                        val badgeTextColor = if (tab == DeskTab.LETTERBOX) {
+                            palette.onWax
+                        } else {
+                            palette.deskBg
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = if (selected) 5.dp else 4.dp, end = 5.dp)
+                                .background(badgeColor, shape = RectangleShape)
+                                .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = badgeTextColor,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                     Column(
+                        modifier = Modifier.padding(top = if (selected) 2.dp else 0.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = tab.label,
-                                tint = contentColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            if (badgeCount > 0) {
-                                val badgeColor = if (tab == DeskTab.LETTERBOX) {
-                                    palette.waxRed
-                                } else {
-                                    palette.brass
-                                }
-                                val badgeTextColor = if (tab == DeskTab.LETTERBOX) {
-                                    palette.onWax
-                                } else {
-                                    palette.deskBg
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .offset(x = 8.dp, y = (-5).dp)
-                                        .background(badgeColor)
-                                        .padding(horizontal = 4.dp, vertical = 0.5.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.sp,
-                                        ),
-                                        color = badgeTextColor,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = tab.label,
+                            tint = contentColor,
+                            modifier = Modifier.size(18.dp),
+                        )
                         Text(
                             text = tab.shortLabel.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.5.sp,
                             ),
                             color = contentColor,
                             maxLines = 1,

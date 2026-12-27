@@ -217,6 +217,7 @@ import {
 } from '@/lib/postal/addressing';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 import { mapServerLetterToRecord, type ServerLetterRow } from '@/lib/postal/server-letter';
+import { appendOlderLetters, mergeHeadSyncLetters } from '@/lib/postal/pagination';
 import { usePostalLocation } from '@/lib/location/use-postal-location';
 import { hydrateVaultKeyringForUser, lockVaultForUser } from '@/lib/security/e2ee';
 import type {
@@ -286,6 +287,11 @@ function PostalDeskAppInner({
   const setFocusMode = useDeskStore((s) => s.setFocusMode);
   const [keepsakeQuery, setKeepsakeQuery] = useState('');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
+  const [hasMoreLetters, setHasMoreLetters] = useState(false);
+  const [nextBeforeSentAt, setNextBeforeSentAt] = useState<number | null>(null);
+  const [loadingMoreLetters, setLoadingMoreLetters] = useState(false);
+  const hasLoadedOlderPagesRef = useRef(false);
+  const paginationActorRef = useRef<string | null>(null);
   const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
   const [user, setUser] = useState<DeskUser | null>(initialUser);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
@@ -796,10 +802,23 @@ function PostalDeskAppInner({
             );
             setLetters((prev) => {
               const preservedDev = prev.filter((l) => isDevTestLetter(l.id));
+              const nonDevPrev =
+                preservedDev.length > 0 ? prev.filter((l) => !isDevTestLetter(l.id)) : prev;
+              const merged = mergeHeadSyncLetters(
+                nonDevPrev,
+                serverLetters,
+                hasLoadedOlderPagesRef.current
+              );
               return preservedDev.length > 0
-                ? [...serverLetters, ...preservedDev]
-                : mergeDevTestLetters(serverLetters);
+                ? [...merged, ...preservedDev]
+                : mergeDevTestLetters(merged);
             });
+            if (!hasLoadedOlderPagesRef.current) {
+              setHasMoreLetters(Boolean(data.hasMoreLetters));
+              setNextBeforeSentAt(
+                typeof data.nextBeforeSentAt === 'number' ? data.nextBeforeSentAt : null
+              );
+            }
             if (opts?.importedCoupon) {
               const hasArrivedReply = serverLetters.some(
                 (l) => l.direction === 'incoming' && l.arrivesAtMs <= syncedAt
@@ -872,6 +891,45 @@ function PostalDeskAppInner({
   const syncInitialLoading =
     Boolean(authSession?.user?.id || guestToken) && !hasSyncedOnce && syncFetching;
 
+  const loadMoreLetters = useCallback(async () => {
+    const uid = authSession?.user?.id;
+    const activeGuestToken = !uid ? guestToken : null;
+    if (!hasMoreLetters || !nextBeforeSentAt || loadingMoreLetters) return;
+    if (!uid && !activeGuestToken) return;
+    const actorKey = uid ?? `guest:${activeGuestToken}`;
+    paginationActorRef.current = actorKey;
+    setLoadingMoreLetters(true);
+    try {
+      const data = await fetchDeskSync({
+        userId: actorKey,
+        scope: 'live',
+        guestToken: activeGuestToken,
+        force: true,
+        beforeSentAt: nextBeforeSentAt,
+        limit: 24,
+      });
+      if (paginationActorRef.current !== actorKey) return;
+      const effectiveGuestDeskId = data.guestDeskId ?? guestDeskId;
+      const rows = Array.isArray(data.letters) ? data.letters : [];
+      if (rows.length > 0) {
+        const mapped = pruneExpiredRecalled(
+          rows.map((row) => mapServerLetterToRecord(row, uid ?? '', effectiveGuestDeskId))
+        );
+        hasLoadedOlderPagesRef.current = true;
+        setLetters((prev) => appendOlderLetters(prev, mapped));
+      }
+      const nextCursor = typeof data.nextBeforeSentAt === 'number' ? data.nextBeforeSentAt : null;
+      setHasMoreLetters(rows.length > 0 && Boolean(data.hasMoreLetters) && nextCursor !== null);
+      setNextBeforeSentAt(rows.length > 0 && data.hasMoreLetters ? nextCursor : null);
+    } catch {
+      return;
+    } finally {
+      if (paginationActorRef.current === actorKey) {
+        setLoadingMoreLetters(false);
+      }
+    }
+  }, [authSession?.user?.id, guestToken, guestDeskId, hasMoreLetters, nextBeforeSentAt, loadingMoreLetters]);
+
   const handleManualRefresh = useCallback(() => {
     void syncFromServer({ force: true, scope: 'live' });
   }, [syncFromServer]);
@@ -880,6 +938,11 @@ function PostalDeskAppInner({
     clearDeskSyncEtags();
     setHasSyncedOnce(false);
     setSyncError(null);
+    setHasMoreLetters(false);
+    setNextBeforeSentAt(null);
+    setLoadingMoreLetters(false);
+    hasLoadedOlderPagesRef.current = false;
+    paginationActorRef.current = null;
     if (!hydrated) return;
     if (authSession?.user?.id) {
       void syncFromServer({ force: true, scope: 'all' });
@@ -2695,6 +2758,9 @@ function PostalDeskAppInner({
               refreshing={syncFetching}
               error={syncError}
               onRetry={authSession?.user || guestToken ? handleManualRefresh : undefined}
+              hasMore={hasMoreLetters}
+              loadingMore={loadingMoreLetters}
+              onLoadMore={loadMoreLetters}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
@@ -2727,6 +2793,9 @@ function PostalDeskAppInner({
               refreshing={syncFetching}
               error={syncError}
               onRetry={authSession?.user || guestToken ? handleManualRefresh : undefined}
+              hasMore={hasMoreLetters}
+              loadingMore={loadingMoreLetters}
+              onLoadMore={loadMoreLetters}
               getContactState={resolveContactStateForLetter}
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
