@@ -36,9 +36,13 @@ export function formatRecalledRemaining(
 
 export function isOriginHidden(letter: {
   senderType?: string | null;
+  isAnonymous?: boolean | null;
   senderCity?: string | null;
   senderCitySlug?: string | null;
 }): boolean {
+  if (letter.isAnonymous === true) {
+    return true;
+  }
   const city = (letter.senderCity ?? letter.senderCitySlug ?? '').trim();
   if (
     letter.senderCity === UNDISCLOSED_ORIGIN_SLUG ||
@@ -320,18 +324,23 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
       clean[key] = value;
     }
   }
-  if (clean.senderType === 'ANONYMOUS') {
+  if (clean.isAnonymous === true || clean.senderType === 'ANONYMOUS') {
     const hadAccountSender = Boolean(row.senderUserId);
     const citySlug = typeof clean.senderCitySlug === 'string' ? clean.senderCitySlug.trim() : '';
-    const hideCity = hadAccountSender || !citySlug || citySlug === UNDISCLOSED_ORIGIN_SLUG;
+    const hideCity =
+      clean.isAnonymous === true ||
+      hadAccountSender ||
+      !citySlug ||
+      citySlug === UNDISCLOSED_ORIGIN_SLUG;
     clean.senderUserId = null;
-    clean.senderPostalAddress = null;
     if (hideCity) {
+      clean.senderGuestDeskId = null;
       clean.senderCitySlug = UNDISCLOSED_ORIGIN_SLUG;
       clean.originGpoId = null;
       clean.distanceKm = 0;
       clean.leagues = 0;
     }
+    clean.senderPostalAddress = null;
     const rawName = typeof clean.senderDisplayName === 'string' ? clean.senderDisplayName.trim() : '';
     clean.senderDisplayName =
       rawName || (hideCity ? 'An Anonymous Correspondent' : 'A Guest Correspondent');

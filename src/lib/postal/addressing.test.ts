@@ -322,6 +322,38 @@ test('sanitizeLetterForClient preserves claimed named guest origin and hides cla
   assert.equal(claimedHidden.leagues, 0);
 });
 
+test('sanitizeLetterForClient scrubs senderGuestDeskId when isAnonymous is true and keeps it for named guests', () => {
+  const anonGuest = sanitizeLetterForClient({
+    letterId: 'anon-guest-1',
+    senderType: 'ANONYMOUS',
+    isAnonymous: true,
+    senderGuestDeskId: 'desk-secret',
+    senderCitySlug: 'dhaka',
+    distanceKm: 120,
+    leagues: 25,
+    senderDisplayName: '   ',
+  });
+  assert.equal(anonGuest.senderGuestDeskId, null);
+  assert.equal(anonGuest.senderCitySlug, UNDISCLOSED_ORIGIN_SLUG);
+  assert.equal(anonGuest.distanceKm, 0);
+  assert.equal(anonGuest.senderDisplayName, 'An Anonymous Correspondent');
+  assert.equal(isOriginHidden({ isAnonymous: true, senderCity: 'dhaka' }), true);
+
+  const namedGuest = sanitizeLetterForClient({
+    letterId: 'named-guest-1',
+    senderType: 'ANONYMOUS',
+    isAnonymous: false,
+    senderGuestDeskId: 'desk-public',
+    senderCitySlug: 'sylhet',
+    distanceKm: 198,
+    leagues: 41,
+    senderDisplayName: 'Traveler',
+  });
+  assert.equal(namedGuest.senderGuestDeskId, 'desk-public');
+  assert.equal(namedGuest.senderCitySlug, 'sylhet');
+  assert.equal(namedGuest.distanceKm, 198);
+});
+
 test('isOriginHidden detects anonymous sender type and undisclosed origin slug', () => {
   assert.equal(isOriginHidden({ senderType: 'ANONYMOUS' }), true);
   assert.equal(isOriginHidden({ senderType: 'ANONYMOUS', senderCity: 'dhaka' }), false);

@@ -17,6 +17,14 @@ import { users } from './auth';
 import { gpoOffices } from './geo';
 import type { StationerySpec } from '@/types/postal';
 
+export const guestDesks = pgTable('guest_desks', {
+  deskId: uuid('desk_id').primaryKey().defaultRandom(),
+  tokenHash: text('token_hash').notNull().unique(),
+  claimedByUserId: text('claimed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const letters = pgTable(
   'letters',
   {
@@ -25,7 +33,11 @@ export const letters = pgTable(
     clientDispatchId: uuid('client_dispatch_id').notNull(),
 
     senderType: text('sender_type').$type<'USER' | 'ANONYMOUS'>().notNull().default('USER'),
+    isAnonymous: boolean('is_anonymous').notNull().default(false),
     senderUserId: text('sender_user_id').references(() => users.id, { onDelete: 'set null' }),
+    senderGuestDeskId: uuid('sender_guest_desk_id').references(() => guestDesks.deskId, {
+      onDelete: 'set null',
+    }),
     senderPostalAddress: text('sender_postal_address'),
     senderGuestSessionHash: text('sender_guest_session_hash'),
     senderDisplayName: text('sender_display_name').notNull(),
@@ -34,6 +46,9 @@ export const letters = pgTable(
     anonReplyTokenHash: text('anon_reply_token_hash'),
 
     recipientUserId: text('recipient_user_id').references(() => users.id, { onDelete: 'set null' }),
+    recipientGuestDeskId: uuid('recipient_guest_desk_id').references(() => guestDesks.deskId, {
+      onDelete: 'set null',
+    }),
     recipientPoBoxCode: text('recipient_po_box_code'),
     recipientPostalAddress: text('recipient_postal_address'),
     recipientEmailHash: text('recipient_email_hash'),
@@ -115,6 +130,12 @@ export const letters = pgTable(
     index('idx_letters_reply_to_letter_id')
       .on(t.replyToLetterId)
       .where(sql`${t.replyToLetterId} IS NOT NULL`),
+    index('idx_letters_sender_guest_desk_sent')
+      .on(t.senderGuestDeskId, t.sentAt)
+      .where(sql`${t.senderGuestDeskId} IS NOT NULL`),
+    index('idx_letters_recipient_guest_desk_sent')
+      .on(t.recipientGuestDeskId, t.sentAt)
+      .where(sql`${t.recipientGuestDeskId} IS NOT NULL`),
   ]
 );
 
@@ -123,11 +144,14 @@ export const clientLetterColumns = {
   sentAt: letters.sentAt,
   clientDispatchId: letters.clientDispatchId,
   senderType: letters.senderType,
+  isAnonymous: letters.isAnonymous,
   senderUserId: letters.senderUserId,
+  senderGuestDeskId: letters.senderGuestDeskId,
   senderPostalAddress: letters.senderPostalAddress,
   senderDisplayName: letters.senderDisplayName,
   senderCitySlug: letters.senderCitySlug,
   recipientUserId: letters.recipientUserId,
+  recipientGuestDeskId: letters.recipientGuestDeskId,
   recipientPoBoxCode: letters.recipientPoBoxCode,
   recipientPostalAddress: letters.recipientPostalAddress,
   recipientDisplayName: letters.recipientDisplayName,
