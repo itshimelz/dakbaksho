@@ -1841,6 +1841,16 @@ html.android-webview .app-shell {
   padding-bottom: 84px;
 }
 
+html.android-native-chrome .masthead,
+html.android-native-chrome .nav-bar {
+  display: none !important;
+}
+
+html.android-native-chrome .app-shell {
+  padding-top: 8px !important;
+  padding-bottom: 18px !important;
+}
+
 .popover-dismiss-backdrop {
   position: fixed;
   inset: 0;

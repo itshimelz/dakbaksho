@@ -33,6 +33,8 @@ class DakbakshoBridge(
     private val onRequestNotificationPermission: () -> Unit,
     private val onCheckForUpdate: () -> Unit = {},
     private val onDownloadAndInstallUpdate: (String?) -> Unit = {},
+    private val onChromeStateChange: (String) -> Unit = {},
+    private val onNoticesChange: (String) -> Unit = {},
 ) {
     companion object {
         const val CHANNEL_MAIL = "dakbaksho_mail"
@@ -66,6 +68,21 @@ class DakbakshoBridge(
 
     @JavascriptInterface
     fun isNativeApp(): Boolean = true
+
+    @JavascriptInterface
+    fun hasNativeChrome(): Boolean = true
+
+    @JavascriptInterface
+    fun syncChromeState(json: String?) {
+        if (json.isNullOrBlank()) return
+        hostView()?.post { onChromeStateChange(json) }
+    }
+
+    @JavascriptInterface
+    fun syncNotices(json: String?) {
+        if (json.isNullOrBlank()) return
+        hostView()?.post { onNoticesChange(json) }
+    }
 
     @JavascriptInterface
     fun getAppVersion(): String = BuildConfig.VERSION_NAME

@@ -206,6 +206,11 @@ import {
   saveGuestReadNotificationIds,
 } from '@/lib/postal/notifications';
 import {
+  hasNativeAndroidChrome,
+  syncNativeChromeState,
+  syncNativeNotices,
+} from '@/lib/native-bridge';
+import {
   isDestinationHidden,
   isOriginHidden,
   UNDISCLOSED_ORIGIN_SLUG,
@@ -1126,6 +1131,69 @@ function PostalDeskAppInner({
     () => buckets.uncollected.length + buckets.inbox.filter((l) => !l.opened).length,
     [buckets.uncollected.length, buckets.inbox]
   );
+
+  useEffect(() => {
+    if (!hydrated || !hasNativeAndroidChrome()) return;
+    document.documentElement.classList.add('android-native-chrome');
+    return () => {
+      document.documentElement.classList.remove('android-native-chrome');
+    };
+  }, [hydrated]);
+
+  useEffect(() => {
+    if (!hydrated || !hasNativeAndroidChrome()) return;
+    syncNativeChromeState({
+      activeTab,
+      isSignedIn: Boolean(authSession?.user),
+      isGuest: !authSession?.user,
+      isGaslamp: Boolean(prefs.gaslampEnabled),
+      inTransitCount: buckets.inTransit.length,
+      sealedLetterboxCount,
+      unreadNoticeCount: unreadNotifs,
+      userName: user?.name ?? null,
+      poBoxCode: user?.poBox ?? null,
+      postalHandle: user?.handle ? formatPostalEmail(user.handle) : null,
+      hideChrome: Boolean(unsealLetter || ritualLetter || readerLetter),
+    });
+  }, [
+    hydrated,
+    activeTab,
+    authSession?.user,
+    prefs.gaslampEnabled,
+    buckets.inTransit.length,
+    sealedLetterboxCount,
+    unreadNotifs,
+    user?.name,
+    user?.poBox,
+    user?.handle,
+    unsealLetter,
+    ritualLetter,
+    readerLetter,
+  ]);
+
+  useEffect(() => {
+    if (!hydrated || !hasNativeAndroidChrome()) return;
+    syncNativeNotices({
+      notices: resolvedNotifications.map((n) => ({
+        id: n.id,
+        letterId: n.letterId,
+        kind: n.kind,
+        title: n.title,
+        message: n.message,
+        timeLabel: `${format1886ShortDate(n.createdAtMs)} · ${formatClockTime(n.createdAtMs)}`,
+        read: n.read,
+        targetTab: n.targetTab,
+        isAnonymous: n.isAnonymous,
+        isExpress: n.isExpress,
+        isServerNotification: n.isServerNotification,
+      })),
+      contactRequests: incomingContactRequests.map((req) => ({
+        requestId: req.requestId,
+        requesterName: req.requesterName,
+        requesterAddress: req.requesterAddress,
+      })),
+    });
+  }, [hydrated, resolvedNotifications, incomingContactRequests]);
   const seenTransitSet = useMemo(() => new Set(seenTransitIds), [seenTransitIds]);
   const unseenIncomingTransitIds = useMemo(
     () =>
@@ -1502,6 +1570,139 @@ function PostalDeskAppInner({
     },
     [showToast, syncFromServer]
   );
+
+  useEffect(() => {
+    if (!hydrated || !hasNativeAndroidChrome()) return;
+    const handleNativeAction = (event: Event) => {
+      const detail = (event as CustomEvent<Record<string, unknown>>).detail;
+      if (!detail || typeof detail.type !== 'string') return;
+      if (detail.type === 'navigate_tab' && typeof detail.tab === 'string') {
+        setActiveTab(detail.tab as ActiveTab);
+        return;
+      }
+      if (detail.type === 'toggle_gaslamp') {
+        setPrefs((p) => ({ ...p, gaslampEnabled: !p.gaslampEnabled }));
+        return;
+      }
+      if (detail.type === 'mark_all_notices_read') {
+        if (authSession?.user) {
+          const previous = notifications;
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          void fetch('/api/notifications', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ markAllRead: true }),
+          })
+            .then((res) => {
+              if (!res.ok) {
+                setNotifications(previous);
+                showToast('Could not mark notifications read');
+              }
+            })
+            .catch(() => {
+              setNotifications(previous);
+              showToast('Could not mark notifications read');
+            });
+        } else {
+          setGuestReadNotifIds((prev) => {
+            const next = new Set(prev);
+            for (const item of resolvedNotifications) next.add(item.id);
+            saveGuestReadNotificationIds(next);
+            return next;
+          });
+        }
+        return;
+      }
+      if (detail.type === 'open_notice' && typeof detail.id === 'string') {
+        const noticeId = detail.id;
+        const isServer = Boolean(detail.isServerNotification);
+        if (isServer) {
+          setNotifications((prev) =>
+            prev.map((x) => (x.id === noticeId ? { ...x, read: true } : x))
+          );
+          if (
+            authSession?.user &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(noticeId)
+          ) {
+            void fetch('/api/notifications', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: noticeId }),
+            }).catch(() => {});
+          }
+        } else {
+          setGuestReadNotifIds((prev) => {
+            const next = new Set(prev);
+            next.add(noticeId);
+            saveGuestReadNotificationIds(next);
+            return next;
+          });
+        }
+        const targetTab = typeof detail.targetTab === 'string' ? detail.targetTab : 'letterbox';
+        if (targetTab === 'atlas' && typeof detail.letterId === 'string' && detail.letterId) {
+          setAtlasLetterId(detail.letterId);
+        }
+        setActiveTab(targetTab as ActiveTab);
+        return;
+      }
+      if (
+        detail.type === 'respond_contact_request' &&
+        typeof detail.requestId === 'string' &&
+        (detail.action === 'accept' || detail.action === 'decline')
+      ) {
+        void handleRespondContactRequest(detail.requestId, detail.action);
+        return;
+      }
+      if (detail.type === 'open_auth') {
+        window.location.assign('/login');
+        return;
+      }
+      if (detail.type === 'sign_out') {
+        void (async () => {
+          const ok = await confirm({
+            title: 'Sign out?',
+            message: 'Sign out of your account on this device?',
+            confirmLabel: 'Sign out',
+            tone: 'danger',
+          });
+          if (!ok) return;
+          await signOut().catch(() => {});
+          await lockVaultForUser(authSession?.user?.id);
+          setE2eeConfigured(false);
+          setE2eeEnabled(false);
+          setDeviceVaultUnlocked(false);
+          setUser(null);
+          setLetters([]);
+          setNotifications([]);
+          setContacts([]);
+          setBlockedSenders([]);
+          setIncomingContactRequests([]);
+          setOutgoingContactRequests([]);
+          setPendingContactLetterIds([]);
+          clearDeskSyncEtags();
+          queryClient.clear();
+          notifyServiceWorkerAuthCleared();
+          broadcastAuthEvent('SIGNED_OUT');
+          await refetchSession();
+          window.location.assign('/login');
+        })();
+      }
+    };
+    window.addEventListener('dakbaksho:native-action', handleNativeAction);
+    return () => {
+      window.removeEventListener('dakbaksho:native-action', handleNativeAction);
+    };
+  }, [
+    hydrated,
+    authSession?.user,
+    notifications,
+    resolvedNotifications,
+    handleRespondContactRequest,
+    confirm,
+    queryClient,
+    refetchSession,
+    showToast,
+  ]);
 
   const handleClearReply = useCallback(() => {
     setDraft((prev) => {

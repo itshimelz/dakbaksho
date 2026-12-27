@@ -1,5 +1,8 @@
 export interface DakbakshoNativeBridge {
   isNativeApp?: () => boolean;
+  hasNativeChrome?: () => boolean;
+  syncChromeState?: (json: string) => void;
+  syncNotices?: (json: string) => void;
   getAppVersion?: () => string;
   getVersionCode?: () => number;
   checkForUpdate?: () => void;
@@ -54,6 +57,32 @@ export function getNativeBridge(): DakbakshoNativeBridge | null {
   const bridge = (window as Window & { DakbakshoNative?: DakbakshoNativeBridge }).DakbakshoNative;
   if (!bridge || !bridge.isNativeApp?.()) return null;
   return bridge;
+}
+
+export function hasNativeAndroidChrome(): boolean {
+  const bridge = getNativeBridge();
+  if (!bridge?.hasNativeChrome) return false;
+  try {
+    return Boolean(bridge.hasNativeChrome());
+  } catch {
+    return false;
+  }
+}
+
+export function syncNativeChromeState(payload: Record<string, unknown>): void {
+  const bridge = getNativeBridge();
+  if (!bridge?.syncChromeState) return;
+  try {
+    bridge.syncChromeState(JSON.stringify(payload));
+  } catch {}
+}
+
+export function syncNativeNotices(payload: Record<string, unknown>): void {
+  const bridge = getNativeBridge();
+  if (!bridge?.syncNotices) return;
+  try {
+    bridge.syncNotices(JSON.stringify(payload));
+  } catch {}
 }
 
 export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' | 'page_turn' = 'tap'): void {

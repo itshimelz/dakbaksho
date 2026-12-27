@@ -7,19 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -31,23 +25,53 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import org.dakbaksho.app.core.model.DakbakshoJson
+import org.dakbaksho.app.core.model.DeskTab
+import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeNoticesPayload
+import org.dakbaksho.app.core.theme.DakbakshoColors
+import org.dakbaksho.app.core.theme.DakbakshoTheme
+import org.dakbaksho.app.core.ui.ArchivalBottomNavBar
+import org.dakbaksho.app.core.ui.ArchivalMenuSheet
+import org.dakbaksho.app.core.ui.ArchivalNoticesSheet
+import org.dakbaksho.app.core.ui.ArchivalOfflineScreen
+import org.dakbaksho.app.core.ui.ArchivalTopBar
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -57,36 +81,39 @@ class MainActivity : ComponentActivity() {
         private const val COLOR_PARCHMENT = "#F5EEDD"
         private const val COLOR_GASLAMP = "#17110E"
         private const val COLOR_DESK_BG = "#16100C"
-        private const val COLOR_INK = "#211914"
-        private const val COLOR_WAX_RED = "#86201D"
         private const val SPLASH_FAILSAFE_MS = 6000L
         private const val PAGE_LOAD_WATCHDOG_MS = 14000L
         private const val BACK_EVAL_TIMEOUT_MS = 350L
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private lateinit var rootContainer: FrameLayout
-    private lateinit var progressBar: ProgressBar
-    private lateinit var offlineOverlay: FrameLayout
     private lateinit var appUpdater: AppUpdater
     private var webView: WebView? = null
     private var initialPageReady = false
     private var pageLoadedOnce = false
     private var isGaslamp = false
     private var isKeyboardOpen = false
-    private var hasLoadError = false
     private var fcmReceiverRegistered = false
     private var lastKnownUrl: String = BuildConfig.APP_URL
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
 
+    private val chromeStateFlow = MutableStateFlow(NativeChromeState())
+    private val noticesFlow = MutableStateFlow(NativeNoticesPayload())
+    private val loadProgressFlow = MutableStateFlow(0)
+    private val hasLoadErrorFlow = MutableStateFlow(false)
+    private val noticesSheetOpenFlow = MutableStateFlow(false)
+    private val menuSheetOpenFlow = MutableStateFlow(false)
+    private val webViewKeyFlow = MutableStateFlow(0)
+    private val isDeskShellRouteFlow = MutableStateFlow(true)
+    private val webBridgeSyncedFlow = MutableStateFlow(false)
+
     private val loadWatchdogRunnable = Runnable {
-        if (!pageLoadedOnce && !hasLoadError) {
+        if (!pageLoadedOnce && !hasLoadErrorFlow.value) {
             initialPageReady = true
-            hasLoadError = true
-            progressBar.visibility = View.GONE
-            offlineOverlay.visibility = View.VISIBLE
+            hasLoadErrorFlow.value = true
+            loadProgressFlow.value = 0
         }
     }
 
@@ -126,7 +153,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
-        splashScreen.setKeepOnScreenCondition { !initialPageReady && !hasLoadError }
+        splashScreen.setKeepOnScreenCondition { !initialPageReady && !hasLoadErrorFlow.value }
         super.onCreate(savedInstanceState)
 
         DakbakshoBridge.ensureNotificationChannels(this)
@@ -135,9 +162,176 @@ class MainActivity : ComponentActivity() {
 
         val startUrl = resolveAllowedUrl(intent) ?: BuildConfig.APP_URL
         lastKnownUrl = startUrl
-        setContentView(buildRootView(startUrl))
+        updateRouteFromUrl(startUrl)
+
+        setContent {
+            val chromeState by chromeStateFlow.collectAsState()
+            val notices by noticesFlow.collectAsState()
+            val progress by loadProgressFlow.collectAsState()
+            val hasLoadError by hasLoadErrorFlow.collectAsState()
+            val noticesOpen by noticesSheetOpenFlow.collectAsState()
+            val menuOpen by menuSheetOpenFlow.collectAsState()
+            val webViewKey by webViewKeyFlow.collectAsState()
+            val isDeskShellRoute by isDeskShellRouteFlow.collectAsState()
+            val webBridgeSynced by webBridgeSyncedFlow.collectAsState()
+            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+            DakbakshoTheme(darkTheme = chromeState.isGaslamp) {
+                val palette = DakbakshoColors.current
+                val showChrome = isDeskShellRoute && webBridgeSynced && !chromeState.hideChrome && !hasLoadError
+                val activeTab = DeskTab.fromRouteKey(chromeState.activeTab)
+
+                Scaffold(
+                    containerColor = palette.deskBg,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    topBar = {
+                        if (showChrome) {
+                            ArchivalTopBar(
+                                state = chromeState,
+                                onLogoClick = { navigateToTab(DeskTab.DESK) },
+                                onOpenNotices = {
+                                    menuSheetOpenFlow.value = false
+                                    noticesSheetOpenFlow.value = true
+                                },
+                                onOpenMenu = {
+                                    noticesSheetOpenFlow.value = false
+                                    menuSheetOpenFlow.value = true
+                                },
+                            )
+                        }
+                    },
+                    bottomBar = {
+                        if (showChrome && !imeVisible) {
+                            ArchivalBottomNavBar(
+                                activeTab = activeTab,
+                                inTransitCount = chromeState.inTransitCount,
+                                sealedLetterboxCount = chromeState.sealedLetterboxCount,
+                                onSelectTab = { tab -> navigateToTab(tab) },
+                            )
+                        }
+                    },
+                ) { innerPadding ->
+                    val contentModifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.deskBg)
+                        .padding(innerPadding)
+                        .then(
+                            if (showChrome) {
+                                Modifier.imePadding()
+                            } else {
+                                Modifier
+                                    .windowInsetsPadding(WindowInsets.statusBars)
+                                    .windowInsetsPadding(WindowInsets.navigationBars)
+                                    .imePadding()
+                            },
+                        )
+
+                    Box(modifier = contentModifier) {
+                        key(webViewKey) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { ctx ->
+                                    val wv = createWebView(ctx)
+                                    webView = wv
+                                    armLoadWatchdog()
+                                    wv.loadUrl(lastKnownUrl)
+                                    wv
+                                },
+                            )
+                        }
+
+                        if (progress in 1..99 && !pageLoadedOnce && !hasLoadError) {
+                            LinearProgressIndicator(
+                                progress = { progress / 100f },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp)
+                                    .align(Alignment.TopCenter),
+                                color = palette.waxRed,
+                                trackColor = palette.parchmentAlt,
+                            )
+                        }
+
+                        if (hasLoadError) {
+                            ArchivalOfflineScreen(
+                                onRetry = {
+                                    hasLoadErrorFlow.value = false
+                                    armLoadWatchdog()
+                                    val current = webView
+                                    if (current == null) {
+                                        webViewKeyFlow.update { it + 1 }
+                                    } else {
+                                        current.reload()
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                if (noticesOpen) {
+                    ArchivalNoticesSheet(
+                        payload = notices,
+                        onDismiss = { noticesSheetOpenFlow.value = false },
+                        onOpenNotice = { notice ->
+                            noticesSheetOpenFlow.value = false
+                            val detail = JSONObject()
+                                .put("type", "open_notice")
+                                .put("id", notice.id)
+                                .put("letterId", notice.letterId)
+                                .put("targetTab", notice.targetTab)
+                                .put("isServerNotification", notice.isServerNotification)
+                            dispatchNativeAction(detail.toString())
+                        },
+                        onMarkAllRead = {
+                            val detail = JSONObject().put("type", "mark_all_notices_read")
+                            dispatchNativeAction(detail.toString())
+                        },
+                        onRespondContactRequest = { requestId, action ->
+                            val detail = JSONObject()
+                                .put("type", "respond_contact_request")
+                                .put("requestId", requestId)
+                                .put("action", action)
+                            dispatchNativeAction(detail.toString())
+                        },
+                    )
+                }
+
+                if (menuOpen) {
+                    ArchivalMenuSheet(
+                        state = chromeState,
+                        onDismiss = { menuSheetOpenFlow.value = false },
+                        onNavigate = { tab ->
+                            menuSheetOpenFlow.value = false
+                            navigateToTab(tab)
+                        },
+                        onToggleGaslamp = {
+                            val detail = JSONObject().put("type", "toggle_gaslamp")
+                            dispatchNativeAction(detail.toString())
+                        },
+                        onCheckUpdates = {
+                            menuSheetOpenFlow.value = false
+                            appUpdater.checkForUpdate(silent = false)
+                        },
+                        onAuthAction = { isSignOut ->
+                            menuSheetOpenFlow.value = false
+                            if (!isSignOut && !webBridgeSyncedFlow.value) {
+                                lastKnownUrl = "${BuildConfig.APP_URL}/login"
+                                updateRouteFromUrl(lastKnownUrl)
+                                webView?.loadUrl(lastKnownUrl)
+                            } else {
+                                val detail = JSONObject()
+                                    .put("type", if (isSignOut) "sign_out" else "open_auth")
+                                dispatchNativeAction(detail.toString())
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
         mainHandler.postDelayed({ initialPageReady = true }, SPLASH_FAILSAFE_MS)
-        rootContainer.postDelayed({ appUpdater.checkForUpdate(silent = true) }, 2500L)
+        mainHandler.postDelayed({ appUpdater.checkForUpdate(silent = true) }, 2500L)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -164,6 +358,7 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         val nextUrl = resolveAllowedUrl(intent) ?: return
         lastKnownUrl = nextUrl
+        updateRouteFromUrl(nextUrl)
         webView?.loadUrl(nextUrl)
     }
 
@@ -209,18 +404,34 @@ class MainActivity : ComponentActivity() {
         mainHandler.removeCallbacks(loadWatchdogRunnable)
         destroyWebView()
         pageLoadedOnce = false
-        hasLoadError = false
-        offlineOverlay.visibility = View.GONE
-        val recreated = createWebView(this).also { created ->
-            webView = created
-            created.layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
+        webBridgeSyncedFlow.value = false
+        hasLoadErrorFlow.value = false
+        lastKnownUrl = urlToLoad
+        webViewKeyFlow.update { it + 1 }
+    }
+
+    private fun navigateToTab(tab: DeskTab) {
+        val detail = JSONObject()
+            .put("type", "navigate_tab")
+            .put("tab", tab.routeKey)
+            .put("path", tab.path)
+        if (pageLoadedOnce && !hasLoadErrorFlow.value && webBridgeSyncedFlow.value) {
+            dispatchNativeAction(detail.toString())
+        } else {
+            lastKnownUrl = "${BuildConfig.APP_URL}${tab.path}"
+            updateRouteFromUrl(lastKnownUrl)
+            webView?.loadUrl(lastKnownUrl)
+        }
+    }
+
+    private fun dispatchNativeAction(actionJson: String) {
+        val wv = webView ?: return
+        wv.post {
+            wv.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('dakbaksho:native-action',{detail:$actionJson}));",
+                null,
             )
         }
-        rootContainer.addView(recreated, 0)
-        armLoadWatchdog()
-        recreated.loadUrl(urlToLoad)
     }
 
     private fun armLoadWatchdog() {
@@ -234,70 +445,6 @@ class MainActivity : ComponentActivity() {
         mainHandler.removeCallbacks(loadWatchdogRunnable)
     }
 
-    private fun dp(value: Int): Int =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP,
-            value.toFloat(),
-            resources.displayMetrics,
-        ).toInt()
-
-    private fun buildRootView(startUrl: String): View {
-        rootContainer = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            setBackgroundColor(Color.parseColor(COLOR_DESK_BG))
-        }
-
-        val wv = createWebView(this).also { created ->
-            webView = created
-            created.layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-            )
-        }
-        rootContainer.addView(wv)
-
-        progressBar = ProgressBar(
-            this,
-            null,
-            android.R.attr.progressBarStyleHorizontal,
-        ).apply {
-            max = 100
-            progress = 0
-            visibility = View.GONE
-            progressTintList = ColorStateList.valueOf(Color.parseColor(COLOR_WAX_RED))
-            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                dp(2),
-                Gravity.TOP,
-            )
-        }
-        rootContainer.addView(progressBar)
-
-        offlineOverlay = buildOfflineOverlay()
-        rootContainer.addView(offlineOverlay)
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
-            val insets = windowInsets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime(),
-            )
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
-            val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
-            if (isKeyboardOpen != imeVisible) {
-                isKeyboardOpen = imeVisible
-                syncKeyboardStateToWeb(imeVisible)
-            }
-            windowInsets
-        }
-
-        armLoadWatchdog()
-        wv.loadUrl(startUrl)
-        return rootContainer
-    }
-
     private fun syncKeyboardStateToWeb(open: Boolean) {
         val wv = webView ?: return
         wv.post {
@@ -308,95 +455,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun buildOfflineOverlay(): FrameLayout {
-        val overlay = FrameLayout(this).apply {
-            visibility = View.GONE
-            setBackgroundColor(Color.parseColor(COLOR_PARCHMENT))
-            setPadding(dp(24), dp(24), dp(24), dp(24))
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT,
-            )
-        }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor(COLOR_PARCHMENT))
-                setStroke(dp(2), Color.parseColor(COLOR_INK))
-            }
-            setPadding(dp(24), dp(28), dp(24), dp(28))
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER,
-            )
-        }
-
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.splash_logo)
-            contentDescription = "Dakbaksho"
-            layoutParams = LinearLayout.LayoutParams(dp(88), dp(88))
-        }
-        card.addView(logo)
-
-        val title = TextView(this).apply {
-            text = "POST OFFICE UNREACHABLE"
-            typeface = Typeface.SERIF
-            setTypeface(typeface, Typeface.BOLD)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-            setTextColor(Color.parseColor(COLOR_INK))
-            gravity = Gravity.CENTER
-            setPadding(0, dp(14), 0, dp(8))
-        }
-        card.addView(title)
-
-        val message = TextView(this).apply {
-            text = "Check your internet connection and try again to open Dakbaksho."
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(Color.parseColor("#534438"))
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(18))
-        }
-        card.addView(message)
-
-        val retryButton = Button(this).apply {
-            text = "TRY AGAIN"
-            isAllCaps = true
-            setTextColor(Color.parseColor(COLOR_PARCHMENT))
-            setBackgroundColor(Color.parseColor(COLOR_WAX_RED))
-            setPadding(dp(24), dp(12), dp(24), dp(12))
-            setOnClickListener {
-                hasLoadError = false
-                offlineOverlay.visibility = View.GONE
-                armLoadWatchdog()
-                val current = webView
-                if (current == null) {
-                    recreateWebView(lastKnownUrl)
-                } else {
-                    current.reload()
-                }
-            }
-        }
-        card.addView(retryButton)
-
-        overlay.addView(card)
-        return overlay
-    }
-
     private fun updateSystemBars(dark: Boolean) {
         isGaslamp = dark
-        val colorInt = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
-        val style = if (dark) {
-            SystemBarStyle.dark(colorInt)
-        } else {
-            SystemBarStyle.light(colorInt, colorInt)
-        }
-        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-        if (::rootContainer.isInitialized) {
-            rootContainer.setBackgroundColor(Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_DESK_BG))
-        }
+        val topColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
+        val navColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_DESK_BG)
+        enableEdgeToEdge(
+            statusBarStyle = if (dark) SystemBarStyle.dark(topColor) else SystemBarStyle.light(topColor, topColor),
+            navigationBarStyle = SystemBarStyle.dark(navColor),
+        )
     }
 
     private fun fetchAndSyncFcmToken() {
@@ -437,7 +503,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navigateBackOrFinish(wv: WebView?) {
-        if (wv != null && !hasLoadError && wv.canGoBack()) {
+        if (wv != null && !hasLoadErrorFlow.value && wv.canGoBack()) {
             wv.goBack()
         } else {
             finish()
@@ -445,8 +511,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleBackPressed() {
+        if (noticesSheetOpenFlow.value) {
+            noticesSheetOpenFlow.value = false
+            return
+        }
+        if (menuSheetOpenFlow.value) {
+            menuSheetOpenFlow.value = false
+            return
+        }
         val wv = webView
-        if (wv == null || hasLoadError || !pageLoadedOnce) {
+        if (wv == null || hasLoadErrorFlow.value || !pageLoadedOnce) {
             navigateBackOrFinish(wv)
             return
         }
@@ -490,6 +564,42 @@ class MainActivity : ComponentActivity() {
         return host == "dakbaksho.org" || host == "www.dakbaksho.org"
     }
 
+    private fun isDeskShellUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return true
+        val rawPath = Uri.parse(url).path ?: return true
+        val normalized = rawPath.trimEnd('/').ifEmpty { "/" }
+        return normalized in setOf(
+            "/",
+            "/transit",
+            "/letterbox",
+            "/atlas",
+            "/keepsakes",
+            "/collection",
+            "/contacts",
+            "/profile",
+            "/profile/edit",
+            "/settings",
+        )
+    }
+
+    private fun updateRouteFromUrl(url: String?) {
+        isDeskShellRouteFlow.value = isDeskShellUrl(url)
+        if (!webBridgeSyncedFlow.value && url != null) {
+            val rawPath = Uri.parse(url).path ?: return
+            val normalized = rawPath.trimEnd('/').ifEmpty { "/" }
+            val mapped = when (normalized) {
+                "/" -> "desk"
+                "/transit" -> "transit"
+                "/letterbox" -> "letterbox"
+                "/atlas" -> "atlas"
+                else -> null
+            }
+            if (mapped != null) {
+                chromeStateFlow.update { it.copy(activeTab = mapped) }
+            }
+        }
+    }
+
     private fun resolveAllowedUrl(intent: Intent?): String? {
         val raw = intent?.getStringExtra("target_url") ?: intent?.dataString ?: return null
         val uri = Uri.parse(raw)
@@ -516,6 +626,15 @@ class MainActivity : ComponentActivity() {
             isHorizontalScrollBarEnabled = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+            }
+
+            ViewCompat.setOnApplyWindowInsetsListener(this) { _, windowInsets ->
+                val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
+                if (isKeyboardOpen != imeVisible) {
+                    isKeyboardOpen = imeVisible
+                    syncKeyboardStateToWeb(imeVisible)
+                }
+                windowInsets
             }
 
             settings.apply {
@@ -552,10 +671,26 @@ class MainActivity : ComponentActivity() {
                     if (isGaslamp != gaslamp) {
                         updateSystemBars(gaslamp)
                     }
+                    chromeStateFlow.update { it.copy(isGaslamp = gaslamp) }
                 },
                 onRequestNotificationPermission = { requestNotificationPermissionIfNeeded() },
                 onCheckForUpdate = { appUpdater.checkForUpdate(silent = false) },
                 onDownloadAndInstallUpdate = { url -> appUpdater.downloadAndInstall(url) },
+                onChromeStateChange = { rawJson ->
+                    runCatching {
+                        val parsed = DakbakshoJson.decodeFromString<NativeChromeState>(rawJson)
+                        chromeStateFlow.value = parsed
+                        webBridgeSyncedFlow.value = true
+                        if (isGaslamp != parsed.isGaslamp) {
+                            updateSystemBars(parsed.isGaslamp)
+                        }
+                    }
+                },
+                onNoticesChange = { rawJson ->
+                    runCatching {
+                        noticesFlow.value = DakbakshoJson.decodeFromString<NativeNoticesPayload>(rawJson)
+                    }
+                },
             )
             addJavascriptInterface(bridge, "DakbakshoNative")
 
@@ -585,8 +720,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                    hasLoadError = false
-                    offlineOverlay.visibility = View.GONE
+                    hasLoadErrorFlow.value = false
+                    webBridgeSyncedFlow.value = false
+                    updateRouteFromUrl(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
@@ -597,15 +733,22 @@ class MainActivity : ComponentActivity() {
                     cancelLoadWatchdog()
                     initialPageReady = true
                     pageLoadedOnce = true
-                    progressBar.visibility = View.GONE
+                    loadProgressFlow.value = 0
+                    updateRouteFromUrl(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
+                    val isDeskRoute = isDeskShellUrl(url)
                     view?.evaluateJavascript(
-                        "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
+                        "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
                     )
                     fetchAndSyncFcmToken()
+                }
+
+                override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                    super.doUpdateVisitedHistory(view, url, isReload)
+                    updateRouteFromUrl(url)
                 }
 
                 override fun onReceivedError(
@@ -616,9 +759,8 @@ class MainActivity : ComponentActivity() {
                     if (request?.isForMainFrame == true) {
                         cancelLoadWatchdog()
                         initialPageReady = true
-                        hasLoadError = true
-                        progressBar.visibility = View.GONE
-                        offlineOverlay.visibility = View.VISIBLE
+                        hasLoadErrorFlow.value = true
+                        loadProgressFlow.value = 0
                     }
                 }
 
@@ -636,11 +778,10 @@ class MainActivity : ComponentActivity() {
 
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    if (hasLoadError || pageLoadedOnce || newProgress >= 100) {
-                        progressBar.visibility = View.GONE
+                    if (hasLoadErrorFlow.value || pageLoadedOnce || newProgress >= 100) {
+                        loadProgressFlow.value = 0
                     } else if (newProgress > 0) {
-                        progressBar.visibility = View.VISIBLE
-                        progressBar.progress = newProgress
+                        loadProgressFlow.value = newProgress
                     }
                 }
 
