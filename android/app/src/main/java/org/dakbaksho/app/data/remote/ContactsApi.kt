@@ -21,11 +21,6 @@ class ContactsApi(
         )
     }
 
-    suspend fun fetchLiveSync(limit: Int = DEFAULT_LIVE_STATS_LIMIT): ApiResponse {
-        val bounded = limit.coerceIn(MIN_SYNC_LIMIT, MAX_SYNC_LIMIT)
-        return apiClient.get(path = "/api/sync?scope=live&limit=$bounded")
-    }
-
     suspend fun sendContactRequest(address: String): ApiResponse {
         val body = DakbakshoJson.encodeToString(
             SendContactRequestBody.serializer(),
@@ -113,8 +108,5 @@ class ContactsApi(
 
     private companion object {
         const val HEADER_IF_NONE_MATCH = "If-None-Match"
-        const val DEFAULT_LIVE_STATS_LIMIT = 60
-        const val MIN_SYNC_LIMIT = 12
-        const val MAX_SYNC_LIMIT = 60
     }
 }

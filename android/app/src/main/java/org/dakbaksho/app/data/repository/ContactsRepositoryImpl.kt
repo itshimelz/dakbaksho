@@ -17,10 +17,6 @@ import org.dakbaksho.app.domain.model.DeskContactItem
 import org.dakbaksho.app.domain.model.IncomingContactRequestItem
 import org.dakbaksho.app.domain.model.OutgoingContactRequestItem
 import org.dakbaksho.app.domain.repository.ContactsRepository
-import java.text.ParsePosition
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 
 class ContactsRepositoryImpl(
     private val contactsApi: ContactsApi,
@@ -167,7 +163,7 @@ class ContactsRepositoryImpl(
         contactMetaPrefs.save(userPoBox, contactKey, meta)
     }
 
-    private suspend fun parseMetaPayload(
+    private fun parseMetaPayload(
         response: ApiResponse,
         serverNowMs: Long?,
         includeStats: Boolean,
@@ -206,12 +202,8 @@ class ContactsRepositoryImpl(
                 createdAtMs = it.createdAtMs,
             )
         }
-        val statsMap = if (includeStats && contacts.isNotEmpty()) {
-            fetchBestEffortStats(
-                userPoBox = userPoBox,
-                userPostalHandle = userPostalHandle,
-                contacts = contacts,
-            )
+        val statsMap = if (includeStats && contacts.isNotEmpty() && dto.contactStats.isNotEmpty()) {
+            mapServerContactStats(contacts = contacts, rawStats = dto.contactStats)
         } else {
             emptyMap()
         }
@@ -229,108 +221,31 @@ class ContactsRepositoryImpl(
         )
     }
 
-    private suspend fun fetchBestEffortStats(
-        userPoBox: String?,
-        userPostalHandle: String?,
+    private fun mapServerContactStats(
         contacts: List<DeskContactItem>,
+        rawStats: Map<String, ContactStatsDto>,
     ): Map<String, ContactCorrespondenceStats> {
-        return try {
-            val liveResponse = contactsApi.fetchLiveSync()
-            if (!liveResponse.isOk) return emptyMap()
-            val liveDto = runCatching {
-                DakbakshoJson.decodeFromString<SyncLiveLettersDto>(liveResponse.body)
-            }.getOrNull() ?: return emptyMap()
-            computeStatsByContactKey(
-                userPoBox = userPoBox,
-                userPostalHandle = userPostalHandle,
-                contacts = contacts,
-                letters = liveDto.letters,
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyMap()
-        }
-    }
-
-    private fun computeStatsByContactKey(
-        userPoBox: String?,
-        userPostalHandle: String?,
-        contacts: List<DeskContactItem>,
-        letters: List<SyncLetterDto>,
-    ): Map<String, ContactCorrespondenceStats> {
-        if (letters.isEmpty() || contacts.isEmpty()) return emptyMap()
-        val selfKeys = buildSet {
-            normalizeAddrKey(userPoBox)?.let(::add)
-            normalizeAddrKey(userPostalHandle)?.let(::add)
-        }
-        if (selfKeys.isEmpty()) return emptyMap()
-
-        data class LetterStatEntry(
-            val letterId: String,
-            val isIncoming: Boolean,
-            val timestampMs: Long,
-        )
-
-        val buckets = mutableMapOf<String, MutableMap<String, LetterStatEntry>>()
-        fun attach(rawKey: String?, entry: LetterStatEntry) {
-            val key = normalizeAddrKey(rawKey) ?: return
-            buckets.getOrPut(key) { mutableMapOf() }[entry.letterId] = entry
-        }
-
-        for (letter in letters) {
-            val recipientKeys = listOfNotNull(
-                normalizeAddrKey(letter.recipientPoBoxCode),
-                normalizeAddrKey(letter.recipientPostalAddress),
-            )
-            val senderAddrKey = normalizeAddrKey(letter.senderPostalAddress)
-            val isIncoming = recipientKeys.any { it in selfKeys } &&
-                (senderAddrKey == null || senderAddrKey !in selfKeys)
-            val isOutgoing = senderAddrKey in selfKeys ||
-                (recipientKeys.isNotEmpty() && recipientKeys.none { it in selfKeys })
-
-            if (isIncoming) {
-                if (!letter.isAnonymous && !letter.senderType.equals("ANONYMOUS", ignoreCase = true)) {
-                    val ts = parseIsoTimestampMs(letter.arrivesAt) ?: parseIsoTimestampMs(letter.sentAt) ?: 0L
-                    attach(
-                        letter.senderPostalAddress,
-                        LetterStatEntry(letterId = letter.letterId, isIncoming = true, timestampMs = ts),
-                    )
-                }
-            } else if (isOutgoing) {
-                val ts = parseIsoTimestampMs(letter.sentAt) ?: 0L
-                val entry = LetterStatEntry(letterId = letter.letterId, isIncoming = false, timestampMs = ts)
-                attach(letter.recipientPoBoxCode, entry)
-                attach(letter.recipientPostalAddress, entry)
+        val normalized = buildMap(rawStats.size) {
+            for ((rawKey, entry) in rawStats) {
+                val key = normalizeAddrKey(rawKey) ?: continue
+                put(key, entry)
             }
         }
-
         return buildMap(contacts.size) {
             for (contact in contacts) {
-                val unique = mutableMapOf<String, LetterStatEntry>()
                 val candidateKeys = listOfNotNull(
-                    normalizeAddrKey(contact.poBox),
                     normalizeAddrKey(contact.poBoxCode),
                     normalizeAddrKey(contact.postalAddress),
+                    normalizeAddrKey(contact.poBox),
                 )
-                for (key in candidateKeys) {
-                    val bucket = buckets[key] ?: continue
-                    unique.putAll(bucket)
-                }
-                if (unique.isEmpty()) continue
-                var sent = 0
-                var received = 0
-                var lastAtMs = 0L
-                for (entry in unique.values) {
-                    if (entry.isIncoming) received += 1 else sent += 1
-                    if (entry.timestampMs > lastAtMs) lastAtMs = entry.timestampMs
-                }
+                val matched = candidateKeys.firstNotNullOfOrNull { normalized[it] } ?: continue
+                if (matched.sentCount <= 0 && matched.receivedCount <= 0) continue
                 put(
                     contact.stableKey,
                     ContactCorrespondenceStats(
-                        sentCount = sent,
-                        receivedCount = received,
-                        lastAtMs = lastAtMs,
+                        sentCount = matched.sentCount,
+                        receivedCount = matched.receivedCount,
+                        lastAtMs = matched.lastAtMs,
                     ),
                 )
             }
@@ -363,31 +278,6 @@ class ContactsRepositoryImpl(
         return cleaned.ifEmpty { null }
     }
 
-    private fun parseIsoTimestampMs(raw: String?): Long? {
-        val value = raw?.trim().orEmpty()
-        if (value.isEmpty()) return null
-        value.toLongOrNull()?.let { return it }
-
-        val patterns = arrayOf(
-            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
-            "yyyy-MM-dd'T'HH:mm:ssXXX",
-        )
-        for (pattern in patterns) {
-            val formatter = SimpleDateFormat(pattern, Locale.US).apply {
-                timeZone = TimeZone.getTimeZone("UTC")
-                isLenient = false
-            }
-            val pos = ParsePosition(0)
-            val date = formatter.parse(value, pos)
-            if (date != null && pos.index == value.length) {
-                return date.time
-            }
-        }
-        return null
-    }
-
     @Serializable
     private data class ApiErrorDto(
         val error: String? = null,
@@ -400,6 +290,14 @@ class ContactsRepositoryImpl(
         val preferences: SyncPreferencesDto? = null,
         val contacts: List<ContactDto> = emptyList(),
         val contactRequests: SyncContactRequestsDto? = null,
+        val contactStats: Map<String, ContactStatsDto> = emptyMap(),
+    )
+
+    @Serializable
+    private data class ContactStatsDto(
+        val sentCount: Int = 0,
+        val receivedCount: Int = 0,
+        val lastAtMs: Long = 0L,
     )
 
     @Serializable
@@ -449,23 +347,6 @@ class ContactsRepositoryImpl(
         val targetCity: String,
         val targetAddress: String,
         val createdAtMs: Long = 0L,
-    )
-
-    @Serializable
-    private data class SyncLiveLettersDto(
-        val letters: List<SyncLetterDto> = emptyList(),
-    )
-
-    @Serializable
-    private data class SyncLetterDto(
-        val letterId: String,
-        val sentAt: String? = null,
-        val arrivesAt: String? = null,
-        val senderType: String = "USER",
-        val isAnonymous: Boolean = false,
-        val senderPostalAddress: String? = null,
-        val recipientPoBoxCode: String? = null,
-        val recipientPostalAddress: String? = null,
     )
 
     @Serializable

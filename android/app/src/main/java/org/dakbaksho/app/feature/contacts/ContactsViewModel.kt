@@ -63,6 +63,7 @@ class ContactsViewModel(
     private val localState = MutableStateFlow(ContactsLocalState())
 
     private var lastEtag: String? = null
+    private var lastSyncedAtMs: Long = 0L
     private var refreshJob: Job? = null
     private var copyClearJob: Job? = null
 
@@ -129,12 +130,20 @@ class ContactsViewModel(
         val currentPoBox = chrome.poBoxCode?.takeIf { it.isNotBlank() }
         val loadedPoBox = localState.value.snapshotUserPoBox
         val userChanged = currentPoBox != null && loadedPoBox != null && currentPoBox != loadedPoBox
+        val isFresh = localState.value.hasLoadedOnce &&
+            (System.currentTimeMillis() - lastSyncedAtMs) < STALE_WINDOW_MS
+        if (!userChanged && isFresh) {
+            return
+        }
         refresh(force = userChanged || !localState.value.hasLoadedOnce)
     }
 
     fun refresh(force: Boolean = false) {
         if (!shellStateRepository.chromeState.value.isSignedIn) {
             clearSignedOutState()
+            return
+        }
+        if (!force && refreshJob?.isActive == true) {
             return
         }
         val cachedPoBox = localState.value.snapshotUserPoBox
@@ -168,6 +177,7 @@ class ContactsViewModel(
                 is ContactsLoadResult.Loaded -> {
                     val snapshot = result.snapshot
                     lastEtag = snapshot.etag
+                    lastSyncedAtMs = System.currentTimeMillis()
                     val metaPoBox = snapshot.userPoBox ?: cachedPoBox
                     val meta = metaPoBox?.let(contactsRepository::loadContactMeta).orEmpty()
                     localState.update { current ->
@@ -190,6 +200,7 @@ class ContactsViewModel(
                     if (!result.etag.isNullOrBlank()) {
                         lastEtag = result.etag
                     }
+                    lastSyncedAtMs = System.currentTimeMillis()
                     localState.update {
                         it.copy(
                             serverNowMs = result.serverNowMs ?: it.serverNowMs,
@@ -595,6 +606,7 @@ class ContactsViewModel(
 
     private fun clearSignedOutState() {
         lastEtag = null
+        lastSyncedAtMs = 0L
         refreshJob?.cancel()
         localState.value = ContactsLocalState()
     }
@@ -663,6 +675,7 @@ class ContactsViewModel(
 
     companion object {
         private const val COPY_FEEDBACK_DURATION_MS = 1_500L
+        private const val STALE_WINDOW_MS = 15_000L
         private const val DAY_MS = 86_400_000L
 
         private val CITY_DISPLAY_OVERRIDES: Map<String, String> = mapOf(

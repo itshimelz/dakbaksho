@@ -101,6 +101,8 @@ async function buildSyncPayload(
     blockedRows,
     incomingContactReqs,
     outgoingContactReqs,
+    incomingContactStatsRows,
+    outgoingContactStatsRows,
   ] = await Promise.all([
       includeMeta
         ? db
@@ -263,6 +265,44 @@ async function buildSyncPayload(
         )
         .orderBy(desc(contactRequests.createdAt))
         .limit(100),
+      includeMeta
+        ? db
+            .select({
+              peerUserId: letters.senderUserId,
+              cnt: sql<number>`count(*)::int`,
+              lastAt: sql<Date | string | null>`max(${letters.arrivesAt})`,
+            })
+            .from(letters)
+            .where(
+              and(
+                eq(letters.recipientUserId, userId),
+                eq(letters.senderType, 'USER'),
+                eq(letters.isAnonymous, false),
+                ne(letters.deliveryState, 'RECALLED'),
+                sql`${letters.senderUserId} IS NOT NULL`,
+                sql`${letters.senderUserId} <> ${userId}`
+              )
+            )
+            .groupBy(letters.senderUserId)
+        : Promise.resolve([]),
+      includeMeta
+        ? db
+            .select({
+              peerUserId: letters.recipientUserId,
+              cnt: sql<number>`count(*)::int`,
+              lastAt: sql<Date | string | null>`max(${letters.sentAt})`,
+            })
+            .from(letters)
+            .where(
+              and(
+                eq(letters.senderUserId, userId),
+                ne(letters.deliveryState, 'RECALLED'),
+                sql`${letters.recipientUserId} IS NOT NULL`,
+                sql`${letters.recipientUserId} <> ${userId}`
+              )
+            )
+            .groupBy(letters.recipientUserId)
+        : Promise.resolve([]),
     ]);
 
   const payload: Record<string, unknown> = { scope };
@@ -325,6 +365,71 @@ async function buildSyncPayload(
         .map((r) => r.letterId)
         .filter((id): id is string => Boolean(id)),
     };
+
+    const peerUserIds = Array.from(
+      new Set(
+        [...incomingContactStatsRows, ...outgoingContactStatsRows]
+          .map((r) => r.peerUserId)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const contactStats: Record<
+      string,
+      { sentCount: number; receivedCount: number; lastAtMs: number }
+    > = {};
+    if (peerUserIds.length > 0 && contactRows.length > 0) {
+      const peerUsers = await db
+        .select({
+          id: users.id,
+          poBoxCode: users.poBoxCode,
+          handle: users.handle,
+        })
+        .from(users)
+        .where(inArray(users.id, peerUserIds));
+
+      const statsByPeerId = new Map<
+        string,
+        { sentCount: number; receivedCount: number; lastAtMs: number }
+      >();
+      const parseAggMs = (raw: Date | string | null): number => {
+        if (!raw) return 0;
+        const ms = raw instanceof Date ? raw.getTime() : new Date(raw).getTime();
+        return Number.isFinite(ms) ? ms : 0;
+      };
+      for (const row of incomingContactStatsRows) {
+        if (!row.peerUserId) continue;
+        const entry = statsByPeerId.get(row.peerUserId) ?? {
+          sentCount: 0,
+          receivedCount: 0,
+          lastAtMs: 0,
+        };
+        entry.receivedCount += Number(row.cnt) || 0;
+        entry.lastAtMs = Math.max(entry.lastAtMs, parseAggMs(row.lastAt));
+        statsByPeerId.set(row.peerUserId, entry);
+      }
+      for (const row of outgoingContactStatsRows) {
+        if (!row.peerUserId) continue;
+        const entry = statsByPeerId.get(row.peerUserId) ?? {
+          sentCount: 0,
+          receivedCount: 0,
+          lastAtMs: 0,
+        };
+        entry.sentCount += Number(row.cnt) || 0;
+        entry.lastAtMs = Math.max(entry.lastAtMs, parseAggMs(row.lastAt));
+        statsByPeerId.set(row.peerUserId, entry);
+      }
+      for (const peer of peerUsers) {
+        const entry = statsByPeerId.get(peer.id);
+        if (!entry) continue;
+        if (peer.poBoxCode) {
+          contactStats[peer.poBoxCode.trim().toLowerCase()] = entry;
+        }
+        if (peer.handle) {
+          contactStats[formatPostalEmail(peer.handle).trim().toLowerCase()] = entry;
+        }
+      }
+    }
+    payload.contactStats = contactStats;
   }
 
   if (includeLive) {
