@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,11 +17,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeNoticeItem
+import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 
@@ -110,16 +115,126 @@ fun HomeScreenPreview() {
     }
 }
 
-@Preview(name = "Daylight", showBackground = true, widthDp = 390, heightDp = 520)
+@Preview(name = "Daylight", showBackground = true, widthDp = 390, heightDp = 844)
 @Preview(
     name = "Gaslamp",
     showBackground = true,
     widthDp = 390,
-    heightDp = 520,
+    heightDp = 844,
     uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-fun MenuSheetPreview() {
+fun NoticesPopoverPreview() {
+    val isDark = isSystemInDarkTheme()
+    val sampleState = NativeChromeState(
+        activeTab = "desk",
+        isSignedIn = true,
+        isGuest = false,
+        isGaslamp = isDark,
+        inTransitCount = 1,
+        unreadNoticeCount = 1,
+        userName = "Dakbaksho Desk",
+        poBoxCode = "BD-1204-AQ23Y",
+    )
+    val samplePayload = NativeNoticesPayload(
+        notices = listOf(
+            NativeNoticeItem(
+                id = "n1",
+                kind = "mail_in_transit",
+                title = "Letter from শঙ্খনীল",
+                message = "Via Horse Mail Coach · 20m remaining.",
+                timeLabel = "27 DEC 2026 · 15:49",
+                read = false,
+            ),
+            NativeNoticeItem(
+                id = "n2",
+                kind = "mail_arrived",
+                title = "Letter arrived",
+                message = "From Dakbaksho Test · In your Letterbox.",
+                timeLabel = "27 DEC 2026 · 14:30",
+                read = true,
+            ),
+            NativeNoticeItem(
+                id = "n3",
+                kind = "mail_arrived",
+                title = "Anonymous letter arrived",
+                message = "Origin hidden · In your Letterbox.",
+                timeLabel = "27 DEC 2026 · 14:28",
+                read = true,
+                isAnonymous = true,
+            ),
+            NativeNoticeItem(
+                id = "n4",
+                kind = "mail_arrived",
+                title = "Express letter arrived",
+                message = "From BD-1209-CD5G6 · In your Letterbox.",
+                timeLabel = "27 DEC 2026 · 14:25",
+                read = true,
+                isExpress = true,
+            ),
+            NativeNoticeItem(
+                id = "n5",
+                kind = "mail_arrived",
+                title = "Express letter arrived",
+                message = "From BD-1204-AQ23Y · In your Letterbox.",
+                timeLabel = "27 DEC 2026 · 14:20",
+                read = true,
+                isExpress = true,
+            ),
+            NativeNoticeItem(
+                id = "n6",
+                kind = "contact_accepted",
+                title = "Connected with শঙ্খনীল",
+                message = "Now in your Postal Directory.",
+                timeLabel = "26 DEC 2026 · 12:08",
+                read = true,
+            ),
+        ),
+    )
+
+    DakbakshoTheme(darkTheme = isDark) {
+        val palette = DakbakshoColors.current
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.deskBg),
+        ) {
+            ArchivalTopBar(
+                state = sampleState,
+                noticesOpen = true,
+                onLogoClick = {},
+                onOpenNotices = {},
+                onOpenMenu = {},
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x5216100C))
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                ArchivalNoticesPopover(
+                    payload = samplePayload,
+                    onDismiss = {},
+                    onOpenNotice = {},
+                    onMarkAllRead = {},
+                    onRespondContactRequest = { _, _ -> },
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Daylight", showBackground = true, widthDp = 390, heightDp = 700)
+@Preview(
+    name = "Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 700,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun MenuPopoverPreview() {
     val isDark = isSystemInDarkTheme()
     val sampleState = NativeChromeState(
         activeTab = "desk",
@@ -132,17 +247,32 @@ fun MenuSheetPreview() {
         val palette = DakbakshoColors.current
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(palette.parchment),
+                .fillMaxSize()
+                .background(palette.deskBg),
         ) {
-            ArchivalSheetHandle()
-            ArchivalMenuSheetContent(
+            ArchivalTopBar(
                 state = sampleState,
-                onNavigate = {},
-                onToggleGaslamp = {},
-                onCheckUpdates = {},
-                onAuthAction = {},
+                menuOpen = true,
+                onLogoClick = {},
+                onOpenNotices = {},
+                onOpenMenu = {},
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x5216100C))
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                ArchivalMenuPopover(
+                    state = sampleState,
+                    onDismiss = {},
+                    onNavigate = {},
+                    onToggleGaslamp = {},
+                    onCheckUpdates = {},
+                    onAuthAction = {},
+                )
+            }
         }
     }
 }

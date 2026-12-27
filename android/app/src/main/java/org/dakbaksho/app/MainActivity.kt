@@ -33,6 +33,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -68,8 +71,8 @@ import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.ui.ArchivalBottomNavBar
-import org.dakbaksho.app.core.ui.ArchivalMenuSheet
-import org.dakbaksho.app.core.ui.ArchivalNoticesSheet
+import org.dakbaksho.app.core.ui.ArchivalMenuPopover
+import org.dakbaksho.app.core.ui.ArchivalNoticesPopover
 import org.dakbaksho.app.core.ui.ArchivalOfflineScreen
 import org.dakbaksho.app.core.ui.ArchivalTopBar
 import org.json.JSONObject
@@ -188,14 +191,20 @@ class MainActivity : ComponentActivity() {
                         if (showChrome) {
                             ArchivalTopBar(
                                 state = chromeState,
-                                onLogoClick = { navigateToTab(DeskTab.DESK) },
+                                noticesOpen = noticesOpen,
+                                menuOpen = menuOpen,
+                                onLogoClick = {
+                                    noticesSheetOpenFlow.value = false
+                                    menuSheetOpenFlow.value = false
+                                    navigateToTab(DeskTab.DESK)
+                                },
                                 onOpenNotices = {
                                     menuSheetOpenFlow.value = false
-                                    noticesSheetOpenFlow.value = true
+                                    noticesSheetOpenFlow.update { !it }
                                 },
                                 onOpenMenu = {
                                     noticesSheetOpenFlow.value = false
-                                    menuSheetOpenFlow.value = true
+                                    menuSheetOpenFlow.update { !it }
                                 },
                             )
                         }
@@ -266,66 +275,85 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                         }
-                    }
-                }
 
-                if (noticesOpen) {
-                    ArchivalNoticesSheet(
-                        payload = notices,
-                        onDismiss = { noticesSheetOpenFlow.value = false },
-                        onOpenNotice = { notice ->
-                            noticesSheetOpenFlow.value = false
-                            val detail = JSONObject()
-                                .put("type", "open_notice")
-                                .put("id", notice.id)
-                                .put("letterId", notice.letterId)
-                                .put("targetTab", notice.targetTab)
-                                .put("isServerNotification", notice.isServerNotification)
-                            dispatchNativeAction(detail.toString())
-                        },
-                        onMarkAllRead = {
-                            val detail = JSONObject().put("type", "mark_all_notices_read")
-                            dispatchNativeAction(detail.toString())
-                        },
-                        onRespondContactRequest = { requestId, action ->
-                            val detail = JSONObject()
-                                .put("type", "respond_contact_request")
-                                .put("requestId", requestId)
-                                .put("action", action)
-                            dispatchNativeAction(detail.toString())
-                        },
-                    )
-                }
-
-                if (menuOpen) {
-                    ArchivalMenuSheet(
-                        state = chromeState,
-                        onDismiss = { menuSheetOpenFlow.value = false },
-                        onNavigate = { tab ->
-                            menuSheetOpenFlow.value = false
-                            navigateToTab(tab)
-                        },
-                        onToggleGaslamp = {
-                            val detail = JSONObject().put("type", "toggle_gaslamp")
-                            dispatchNativeAction(detail.toString())
-                        },
-                        onCheckUpdates = {
-                            menuSheetOpenFlow.value = false
-                            appUpdater.checkForUpdate(silent = false)
-                        },
-                        onAuthAction = { isSignOut ->
-                            menuSheetOpenFlow.value = false
-                            if (!isSignOut && !webBridgeSyncedFlow.value) {
-                                lastKnownUrl = "${BuildConfig.APP_URL}/login"
-                                updateRouteFromUrl(lastKnownUrl)
-                                webView?.loadUrl(lastKnownUrl)
-                            } else {
-                                val detail = JSONObject()
-                                    .put("type", if (isSignOut) "sign_out" else "open_auth")
-                                dispatchNativeAction(detail.toString())
+                        if (showChrome && (noticesOpen || menuOpen)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(androidx.compose.ui.graphics.Color(0x5216100C))
+                                    .clickable(
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                    ) {
+                                        noticesSheetOpenFlow.value = false
+                                        menuSheetOpenFlow.value = false
+                                    },
+                                contentAlignment = Alignment.TopEnd,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = 12.dp),
+                                ) {
+                                    if (noticesOpen) {
+                                        ArchivalNoticesPopover(
+                                            payload = notices,
+                                            onDismiss = { noticesSheetOpenFlow.value = false },
+                                            onOpenNotice = { notice ->
+                                                noticesSheetOpenFlow.value = false
+                                                val detail = JSONObject()
+                                                    .put("type", "open_notice")
+                                                    .put("id", notice.id)
+                                                    .put("letterId", notice.letterId)
+                                                    .put("targetTab", notice.targetTab)
+                                                    .put("isServerNotification", notice.isServerNotification)
+                                                dispatchNativeAction(detail.toString())
+                                            },
+                                            onMarkAllRead = {
+                                                val detail = JSONObject().put("type", "mark_all_notices_read")
+                                                dispatchNativeAction(detail.toString())
+                                            },
+                                            onRespondContactRequest = { requestId, action ->
+                                                val detail = JSONObject()
+                                                    .put("type", "respond_contact_request")
+                                                    .put("requestId", requestId)
+                                                    .put("action", action)
+                                                dispatchNativeAction(detail.toString())
+                                            },
+                                        )
+                                    } else if (menuOpen) {
+                                        ArchivalMenuPopover(
+                                            state = chromeState,
+                                            onDismiss = { menuSheetOpenFlow.value = false },
+                                            onNavigate = { tab ->
+                                                menuSheetOpenFlow.value = false
+                                                navigateToTab(tab)
+                                            },
+                                            onToggleGaslamp = {
+                                                val detail = JSONObject().put("type", "toggle_gaslamp")
+                                                dispatchNativeAction(detail.toString())
+                                            },
+                                            onCheckUpdates = {
+                                                menuSheetOpenFlow.value = false
+                                                appUpdater.checkForUpdate(silent = false)
+                                            },
+                                            onAuthAction = { isSignOut ->
+                                                menuSheetOpenFlow.value = false
+                                                if (!isSignOut && !webBridgeSyncedFlow.value) {
+                                                    lastKnownUrl = "${BuildConfig.APP_URL}/login"
+                                                    updateRouteFromUrl(lastKnownUrl)
+                                                    webView?.loadUrl(lastKnownUrl)
+                                                } else {
+                                                    val detail = JSONObject()
+                                                        .put("type", if (isSignOut) "sign_out" else "open_auth")
+                                                    dispatchNativeAction(detail.toString())
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
                             }
-                        },
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -620,6 +648,10 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(context: Context): WebView {
         return WebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
             setBackgroundColor(Color.parseColor(COLOR_DESK_BG))
             overScrollMode = WebView.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false

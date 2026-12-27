@@ -290,4 +290,45 @@ object ArchivalIcons {
             }
         }.build()
     }
+
+    val EyeOff: ImageVector by lazy {
+        ImageVector.Builder("EyeOff", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(3f, 3f)
+                lineTo(21f, 21f)
+                moveTo(10.6f, 10.6f)
+                arcTo(2.4f, 2.4f, 0f, false, false, 13.4f, 13.4f)
+                moveTo(9.4f, 5.4f)
+                curveTo(10.2f, 5.1f, 11.1f, 5f, 12f, 5f)
+                curveTo(16.8f, 5f, 20.4f, 8.7f, 21.8f, 12f)
+                curveTo(21.2f, 13.5f, 20.2f, 14.9f, 18.9f, 16.1f)
+                moveTo(6.2f, 7.2f)
+                curveTo(4.4f, 8.4f, 3.1f, 10.1f, 2.2f, 12f)
+                curveTo(3.6f, 15.3f, 7.2f, 19f, 12f, 19f)
+                curveTo(13.6f, 19f, 15.1f, 18.6f, 16.4f, 17.9f)
+            }
+        }.build()
+    }
+
+    val ArrowDownLeft: ImageVector by lazy {
+        ImageVector.Builder("ArrowDownLeft", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(17f, 7f)
+                lineTo(7f, 17f)
+                moveTo(7f, 9f)
+                verticalLineTo(17f)
+                horizontalLineTo(15f)
+            }
+        }.build()
+    }
 }

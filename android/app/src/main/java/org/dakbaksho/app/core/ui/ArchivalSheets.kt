@@ -3,12 +3,15 @@ package org.dakbaksho.app.core.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,25 +21,27 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -44,7 +49,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.model.NativeNoticeItem
@@ -52,20 +60,118 @@ import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.theme.DakbakshoColors
 
 @Composable
-internal fun ArchivalSheetHandle() {
+fun ArchivalPopover(
+    title: String,
+    caretEndOffset: Dp,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val palette = DakbakshoColors.current
-    Box(
-        modifier = Modifier
+
+    Column(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+            .widthIn(max = 420.dp)
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+            ) {},
     ) {
-        Box(
+        Canvas(
             modifier = Modifier
-                .width(36.dp)
-                .height(2.5.dp)
-                .background(palette.ruleDark),
-        )
+                .fillMaxWidth()
+                .height(8.dp)
+                .offset(y = 1.dp)
+                .zIndex(1f),
+        ) {
+            val halfBase = 8.dp.toPx()
+            val centerX = (size.width - caretEndOffset.toPx())
+                .coerceIn(halfBase + 8.dp.toPx(), size.width - halfBase - 8.dp.toPx())
+            val h = size.height
+            val fillPath = Path().apply {
+                moveTo(centerX - halfBase, h)
+                lineTo(centerX, 0f)
+                lineTo(centerX + halfBase, h)
+                close()
+            }
+            drawPath(path = fillPath, color = palette.parchment)
+            drawLine(
+                color = palette.ruleDark,
+                start = Offset(centerX - halfBase, h),
+                end = Offset(centerX, 0f),
+                strokeWidth = 1.dp.toPx(),
+            )
+            drawLine(
+                color = palette.ruleDark,
+                start = Offset(centerX, 0f),
+                end = Offset(centerX + halfBase, h),
+                strokeWidth = 1.dp.toPx(),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .shadow(elevation = 10.dp, shape = RectangleShape)
+                .background(palette.parchment, shape = RectangleShape)
+                .border(1.dp, palette.ruleDark, shape = RectangleShape),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = title.uppercase(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                    ),
+                    color = palette.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "DONE",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.sp,
+                    ),
+                    color = palette.inkSecondary,
+                    modifier = Modifier
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = palette.ruleDark)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false),
+            ) {
+                content()
+            }
+
+            if (footer != null) {
+                HorizontalDivider(thickness = 1.dp, color = palette.ruleDark)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.parchment)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    footer()
+                }
+            }
+        }
     }
 }
 
@@ -133,267 +239,344 @@ fun ArchivalSwitch(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArchivalNoticesSheet(
+private fun NoticeAvatar(
+    icon: ImageVector,
+    bgColor: Color,
+    borderColor: Color,
+    iconTint: Color,
+    badgeColor: Color,
+    badgeIcon: ImageVector,
+    ringColor: Color,
+) {
+    Box(modifier = Modifier.size(44.dp)) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .align(Alignment.TopStart)
+                .background(bgColor, shape = CircleShape)
+                .border(1.dp, borderColor, shape = CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(18.dp)
+                .align(Alignment.BottomEnd)
+                .background(badgeColor, shape = CircleShape)
+                .border(1.5.dp, ringColor, shape = CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = badgeIcon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun ArchivalNoticesPopover(
     payload: NativeNoticesPayload,
     onDismiss: () -> Unit,
     onOpenNotice: (NativeNoticeItem) -> Unit,
     onMarkAllRead: () -> Unit,
     onRespondContactRequest: (requestId: String, action: String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RectangleShape,
-        containerColor = palette.parchment,
-        contentColor = palette.inkPrimary,
-        dragHandle = { ArchivalSheetHandle() },
+    ArchivalPopover(
+        title = "NOTICES",
+        caretEndOffset = 65.dp,
+        onDismiss = onDismiss,
+        modifier = modifier,
+        footer = if (payload.notices.isNotEmpty()) {
+            {
+                Box(
+                    modifier = Modifier
+                        .border(1.dp, palette.ruleDark, shape = RectangleShape)
+                        .background(palette.parchmentAlt, shape = RectangleShape)
+                        .clickable(onClick = onMarkAllRead)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "MARK ALL READ",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = palette.inkPrimary,
+                    )
+                }
+            }
+        } else {
+            null
+        },
     ) {
-        ArchivalNoticesSheetContent(
+        ArchivalNoticesPopoverContent(
             payload = payload,
-            onDismiss = onDismiss,
             onOpenNotice = onOpenNotice,
-            onMarkAllRead = onMarkAllRead,
             onRespondContactRequest = onRespondContactRequest,
         )
     }
 }
 
 @Composable
-fun ArchivalNoticesSheetContent(
+fun ArchivalNoticesPopoverContent(
     payload: NativeNoticesPayload,
-    onDismiss: () -> Unit,
     onOpenNotice: (NativeNoticeItem) -> Unit,
-    onMarkAllRead: () -> Unit,
     onRespondContactRequest: (requestId: String, action: String) -> Unit,
 ) {
     val palette = DakbakshoColors.current
-    val hasUnread = payload.notices.any { !it.read }
+    val isDark = palette.isDark
+    val unreadBg = if (isDark) Color(0xFF2B211A) else Color(0xFFEFE1D2)
+    val brassBadge = Color(0xFF9C7A3C)
 
-    Column(
+    if (payload.contactRequests.isEmpty() && payload.notices.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 36.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "No notices yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.inkMuted,
+            )
+        }
+        return
+    }
+
+    LazyColumn(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 18.dp),
+            .heightIn(max = 440.dp),
     ) {
+        items(
+            items = payload.contactRequests,
+            key = { "req_${it.requestId}" },
+        ) { req ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(unreadBg)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    text = "NOTICES",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.inkPrimary,
+                NoticeAvatar(
+                    icon = ArchivalIcons.Contacts,
+                    bgColor = if (isDark) Color(0xFF35211F) else Color(0xFFEBD9D4),
+                    borderColor = if (isDark) Color(0xFF633733) else Color(0xFFD5B5AC),
+                    iconTint = if (isDark) Color(0xFFE07570) else palette.waxRed,
+                    badgeColor = palette.waxRed,
+                    badgeIcon = ArchivalIcons.ArrowDownLeft,
+                    ringColor = unreadBg,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (hasUnread) {
-                        TextButton(onClick = onMarkAllRead) {
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = req.requesterName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = palette.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${req.requesterAddress} wants to connect.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { onRespondContactRequest(req.requestId, "accept") },
+                            shape = RectangleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.waxRed,
+                                contentColor = palette.onWax,
+                            ),
+                        ) {
                             Text(
-                                text = "MARK ALL READ",
+                                text = "ACCEPT",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = palette.waxRed,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onRespondContactRequest(req.requestId, "decline") },
+                            shape = RectangleShape,
+                        ) {
+                            Text(
+                                text = "DECLINE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkPrimary,
                             )
                         }
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .border(1.dp, palette.ruleLight)
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ArchivalIcons.Close,
-                            contentDescription = "Close",
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(16.dp),
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .padding(top = 18.dp)
+                        .size(7.dp)
+                        .background(palette.waxRed, shape = CircleShape),
+                )
+            }
+            HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
+        }
+
+        items(
+            items = payload.notices,
+            key = { it.id },
+        ) { notice ->
+            val isContact = notice.kind == "contact_accepted"
+            val isArrived = notice.kind == "mail_arrived"
+            val rowBg = if (notice.read) palette.parchment else unreadBg
+
+            val icon: ImageVector
+            val avatarBg: Color
+            val avatarBorder: Color
+            val avatarTint: Color
+            val badgeBg: Color
+            val badgeIcon: ImageVector
+
+            when {
+                isContact -> {
+                    icon = ArchivalIcons.Contacts
+                    avatarBg = if (isDark) Color(0xFF1F3027) else Color(0xFFDEE5DC)
+                    avatarBorder = if (isDark) Color(0xFF335241) else Color(0xFFB8C7B4)
+                    avatarTint = if (isDark) Color(0xFF7EC49B) else palette.waxPine
+                    badgeBg = palette.waxPine
+                    badgeIcon = ArchivalIcons.Check
+                }
+                notice.isAnonymous -> {
+                    icon = ArchivalIcons.EyeOff
+                    avatarBg = if (isDark) Color(0xFF2D2824) else Color(0xFFE3DFD6)
+                    avatarBorder = if (isDark) Color(0xFF4B433C) else Color(0xFFC5BFB3)
+                    avatarTint = if (isDark) Color(0xFFD8CEBE) else Color(0xFF2C2621)
+                    badgeBg = if (isArrived) palette.waxPine else brassBadge
+                    badgeIcon = if (isArrived) ArchivalIcons.ArrowDownLeft else ArchivalIcons.Clock
+                }
+                notice.isExpress -> {
+                    icon = ArchivalIcons.Globe
+                    avatarBg = if (isDark) Color(0xFF35211F) else Color(0xFFEBD9D4)
+                    avatarBorder = if (isDark) Color(0xFF633733) else Color(0xFFD5B5AC)
+                    avatarTint = if (isDark) Color(0xFFE07570) else palette.waxRed
+                    badgeBg = if (isArrived) palette.waxPine else palette.waxRed
+                    badgeIcon = if (isArrived) ArchivalIcons.ArrowDownLeft else ArchivalIcons.Clock
+                }
+                isArrived -> {
+                    icon = ArchivalIcons.Envelope
+                    avatarBg = if (isDark) Color(0xFF1F3027) else Color(0xFFDEE5DC)
+                    avatarBorder = if (isDark) Color(0xFF335241) else Color(0xFFB8C7B4)
+                    avatarTint = if (isDark) Color(0xFF7EC49B) else palette.waxPine
+                    badgeBg = palette.waxPine
+                    badgeIcon = ArchivalIcons.ArrowDownLeft
+                }
+                else -> {
+                    icon = ArchivalIcons.Clock
+                    avatarBg = if (isDark) Color(0xFF342B20) else Color(0xFFE5DAC4)
+                    avatarBorder = if (isDark) Color(0xFF5A4A36) else Color(0xFFCBB99C)
+                    avatarTint = if (isDark) Color(0xFFD2B06A) else Color(0xFF8A6D3B)
+                    badgeBg = brassBadge
+                    badgeIcon = ArchivalIcons.ArrowDownLeft
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(rowBg)
+                    .clickable { onOpenNotice(notice) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NoticeAvatar(
+                    icon = icon,
+                    bgColor = avatarBg,
+                    borderColor = avatarBorder,
+                    iconTint = avatarTint,
+                    badgeColor = badgeBg,
+                    badgeIcon = badgeIcon,
+                    ringColor = rowBg,
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = notice.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = palette.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = notice.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (notice.timeLabel.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = notice.timeLabel.uppercase(),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.6.sp,
+                            ),
+                            color = if (notice.read) palette.inkMuted else palette.waxRed,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
-
-            if (payload.contactRequests.isEmpty() && payload.notices.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 36.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "No notices yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkMuted,
+                if (!notice.read) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .background(palette.waxRed, shape = CircleShape),
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                ) {
-                    items(
-                        items = payload.contactRequests,
-                        key = { "req_${it.requestId}" },
-                    ) { req ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(palette.parchmentAlt)
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                        ) {
-                            Text(
-                                text = req.requesterName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.inkPrimary,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "${req.requesterAddress} wants to connect.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.inkSecondary,
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { onRespondContactRequest(req.requestId, "accept") },
-                                    shape = RectangleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.waxRed,
-                                        contentColor = palette.onWax,
-                                    ),
-                                ) {
-                                    Text(
-                                        text = "ACCEPT",
-                                        style = MaterialTheme.typography.labelSmall,
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = { onRespondContactRequest(req.requestId, "decline") },
-                                    shape = RectangleShape,
-                                ) {
-                                    Text(
-                                        text = "DECLINE",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.inkPrimary,
-                                    )
-                                }
-                            }
-                        }
-                        HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
-                    }
-
-                    items(
-                        items = payload.notices,
-                        key = { it.id },
-                    ) { notice ->
-                        val icon = when (notice.kind) {
-                            "contact_accepted" -> ArchivalIcons.Contacts
-                            "mail_arrived" -> ArchivalIcons.Envelope
-                            else -> ArchivalIcons.Clock
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    if (notice.read) palette.parchment else palette.parchmentAlt,
-                                )
-                                .clickable { onOpenNotice(notice) }
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .border(1.dp, palette.ruleLight)
-                                    .background(palette.parchment),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (notice.kind == "mail_arrived" || notice.kind == "contact_accepted") {
-                                        palette.waxPine
-                                    } else {
-                                        palette.inkPrimary
-                                    },
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = notice.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = if (notice.read) FontWeight.Normal else FontWeight.Bold,
-                                    ),
-                                    color = palette.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = notice.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.inkSecondary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (notice.timeLabel.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = notice.timeLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.inkMuted,
-                                    )
-                                }
-                            }
-                            if (!notice.read) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 6.dp)
-                                        .size(8.dp)
-                                        .background(palette.waxRed),
-                                )
-                            }
-                        }
-                        HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
-                    }
-                }
             }
+            HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
         }
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArchivalMenuSheet(
+fun ArchivalMenuPopover(
     state: NativeChromeState,
     onDismiss: () -> Unit,
     onNavigate: (DeskTab) -> Unit,
     onToggleGaslamp: () -> Unit,
     onCheckUpdates: () -> Unit,
     onAuthAction: (isSignOut: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val palette = DakbakshoColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RectangleShape,
-        containerColor = palette.parchment,
-        contentColor = palette.inkPrimary,
-        dragHandle = { ArchivalSheetHandle() },
+    ArchivalPopover(
+        title = "MENU",
+        caretEndOffset = 19.dp,
+        onDismiss = onDismiss,
+        modifier = modifier,
     ) {
-        ArchivalMenuSheetContent(
+        ArchivalMenuPopoverContent(
             state = state,
             onNavigate = onNavigate,
             onToggleGaslamp = onToggleGaslamp,
@@ -404,7 +587,7 @@ fun ArchivalMenuSheet(
 }
 
 @Composable
-fun ArchivalMenuSheetContent(
+fun ArchivalMenuPopoverContent(
     state: NativeChromeState,
     onNavigate: (DeskTab) -> Unit,
     onToggleGaslamp: () -> Unit,
@@ -417,129 +600,128 @@ fun ArchivalMenuSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 20.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
     ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, palette.ruleLight)
-                    .background(palette.parchmentAlt)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    text = if (state.isSignedIn) {
-                        state.userName?.ifBlank { "Correspondent" } ?: "Correspondent"
-                    } else {
-                        "Guest Private Desk"
-                    },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (state.isSignedIn) {
-                        state.postalHandle ?: state.poBoxCode ?: "Registered postbox"
-                    } else {
-                        "Sign in for a permanent PO Box & handle"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            MenuRow(
-                icon = ArchivalIcons.User,
-                label = "Profile",
-                onClick = { onNavigate(DeskTab.PROFILE) },
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.ruleLight)
+                .background(palette.parchmentAlt)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(
+                text = if (state.isSignedIn) {
+                    state.userName?.ifBlank { "Correspondent" } ?: "Correspondent"
+                } else {
+                    "Guest Private Desk"
+                },
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            MenuRow(
-                icon = ArchivalIcons.Archive,
-                label = "Keepsakes",
-                onClick = { onNavigate(DeskTab.KEEPSAKES) },
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = if (state.isSignedIn) {
+                    state.postalHandle ?: state.poBoxCode ?: "Registered postbox"
+                } else {
+                    "Sign in for a permanent PO Box & handle"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            MenuRow(
-                icon = ArchivalIcons.Contacts,
-                label = "Contacts",
-                onClick = { onNavigate(DeskTab.CONTACTS) },
-            )
-            MenuRow(
-                icon = ArchivalIcons.Settings,
-                label = "Settings",
-                onClick = { onNavigate(DeskTab.SETTINGS) },
-            )
-
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = palette.ruleLight,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = state.isGaslamp,
-                        role = Role.Switch,
-                        onValueChange = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onToggleGaslamp()
-                        },
-                    )
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = ArchivalIcons.Lamp,
-                        contentDescription = null,
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "GASLAMP MODE",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.inkPrimary,
-                    )
-                }
-                ArchivalSwitch(
-                    checked = state.isGaslamp,
-                    onCheckedChange = null,
-                )
-            }
-
-            MenuRow(
-                icon = ArchivalIcons.Update,
-                label = "Check for Updates",
-                onClick = onCheckUpdates,
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Button(
-                onClick = { onAuthAction(state.isSignedIn) },
-                shape = RectangleShape,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (state.isSignedIn) palette.deskSurface else palette.waxRed,
-                    contentColor = palette.onWax,
-                ),
-            ) {
-                Text(
-                    text = if (state.isSignedIn) "SIGN OUT" else "SIGN IN / CREATE ACCOUNT",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
-            }
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        MenuRow(
+            icon = ArchivalIcons.User,
+            label = "Profile",
+            onClick = { onNavigate(DeskTab.PROFILE) },
+        )
+        MenuRow(
+            icon = ArchivalIcons.Archive,
+            label = "Keepsakes",
+            onClick = { onNavigate(DeskTab.KEEPSAKES) },
+        )
+        MenuRow(
+            icon = ArchivalIcons.Contacts,
+            label = "Contacts",
+            onClick = { onNavigate(DeskTab.CONTACTS) },
+        )
+        MenuRow(
+            icon = ArchivalIcons.Settings,
+            label = "Settings",
+            onClick = { onNavigate(DeskTab.SETTINGS) },
+        )
+
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = palette.ruleLight,
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = state.isGaslamp,
+                    role = Role.Switch,
+                    onValueChange = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleGaslamp()
+                    },
+                )
+                .padding(horizontal = 6.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = ArchivalIcons.Lamp,
+                    contentDescription = null,
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "GASLAMP MODE",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.inkPrimary,
+                )
+            }
+            ArchivalSwitch(
+                checked = state.isGaslamp,
+                onCheckedChange = null,
+            )
+        }
+
+        MenuRow(
+            icon = ArchivalIcons.Update,
+            label = "Check for Updates",
+            onClick = onCheckUpdates,
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Button(
+            onClick = { onAuthAction(state.isSignedIn) },
+            shape = RectangleShape,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (state.isSignedIn) palette.deskSurface else palette.waxRed,
+                contentColor = palette.onWax,
+            ),
+        ) {
+            Text(
+                text = if (state.isSignedIn) "SIGN OUT" else "SIGN IN / CREATE ACCOUNT",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
+    }
 }
 
 @Composable
@@ -553,7 +735,7 @@ private fun MenuRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

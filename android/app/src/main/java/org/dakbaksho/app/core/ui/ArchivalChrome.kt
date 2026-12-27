@@ -57,6 +57,8 @@ fun ArchivalTopBar(
     onLogoClick: () -> Unit,
     onOpenNotices: () -> Unit,
     onOpenMenu: () -> Unit,
+    noticesOpen: Boolean = false,
+    menuOpen: Boolean = false,
 ) {
     val palette = DakbakshoColors.current
     val haptic = LocalHapticFeedback.current
@@ -119,6 +121,7 @@ fun ArchivalTopBar(
                     icon = ArchivalIcons.Bell,
                     contentDescription = "Notices",
                     badgeCount = state.unreadNoticeCount,
+                    isActive = noticesOpen,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenNotices()
@@ -128,6 +131,7 @@ fun ArchivalTopBar(
                     icon = ArchivalIcons.Menu,
                     contentDescription = "Menu",
                     badgeCount = 0,
+                    isActive = menuOpen,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenMenu()
@@ -145,20 +149,25 @@ private fun TopBarIconButton(
     contentDescription: String,
     badgeCount: Int,
     onClick: () -> Unit,
+    isActive: Boolean = false,
 ) {
     val palette = DakbakshoColors.current
+    val bgColor = if (isActive) palette.inkPrimary else palette.parchmentAlt
+    val borderColor = if (isActive) palette.waxRed else palette.ruleDark
+    val borderWidth = if (isActive) 1.5.dp else 1.dp
+    val iconTint = if (isActive) palette.parchment else palette.inkPrimary
     Box(
         modifier = Modifier
             .size(38.dp)
-            .border(1.dp, palette.ruleDark)
-            .background(palette.parchmentAlt)
+            .border(borderWidth, borderColor)
+            .background(bgColor)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = palette.inkPrimary,
+            tint = iconTint,
             modifier = Modifier.size(19.dp),
         )
         if (badgeCount > 0) {
