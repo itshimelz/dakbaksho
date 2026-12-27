@@ -209,6 +209,7 @@ import {
   hasNativeAndroidChrome,
   setNativeWebModalOverlay,
   syncNativeChromeState,
+  syncNativeGuestToken,
   syncNativeNotices,
 } from '@/lib/native-bridge';
 import {
@@ -1242,6 +1243,11 @@ function PostalDeskAppInner({
 
   useEffect(() => {
     if (!hydrated || !hasNativeAndroidChrome()) return;
+    syncNativeGuestToken(authSession?.user ? null : guestToken);
+  }, [hydrated, authSession?.user, guestToken]);
+
+  useEffect(() => {
+    if (!hydrated || !hasNativeAndroidChrome()) return;
     syncNativeNotices({
       notices: resolvedNotifications.map((n) => ({
         id: n.id,
@@ -1725,6 +1731,21 @@ function PostalDeskAppInner({
         void handleRespondContactRequest(detail.requestId, detail.action);
         return;
       }
+      if (detail.type === 'compose_to_contact' && typeof detail.poBox === 'string') {
+        const contactName = typeof detail.name === 'string' ? detail.name.trim() : '';
+        const contactCity = typeof detail.city === 'string' ? detail.city : '';
+        const firstName = contactName.split(/\s+/)[0] || contactName;
+        patchDraft({
+          recipientName: contactName,
+          recipientCity: contactCity,
+          recipientIdentifier: detail.poBox,
+          salutation: firstName ? `My Dear ${firstName},` : '',
+        });
+        startTransition(() => {
+          setActiveTab('desk');
+        });
+        return;
+      }
       if (detail.type === 'open_auth') {
         window.location.assign('/login');
         return;
@@ -1770,6 +1791,7 @@ function PostalDeskAppInner({
     notifications,
     resolvedNotifications,
     handleRespondContactRequest,
+    patchDraft,
     confirm,
     queryClient,
     refetchSession,

@@ -331,4 +331,86 @@ object ArchivalIcons {
             }
         }.build()
     }
+
+    val ChevronDown: ImageVector by lazy {
+        ImageVector.Builder("ChevronDown", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6f, 9f)
+                lineTo(12f, 15f)
+                lineTo(18f, 9f)
+            }
+        }.build()
+    }
+
+    val Copy: ImageVector by lazy {
+        ImageVector.Builder("Copy", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(9f, 9f)
+                horizontalLineTo(20f)
+                verticalLineTo(20f)
+                horizontalLineTo(9f)
+                close()
+                moveTo(15f, 9f)
+                verticalLineTo(4f)
+                horizontalLineTo(4f)
+                verticalLineTo(15f)
+                horizontalLineTo(9f)
+            }
+        }.build()
+    }
+
+    val Pin: ImageVector by lazy {
+        ImageVector.Builder("Pin", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(15.2f, 3.8f)
+                lineTo(20.2f, 8.8f)
+                lineTo(18.5f, 10.5f)
+                lineTo(16.8f, 10.2f)
+                lineTo(13.6f, 13.4f)
+                lineTo(14.3f, 16.5f)
+                lineTo(12.8f, 18f)
+                lineTo(9.4f, 14.6f)
+                lineTo(4.2f, 19.8f)
+                moveTo(9.4f, 14.6f)
+                lineTo(6f, 11.2f)
+                lineTo(7.5f, 9.7f)
+                lineTo(10.6f, 10.4f)
+                lineTo(13.8f, 7.2f)
+                lineTo(13.5f, 5.5f)
+                close()
+            }
+        }.build()
+    }
+
+    val Search: ImageVector by lazy {
+        ImageVector.Builder("Search", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(11f, 4.5f)
+                arcTo(6.5f, 6.5f, 0f, true, true, 10.99f, 4.5f)
+                close()
+                moveTo(16f, 16f)
+                lineTo(20.2f, 20.2f)
+            }
+        }.build()
+    }
 }

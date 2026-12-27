@@ -18,6 +18,9 @@ class ShellStateRepositoryImpl(
     private val _notices = MutableStateFlow(NativeNoticesPayload())
     override val notices: StateFlow<NativeNoticesPayload> = _notices.asStateFlow()
 
+    private val _guestDeskToken = MutableStateFlow(cachePrefs.loadGuestDeskToken())
+    override val guestDeskToken: StateFlow<String?> = _guestDeskToken.asStateFlow()
+
     override fun loadCachedChrome(): NativeChromeState {
         val cached = cachePrefs.loadChromeState()
         _chromeState.value = cached
@@ -39,5 +42,12 @@ class ShellStateRepositoryImpl(
 
     override fun updateNotices(payload: NativeNoticesPayload) {
         _notices.value = payload
+    }
+
+    override fun updateGuestDeskToken(token: String?) {
+        val normalized = token?.trim()?.ifEmpty { null }
+        if (_guestDeskToken.value == normalized) return
+        _guestDeskToken.value = normalized
+        cachePrefs.saveGuestDeskToken(normalized)
     }
 }

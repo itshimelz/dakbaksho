@@ -68,6 +68,8 @@ fun DakbakshoShellContent(
     onSaveImage: (dataUrl: String, filename: String) -> Unit,
     onRetryLoad: () -> Unit,
     modifier: Modifier = Modifier,
+    navBarBottom: Dp = 0.dp,
+    nativeContentSlot: (@Composable (topPadding: Dp, bottomPadding: Dp) -> Unit)? = null,
     webContent: @Composable () -> Unit,
 ) {
     val palette = DakbakshoColors.current
@@ -84,6 +86,22 @@ fun DakbakshoShellContent(
                 .imePadding(),
         ) {
             webContent()
+
+            if (state.showNativeContacts && nativeContentSlot != null) {
+                val contentTopPadding = if (showChrome) statusBarTop + 55.dp else statusBarTop
+                val contentBottomPadding = when {
+                    imeVisible -> 0.dp
+                    showChrome -> navBarBottom + 65.dp
+                    else -> navBarBottom
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.deskBg),
+                ) {
+                    nativeContentSlot(contentTopPadding, contentBottomPadding)
+                }
+            }
 
             if (state.hasLoadError) {
                 ArchivalOfflineScreen(onRetry = onRetryLoad)

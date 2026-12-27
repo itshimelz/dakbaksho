@@ -40,6 +40,7 @@ class DakbakshoBridge(
     private val onOpenPostcardSheet: (String) -> Unit = {},
     private val onOpenImageShareSheet: (String) -> Unit = {},
     private val onWebModalOverlayChange: (Boolean) -> Unit = {},
+    private val onGuestTokenChange: (String?) -> Unit = {},
 ) {
     companion object {
         const val CHANNEL_MAIL = "dakbaksho_mail"
@@ -87,6 +88,11 @@ class DakbakshoBridge(
     fun syncNotices(json: String?) {
         if (json.isNullOrBlank()) return
         onNoticesChange(json)
+    }
+
+    @JavascriptInterface
+    fun syncGuestToken(token: String?) {
+        onGuestTokenChange(token?.trim()?.ifEmpty { null })
     }
 
     @JavascriptInterface

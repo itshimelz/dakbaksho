@@ -7,6 +7,8 @@ import org.dakbaksho.app.core.model.NativeChromeState
 interface ShellCachePrefs {
     fun loadChromeState(): NativeChromeState
     fun saveChromeState(state: NativeChromeState)
+    fun loadGuestDeskToken(): String?
+    fun saveGuestDeskToken(token: String?)
 }
 
 class AndroidShellCachePrefs(context: Context) : ShellCachePrefs {
@@ -37,6 +39,20 @@ class AndroidShellCachePrefs(context: Context) : ShellCachePrefs {
             .apply()
     }
 
+    override fun loadGuestDeskToken(): String? =
+        prefs.getString(KEY_GUEST_DESK_TOKEN, null)?.trim()?.ifEmpty { null }
+
+    override fun saveGuestDeskToken(token: String?) {
+        val normalized = token?.trim()?.ifEmpty { null }
+        prefs.edit().apply {
+            if (normalized == null) {
+                remove(KEY_GUEST_DESK_TOKEN)
+            } else {
+                putString(KEY_GUEST_DESK_TOKEN, normalized)
+            }
+        }.apply()
+    }
+
     private companion object {
         const val PREFS_SHELL_CACHE = "dakbaksho_shell_cache"
         const val KEY_IS_GASLAMP = "is_gaslamp"
@@ -45,6 +61,7 @@ class AndroidShellCachePrefs(context: Context) : ShellCachePrefs {
         const val KEY_USER_NAME = "user_name"
         const val KEY_PO_BOX = "po_box"
         const val KEY_POSTAL_HANDLE = "postal_handle"
+        const val KEY_GUEST_DESK_TOKEN = "guest_desk_token"
         const val DEFAULT_ACTIVE_TAB = "desk"
     }
 }

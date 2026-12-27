@@ -4,6 +4,7 @@ export interface DakbakshoNativeBridge {
   hasNativeBottomSheets?: () => boolean;
   syncChromeState?: (json: string) => void;
   syncNotices?: (json: string) => void;
+  syncGuestToken?: (token: string) => void;
   openConfirmSheet?: (json: string) => void;
   openPickerSheet?: (json: string) => void;
   openPostcardSheet?: (json: string) => void;
@@ -77,6 +78,7 @@ export function hasNativeAndroidChrome(): boolean {
 
 let lastChromePayloadJson = '';
 let lastNoticesPayloadJson = '';
+let lastGuestToken: string | undefined;
 
 export function syncNativeChromeState(payload: Record<string, unknown>): void {
   const bridge = getNativeBridge();
@@ -97,6 +99,17 @@ export function syncNativeNotices(payload: Record<string, unknown>): void {
     if (serialized === lastNoticesPayloadJson) return;
     lastNoticesPayloadJson = serialized;
     bridge.syncNotices(serialized);
+  } catch {}
+}
+
+export function syncNativeGuestToken(token: string | null): void {
+  const bridge = getNativeBridge();
+  if (!bridge?.syncGuestToken) return;
+  try {
+    const normalized = token ?? '';
+    if (normalized === lastGuestToken) return;
+    bridge.syncGuestToken(normalized);
+    lastGuestToken = normalized;
   } catch {}
 }
 

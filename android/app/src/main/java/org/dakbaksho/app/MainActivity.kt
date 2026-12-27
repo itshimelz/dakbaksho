@@ -3,6 +3,8 @@ package org.dakbaksho.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
+import android.widget.Toast
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.RenderProcessGoneDetail
@@ -33,6 +36,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
@@ -54,9 +58,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.dakbaksho.app.core.model.DeskTab
+import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
 import org.dakbaksho.app.core.theme.DakbakshoTheme
+import org.dakbaksho.app.core.ui.ArchivalConfirmBottomSheet
 import org.dakbaksho.app.di.AppContainer
+import org.dakbaksho.app.domain.model.DeskContactItem
+import org.dakbaksho.app.feature.contacts.AddContactSheet
+import org.dakbaksho.app.feature.contacts.ContactsContent
+import org.dakbaksho.app.feature.contacts.ContactsEffect
+import org.dakbaksho.app.feature.contacts.ContactsViewModel
 import org.dakbaksho.app.feature.shell.DakbakshoShellContent
 import org.dakbaksho.app.feature.shell.ShellEffect
 import org.dakbaksho.app.feature.shell.ShellViewModel
@@ -77,7 +90,9 @@ class MainActivity : ComponentActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var appContainer: AppContainer
     private lateinit var viewModel: ShellViewModel
+    private lateinit var contactsViewModel: ContactsViewModel
     private lateinit var appUpdater: AppUpdater
+    private val pendingRemoveContactFlow = MutableStateFlow<DeskContactItem?>(null)
 
     private var webView: WebView? = null
     private var bridgeRef: DakbakshoBridge? = null
@@ -147,6 +162,13 @@ class MainActivity : ComponentActivity() {
             this,
             ShellViewModel.factory(appContainer),
         )[ShellViewModel::class.java]
+        contactsViewModel = ViewModelProvider(
+            this,
+            ContactsViewModel.factory(
+                contactsRepository = appContainer.contactsRepository,
+                shellStateRepository = appContainer.shellStateRepository,
+            ),
+        )[ContactsViewModel::class.java]
 
         DakbakshoBridge.ensureNotificationChannels(this)
         updateSystemBars(viewModel.uiState.value.chromeState.isGaslamp)
@@ -158,7 +180,12 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.effects.collect(::handleShellEffect)
+                launch {
+                    viewModel.effects.collect(::handleShellEffect)
+                }
+                launch {
+                    contactsViewModel.effects.collect(::handleContactsEffect)
+                }
             }
         }
 
@@ -169,6 +196,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
+            val pendingRemoveContact by pendingRemoveContactFlow.collectAsStateWithLifecycle()
             val density = LocalDensity.current
             val imeVisible = WindowInsets.ime.getBottom(density) > 0
             val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
@@ -184,44 +213,111 @@ class MainActivity : ComponentActivity() {
                 updateSystemBars(dark = uiState.chromeState.isGaslamp || !uiState.showChrome)
             }
 
+            LaunchedEffect(uiState.activeTab, uiState.chromeState.isSignedIn) {
+                if (uiState.activeTab == DeskTab.CONTACTS) {
+                    contactsViewModel.onScreenVisible()
+                }
+            }
+
             DakbakshoTheme(darkTheme = uiState.chromeState.isGaslamp) {
-                DakbakshoShellContent(
-                    state = uiState,
-                    imeVisible = imeVisible,
-                    statusBarTop = statusBarTop,
-                    onLogoClick = viewModel::onLogoClick,
-                    onSelectTab = viewModel::onSelectTab,
-                    onToggleNotices = viewModel::onToggleNotices,
-                    onDismissNotices = viewModel::onDismissNotices,
-                    onToggleMenu = viewModel::onToggleMenu,
-                    onDismissMenu = viewModel::onDismissMenu,
-                    onOpenNotice = viewModel::onOpenNotice,
-                    onMarkAllNoticesRead = viewModel::onMarkAllNoticesRead,
-                    onRespondContactRequest = viewModel::onRespondContactRequest,
-                    onToggleGaslamp = viewModel::onToggleGaslamp,
-                    onCheckUpdates = viewModel::onCheckUpdates,
-                    onAuthAction = viewModel::onAuthAction,
-                    onConfirmSheet = viewModel::onConfirmSheet,
-                    onDismissSheet = viewModel::onDismissSheet,
-                    onSelectPickerOption = viewModel::onSelectPickerOption,
-                    onShareImage = viewModel::onShareImage,
-                    onSaveImage = viewModel::onSaveImage,
-                    onRetryLoad = viewModel::onRetryLoad,
-                ) {
-                    key(uiState.webViewKey) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { ctx ->
-                                val existing = webView
-                                if (existing != null && existing.parent == null) {
-                                    existing
-                                } else {
-                                    val wv = createWebView(ctx)
-                                    webView = wv
-                                    armLoadWatchdog(force = true)
-                                    wv.loadUrl(lastKnownUrl)
-                                    wv
-                                }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DakbakshoShellContent(
+                        state = uiState,
+                        imeVisible = imeVisible,
+                        statusBarTop = statusBarTop,
+                        navBarBottom = navBarBottom,
+                        onLogoClick = viewModel::onLogoClick,
+                        onSelectTab = viewModel::onSelectTab,
+                        onToggleNotices = viewModel::onToggleNotices,
+                        onDismissNotices = viewModel::onDismissNotices,
+                        onToggleMenu = viewModel::onToggleMenu,
+                        onDismissMenu = viewModel::onDismissMenu,
+                        onOpenNotice = viewModel::onOpenNotice,
+                        onMarkAllNoticesRead = viewModel::onMarkAllNoticesRead,
+                        onRespondContactRequest = viewModel::onRespondContactRequest,
+                        onToggleGaslamp = viewModel::onToggleGaslamp,
+                        onCheckUpdates = viewModel::onCheckUpdates,
+                        onAuthAction = viewModel::onAuthAction,
+                        onConfirmSheet = viewModel::onConfirmSheet,
+                        onDismissSheet = viewModel::onDismissSheet,
+                        onSelectPickerOption = viewModel::onSelectPickerOption,
+                        onShareImage = viewModel::onShareImage,
+                        onSaveImage = viewModel::onSaveImage,
+                        onRetryLoad = viewModel::onRetryLoad,
+                        nativeContentSlot = { topPadding, bottomPadding ->
+                            ContactsContent(
+                                state = contactsUiState,
+                                topPadding = topPadding,
+                                bottomPadding = bottomPadding,
+                                onSelectTab = contactsViewModel::onSelectTab,
+                                onSearchQueryChange = contactsViewModel::onSearchQueryChange,
+                                onClearSearch = contactsViewModel::onClearSearch,
+                                onSelectSortMode = contactsViewModel::onSelectSortMode,
+                                onToggleExpandContact = contactsViewModel::onToggleExpandContact,
+                                onStartEditNote = contactsViewModel::onStartEditNote,
+                                onNoteDraftChange = contactsViewModel::onNoteDraftChange,
+                                onCancelEditNote = contactsViewModel::onCancelEditNote,
+                                onSaveNote = contactsViewModel::onSaveNote,
+                                onTogglePin = contactsViewModel::onTogglePin,
+                                onCopyAddress = contactsViewModel::onCopyAddress,
+                                onComposeToContact = contactsViewModel::onComposeToContact,
+                                onViewContactLetters = contactsViewModel::onViewContactLetters,
+                                onOpenSignIn = contactsViewModel::onOpenSignIn,
+                                onOpenAddContactSheet = contactsViewModel::onOpenAddContactSheet,
+                                onAcceptRequest = contactsViewModel::onAcceptRequest,
+                                onDeclineRequest = contactsViewModel::onDeclineRequest,
+                                onCancelRequest = contactsViewModel::onCancelRequest,
+                                onRemoveContactClick = contactsViewModel::onRemoveContactClick,
+                                onRetry = { contactsViewModel.refresh(force = true) },
+                            )
+                        },
+                    ) {
+                        key(uiState.webViewKey) {
+                            AndroidView(
+                                modifier = Modifier.fillMaxSize(),
+                                factory = { ctx ->
+                                    val existing = webView
+                                    if (existing != null && existing.parent == null) {
+                                        existing
+                                    } else {
+                                        val wv = createWebView(ctx)
+                                        webView = wv
+                                        armLoadWatchdog(force = true)
+                                        wv.loadUrl(lastKnownUrl)
+                                        wv
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    if (contactsUiState.addContactSheetOpen) {
+                        AddContactSheet(
+                            addressDraft = contactsUiState.addContactAddressDraft,
+                            busy = contactsUiState.addContactBusy,
+                            error = contactsUiState.addContactError,
+                            onAddressChange = contactsViewModel::onAddContactAddressChange,
+                            onSubmit = contactsViewModel::onSubmitAddContact,
+                            onDismiss = contactsViewModel::onDismissAddContactSheet,
+                        )
+                    }
+
+                    pendingRemoveContact?.let { contact ->
+                        ArchivalConfirmBottomSheet(
+                            request = NativeConfirmSheetRequest(
+                                requestId = "native-remove-contact-${contact.stableKey}",
+                                title = "Remove contact?",
+                                message = "Remove ${contact.name} from your Contacts list? You can re-add them later.",
+                                confirmLabel = "Remove",
+                                cancelLabel = "Cancel",
+                                tone = "danger",
+                            ),
+                            onConfirm = {
+                                pendingRemoveContactFlow.value = null
+                                contactsViewModel.onConfirmRemoveContact(contact)
+                            },
+                            onDismiss = {
+                                pendingRemoveContactFlow.value = null
                             },
                         )
                     }
@@ -286,6 +382,40 @@ class MainActivity : ComponentActivity() {
         }
         destroyWebView()
         super.onDestroy()
+    }
+
+    private fun handleContactsEffect(effect: ContactsEffect) {
+        when (effect) {
+            is ContactsEffect.ShowToast -> {
+                Toast.makeText(this, effect.message, Toast.LENGTH_SHORT).show()
+            }
+            is ContactsEffect.CopyAddress -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Dakbaksho Address", effect.address))
+            }
+            is ContactsEffect.ComposeToContact -> {
+                viewModel.onSelectTab(DeskTab.DESK)
+                val payload = JSONObject()
+                    .put("type", "compose_to_contact")
+                    .put("name", effect.contact.name)
+                    .put("city", effect.contact.city)
+                    .put("poBox", effect.contact.poBox)
+                    .toString()
+                dispatchNativeAction(payload)
+            }
+            is ContactsEffect.ViewContactLetters -> {
+                viewModel.onSelectTab(DeskTab.KEEPSAKES)
+            }
+            ContactsEffect.OpenSignIn -> {
+                val loginUrl = "${BuildConfig.APP_URL.trimEnd('/')}/login"
+                lastKnownUrl = loginUrl
+                viewModel.onRouteChanged(loginUrl)
+                webView?.loadUrl(loginUrl)
+            }
+            is ContactsEffect.ConfirmRemoveContact -> {
+                pendingRemoveContactFlow.value = effect.contact
+            }
+        }
     }
 
     private fun handleShellEffect(effect: ShellEffect) {
@@ -469,6 +599,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleBackPressed() {
+        if (pendingRemoveContactFlow.value != null) {
+            pendingRemoveContactFlow.value = null
+            return
+        }
+        if ((contactsViewModel.uiState.value.addContactSheetOpen || viewModel.uiState.value.showNativeContacts) &&
+            contactsViewModel.onBackPressed()
+        ) {
+            return
+        }
         if (viewModel.onBackPressed()) {
             return
         }
@@ -602,6 +741,7 @@ class MainActivity : ComponentActivity() {
                 onOpenPostcardSheet = viewModel::onOpenPostcardSheet,
                 onOpenImageShareSheet = viewModel::onOpenImageShareSheet,
                 onWebModalOverlayChange = viewModel::onWebModalOverlayChange,
+                onGuestTokenChange = viewModel::onGuestTokenFromBridge,
             )
             bridgeRef = bridge
             addJavascriptInterface(bridge, "DakbakshoNative")

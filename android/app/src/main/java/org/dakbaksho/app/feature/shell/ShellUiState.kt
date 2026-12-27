@@ -49,6 +49,9 @@ data class ShellUiState(
 
     val activeTab: DeskTab
         get() = DeskTab.fromRouteKey(chromeState.activeTab)
+
+    val showNativeContacts: Boolean
+        get() = isDeskShellRoute && activeTab == DeskTab.CONTACTS && !hasLoadError
 }
 
 sealed interface ShellEffect {

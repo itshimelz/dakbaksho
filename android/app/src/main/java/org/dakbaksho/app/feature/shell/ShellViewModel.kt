@@ -221,6 +221,9 @@ class ShellViewModel(
             ?: return
         val previousGaslamp = shellStateRepository.chromeState.value.isGaslamp
         shellStateRepository.updateChromeState(parsed)
+        if (parsed.isSignedIn) {
+            shellStateRepository.updateGuestDeskToken(null)
+        }
         localState.update { it.copy(webBridgeSynced = true) }
         if (previousGaslamp != parsed.isGaslamp) {
             emitEffect(ShellEffect.RequestSystemBarsUpdate(dark = parsed.isGaslamp))
@@ -239,6 +242,10 @@ class ShellViewModel(
         if (previousGaslamp != isGaslamp) {
             emitEffect(ShellEffect.RequestSystemBarsUpdate(dark = isGaslamp))
         }
+    }
+
+    fun onGuestTokenFromBridge(token: String?) {
+        shellStateRepository.updateGuestDeskToken(token)
     }
 
     fun onOpenConfirmSheet(rawJson: String) {
@@ -428,6 +435,7 @@ class ShellViewModel(
             "/transit" -> "transit"
             "/letterbox" -> "letterbox"
             "/atlas" -> "atlas"
+            "/contacts" -> "contacts"
             else -> null
         }
 
