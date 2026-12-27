@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
 
     const selectColumns = {
       ...clientLetterColumns,
-      hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
+      hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
     };
 
     if (bucket === 'all') {

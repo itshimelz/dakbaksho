@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters, userPhilatelistLedger } from '@/db/schema';
-import { auth } from '@/lib/auth';
+import { resolvePostalActor } from '@/lib/security/actor';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { resolveSenderContactStatusForLetter } from '@/lib/postal/mutual-contact';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
@@ -14,12 +14,13 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   return withDbSession(async () => {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
+    const actor = await resolvePostalActor(request);
+    if (actor.scope === 'UNINITIALIZED_GUEST') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const rl = await checkRateLimit(`rl:unseal:${session.user.id}`, 60, 1);
+    const actorKey = actor.scope === 'ACCOUNT' ? `usr:${actor.userId}` : `gst:${actor.guestDeskId}`;
+    const rl = await checkRateLimit(`rl:unseal:${actorKey}`, 60, 1);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
     }
@@ -37,6 +38,10 @@ export async function POST(
       }
     }
 
+    const recipientMatch =
+      actor.scope === 'ACCOUNT'
+        ? eq(letters.recipientUserId, actor.userId)
+        : eq(letters.recipientGuestDeskId, actor.guestDeskId);
     const now = new Date();
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -50,7 +55,7 @@ export async function POST(
         .where(
           and(
             eq(letters.letterId, id),
-            eq(letters.recipientUserId, session.user.id),
+            recipientMatch,
             or(
               inArray(letters.deliveryState, ['COLLECTED', 'ARRIVED_AT_POSTBOX']),
               and(
@@ -63,29 +68,31 @@ export async function POST(
         .returning();
 
       if (row) {
-        await tx
-          .update(userMailboxCounters)
-          .set({
-            unreadInboxCount: sql`GREATEST(0, ${userMailboxCounters.unreadInboxCount} - 1)`,
-            updatedAt: now,
-          })
-          .where(eq(userMailboxCounters.userId, session.user.id));
+        if (actor.scope === 'ACCOUNT') {
+          await tx
+            .update(userMailboxCounters)
+            .set({
+              unreadInboxCount: sql`GREATEST(0, ${userMailboxCounters.unreadInboxCount} - 1)`,
+              updatedAt: now,
+            })
+            .where(eq(userMailboxCounters.userId, actor.userId));
 
-        await tx
-          .insert(userPhilatelistLedger)
-          .values({
-            userId: session.user.id,
-            itemType: 'STAMP',
-            itemCode: row.stationerySpec.stamp,
-          })
-          .onConflictDoUpdate({
-            target: [
-              userPhilatelistLedger.userId,
-              userPhilatelistLedger.itemType,
-              userPhilatelistLedger.itemCode,
-            ],
-            set: { collectCount: sql`${userPhilatelistLedger.collectCount} + 1` },
-          });
+          await tx
+            .insert(userPhilatelistLedger)
+            .values({
+              userId: actor.userId,
+              itemType: 'STAMP',
+              itemCode: row.stationerySpec.stamp,
+            })
+            .onConflictDoUpdate({
+              target: [
+                userPhilatelistLedger.userId,
+                userPhilatelistLedger.itemType,
+                userPhilatelistLedger.itemCode,
+              ],
+              set: { collectCount: sql`${userPhilatelistLedger.collectCount} + 1` },
+            });
+        }
         return row;
       }
 
@@ -95,7 +102,7 @@ export async function POST(
         .where(
           and(
             eq(letters.letterId, id),
-            eq(letters.recipientUserId, session.user.id),
+            recipientMatch,
             inArray(letters.deliveryState, ['OPENED', 'ARCHIVED'])
           )
         )
@@ -107,18 +114,22 @@ export async function POST(
       return NextResponse.json({ error: 'Letter is not ready to unseal yet.' }, { status: 409 });
     }
 
-    const senderContactStatus = await resolveSenderContactStatusForLetter(
-      session.user.id,
-      updated
-    );
+    const senderContactStatus =
+      actor.scope === 'ACCOUNT'
+        ? await resolveSenderContactStatusForLetter(actor.userId, updated)
+        : 'none';
     const hasReplyCoupon = Boolean(
-      updated.anonReplyTokenHash ||
+      updated.senderGuestDeskId ||
+        updated.anonReplyTokenHash ||
+        (updated.isAnonymous && updated.senderUserId) ||
         (updated.senderType === 'ANONYMOUS' && updated.senderUserId)
     );
     const canRequestContact =
+      actor.scope === 'ACCOUNT' &&
+      !updated.isAnonymous &&
       updated.senderType === 'USER' &&
       Boolean(updated.senderUserId) &&
-      updated.senderUserId !== session.user.id;
+      updated.senderUserId !== actor.userId;
 
     return NextResponse.json({
       letter: sanitizeLetterForClient({

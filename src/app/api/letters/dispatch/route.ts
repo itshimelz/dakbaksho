@@ -31,11 +31,14 @@ import { calculateConcealedTransit } from '@/lib/postal/concealed-transit';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import {
   constantTimePadding,
-  generateAnonReplyCoupon,
   hashAnonFingerprint,
-  hashAnonReplyToken,
   hashEmailLookup,
 } from '@/lib/security/crypto';
+import {
+  GUEST_DESK_HEADER,
+  resolveOrCreateGuestDesk,
+  resolvePostalActor,
+} from '@/lib/security/actor';
 import { getClientIp, readJsonBody } from '@/lib/security/http';
 import {
   verifyBotHeuristics,
@@ -49,7 +52,6 @@ import {
   trackIdempotentExecution,
 } from '@/lib/security/idempotency';
 import { runDispatchModeration } from '@/lib/postal/dispatch-moderation';
-import { isServerSignedGuestCoupon } from '@/lib/security/guest-token';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
 
@@ -192,18 +194,23 @@ export async function POST(request: NextRequest) {
     let recipientPostalAddress: string | null = null;
     let recipientAddressedByHandle = false;
     let isProvisionalRecipient = false;
+    let recipientGuestDeskId: string | null = null;
     let couponTargetDisplayName: string | null = null;
     let couponTargetCitySlug: string | null = null;
     let hideReplyDestination = false;
     let deliveryState: string = 'PENDING_CLAIM';
 
     if (input.replyViaCoupon && input.replyToLetterId) {
+      const actor = await resolvePostalActor(request);
       const [orig] = await db
         .select({
           letterId: letters.letterId,
           senderType: letters.senderType,
+          isAnonymous: letters.isAnonymous,
           senderUserId: letters.senderUserId,
+          senderGuestDeskId: letters.senderGuestDeskId,
           recipientUserId: letters.recipientUserId,
+          recipientGuestDeskId: letters.recipientGuestDeskId,
           anonReplyTokenHash: letters.anonReplyTokenHash,
           senderDisplayName: letters.senderDisplayName,
           senderCitySlug: letters.senderCitySlug,
@@ -212,17 +219,22 @@ export async function POST(request: NextRequest) {
         .where(eq(letters.letterId, input.replyToLetterId))
         .limit(1);
 
-      const canBlindReplyToAccount = Boolean(orig && orig.senderType === 'ANONYMOUS' && orig.senderUserId);
-      const canReplyViaGuestCoupon = Boolean(orig?.anonReplyTokenHash);
+      const canBlindReplyToAccount = Boolean(
+        orig && (orig.isAnonymous || orig.senderType === 'ANONYMOUS') && orig.senderUserId
+      );
+      const canReplyViaGuestDesk = Boolean(orig?.senderGuestDeskId || orig?.anonReplyTokenHash);
 
-      if (!orig || (!canBlindReplyToAccount && !canReplyViaGuestCoupon)) {
+      if (!orig || (!canBlindReplyToAccount && !canReplyViaGuestDesk)) {
         return NextResponse.json(
           { error: 'This letter cannot receive an anonymous reply.' },
           { status: 404 }
         );
       }
 
-      if (!orig.recipientUserId || session?.user?.id !== orig.recipientUserId) {
+      const isAuthorizedRecipient =
+        (actor.scope === 'ACCOUNT' && Boolean(orig.recipientUserId) && orig.recipientUserId === actor.userId) ||
+        (actor.scope === 'GUEST' && Boolean(orig.recipientGuestDeskId) && orig.recipientGuestDeskId === actor.guestDeskId);
+      if (!isAuthorizedRecipient) {
         return NextResponse.json(
           { error: 'Only the original recipient can reply privately to this letter.' },
           { status: 403 }
@@ -250,10 +262,13 @@ export async function POST(request: NextRequest) {
         recipientUser = origSender;
         recipientPoBoxCode = null;
         recipientPostalAddress = null;
+      } else if (orig.senderGuestDeskId) {
+        recipientGuestDeskId = orig.senderGuestDeskId;
       }
 
       couponTargetDisplayName = orig.senderDisplayName || 'An Anonymous Correspondent';
       hideReplyDestination =
+        orig.isAnonymous ||
         Boolean(orig.senderUserId && orig.senderType === 'ANONYMOUS') ||
         !orig.senderCitySlug ||
         orig.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG;
@@ -473,18 +488,16 @@ export async function POST(request: NextRequest) {
       deliveryState = 'QUARANTINED';
     }
 
-    const shouldIssueReplyCoupon = !input.replyViaCoupon && !session?.user && !senderPostalAddress;
-    const reusedGuestCoupon =
-      shouldIssueReplyCoupon &&
-      typeof input.guestCouponToken === 'string' &&
-      isServerSignedGuestCoupon(input.guestCouponToken)
-        ? input.guestCouponToken.trim()
+    const guestDesk =
+      !session?.user && !senderPostalAddress
+        ? await resolveOrCreateGuestDesk(
+            input.guestCouponToken || request.headers.get(GUEST_DESK_HEADER)
+          )
         : null;
-    const replyCoupon = shouldIssueReplyCoupon
-      ? (reusedGuestCoupon ?? generateAnonReplyCoupon())
-      : null;
-    const replyCouponIsNew = Boolean(replyCoupon && !reusedGuestCoupon);
-    const anonReplyTokenHash = replyCoupon ? hashAnonReplyToken(replyCoupon) : null;
+    const replyCoupon = guestDesk ? guestDesk.token : null;
+    const replyCouponIsNew = Boolean(guestDesk?.isNew);
+    const anonReplyTokenHash = guestDesk ? guestDesk.tokenHash : null;
+    const senderGuestDeskId = guestDesk ? guestDesk.guestDeskId : null;
 
     const effectiveRecipientCity = hideReplyDestination
       ? input.senderCity
@@ -522,7 +535,9 @@ export async function POST(request: NextRequest) {
           sentAt,
           clientDispatchId: input.clientDispatchId,
           senderType: isAnon ? 'ANONYMOUS' : 'USER',
+          isAnonymous: hideOrigin,
           senderUserId: session?.user ? session.user.id : null,
+          senderGuestDeskId,
           senderPostalAddress: input.anonymous ? null : senderPostalAddress,
           senderGuestSessionHash: null,
           senderDisplayName: hideOrigin
@@ -535,6 +550,7 @@ export async function POST(request: NextRequest) {
           senderAnonFpHash: anonFpHash,
           anonReplyTokenHash,
           recipientUserId: recipientUser?.id ?? null,
+          recipientGuestDeskId,
           recipientPoBoxCode: input.replyViaCoupon
             ? null
             : (recipientUser?.poBoxCode ?? recipientPoBoxCode),
@@ -691,6 +707,7 @@ export async function POST(request: NextRequest) {
         senderPostalAddress: input.anonymous ? null : senderPostalAddress,
         replyCoupon,
         replyCouponIsNew,
+        guestDeskId: senderGuestDeskId,
         recipientPostalAddress:
           recipientAddressedByHandle && !recipientUser?.hideHandle
             ? recipientPostalAddress
@@ -699,7 +716,7 @@ export async function POST(request: NextRequest) {
         carrier: transit.carrier,
         postage: transit.postage,
         arrivesAt: arrivesAt.toISOString(),
-        recallUntil: !isAnon && deliveryState === 'QUEUED' ? recallUntil.toISOString() : null,
+        recallUntil: deliveryState === 'QUEUED' || isAnon ? recallUntil.toISOString() : null,
     };
     if (idemScope) {
       void trackIdempotentExecution(

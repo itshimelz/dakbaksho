@@ -12,7 +12,7 @@ import {
   userMailboxCounters,
   users,
 } from '@/db/schema';
-import { auth } from '@/lib/auth';
+import { resolvePostalActor } from '@/lib/security/actor';
 import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 import {
   formatBlockedSenderForClient,
@@ -123,7 +123,7 @@ async function buildSyncPayload(
         ? db
             .select({
               ...clientLetterColumns,
-              hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
+              hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
               canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
             })
             .from(letters)
@@ -141,7 +141,7 @@ async function buildSyncPayload(
         ? db
             .select({
               ...clientLetterColumns,
-              hasReplyCoupon: sql<boolean>`${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.senderType} = 'ANONYMOUS' AND ${letters.senderUserId} IS NOT NULL)`,
+              hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
               canRequestContact: sql<boolean>`${letters.senderType} = 'USER' AND ${letters.senderUserId} IS NOT NULL AND ${letters.senderUserId} <> ${userId}`,
             })
             .from(letters)
@@ -430,28 +430,149 @@ async function buildSyncPayload(
   return payload;
 }
 
+async function buildGuestSyncPayload(
+  guestDeskId: string,
+  beforeSentAt?: Date
+): Promise<Record<string, unknown>> {
+  const nowMs = Date.now();
+  const recalledCutoff = new Date(nowMs - RECALLED_RETENTION_MS);
+
+  const selectColumns = {
+    ...clientLetterColumns,
+    hasReplyCoupon: sql<boolean>`${letters.senderGuestDeskId} IS NOT NULL OR ${letters.anonReplyTokenHash} IS NOT NULL OR (${letters.isAnonymous} = true AND ${letters.senderUserId} IS NOT NULL)`,
+    canRequestContact: sql<boolean>`false`,
+  };
+
+  const [receivedRows, sentRows] = await Promise.all([
+    db
+      .select(selectColumns)
+      .from(letters)
+      .where(
+        and(
+          eq(letters.recipientGuestDeskId, guestDeskId),
+          sql`${letters.deliveryState} NOT IN ('RECALLED', 'QUARANTINED')`,
+          ...(beforeSentAt ? [lt(letters.sentAt, beforeSentAt)] : [])
+        )
+      )
+      .orderBy(desc(letters.sentAt))
+      .limit(120),
+    db
+      .select(selectColumns)
+      .from(letters)
+      .where(
+        and(
+          eq(letters.senderGuestDeskId, guestDeskId),
+          or(
+            ne(letters.deliveryState, 'RECALLED'),
+            sql`${letters.sentAt} >= ${recalledCutoff}`
+          ),
+          ...(beforeSentAt ? [lt(letters.sentAt, beforeSentAt)] : [])
+        )
+      )
+      .orderBy(desc(letters.sentAt))
+      .limit(120),
+  ]);
+
+  const merged = new Map<string, (typeof receivedRows)[number]>();
+  for (const row of receivedRows) merged.set(row.letterId, row);
+  for (const row of sentRows) {
+    if (!merged.has(row.letterId)) merged.set(row.letterId, row);
+  }
+  const letterRows = Array.from(merged.values())
+    .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())
+    .slice(0, 120);
+
+  const replySenderIds = Array.from(
+    new Set(
+      letterRows
+        .filter(
+          (row) =>
+            row.recipientGuestDeskId === guestDeskId &&
+            !row.isAnonymous &&
+            row.senderType === 'USER' &&
+            Boolean(row.senderUserId)
+        )
+        .map((row) => row.senderUserId as string)
+    )
+  );
+  const senderAddressById = new Map<string, string>();
+  if (replySenderIds.length > 0) {
+    const senderUsers = await db
+      .select({
+        id: users.id,
+        poBoxCode: users.poBoxCode,
+        handle: users.handle,
+        hideHandle: users.hideHandle,
+      })
+      .from(users)
+      .where(inArray(users.id, replySenderIds));
+    for (const u of senderUsers) {
+      const addr = !u.hideHandle && u.handle ? formatPostalEmail(u.handle) : u.poBoxCode;
+      if (addr) senderAddressById.set(u.id, addr);
+    }
+  }
+
+  return {
+    actorScope: 'GUEST',
+    guestDeskId,
+    scope: 'live',
+    letters: letterRows.map((row) => {
+      const isIncoming = row.recipientGuestDeskId === guestDeskId;
+      const inTransit = row.arrivesAt.getTime() > nowMs;
+      const resolvedAddr =
+        isIncoming && !row.isAnonymous && row.senderUserId
+          ? (senderAddressById.get(row.senderUserId) ?? row.senderPostalAddress)
+          : row.senderPostalAddress;
+      const masked =
+        isIncoming && inTransit
+          ? {
+              ...row,
+              senderPostalAddress: resolvedAddr,
+              salutation: null,
+              bodyText: null,
+              closing: null,
+            }
+          : {
+              ...row,
+              senderPostalAddress: resolvedAddr,
+            };
+      return sanitizeLetterForClient({
+        ...masked,
+        senderContactStatus: 'none' as ContactStatus,
+      });
+    }),
+  };
+}
+
 export async function GET(request: NextRequest) {
   return withDbSession(async () => {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
+    const actor = await resolvePostalActor(request);
+    if (actor.scope === 'UNINITIALIZED_GUEST') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = session.user.id;
     const scope = parseSyncScope(request.nextUrl.searchParams.get('scope'));
     const rawBefore = Number(request.nextUrl.searchParams.get('beforeSentAt'));
     const beforeSentAt =
       Number.isFinite(rawBefore) && rawBefore > 0 ? new Date(rawBefore) : undefined;
-    const rl = await checkRateLimit(`rl:sync:${userId}`, 60, 1);
+    const actorKey = actor.scope === 'ACCOUNT' ? `usr:${actor.userId}` : `gst:${actor.guestDeskId}`;
+    const rl = await checkRateLimit(`rl:sync:${actorKey}`, 60, 1);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many sync requests.' }, { status: 429 });
     }
 
-    const inFlightKey = `${userId}:${scope}:${beforeSentAt ? beforeSentAt.getTime() : 'head'}`;
+    const inFlightKey = `${actorKey}:${actor.scope === 'GUEST' ? 'live' : scope}:${beforeSentAt ? beforeSentAt.getTime() : 'head'}`;
     const inFlight = (globalSyncState.syncInFlight ??= new Map());
     let pending = inFlight.get(inFlightKey);
     if (!pending) {
-      pending = buildSyncPayload(userId, session.user.email, scope, beforeSentAt).finally(() => {
+      pending = (
+        actor.scope === 'ACCOUNT'
+          ? buildSyncPayload(actor.userId, actor.email, scope, beforeSentAt).then((p) => ({
+              actorScope: 'ACCOUNT',
+              ...p,
+            }))
+          : buildGuestSyncPayload(actor.guestDeskId, beforeSentAt)
+      ).finally(() => {
         if (inFlight.get(inFlightKey) === pending) {
           inFlight.delete(inFlightKey);
         }

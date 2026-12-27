@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
-import { auth } from '@/lib/auth';
+import { resolvePostalActor } from '@/lib/security/actor';
 import { RECALL_WINDOW_MS, sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -13,12 +13,13 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   return withDbSession(async () => {
-    const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
+    const actor = await resolvePostalActor(request);
+  if (actor.scope === 'UNINITIALIZED_GUEST') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const rl = await checkRateLimit(`rl:recall:${session.user.id}`, 10, 10 / 300);
+  const actorKey = actor.scope === 'ACCOUNT' ? `usr:${actor.userId}` : `gst:${actor.guestDeskId}`;
+  const rl = await checkRateLimit(`rl:recall:${actorKey}`, 10, 10 / 300);
   if (!rl.allowed) {
     return NextResponse.json({ error: 'Too many recall requests.' }, { status: 429 });
   }
@@ -39,6 +40,10 @@ export async function POST(
   }
 
   const recallCutoff = new Date(Date.now() - RECALL_WINDOW_MS);
+  const senderMatch =
+    actor.scope === 'ACCOUNT'
+      ? eq(letters.senderUserId, actor.userId)
+      : eq(letters.senderGuestDeskId, actor.guestDeskId);
 
   const recalled = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -50,7 +55,7 @@ export async function POST(
       .where(
         and(
           eq(letters.letterId, id),
-          eq(letters.senderUserId, session.user.id),
+          senderMatch,
           eq(letters.deliveryState, 'QUEUED'),
           gte(letters.sentAt, recallCutoff),
           ...(parsed.data.version !== undefined ? [eq(letters.version, parsed.data.version)] : [])
@@ -59,15 +64,17 @@ export async function POST(
       .returning();
 
     if (row) {
-      const recalledKm = row.distanceKm ?? 0;
-      await tx
-        .update(userMailboxCounters)
-        .set({
-          sentCount: sql`GREATEST(0, ${userMailboxCounters.sentCount} - 1)`,
-          totalDistanceKm: sql`GREATEST(0, ${userMailboxCounters.totalDistanceKm} - ${recalledKm})`,
-          updatedAt: new Date(),
-        })
-        .where(eq(userMailboxCounters.userId, session.user.id));
+      if (actor.scope === 'ACCOUNT') {
+        const recalledKm = row.distanceKm ?? 0;
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            sentCount: sql`GREATEST(0, ${userMailboxCounters.sentCount} - 1)`,
+            totalDistanceKm: sql`GREATEST(0, ${userMailboxCounters.totalDistanceKm} - ${recalledKm})`,
+            updatedAt: new Date(),
+          })
+          .where(eq(userMailboxCounters.userId, actor.userId));
+      }
 
       if (row.recipientUserId) {
         await tx

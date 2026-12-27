@@ -96,7 +96,9 @@ export async function POST(
       updated
     );
     const hasReplyCoupon = Boolean(
-      updated.anonReplyTokenHash ||
+      updated.senderGuestDeskId ||
+        updated.anonReplyTokenHash ||
+        (updated.isAnonymous && updated.senderUserId) ||
         (updated.senderType === 'ANONYMOUS' && updated.senderUserId)
     );
     const canRequestContact =

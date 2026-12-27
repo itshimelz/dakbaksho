@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
-import { auth } from '@/lib/auth';
+import { resolvePostalActor } from '@/lib/security/actor';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { resolveSenderContactStatusForLetter } from '@/lib/postal/mutual-contact';
 import { isValidUuid, readJsonBody } from '@/lib/security/http';
@@ -14,12 +14,13 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   return withDbSession(async () => {
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session?.user) {
+    const actor = await resolvePostalActor(request);
+    if (actor.scope === 'UNINITIALIZED_GUEST') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const rl = await checkRateLimit(`rl:archive:${session.user.id}`, 60, 1);
+    const actorKey = actor.scope === 'ACCOUNT' ? `usr:${actor.userId}` : `gst:${actor.guestDeskId}`;
+    const rl = await checkRateLimit(`rl:archive:${actorKey}`, 60, 1);
     if (!rl.allowed) {
       return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
     }
@@ -39,6 +40,10 @@ export async function PATCH(
       return NextResponse.json({ error: 'Invalid archive payload' }, { status: 400 });
     }
 
+    const recipientMatch =
+      actor.scope === 'ACCOUNT'
+        ? eq(letters.recipientUserId, actor.userId)
+        : eq(letters.recipientGuestDeskId, actor.guestDeskId);
     const now = new Date();
     const row = await db.transaction(async (tx) => {
       const [existing] = await tx
@@ -47,7 +52,7 @@ export async function PATCH(
         .where(
           and(
             eq(letters.letterId, id),
-            eq(letters.recipientUserId, session.user.id),
+            recipientMatch,
             inArray(letters.deliveryState, ['OPENED', 'ARCHIVED', 'COLLECTED', 'ARRIVED_AT_POSTBOX'])
           )
         )
@@ -64,15 +69,10 @@ export async function PATCH(
           openedAt: sql`COALESCE(${letters.openedAt}, NOW())`,
           version: sql`${letters.version} + 1`,
         })
-        .where(
-          and(
-            eq(letters.letterId, id),
-            eq(letters.recipientUserId, session.user.id)
-          )
-        )
+        .where(and(eq(letters.letterId, id), recipientMatch))
         .returning();
 
-      if (updated) {
+      if (updated && actor.scope === 'ACCOUNT') {
         const wasArchived = existing.deliveryState === 'ARCHIVED';
         const nowArchived = parsed.data.archived;
         const keepsakeDelta = !wasArchived && nowArchived ? 1 : wasArchived && !nowArchived ? -1 : 0;
@@ -99,7 +99,7 @@ export async function PATCH(
                     : userMailboxCounters.keepsakeCount,
               updatedAt: now,
             })
-            .where(eq(userMailboxCounters.userId, session.user.id));
+            .where(eq(userMailboxCounters.userId, actor.userId));
         }
       }
 
@@ -110,14 +110,22 @@ export async function PATCH(
       return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
     }
 
-    const senderContactStatus = await resolveSenderContactStatusForLetter(session.user.id, row);
+    const senderContactStatus =
+      actor.scope === 'ACCOUNT'
+        ? await resolveSenderContactStatusForLetter(actor.userId, row)
+        : 'none';
     const hasReplyCoupon = Boolean(
-      row.anonReplyTokenHash || (row.senderType === 'ANONYMOUS' && row.senderUserId)
+      row.senderGuestDeskId ||
+        row.anonReplyTokenHash ||
+        (row.isAnonymous && row.senderUserId) ||
+        (row.senderType === 'ANONYMOUS' && row.senderUserId)
     );
     const canRequestContact =
+      actor.scope === 'ACCOUNT' &&
+      !row.isAnonymous &&
       row.senderType === 'USER' &&
       Boolean(row.senderUserId) &&
-      row.senderUserId !== session.user.id;
+      row.senderUserId !== actor.userId;
 
     return NextResponse.json({
       letter: sanitizeLetterForClient({
