@@ -93,7 +93,7 @@
     .app-shell {
       max-width: 1140px;
       margin: 0 auto;
-      padding: 18px 16px 56px;
+      padding: 18px 18px 72px;
     }
 
     /* Masthead */
@@ -1884,7 +1884,8 @@
     .envelope-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-      gap: 18px;
+      gap: 20px;
+      align-items: stretch;
     }
 
     .real-envelope {
@@ -1898,7 +1899,7 @@
       overflow: hidden;
       contain: layout style paint;
       content-visibility: auto;
-      contain-intrinsic-size: 260px;
+      contain-intrinsic-size: auto 196px;
       transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
@@ -5222,7 +5223,7 @@
     /* Adaptive Tablet Breakpoint (721px - 1024px) */
     @media (min-width: 721px) and (max-width: 1024px) {
       .app-shell {
-        padding: 14px 14px 48px;
+        padding: 16px 18px 64px;
       }
 
       .masthead {
@@ -5835,7 +5836,7 @@
     }
     .envelope-grid .real-envelope {
       content-visibility: auto;
-      contain-intrinsic-size: auto 235px;
+      contain-intrinsic-size: auto 196px;
     }
     .real-envelope.clickable:hover {
       transform: translateY(-2px);
@@ -8124,7 +8125,7 @@
     @media (max-width: 720px) {
       /* Sticky top bar in normal flow: content NEVER slips underneath! */
       .app-shell {
-        padding: 0 6px calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+        padding: 0 8px calc(86px + env(safe-area-inset-bottom, 0px)) !important;
       }
 
       .masthead {
@@ -11854,7 +11855,7 @@
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 6px;
+      gap: 9px;
       min-width: 0;
     }
 
@@ -11887,9 +11888,10 @@
       letter-spacing: 0.1em;
       text-transform: uppercase;
       padding: 2px 7px;
+      margin-top: 2px;
       border: 1.5px solid currentColor;
-      transform: rotate(-6deg);
-      transform-origin: left center;
+      transform: rotate(-4deg);
+      transform-origin: center center;
       line-height: 1.15;
       opacity: 0.85;
       white-space: nowrap;
@@ -11897,8 +11899,8 @@
 
     .pc-rubber-stamp.is-round {
       border-radius: 999px;
-      padding: 3px 8px;
-      transform: rotate(-9deg);
+      padding: 2px 8px;
+      transform: rotate(-5deg);
     }
 
     .pc-rubber-stamp.tone-crimson {
@@ -16439,7 +16441,7 @@
     }
 
     .real-envelope.postcard-card .pc-top {
-      padding: 12px 14px 4px;
+      padding: 14px 16px 6px;
     }
 
     .real-envelope.postcard-card .pc-header-wordmark {
@@ -16474,15 +16476,16 @@
     .real-envelope.postcard-card .pc-body.env-card-body-clean {
       display: flex;
       flex-direction: column;
+      justify-content: center;
       grid-template-columns: none;
       gap: 0;
-      padding: 8px 14px 8px;
+      padding: 10px 16px 12px;
     }
 
     .real-envelope.postcard-card .env-person-block {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
       min-width: 0;
     }
 
@@ -16491,6 +16494,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
+      min-height: 22px;
       font-family: var(--font-stamp);
       font-size: 0.56rem;
       letter-spacing: 0.08em;
@@ -16642,7 +16646,8 @@
       flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
+      padding: 10px 16px 12px;
     }
 
     .real-envelope.postcard-card .pc-seal-inline {
@@ -17271,12 +17276,12 @@
       #view-keepsakes .envelope-grid:not(.single-item) {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px;
+        gap: 10px;
       }
 
       #view-letterbox .real-envelope.postcard-card .pc-top,
       #view-keepsakes .real-envelope.postcard-card .pc-top {
-        padding: 9px 9px 2px;
+        padding: 10px 10px 4px;
       }
 
       #view-letterbox .real-envelope.env-letterbox.opened .pc-top,
@@ -17299,7 +17304,7 @@
 
       #view-letterbox .real-envelope.postcard-card .pc-body.env-card-body-clean,
       #view-keepsakes .real-envelope.postcard-card .pc-body.env-card-body-clean {
-        padding: 5px 9px 6px;
+        padding: 6px 10px 8px;
       }
 
       #view-letterbox .real-envelope.postcard-card .env-eyebrow-row,
@@ -17322,8 +17327,8 @@
 
       #view-letterbox .real-envelope.postcard-card .env-footer-strip.pc-footer-strip,
       #view-keepsakes .real-envelope.postcard-card .env-footer-strip.pc-footer-strip {
-        padding: 5px 9px 7px;
-        gap: 4px;
+        padding: 7px 10px 9px;
+        gap: 5px;
       }
 
       #view-letterbox .real-envelope.postcard-card .pc-seal-inline svg,

@@ -1406,14 +1406,15 @@ body.gaslamp-mode .ui-switch-track.is-checked {
 }
 
 html {
-  height: 100%;
   min-height: 100%;
+  background-color: #16100C;
 }
 
 body {
   position: relative;
   min-height: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: #16100C;
   background-image: none;
 }
@@ -1421,13 +1422,7 @@ body {
 body::before {
   content: '';
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 100vh;
-  min-height: 100%;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
   background-color: #16100C;
@@ -1862,7 +1857,7 @@ html.android-native-chrome .nav-bar {
 
 html.android-native-chrome .app-shell {
   padding-top: calc(var(--native-chrome-top, 84px) + 8px) !important;
-  padding-bottom: calc(var(--native-chrome-bottom, 84px) + 18px) !important;
+  padding-bottom: calc(var(--native-chrome-bottom, 84px) + 28px) !important;
 }
 
 html.android-native-chrome .arrival-mailbox-btn {

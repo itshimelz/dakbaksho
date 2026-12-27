@@ -162,7 +162,7 @@ body.gaslamp-mode .env-contact-pill.is-pending {
    ========================================================================== */
 @media (min-width: 1025px) {
   .app-shell {
-    padding: 12px 16px 48px;
+    padding: 14px 24px 72px;
   }
 
   /* Compact masthead so Writing Desk fits cleanly above the fold */
@@ -193,6 +193,7 @@ body.gaslamp-mode .env-contact-pill.is-pending {
 
   .env-contact-pill {
     padding: 3px 6px;
+    align-self: center;
   }
 
   .env-contact-ico {
