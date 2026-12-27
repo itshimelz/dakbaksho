@@ -3336,38 +3336,44 @@ body.gaslamp-mode .settings-section-nav .profile-subtab.active {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 22px;
+  gap: 8px 10px;
 }
 
 .social-inline-link {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--parchment-alt);
   font-family: var(--font-stamp);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-primary);
   cursor: pointer;
-  transition: color 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .social-inline-link-text {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
-}
-
-.social-inline-link:hover .social-inline-link-text {
-  text-decoration-color: currentColor;
+  text-decoration: none;
+  line-height: 1.2;
 }
 
 .social-inline-link:hover {
+  border-color: var(--ink-primary);
   color: var(--wax-red, #7A1F1F);
+}
+
+.social-inline-link.tone-e2ee {
+  color: var(--wax-pine, #244836);
+  border-color: color-mix(in srgb, var(--wax-pine, #244836) 36%, transparent);
+  background-color: color-mix(in srgb, var(--wax-pine, #244836) 7%, var(--parchment-alt));
+}
+
+.social-inline-link.tone-e2ee:hover {
+  border-color: var(--wax-pine, #244836);
+  color: var(--wax-pine, #244836);
 }
 
 .social-status-dot,
@@ -3394,13 +3400,91 @@ body.gaslamp-mode .settings-section-nav .profile-subtab.active {
   border: 1px solid color-mix(in srgb, var(--ink-primary) 35%, transparent);
 }
 
+.social-share-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--rule-light);
+  background-color: var(--parchment-alt);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.social-share-icon-btn:hover,
+.social-share-icon-btn.active {
+  border-color: var(--wax-red, #7A1F1F);
+  color: var(--wax-red, #7A1F1F);
+  background-color: var(--parchment);
+}
+
+.social-share-menu-popover {
+  min-width: 240px;
+  max-width: min(300px, calc(100vw - 24px));
+}
+
+.social-share-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+
+.social-share-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink-primary);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.social-share-menu-item:hover {
+  background-color: var(--parchment-alt);
+  border-color: var(--rule-light);
+}
+
+.social-share-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.social-share-menu-label {
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.social-share-menu-val {
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .social-action-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin: 28px 0 26px;
-  padding: 20px 0;
+  margin: 22px 0 24px;
+  padding: 18px 0;
   border-top: 1.5px solid var(--ink-primary);
   border-bottom: 1.5px solid var(--ink-primary);
 }
@@ -3537,6 +3621,48 @@ body.gaslamp-mode .social-postmark-date {
   color: rgba(240, 230, 210, 0.78);
 }
 
+body.gaslamp-mode .social-inline-link {
+  background-color: #261F19;
+  border-color: rgba(240, 230, 210, 0.22);
+  color: #F0E6D2;
+}
+
+body.gaslamp-mode .social-inline-link.tone-e2ee {
+  background-color: rgba(46, 107, 71, 0.18);
+  border-color: rgba(114, 194, 146, 0.36);
+  color: #B4E2C6;
+}
+
+body.gaslamp-mode .social-share-icon-btn {
+  background-color: #261F19;
+  border-color: rgba(240, 230, 210, 0.22);
+  color: rgba(240, 230, 210, 0.8);
+}
+
+body.gaslamp-mode .social-share-icon-btn:hover,
+body.gaslamp-mode .social-share-icon-btn.active {
+  background-color: #312820;
+  border-color: rgba(240, 230, 210, 0.56);
+  color: #FAF5EA;
+}
+
+body.gaslamp-mode .social-share-menu-item {
+  color: #F0E6D2;
+}
+
+body.gaslamp-mode .social-share-menu-item:hover {
+  background-color: #2C241C;
+  border-color: rgba(240, 230, 210, 0.22);
+}
+
+body.gaslamp-mode .social-share-menu-label {
+  color: rgba(240, 230, 210, 0.6);
+}
+
+body.gaslamp-mode .social-share-menu-val {
+  color: #F0E6D2;
+}
+
 body.gaslamp-mode .social-action-bar {
   border-top-color: rgba(240, 230, 210, 0.24);
   border-bottom-color: rgba(240, 230, 210, 0.24);
@@ -3651,15 +3777,16 @@ body.gaslamp-mode .social-action-btn.social-action-primary:hover {
   }
 
   .social-inline-link {
-    font-size: 0.64rem;
+    font-size: 0.62rem;
+    padding: 4px 8px;
   }
 
   .social-action-bar {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin: 20px 0 20px;
-    padding: 16px 0;
+    margin: 16px 0 18px;
+    padding: 14px 0;
   }
 
   .social-action-btn {

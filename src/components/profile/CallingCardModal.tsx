@@ -64,7 +64,8 @@ export function CallingCardModal({
   const city = getCityById(user.homeCity);
   const fullHandle = user.handle ? formatPostalEmail(user.handle) : null;
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://dakbaksho.org';
-  const cardLink = `${origin}/u/${encodeURIComponent(user.poBox)}`;
+  const shareSlug = user.handle && !hideHandle ? user.handle : user.poBox;
+  const cardLink = `${origin}/u/${encodeURIComponent(shareSlug)}`;
   const policyMeta = getReceivingPolicyMeta(receivingPolicy);
 
   const renderSpec = useMemo<PostcardRenderSpec>(

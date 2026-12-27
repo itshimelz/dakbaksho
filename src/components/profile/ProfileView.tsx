@@ -1,14 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities';
-import {
-  FONT_MAP,
-  INK_MAP,
-  PAPER_MAP,
-  SEAL_MAP,
-  type StationeryTheme,
-} from '@/lib/constants/stationery';
+import type { StationeryTheme } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
 
@@ -17,13 +11,20 @@ import {
   getPostalRank,
   getReceivingPolicyMeta,
 } from '@/lib/postal/profile-utils';
-import { CheckIcon, CopyIcon, QuillIcon } from '@/components/icons/PostalIcons';
+import {
+  CheckIcon,
+  CopyIcon,
+  QuillIcon,
+  ShareIcon,
+  ShieldLockIcon,
+} from '@/components/icons/PostalIcons';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { AuthGateCard } from '@/components/profile/AuthGateCard';
 import { CallingCardModal } from '@/components/profile/CallingCardModal';
 import { ClaimHandleModal } from '@/components/profile/ProfileModals';
 import { Badge, Button } from '@/components/ui/primitives';
+import { Popover } from '@/components/ui/Popover';
 import type { DeskMailboxCounters, DeskUser } from '@/types/desk';
 import type { LetterRecord, NameVisibility, ReceivingPolicy } from '@/types/postal';
 
@@ -95,6 +96,9 @@ export const ProfileView = React.memo(function ProfileView({
 }) {
   const [copiedPoBox, setCopiedPoBox] = useState(false);
   const [copiedHandle, setCopiedHandle] = useState(false);
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [activeModal, setActiveModal] = useState<ActiveProfileModal>(null);
   const [checklistDismissed, setChecklistDismissed] = useState(false);
 
@@ -152,10 +156,40 @@ export const ProfileView = React.memo(function ProfileView({
   const city = getCityById(user.homeCity);
   const fullHandle = user.handle ? formatPostalEmail(user.handle) : null;
   const postmarkDate = formatPostmarkShortDate(user.joinedMs);
-  const kitPaperLabel = defaultStationery ? PAPER_MAP[defaultStationery.paper]?.label || 'Cream Laid' : null;
-  const kitInkLabel = defaultStationery ? INK_MAP[defaultStationery.ink]?.label || 'Sepia' : null;
-  const kitFontLabel = defaultStationery ? FONT_MAP[defaultStationery.font]?.label || 'Literary' : null;
-  const kitSealLabel = SEAL_MAP[user.defaultSeal]?.label || 'Monogram';
+  const shareSlug = user.handle && !hideHandle ? user.handle : user.poBox;
+  const shareOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://dakbaksho.org';
+  const profileShareUrl = `${shareOrigin}/u/${encodeURIComponent(shareSlug)}`;
+  const displayShareUrl = `dakbaksho.org/u/${shareSlug}`;
+
+  async function handleCopyShareLink() {
+    try {
+      await navigator.clipboard.writeText(profileShareUrl);
+      setCopiedShareLink(true);
+      onToast('Copied your profile link');
+      window.setTimeout(() => setCopiedShareLink(false), 1800);
+    } catch {
+      onToast(profileShareUrl);
+    }
+  }
+
+  async function handleNativeShareLink() {
+    if (!user) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `${user.name} — Dakbaksho`,
+          text: 'Send me a slow letter on Dakbaksho',
+          url: profileShareUrl,
+        });
+        return;
+      } catch (err) {
+        if (err && typeof err === 'object' && 'name' in err && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    await handleCopyShareLink();
+  }
 
   async function handleCopyPoBox() {
     if (!user) return;
@@ -253,6 +287,108 @@ export const ProfileView = React.memo(function ProfileView({
                     <CopyIcon className="pobox-copy-ico" />
                   )}
                 </button>
+                <div className="popover-anchor">
+                  <button
+                    ref={shareTriggerRef}
+                    type="button"
+                    className={`social-share-icon-btn${shareMenuOpen ? ' active' : ''}`}
+                    aria-label="Share or copy postal address"
+                    aria-expanded={shareMenuOpen}
+                    aria-haspopup="menu"
+                    title="Copy link, handle, or PO Box"
+                    onClick={() => setShareMenuOpen((o) => !o)}
+                  >
+                    <ShareIcon className="pobox-copy-ico" />
+                  </button>
+                  <Popover
+                    open={shareMenuOpen}
+                    onClose={() => setShareMenuOpen(false)}
+                    title="Share & Copy"
+                    align="left"
+                    triggerRef={shareTriggerRef}
+                    alwaysPopover
+                    className="social-share-menu-popover"
+                  >
+                    <div className="social-share-menu-list" role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="social-share-menu-item"
+                        onClick={() => {
+                          void handleCopyShareLink();
+                          setShareMenuOpen(false);
+                        }}
+                      >
+                        <div className="social-share-menu-text">
+                          <span className="social-share-menu-label">Shareable Link</span>
+                          <span className="social-share-menu-val">{displayShareUrl}</span>
+                        </div>
+                        {copiedShareLink ? (
+                          <CheckIcon className="pobox-copy-ico" />
+                        ) : (
+                          <CopyIcon className="pobox-copy-ico" />
+                        )}
+                      </button>
+                      {fullHandle && !hideHandle && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="social-share-menu-item"
+                          onClick={() => {
+                            void handleCopyHandle();
+                            setShareMenuOpen(false);
+                          }}
+                        >
+                          <div className="social-share-menu-text">
+                            <span className="social-share-menu-label">Postal Handle</span>
+                            <span className="social-share-menu-val">{fullHandle}</span>
+                          </div>
+                          {copiedHandle ? (
+                            <CheckIcon className="pobox-copy-ico" />
+                          ) : (
+                            <CopyIcon className="pobox-copy-ico" />
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="social-share-menu-item"
+                        onClick={() => {
+                          void handleCopyPoBox();
+                          setShareMenuOpen(false);
+                        }}
+                      >
+                        <div className="social-share-menu-text">
+                          <span className="social-share-menu-label">PO Box</span>
+                          <span className="social-share-menu-val">{user.poBox}</span>
+                        </div>
+                        {copiedPoBox ? (
+                          <CheckIcon className="pobox-copy-ico" />
+                        ) : (
+                          <CopyIcon className="pobox-copy-ico" />
+                        )}
+                      </button>
+                      {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="social-share-menu-item"
+                          onClick={() => {
+                            void handleNativeShareLink();
+                            setShareMenuOpen(false);
+                          }}
+                        >
+                          <div className="social-share-menu-text">
+                            <span className="social-share-menu-label">Share via device</span>
+                            <span className="social-share-menu-val">Open system share sheet</span>
+                          </div>
+                          <ShareIcon className="pobox-copy-ico" />
+                        </button>
+                      )}
+                    </div>
+                  </Popover>
+                </div>
               </div>
 
               <div className="social-meta-line">
@@ -291,29 +427,12 @@ export const ProfileView = React.memo(function ProfileView({
                 {e2eeActive && (
                   <button
                     type="button"
-                    className="social-inline-link"
+                    className="social-inline-link tone-e2ee"
                     title="Your mailbox uses end-to-end encryption. Open Settings to manage keys."
                     onClick={onOpenSettings}
                   >
+                    <ShieldLockIcon className="pobox-copy-ico" />
                     <span className="social-inline-link-text">E2EE Active</span>
-                  </button>
-                )}
-
-                {defaultStationery && (
-                  <button
-                    type="button"
-                    className="social-inline-link"
-                    title={`Default stationery: ${kitPaperLabel}, ${kitInkLabel}, ${kitFontLabel}, ${kitSealLabel}. Click to customize.`}
-                    onClick={onOpenSettings}
-                  >
-                    <span
-                      className="social-kit-swatch"
-                      style={{ backgroundColor: user.defaultWaxColor || '#86201D' }}
-                      aria-hidden="true"
-                    />
-                    <span className="social-inline-link-text">
-                      {kitPaperLabel} · {kitInkLabel} · {kitSealLabel}
-                    </span>
                   </button>
                 )}
               </div>
@@ -431,7 +550,7 @@ export const ProfileView = React.memo(function ProfileView({
                 className="profile-check-step"
                 onClick={() => setActiveModal('calling_card')}
               >
-                <span>3. Share calling card</span>
+                <span>3. Share your profile link</span>
               </button>
             </div>
             <Button

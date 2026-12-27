@@ -1433,11 +1433,11 @@ body::before {
   background-color: #16100C;
   background-image:
     radial-gradient(ellipse at 50% 0%, rgba(175, 142, 75, 0.08) 0%, transparent 56%),
-    linear-gradient(180deg, rgba(16, 11, 8, 0.62) 0%, rgba(20, 14, 10, 0.48) 46%, rgba(12, 8, 6, 0.74) 100%),
-    url('/assets/images/mahogany-desk-surface.webp');
-  background-size: cover, cover, cover;
-  background-position: center top, center center, center center;
-  background-repeat: no-repeat;
+    linear-gradient(180deg, rgba(16, 11, 8, 0.5) 0%, rgba(20, 14, 10, 0.35) 46%, rgba(12, 8, 6, 0.6) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  background-size: cover, cover, 180px 180px;
+  background-position: center top, center center, 0 0;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 body.gaslamp-mode {
@@ -1446,9 +1446,9 @@ body.gaslamp-mode {
 
 body.gaslamp-mode::before {
   background-image:
-    radial-gradient(ellipse at 50% 10%, rgba(214, 154, 62, 0.2) 0%, rgba(134, 66, 24, 0.08) 42%, transparent 70%),
-    linear-gradient(180deg, rgba(22, 13, 7, 0.62) 0%, rgba(28, 16, 8, 0.45) 48%, rgba(12, 7, 4, 0.78) 100%),
-    url('/assets/images/mahogany-desk-surface.webp');
+    radial-gradient(ellipse at 50% 10%, rgba(214, 154, 62, 0.16) 0%, rgba(134, 66, 24, 0.07) 42%, transparent 70%),
+    linear-gradient(180deg, rgba(22, 13, 7, 0.5) 0%, rgba(28, 16, 8, 0.35) 48%, rgba(12, 7, 4, 0.64) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
 }
 
 button,
@@ -1876,16 +1876,16 @@ html.android-webview .app-shell {
 
 .popover-panel.always-popover[data-placement="top"]::before {
   top: auto;
-  bottom: -11px;
+  bottom: -8px;
   border-bottom: none;
-  border-top: 10px solid var(--ink-primary);
+  border-top: 8px solid var(--rule-dark);
 }
 
 .popover-panel.always-popover[data-placement="top"]::after {
   top: auto;
-  bottom: -8px;
+  bottom: -7px;
   border-bottom: none;
-  border-top: 8px solid var(--parchment);
+  border-top: 7px solid var(--parchment);
 }
 
 .postal-tip-bubble.is-measuring {
