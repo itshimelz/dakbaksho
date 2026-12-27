@@ -1122,6 +1122,10 @@ function PostalDeskAppInner({
     () => resolvedNotifications.filter((n) => !n.read).length + incomingContactRequests.length,
     [resolvedNotifications, incomingContactRequests.length]
   );
+  const sealedLetterboxCount = useMemo(
+    () => buckets.uncollected.length + buckets.inbox.filter((l) => !l.opened).length,
+    [buckets.uncollected.length, buckets.inbox]
+  );
   const seenTransitSet = useMemo(() => new Set(seenTransitIds), [seenTransitIds]);
   const unseenIncomingTransitIds = useMemo(
     () =>
@@ -2380,9 +2384,9 @@ function PostalDeskAppInner({
           <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
             <LetterboxIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Letterbox">Letterbox</span>
-            {buckets.inbox.length + buckets.uncollected.length > 0 && (
+            {sealedLetterboxCount > 0 && (
               <span id="badgeLetterbox" className="tab-badge alert">
-                {buckets.inbox.length + buckets.uncollected.length}
+                {sealedLetterboxCount}
               </span>
             )}
           </button>
