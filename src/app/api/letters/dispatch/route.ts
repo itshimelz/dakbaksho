@@ -27,7 +27,6 @@ import {
 } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { calculate1886Transit, formatDurationMinutes } from '@/lib/postal/transit';
-import { calculateConcealedTransit } from '@/lib/postal/concealed-transit';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import {
   constantTimePadding,
@@ -272,9 +271,7 @@ export async function POST(request: NextRequest) {
         Boolean(orig.senderUserId && orig.senderType === 'ANONYMOUS') ||
         !orig.senderCitySlug ||
         orig.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG;
-      couponTargetCitySlug = hideReplyDestination
-        ? input.senderCity
-        : resolveSafeCitySlug(orig.senderCitySlug, input.senderCity);
+      couponTargetCitySlug = resolveSafeCitySlug(orig.senderCitySlug, input.senderCity);
       deliveryState = 'QUEUED';
     } else {
       if (!input.recipientIdentifier) {
@@ -326,7 +323,10 @@ export async function POST(request: NextRequest) {
       }
 
       if (!recipientUser && !isProvisionalRecipient) {
-        const fallbackTransit = calculate1886Transit(input.senderCity, input.recipientCity);
+        const fallbackTransit = calculate1886Transit(
+          input.senderCity,
+          resolveSafeCitySlug(input.recipientCity, input.senderCity)
+        );
         const fallbackArrival = new Date(Date.now() + fallbackTransit.durationMs);
         if (isAnon) {
           await constantTimePadding(startedAt, 150);
@@ -499,12 +499,10 @@ export async function POST(request: NextRequest) {
     const anonReplyTokenHash = guestDesk ? guestDesk.tokenHash : null;
     const senderGuestDeskId = guestDesk ? guestDesk.guestDeskId : null;
 
-    const effectiveRecipientCity = hideReplyDestination
-      ? input.senderCity
-      : resolveSafeCitySlug(
-          couponTargetCitySlug || recipientUser?.homeCitySlug || input.recipientCity,
-          input.senderCity
-        );
+    const effectiveRecipientCity = resolveSafeCitySlug(
+      couponTargetCitySlug || recipientUser?.homeCitySlug || input.recipientCity,
+      input.senderCity
+    );
     const useExpress = Boolean(
       input.expressDelivery &&
         !input.anonymous &&
@@ -513,12 +511,9 @@ export async function POST(request: NextRequest) {
         recipientUser &&
         (await areMutualContacts(session.user.id, recipientUser.id))
     );
-    const transit =
-      hideOrigin || hideReplyDestination
-        ? calculateConcealedTransit(effectiveRecipientCity)
-        : calculate1886Transit(input.senderCity, effectiveRecipientCity, {
-            express: useExpress,
-          });
+    const transit = calculate1886Transit(input.senderCity, effectiveRecipientCity, {
+      express: useExpress,
+    });
     const sentAt = new Date();
     const arrivesAt = new Date(sentAt.getTime() + transit.durationMs);
     const recallUntil = new Date(sentAt.getTime() + RECALL_WINDOW_MS);
@@ -546,11 +541,12 @@ export async function POST(request: NextRequest) {
               senderPostalAddress ||
               senderPoBoxCode ||
               'A Guest Correspondent',
-          senderCitySlug: hideOrigin ? UNDISCLOSED_ORIGIN_SLUG : input.senderCity,
+          senderCitySlug: input.senderCity,
           senderAnonFpHash: anonFpHash,
           anonReplyTokenHash,
           recipientUserId: recipientUser?.id ?? null,
           recipientGuestDeskId,
+          hideDestination: hideReplyDestination,
           recipientPoBoxCode: input.replyViaCoupon
             ? null
             : (recipientUser?.poBoxCode ?? recipientPoBoxCode),
@@ -562,9 +558,9 @@ export async function POST(request: NextRequest) {
             (recipientUser?.hideHandle ? undefined : recipientPostalAddress) ||
             recipientPoBoxCode ||
             'Correspondent',
-          recipientCitySlug: hideReplyDestination ? UNDISCLOSED_ORIGIN_SLUG : effectiveRecipientCity,
-          distanceKm: hideOrigin || hideReplyDestination ? 0 : transit.distanceKm,
-          leagues: hideOrigin || hideReplyDestination ? 0 : transit.leagues,
+          recipientCitySlug: effectiveRecipientCity,
+          distanceKm: transit.distanceKm,
+          leagues: transit.leagues,
           carrierMode: transit.carrier,
           totalHours: transit.totalHours,
           postageTariff: transit.postage,

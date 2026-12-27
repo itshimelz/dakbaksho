@@ -47,7 +47,7 @@ import {
   PAPER_MAP,
   pickRandomStationery,
 } from '../constants/stationery';
-import { stationerySpecSchema } from '../security/validation';
+import { dispatchLetterSchema, stationerySpecSchema } from '../security/validation';
 import { pickPostcardVariant } from './postcard-variants';
 import type { LetterRecord } from '@/types/postal';
 
@@ -352,6 +352,92 @@ test('sanitizeLetterForClient scrubs senderGuestDeskId when isAnonymous is true 
   assert.equal(namedGuest.senderGuestDeskId, 'desk-public');
   assert.equal(namedGuest.senderCitySlug, 'sylhet');
   assert.equal(namedGuest.distanceKm, 198);
+});
+
+test('sanitizeLetterForClient masks real cities and distances when isAnonymous or hideDestination is true', () => {
+  const anonFromChittagong = sanitizeLetterForClient({
+    letterId: 'real-anon-ctg',
+    senderType: 'ANONYMOUS',
+    isAnonymous: true,
+    senderCitySlug: 'chittagong',
+    recipientCitySlug: 'dhaka',
+    distanceKm: 215,
+    leagues: 45,
+    senderDisplayName: 'Secret Reader',
+  });
+  assert.equal(anonFromChittagong.senderCitySlug, UNDISCLOSED_ORIGIN_SLUG);
+  assert.equal(anonFromChittagong.recipientCitySlug, 'dhaka');
+  assert.equal(anonFromChittagong.distanceKm, 0);
+  assert.equal(anonFromChittagong.leagues, 0);
+
+  const blindReplyToChittagong = sanitizeLetterForClient({
+    letterId: 'real-reply-ctg',
+    senderType: 'USER',
+    isAnonymous: false,
+    hideDestination: true,
+    senderCitySlug: 'dhaka',
+    recipientCitySlug: 'chittagong',
+    destinationGpoId: 'gpo-ctg',
+    distanceKm: 215,
+    leagues: 45,
+    senderDisplayName: 'Dhaka Friend',
+  });
+  assert.equal(blindReplyToChittagong.senderCitySlug, 'dhaka');
+  assert.equal(blindReplyToChittagong.recipientCitySlug, UNDISCLOSED_ORIGIN_SLUG);
+  assert.equal(blindReplyToChittagong.destinationGpoId, null);
+  assert.equal(blindReplyToChittagong.distanceKm, 0);
+  assert.equal(blindReplyToChittagong.leagues, 0);
+  assert.equal(isDestinationHidden({ hideDestination: true, recipientCity: 'chittagong' }), true);
+});
+
+test('dispatchLetterSchema allows undisclosed or omitted recipientCity only for coupon replies', () => {
+  const base = {
+    clientDispatchId: '11111111-1111-4111-8111-111111111111',
+    senderCity: 'dhaka',
+    body: 'Hello from Dhaka',
+    stationery: {
+      paper: 'stock-cream',
+      frame: 'frame-classic',
+      ink: 'ink-sepia',
+      font: 'font-literary',
+      stamp: 'bengal',
+      seal: 'rose',
+      waxColor: '#7A1F1F',
+    },
+  };
+
+  assert.equal(
+    dispatchLetterSchema.safeParse({
+      ...base,
+      replyViaCoupon: true,
+      replyToLetterId: '22222222-2222-4222-8222-222222222222',
+      recipientCity: UNDISCLOSED_ORIGIN_SLUG,
+    }).success,
+    true
+  );
+  assert.equal(
+    dispatchLetterSchema.safeParse({
+      ...base,
+      replyViaCoupon: true,
+      replyToLetterId: '22222222-2222-4222-8222-222222222222',
+    }).success,
+    true
+  );
+  assert.equal(
+    dispatchLetterSchema.safeParse({
+      ...base,
+      replyViaCoupon: false,
+      recipientCity: UNDISCLOSED_ORIGIN_SLUG,
+    }).success,
+    false
+  );
+  assert.equal(
+    dispatchLetterSchema.safeParse({
+      ...base,
+      replyViaCoupon: false,
+    }).success,
+    false
+  );
 });
 
 test('isOriginHidden detects anonymous sender type and undisclosed origin slug', () => {

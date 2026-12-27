@@ -24,6 +24,7 @@ export interface ServerLetterRow {
   senderCitySlug: string;
   recipientUserId: string | null;
   recipientGuestDeskId?: string | null;
+  hideDestination?: boolean;
   recipientPoBoxCode: string | null;
   recipientPostalAddress: string | null;
   recipientDisplayName: string;

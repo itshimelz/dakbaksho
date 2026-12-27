@@ -67,7 +67,7 @@ import {
   POSTAL_EMAIL_DOMAIN,
 } from '@/lib/postal/handles';
 import { resolveSafeCitySlug, UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
-import { getGuestDeskToken } from '@/lib/postal/guest-desk';
+import { getGuestDeskToken, guestAuthHeaders } from '@/lib/postal/guest-desk';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
 import type { LetterRecord } from '@/types/postal';
@@ -946,7 +946,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               challengeToken: dispatchChallenge?.token,
               challengeSolution,
               turnstileToken: turnstileToken ?? undefined,
-              ...(!isCouponReply && getGuestDeskToken()
+              ...(getGuestDeskToken()
                 ? { guestCouponToken: getGuestDeskToken()! }
                 : {}),
             }
@@ -956,7 +956,9 @@ export const WritingDesk = React.memo(function WritingDesk({
         replyViaCoupon: isCouponReply,
         expressDelivery: resolvedUseExpress,
         recipientName: effectiveRecipientName,
-        recipientCity: effectiveRecipientCity,
+        recipientCity: isHiddenCouponDestination
+          ? UNDISCLOSED_ORIGIN_SLUG
+          : effectiveRecipientCity,
         stationery: {
           paper: draft.paper,
           frame: draft.frame,
@@ -1029,6 +1031,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         headers: {
           'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey,
+          ...(!isSignedIn ? guestAuthHeaders(getGuestDeskToken()) : {}),
         },
         signal: controller.signal,
         body: JSON.stringify(requestBody),

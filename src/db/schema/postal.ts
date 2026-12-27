@@ -49,6 +49,7 @@ export const letters = pgTable(
     recipientGuestDeskId: uuid('recipient_guest_desk_id').references(() => guestDesks.deskId, {
       onDelete: 'set null',
     }),
+    hideDestination: boolean('hide_destination').notNull().default(false),
     recipientPoBoxCode: text('recipient_po_box_code'),
     recipientPostalAddress: text('recipient_postal_address'),
     recipientEmailHash: text('recipient_email_hash'),
@@ -152,6 +153,7 @@ export const clientLetterColumns = {
   senderCitySlug: letters.senderCitySlug,
   recipientUserId: letters.recipientUserId,
   recipientGuestDeskId: letters.recipientGuestDeskId,
+  hideDestination: letters.hideDestination,
   recipientPoBoxCode: letters.recipientPoBoxCode,
   recipientPostalAddress: letters.recipientPostalAddress,
   recipientDisplayName: letters.recipientDisplayName,

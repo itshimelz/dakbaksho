@@ -2,6 +2,7 @@ import { STAMP_IDS } from '@/lib/stamps';
 import { z } from 'zod';
 import { MAX_LETTER_WORDS } from '@/lib/constants/stationery';
 import { CITY_MAP } from '@/lib/constants/cities';
+import { UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
 
 export const receivingPolicySchema = z.enum([
   'EVERYONE',
@@ -103,7 +104,7 @@ const baseDispatchFields = {
   formLoadedAtMs: z.number().int().positive().optional(),
   recipientIdentifier: z.string().trim().min(3).max(160).optional(),
   recipientName: z.string().trim().max(80).optional().default(''),
-  recipientCity: cityIdSchema,
+  recipientCity: cityIdSchema.or(z.literal(UNDISCLOSED_ORIGIN_SLUG)).optional(),
   stationery: stationerySpecSchema,
   replyToLetterId: z.string().uuid().nullable().optional(),
   replyViaCoupon: z.boolean().optional().default(false),
@@ -142,7 +143,19 @@ const encryptedDispatchSchema = z.object({
   wordCount: z.number().int().min(0).max(MAX_LETTER_WORDS).optional().default(0),
 });
 
-export const dispatchLetterSchema = z.union([encryptedDispatchSchema, plaintextDispatchSchema]);
+export const dispatchLetterSchema = z
+  .union([encryptedDispatchSchema, plaintextDispatchSchema])
+  .superRefine((val, ctx) => {
+    if (!val.replyViaCoupon) {
+      if (!val.recipientCity || val.recipientCity === UNDISCLOSED_ORIGIN_SLUG) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['recipientCity'],
+          message: 'Unknown postal city.',
+        });
+      }
+    }
+  });
 
 export const claimHandleSchema = z.object({
   handle: z.string().trim().min(3).max(64),

@@ -54,9 +54,13 @@ export function isOriginHidden(letter: {
 }
 
 export function isDestinationHidden(letter: {
+  hideDestination?: boolean | null;
   recipientCity?: string | null;
   recipientCitySlug?: string | null;
 }): boolean {
+  if (letter.hideDestination === true) {
+    return true;
+  }
   return (
     letter.recipientCity === UNDISCLOSED_ORIGIN_SLUG ||
     letter.recipientCitySlug === UNDISCLOSED_ORIGIN_SLUG
@@ -344,6 +348,12 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
     const rawName = typeof clean.senderDisplayName === 'string' ? clean.senderDisplayName.trim() : '';
     clean.senderDisplayName =
       rawName || (hideCity ? 'An Anonymous Correspondent' : 'A Guest Correspondent');
+  }
+  if (clean.hideDestination === true || clean.recipientCitySlug === UNDISCLOSED_ORIGIN_SLUG) {
+    clean.recipientCitySlug = UNDISCLOSED_ORIGIN_SLUG;
+    clean.destinationGpoId = null;
+    clean.distanceKm = 0;
+    clean.leagues = 0;
   }
   return clean as Omit<T, 'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
 }
