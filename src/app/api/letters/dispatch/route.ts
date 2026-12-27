@@ -31,6 +31,7 @@ import {
   resolveRecipientByAddress,
 } from '@/lib/postal/handle-registry';
 import { calculate1886Transit, formatDurationMinutes } from '@/lib/postal/transit';
+import { calculateConcealedTransit } from '@/lib/postal/concealed-transit';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import {
   constantTimePadding,
@@ -572,10 +573,12 @@ export async function POST(request: NextRequest) {
         recipientUser &&
         (await areMutualContacts(session.user.id, recipientUser.id))
     );
-    const transitOriginCity = hideOrigin ? effectiveRecipientCity : input.senderCity;
-    const transit = calculate1886Transit(transitOriginCity, effectiveRecipientCity, {
-      express: useExpress,
-    });
+    const transit =
+      hideOrigin || hideReplyDestination
+        ? calculateConcealedTransit(effectiveRecipientCity)
+        : calculate1886Transit(input.senderCity, effectiveRecipientCity, {
+            express: useExpress,
+          });
     const sentAt = new Date();
     const arrivesAt = new Date(sentAt.getTime() + transit.durationMs);
     const recallUntil = new Date(sentAt.getTime() + RECALL_WINDOW_MS);
