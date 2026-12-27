@@ -4,8 +4,13 @@ import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { hashAnonReplyToken } from '@/lib/security/crypto';
-import { readJsonBody } from '@/lib/security/http';
+import {
+  constantTimePadding,
+  hashAnonFingerprint,
+  hashAnonReplyToken,
+} from '@/lib/security/crypto';
+import { getClientIp, readJsonBody } from '@/lib/security/http';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +20,31 @@ const claimSchema = z.object({
 
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
+    const startedAt = Date.now();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+
+    const ip = getClientIp(request);
+    const ua = request.headers.get('user-agent') || 'unknown';
+    const fp = hashAnonFingerprint(ip, ua);
+    const userRl = await checkPersistentRateLimit(
+      `rl:coupon:claim:usr:${session.user.id}`,
+      10,
+      900
+    );
+    const ipRl = await checkPersistentRateLimit(
+      `rl:coupon:claim:ip:${fp}`,
+      20,
+      900
+    );
+    if (!userRl.allowed || !ipRl.allowed) {
+      await constantTimePadding(startedAt, 80);
+      return NextResponse.json(
+        { error: 'Too many claim attempts. Please wait before trying again.' },
+        { status: 429 }
+      );
     }
 
     const rawBody = await readJsonBody(request);
@@ -34,6 +61,7 @@ export async function POST(request: NextRequest) {
       new Set(parsed.data.tokens.filter((t) => t.startsWith('RC-')))
     ).slice(0, 15);
     if (validTokens.length === 0) {
+      await constantTimePadding(startedAt, 80);
       return NextResponse.json({ claimedSent: 0, claimedReplies: 0 });
     }
 
@@ -83,6 +111,7 @@ export async function POST(request: NextRequest) {
       };
     });
 
+    await constantTimePadding(startedAt, 80);
     return NextResponse.json(result, { status: 200 });
   });
 }

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { generateSignedGuestCoupon } from './guest-token';
 
 function getEnvSecret(key: string, devFallback: string): string {
   const val = process.env[key];
@@ -36,7 +37,7 @@ export function generatePoBoxCode(countryCode = 'BD', postCode = '1000'): string
 }
 
 export function generateAnonReplyCoupon(): string {
-  return `RC-${crypto.randomBytes(18).toString('base64url')}`;
+  return generateSignedGuestCoupon();
 }
 
 export function hashAnonReplyToken(token: string): string {

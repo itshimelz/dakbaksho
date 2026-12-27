@@ -109,6 +109,12 @@ export const letters = pgTable(
     index('idx_letters_sender_guest')
       .on(t.senderGuestSessionHash)
       .where(sql`${t.senderGuestSessionHash} IS NOT NULL`),
+    index('idx_letters_anon_reply_token_hash')
+      .on(t.anonReplyTokenHash)
+      .where(sql`${t.anonReplyTokenHash} IS NOT NULL`),
+    index('idx_letters_reply_to_letter_id')
+      .on(t.replyToLetterId)
+      .where(sql`${t.replyToLetterId} IS NOT NULL`),
   ]
 );
 

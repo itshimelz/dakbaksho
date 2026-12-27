@@ -55,6 +55,7 @@ import {
   trackIdempotentExecution,
 } from '@/lib/security/idempotency';
 import { checkLetterModeration, checkNameModeration } from '@/lib/security/moderation-store';
+import { isServerSignedGuestCoupon } from '@/lib/security/guest-token';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
 
@@ -548,9 +549,7 @@ export async function POST(request: NextRequest) {
     const reusedGuestCoupon =
       shouldIssueReplyCoupon &&
       typeof input.guestCouponToken === 'string' &&
-      input.guestCouponToken.startsWith('RC-') &&
-      input.guestCouponToken.length >= 12 &&
-      input.guestCouponToken.length <= 128
+      isServerSignedGuestCoupon(input.guestCouponToken)
         ? input.guestCouponToken.trim()
         : null;
     const replyCoupon = shouldIssueReplyCoupon
