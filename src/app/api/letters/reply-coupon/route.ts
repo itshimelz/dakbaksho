@@ -9,34 +9,7 @@ import {
 } from '@/lib/security/crypto';
 import { getClientIp } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-
-type OriginalDeliveryStatus = 'IN_TRANSIT' | 'ARRIVED' | 'OPENED' | 'RECALLED' | 'DISPATCHED';
-
-function resolveOriginalStatus(
-  deliveryState: string,
-  arrivesAt: Date | string,
-  openedAt: Date | string | null,
-  nowMs: number
-): OriginalDeliveryStatus {
-  if (deliveryState === 'RECALLED') {
-    return 'RECALLED';
-  }
-  if (deliveryState === 'QUARANTINED') {
-    return 'DISPATCHED';
-  }
-  if (openedAt || deliveryState === 'OPENED') {
-    return 'OPENED';
-  }
-  const arrivesMs = new Date(arrivesAt).getTime();
-  if (
-    arrivesMs <= nowMs ||
-    deliveryState === 'ARRIVED_AT_POSTBOX' ||
-    deliveryState === 'COLLECTED'
-  ) {
-    return 'ARRIVED';
-  }
-  return 'IN_TRANSIT';
-}
+import { resolveOriginalStatus } from '@/lib/postal/reply-coupon-status';
 
 export async function GET(request: NextRequest) {
   return withDbSession(async () => {

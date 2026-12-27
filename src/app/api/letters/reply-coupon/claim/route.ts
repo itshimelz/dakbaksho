@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, inArray, isNull } from 'drizzle-orm';
+import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
-import { letters } from '@/db/schema';
+import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
+import { UNDISCLOSED_ORIGIN_SLUG } from '@/lib/postal/addressing';
 import {
   constantTimePadding,
   hashAnonFingerprint,
@@ -70,7 +71,11 @@ export async function POST(request: NextRequest) {
 
     const result = await db.transaction(async (tx) => {
       const unclaimedOriginals = await tx
-        .select({ letterId: letters.letterId })
+        .select({
+          letterId: letters.letterId,
+          senderCitySlug: letters.senderCitySlug,
+          distanceKm: letters.distanceKm,
+        })
         .from(letters)
         .where(
           and(
@@ -83,15 +88,35 @@ export async function POST(request: NextRequest) {
         return { claimedSent: 0, claimedReplies: 0 };
       }
 
-      const originalIds = unclaimedOriginals.map((r) => r.letterId);
-      await tx
-        .update(letters)
-        .set({
-          senderUserId: userId,
-          anonReplyTokenHash: null,
-        })
-        .where(inArray(letters.letterId, originalIds));
+      const namedOriginals = unclaimedOriginals.filter(
+        (r) => r.senderCitySlug && r.senderCitySlug !== UNDISCLOSED_ORIGIN_SLUG
+      );
+      const hiddenOriginals = unclaimedOriginals.filter(
+        (r) => !r.senderCitySlug || r.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG
+      );
 
+      if (namedOriginals.length > 0) {
+        await tx
+          .update(letters)
+          .set({
+            senderUserId: userId,
+            anonReplyTokenHash: null,
+            senderType: 'USER',
+          })
+          .where(inArray(letters.letterId, namedOriginals.map((r) => r.letterId)));
+      }
+
+      if (hiddenOriginals.length > 0) {
+        await tx
+          .update(letters)
+          .set({
+            senderUserId: userId,
+            anonReplyTokenHash: null,
+          })
+          .where(inArray(letters.letterId, hiddenOriginals.map((r) => r.letterId)));
+      }
+
+      const originalIds = unclaimedOriginals.map((r) => r.letterId);
       const claimedReplyRows = await tx
         .update(letters)
         .set({
@@ -103,7 +128,51 @@ export async function POST(request: NextRequest) {
             isNull(letters.recipientUserId)
           )
         )
-        .returning({ letterId: letters.letterId });
+        .returning({
+          letterId: letters.letterId,
+          deliveryState: letters.deliveryState,
+          distanceKm: letters.distanceKm,
+          arrivesAt: letters.arrivesAt,
+        });
+
+      const sentDistanceDelta = unclaimedOriginals.reduce(
+        (sum, r) => sum + Math.max(0, Number(r.distanceKm) || 0),
+        0
+      );
+      const replyDistanceDelta = claimedReplyRows.reduce(
+        (sum, r) => sum + Math.max(0, Number(r.distanceKm) || 0),
+        0
+      );
+      const uncollectedDelta = claimedReplyRows.filter(
+        (r) => r.deliveryState === 'ARRIVED_AT_POSTBOX'
+      ).length;
+      const inTransitDelta = claimedReplyRows.filter(
+        (r) => r.deliveryState === 'QUEUED' || r.deliveryState === 'IN_TRANSIT'
+      ).length;
+      const totalDistanceDelta = sentDistanceDelta + replyDistanceDelta;
+
+      await tx
+        .insert(userMailboxCounters)
+        .values({
+          userId,
+          sentCount: originalIds.length,
+          receivedCount: claimedReplyRows.length,
+          uncollectedCount: uncollectedDelta,
+          inTransitCount: inTransitDelta,
+          totalDistanceKm: totalDistanceDelta,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: userMailboxCounters.userId,
+          set: {
+            sentCount: sql`${userMailboxCounters.sentCount} + ${originalIds.length}`,
+            receivedCount: sql`${userMailboxCounters.receivedCount} + ${claimedReplyRows.length}`,
+            uncollectedCount: sql`${userMailboxCounters.uncollectedCount} + ${uncollectedDelta}`,
+            inTransitCount: sql`${userMailboxCounters.inTransitCount} + ${inTransitDelta}`,
+            totalDistanceKm: sql`${userMailboxCounters.totalDistanceKm} + ${totalDistanceDelta}`,
+            updatedAt: new Date(),
+          },
+        });
 
       return {
         claimedSent: originalIds.length,
