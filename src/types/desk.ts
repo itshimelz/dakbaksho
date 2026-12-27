@@ -100,7 +100,6 @@ export interface DeskDraft {
   recipientName: string;
   recipientCity: string;
   recipientIdentifier: string;
-  guestHandle?: string;
   anonymous: boolean;
   salutation: string;
   body: string;

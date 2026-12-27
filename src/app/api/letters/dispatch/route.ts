@@ -24,12 +24,8 @@ import {
   formatPostalEmail,
   getPostalEmailCandidates,
   parsePostalAddress,
-  PROVISIONAL_HOLD_DAYS,
 } from '@/lib/postal/handles';
-import {
-  claimProvisionalGuestHandle,
-  resolveRecipientByAddress,
-} from '@/lib/postal/handle-registry';
+import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { calculate1886Transit, formatDurationMinutes } from '@/lib/postal/transit';
 import { calculateConcealedTransit } from '@/lib/postal/concealed-transit';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
@@ -42,10 +38,7 @@ import {
 } from '@/lib/security/crypto';
 import { getClientIp, readJsonBody } from '@/lib/security/http';
 import {
-  createSignedGuestSession,
-  GUEST_SESSION_COOKIE_NAME,
   verifyBotHeuristics,
-  verifySignedGuestSession,
   verifyTurnstileToken,
 } from '@/lib/security/human-verify';
 import { checkPersistentRateLimit, checkRateLimit } from '@/lib/security/rate-limit';
@@ -55,7 +48,7 @@ import {
   normalizeIdempotencyKey,
   trackIdempotentExecution,
 } from '@/lib/security/idempotency';
-import { checkLetterModeration, checkNameModeration } from '@/lib/security/moderation-store';
+import { runDispatchModeration } from '@/lib/postal/dispatch-moderation';
 import { isServerSignedGuestCoupon } from '@/lib/security/guest-token';
 import { dispatchLetterSchema } from '@/lib/security/validation';
 import type { ReceivingPolicy } from '@/types/postal';
@@ -106,31 +99,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const nameModeration = await checkNameModeration({
-      senderName: input.senderName,
-      recipientName: input.recipientName,
-    });
-    if (!nameModeration.allowed) {
-      return NextResponse.json(
-        { error: 'Please use a respectful name. Offensive or abusive names are not permitted on Dakbaksho.' },
-        { status: 400 }
-      );
-    }
-
-    const letterModeration =
+    const moderation = await runDispatchModeration(
       input.encryptionVersion === 0
-        ? await checkLetterModeration({
+        ? {
+            senderName: input.senderName,
+            recipientName: input.recipientName,
+            encryptionVersion: input.encryptionVersion,
             salutation: input.salutation,
             body: input.body,
             closing: input.closing,
-          })
-        : { allowed: true as const, action: 'ALLOW' as const, matches: [], primaryMatch: null };
-
-    if (!letterModeration.allowed && letterModeration.action === 'BLOCK') {
-      return NextResponse.json(
-        { error: 'Your letter contains language that violates Dakbaksho community safety guidelines and cannot be posted.' },
-        { status: 400 }
-      );
+          }
+        : {
+            senderName: input.senderName,
+            recipientName: input.recipientName,
+            encryptionVersion: input.encryptionVersion,
+          }
+    );
+    if (!moderation.ok) {
+      return NextResponse.json({ error: moderation.error }, { status: 400 });
     }
 
     const ip = getClientIp(request);
@@ -165,9 +151,6 @@ export async function POST(request: NextRequest) {
 
     let senderPostalAddress: string | null = null;
     let senderPoBoxCode: string | null = null;
-    let senderGuestSessionHash: string | null = null;
-    let newGuestCookieValue: string | null = null;
-    let provisionalExpiresAt: string | null = null;
 
     if (!isAnon && session?.user) {
       const rl = await checkRateLimit(`rl:dispatch:usr:${session.user.id}`, 10, 10 / 600);
@@ -185,61 +168,19 @@ export async function POST(request: NextRequest) {
           senderPostalAddress = formatPostalEmail(senderRow.handle);
         }
       }
-    } else if (!input.anonymous && input.guestHandle) {
-      const existingCookie = request.cookies.get(GUEST_SESSION_COOKIE_NAME)?.value;
-      const verifiedGuest = verifySignedGuestSession(existingCookie);
-
-      if (verifiedGuest.valid && verifiedGuest.sessionHash) {
-        const [priorGuestLetter] = await db
-          .select({ letterId: letters.letterId })
-          .from(letters)
-          .where(eq(letters.senderGuestSessionHash, verifiedGuest.sessionHash))
-          .limit(1);
-        if (priorGuestLetter) {
-          return NextResponse.json(
-            {
-              error:
-                'Your first guest letter has already been dispatched. Create an account to lock your @dakbaksho.org address permanently and send more letters.',
-              code: 'GUEST_LIMIT_REACHED',
-            },
-            { status: 403 }
-          );
-        }
-        senderGuestSessionHash = verifiedGuest.sessionHash;
-      } else {
-        const guestRl = await checkPersistentRateLimit(`rl:guest:claim:${anonFpHash}`, 1, 86400);
-        if (!guestRl.allowed) {
-          return NextResponse.json(
-            {
-              error:
-                'Guest handle allowance reached for today. Sign in to claim a permanent @dakbaksho.org address.',
-              code: 'GUEST_RATE_LIMITED',
-            },
-            { status: 429 }
-          );
-        }
-        const createdSession = createSignedGuestSession();
-        senderGuestSessionHash = createdSession.sessionHash;
-        newGuestCookieValue = createdSession.cookieValue;
-      }
-
-      const claimResult = await claimProvisionalGuestHandle(
-        senderGuestSessionHash,
-        input.guestHandle
-      );
-      if (!claimResult.ok || !claimResult.postalEmail) {
-        return NextResponse.json(
-          { error: claimResult.error, code: claimResult.code },
-          { status: claimResult.status }
-        );
-      }
-      senderPostalAddress = claimResult.postalEmail;
-      provisionalExpiresAt = claimResult.expiresAt ?? null;
-    } else {
+    } else if (hideOrigin) {
       const rl = await checkPersistentRateLimit(`rl:dispatch:anon_ip:${anonFpHash}`, 2, 900);
       if (!rl.allowed) {
         return NextResponse.json(
           { error: 'Post box temporarily busy. Please wait before posting another anonymous letter.' },
+          { status: 429 }
+        );
+      }
+    } else {
+      const rl = await checkPersistentRateLimit(`rl:dispatch:guest_ip:${anonFpHash}`, 5, 900);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: 'Please wait a few minutes before posting another guest letter.' },
           { status: 429 }
         );
       }
@@ -367,20 +308,6 @@ export async function POST(request: NextRequest) {
             ? (resolved?.postalAddress ?? parsedAddr.address)
             : null;
         isProvisionalRecipient = Boolean(resolved?.provisionalHandle);
-
-        if (
-          isProvisionalRecipient &&
-          senderGuestSessionHash &&
-          resolved?.provisionalHandle?.guestSessionHash === senderGuestSessionHash
-        ) {
-          return NextResponse.json(
-            {
-              error: 'You cannot dispatch a letter to your own @dakbaksho.org address.',
-              code: 'SELF_SEND_FORBIDDEN',
-            },
-            { status: 400 }
-          );
-        }
       }
 
       if (!recipientUser && !isProvisionalRecipient) {
@@ -542,7 +469,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!letterModeration.allowed && letterModeration.action === 'QUARANTINE') {
+    if (moderation.quarantine) {
       deliveryState = 'QUARANTINED';
     }
 
@@ -597,7 +524,7 @@ export async function POST(request: NextRequest) {
           senderType: isAnon ? 'ANONYMOUS' : 'USER',
           senderUserId: session?.user ? session.user.id : null,
           senderPostalAddress: input.anonymous ? null : senderPostalAddress,
-          senderGuestSessionHash: input.anonymous ? null : senderGuestSessionHash,
+          senderGuestSessionHash: null,
           senderDisplayName: hideOrigin
             ? input.senderName?.trim() || 'An Anonymous Correspondent'
             : input.senderName?.trim() ||
@@ -768,7 +695,6 @@ export async function POST(request: NextRequest) {
           recipientAddressedByHandle && !recipientUser?.hideHandle
             ? recipientPostalAddress
             : null,
-        provisionalExpiresAt,
         encrypted: isEncrypted,
         carrier: transit.carrier,
         postage: transit.postage,
@@ -781,19 +707,7 @@ export async function POST(request: NextRequest) {
         Promise.resolve({ status: 202, body: responsePayload })
       );
     }
-    const res = NextResponse.json(responsePayload, { status: 202 });
-
-    if (newGuestCookieValue) {
-      res.cookies.set(GUEST_SESSION_COOKIE_NAME, newGuestCookieValue, {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-        maxAge: PROVISIONAL_HOLD_DAYS * 24 * 60 * 60,
-      });
-    }
-
-    return res;
+    return NextResponse.json(responsePayload, { status: 202 });
   } catch (err) {
     console.error('Dispatch error:', err);
     return NextResponse.json({ error: 'Unable to dispatch letter' }, { status: 500 });

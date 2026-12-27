@@ -122,21 +122,24 @@ export async function GET(request: NextRequest) {
 
     await constantTimePadding(startedAt, 140);
 
-    return NextResponse.json({
-      valid: true,
-      serverNowMs: nowMs,
-      original: {
-        letterId: original.letterId,
-        sentAt: original.sentAt,
-        arrivesAt: original.arrivesAt,
-        carrierMode: original.carrierMode,
-        distanceKm: original.distanceKm,
-        status: originalStatus,
-        senderDisplayName: original.senderDisplayName,
-        recipientDisplayName: original.recipientDisplayName,
-        recipientCitySlug: original.recipientCitySlug,
+    return NextResponse.json(
+      {
+        valid: true,
+        serverNowMs: nowMs,
+        original: {
+          letterId: original.letterId,
+          sentAt: original.sentAt,
+          arrivesAt: original.arrivesAt,
+          carrierMode: original.carrierMode,
+          distanceKm: original.distanceKm,
+          status: originalStatus,
+          senderDisplayName: original.senderDisplayName,
+          recipientDisplayName: original.recipientDisplayName,
+          recipientCitySlug: original.recipientCitySlug,
+        },
+        replies: formattedReplies,
       },
-      replies: formattedReplies,
-    });
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   });
 }
