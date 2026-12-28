@@ -54,6 +54,16 @@ export interface ListAdminUsersOptions {
   sort?: AdminUserSort;
   limit?: number;
   offset?: number;
+  maskEmails?: boolean;
+}
+
+export function maskEmailForDisplay(email: string): string {
+  const at = email.indexOf('@');
+  if (at <= 0) return '***';
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  const visible = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visible}***@${domain}`;
 }
 
 export async function listAdminUsers(
@@ -91,7 +101,7 @@ export async function listAdminUsers(
     if (search.length > 0) {
       const pattern = `%${search.replace(/[%_\\]/g, '\\$&')}%`;
       conditions.push(
-        sql`(u.name ILIKE ${pattern} OR u.email ILIKE ${pattern} OR u.po_box_code ILIKE ${pattern} OR COALESCE(u.handle, '') ILIKE ${pattern})`
+        sql`(u.name ILIKE ${pattern} ESCAPE '\\' OR u.email ILIKE ${pattern} ESCAPE '\\' OR u.po_box_code ILIKE ${pattern} ESCAPE '\\' OR COALESCE(u.handle, '') ILIKE ${pattern} ESCAPE '\\')`
       );
     }
 
@@ -204,7 +214,7 @@ export async function listAdminUsers(
     const records: AdminUserRecord[] = (dataRows.rows ?? []).map((row) => ({
       id: row.id,
       name: row.name,
-      email: row.email,
+      email: options.maskEmails ? maskEmailForDisplay(row.email) : row.email,
       emailVerified: Boolean(row.email_verified),
       poBoxCode: row.po_box_code,
       handle: row.handle,

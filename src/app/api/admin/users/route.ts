@@ -50,7 +50,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const result = await listAdminUsers(parsed.data);
+    const maskEmails =
+      authResult.principal.role !== 'SUPER_ADMIN' &&
+      authResult.principal.role !== 'ADMIN';
+    const result = await listAdminUsers({ ...parsed.data, maskEmails });
 
     return NextResponse.json(
       {

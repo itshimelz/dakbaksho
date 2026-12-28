@@ -162,3 +162,27 @@ export const verifications = pgTable(
   },
   (t) => [index('idx_verifications_identifier').on(t.identifier)]
 );
+
+export const adminAuditLogs = pgTable(
+  'admin_audit_logs',
+  {
+    auditId: uuid('audit_id').primaryKey().defaultRandom(),
+    actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    actorEmail: text('actor_email').notNull(),
+    actorRole: text('actor_role').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id'),
+    summary: text('summary').notNull(),
+    metadata: jsonb('metadata')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_admin_audit_logs_created_at').on(t.createdAt),
+    index('idx_admin_audit_logs_actor_email').on(t.actorEmail, t.createdAt),
+    index('idx_admin_audit_logs_target').on(t.targetType, t.targetId),
+  ]
+);

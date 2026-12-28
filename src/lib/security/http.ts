@@ -18,10 +18,16 @@ export function getClientIp(request: NextRequest): string {
 }
 
 export function isSameOriginRequest(request: NextRequest): boolean {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || request.headers.get('host')?.trim();
   if (!host) return false;
 
+  const secFetchSite = request.headers.get('sec-fetch-site');
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+
+  const origin = request.headers.get('origin');
   if (origin) {
     try {
       const originUrl = new URL(origin);
@@ -39,11 +45,6 @@ export function isSameOriginRequest(request: NextRequest): boolean {
     } catch {
       return false;
     }
-  }
-
-  const secFetchSite = request.headers.get('sec-fetch-site');
-  if (secFetchSite === 'cross-site') {
-    return false;
   }
 
   return true;

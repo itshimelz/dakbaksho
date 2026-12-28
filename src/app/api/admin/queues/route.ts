@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withDbSession } from '@/db';
+import { recordAdminAuditLog } from '@/lib/admin/audit';
 import { getAdminDbHealth } from '@/lib/admin/db-health';
 import {
   getAdminQueueSnapshot,
@@ -11,7 +12,7 @@ import {
 import { requireAdminApi } from '@/lib/admin/rbac';
 import { runArrivalSweepTick } from '@/lib/postal/background-sweeper';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit, checkRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:queues:post:${authResult.principal.userId}`, 15, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:queues:post:${authResult.principal.userId}`, 15, 60);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many queue actions. Wait a moment and retry.' },
@@ -65,7 +66,10 @@ export async function POST(request: NextRequest) {
 
     const rawBody = await readJsonBody(request);
     if (!rawBody.ok) {
-      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+      return NextResponse.json(
+        { error: rawBody.error },
+        { status: rawBody.status, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const parsed = queueActionSchema.safeParse(rawBody.data);
@@ -80,9 +84,29 @@ export async function POST(request: NextRequest) {
     if (parsed.data.action === 'run_sweeper') {
       const summary = await runArrivalSweepTick();
       message = `Sweeper finished in ${summary.durationMs}ms: ${summary.departedCount} departed, ${summary.arrivedCount} arrived, ${summary.pushSentCount} pushes sent, ${summary.expiredClaimCount} claims returned, ${summary.prunedRateBuckets} rate buckets pruned.`;
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'queue.run_sweeper',
+        targetType: 'queue',
+        summary: message,
+        metadata: {
+          durationMs: summary.durationMs,
+          departedCount: summary.departedCount,
+          arrivedCount: summary.arrivedCount,
+          pushSentCount: summary.pushSentCount,
+          expiredClaimCount: summary.expiredClaimCount,
+        },
+      });
     } else if (parsed.data.action === 'prune_sessions') {
       const result = await pruneExpiredSessions();
       message = `Pruned ${result.deletedCount} expired session(s).`;
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'queue.prune_sessions',
+        targetType: 'queue',
+        summary: message,
+        metadata: { deletedCount: result.deletedCount },
+      });
     } else if (parsed.data.action === 'mark_outbox_processed') {
       const updated = await markOutboxEventProcessed(parsed.data.eventId);
       if (!updated) {
@@ -92,9 +116,23 @@ export async function POST(request: NextRequest) {
         );
       }
       message = `Marked outbox event #${parsed.data.eventId} as processed.`;
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'queue.mark_outbox_processed',
+        targetType: 'outbox',
+        targetId: String(parsed.data.eventId),
+        summary: message,
+      });
     } else {
       const result = await markAllOutboxProcessed();
       message = `Acknowledged ${result.updatedCount} unprocessed outbox event(s).`;
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'queue.mark_all_outbox_processed',
+        targetType: 'outbox',
+        summary: message,
+        metadata: { updatedCount: result.updatedCount },
+      });
     }
 
     const [snapshot, health] = await Promise.all([

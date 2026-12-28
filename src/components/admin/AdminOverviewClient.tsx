@@ -712,7 +712,12 @@ export function AdminOverviewClient({
       <section className="admin-card" aria-label="Recent registrations">
         <div className="admin-panel-head">
           <h3 className="admin-panel-title">Recent Correspondents</h3>
-          <span className="admin-panel-meta">Latest {stats.recentUsers.length} accounts</span>
+          <div className="admin-head-actions">
+            <span className="admin-panel-meta">Latest {stats.recentUsers.length} accounts</span>
+            <Link href="/admin/insights" className="admin-inline-link">
+              User Insights →
+            </Link>
+          </div>
         </div>
 
         <AdminDataTable

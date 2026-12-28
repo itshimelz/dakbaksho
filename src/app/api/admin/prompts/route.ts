@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withDbSession } from '@/db';
+import { recordAdminAuditLog } from '@/lib/admin/audit';
 import {
   PROMPT_KINDS,
   PROMPT_LANGS,
@@ -12,7 +13,7 @@ import {
 } from '@/lib/admin/prompts';
 import { requireAdminApi } from '@/lib/admin/rbac';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit, checkRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,7 +82,7 @@ export async function POST(request: NextRequest) {
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:prompts:post:${authResult.principal.userId}`, 40, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:prompts:post:${authResult.principal.userId}`, 40, 60);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many requests.' },
@@ -91,7 +92,10 @@ export async function POST(request: NextRequest) {
 
     const rawBody = await readJsonBody(request);
     if (!rawBody.ok) {
-      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+      return NextResponse.json(
+        { error: rawBody.error },
+        { status: rawBody.status, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const action =
@@ -102,9 +106,19 @@ export async function POST(request: NextRequest) {
     if (action === 'seed_defaults') {
       const parsed = seedPromptSchema.safeParse(rawBody.data);
       if (!parsed.success) {
-        return NextResponse.json({ error: 'Invalid seed payload.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Invalid seed payload.' },
+          { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
+        );
       }
       const result = await seedStarterAdminPrompts();
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'prompt.seed_defaults',
+        targetType: 'prompt',
+        summary: `Seeded ${result.inserted} starter postal prompt(s)`,
+        metadata: { inserted: result.inserted, totalSeeds: result.totalSeeds },
+      });
       return NextResponse.json(
         { ok: true, ...result },
         { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
@@ -126,6 +140,13 @@ export async function POST(request: NextRequest) {
           { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
         );
       }
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'prompt.bulk',
+        targetType: 'prompt',
+        summary: `Bulk imported ${result.inserted} prompt(s) (${result.skipped} skipped)`,
+        metadata: { inserted: result.inserted, skipped: result.skipped },
+      });
       return NextResponse.json(
         { ok: true, ...result },
         { status: 201, headers: { 'Cache-Control': 'private, no-store' } }
@@ -142,6 +163,14 @@ export async function POST(request: NextRequest) {
 
     try {
       const prompt = await createAdminPrompt(parsed.data);
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'prompt.create',
+        targetType: 'prompt',
+        targetId: prompt.promptId,
+        summary: `Created prompt ${prompt.slug}`,
+        metadata: { lang: prompt.lang, kind: prompt.kind, mood: prompt.mood },
+      });
       return NextResponse.json(
         { ok: true, prompt },
         { status: 201, headers: { 'Cache-Control': 'private, no-store' } }

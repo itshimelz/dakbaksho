@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { contentModerationTerms } from '@/db/schema';
-import { requireAdminApi } from '@/lib/admin/rbac';
+import { recordAdminAuditLog } from '@/lib/admin/audit';
+import { hasAdminPermission, requireAdminApi } from '@/lib/admin/rbac';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit, checkRateLimit } from '@/lib/security/rate-limit';
 import {
   MODERATION_CATEGORIES,
   MODERATION_MATCH_MODES,
@@ -101,23 +102,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   return withDbSession(async () => {
-    const rawBody = await readJsonBody(request);
-    if (!rawBody.ok) {
-      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
-    }
-
-    const action =
-      rawBody.data && typeof rawBody.data === 'object' && 'action' in rawBody.data
-        ? (rawBody.data as { action?: unknown }).action
-        : 'create';
-
-    const requiredPermission = action === 'test' ? 'moderation:read' : 'moderation:write';
-    const authResult = await requireAdminApi(request.headers, requiredPermission);
+    const authResult = await requireAdminApi(request.headers, 'moderation:read');
     if (!authResult.ok) {
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:mod:post:${authResult.principal.userId}`, 40, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:mod:post:${authResult.principal.userId}`, 40, 60);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many requests.' },
@@ -125,10 +115,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const rawBody = await readJsonBody(request);
+    if (!rawBody.ok) {
+      return NextResponse.json(
+        { error: rawBody.error },
+        { status: rawBody.status, headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
+
+    const action =
+      rawBody.data && typeof rawBody.data === 'object' && 'action' in rawBody.data
+        ? (rawBody.data as { action?: unknown }).action
+        : 'create';
+
+    if (action !== 'test' && !hasAdminPermission(authResult.principal.role, 'moderation:write')) {
+      return NextResponse.json(
+        { error: 'Admin access required.' },
+        { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+      );
+    }
+
     if (action === 'test') {
       const parsed = testTextSchema.safeParse(rawBody.data);
       if (!parsed.success) {
-        return NextResponse.json({ error: 'Invalid test payload.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Invalid test payload.' },
+          { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
+        );
       }
       const decision = await testTextAgainstActiveRules(parsed.data.text, parsed.data.target);
       return NextResponse.json(
@@ -140,10 +153,20 @@ export async function POST(request: NextRequest) {
     if (action === 'seed_defaults') {
       const parsed = seedDefaultsSchema.safeParse(rawBody.data);
       if (!parsed.success) {
-        return NextResponse.json({ error: 'Invalid seed payload.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Invalid seed payload.' },
+          { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
+        );
       }
       const result = await seedDefaultModerationTerms(authResult.principal.email);
       const terms = await listModerationTerms();
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'moderation.seed_defaults',
+        targetType: 'moderation_term',
+        summary: `Seeded ${result.inserted} starter moderation term(s)`,
+        metadata: { inserted: result.inserted, totalSeeds: result.totalSeeds },
+      });
       return NextResponse.json(
         { ok: true, ...result, terms },
         { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
@@ -155,7 +178,7 @@ export async function POST(request: NextRequest) {
       if (!parsed.success) {
         return NextResponse.json(
           { error: 'Invalid bulk import payload.', details: parsed.error.flatten() },
-          { status: 400 }
+          { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
         );
       }
 
@@ -213,6 +236,13 @@ export async function POST(request: NextRequest) {
 
       invalidateModerationCache();
       const terms = await listModerationTerms();
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'moderation.bulk',
+        targetType: 'moderation_term',
+        summary: `Bulk imported ${inserted.length} moderation term(s) (${values.length - inserted.length} skipped)`,
+        metadata: { inserted: inserted.length, skipped: values.length - inserted.length },
+      });
 
       return NextResponse.json(
         {
@@ -263,6 +293,14 @@ export async function POST(request: NextRequest) {
         .returning();
 
       invalidateModerationCache();
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'moderation.create',
+        targetType: 'moderation_term',
+        targetId: created.termId,
+        summary: `Added moderation term (${created.category} / ${created.severity})`,
+        metadata: { category: created.category, severity: created.severity, scope: created.scope },
+      });
       return NextResponse.json(
         {
           ok: true,

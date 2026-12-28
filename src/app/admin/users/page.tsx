@@ -16,7 +16,15 @@ export default async function AdminUsersPage() {
     redirect('/admin');
   }
 
-  const initialData = await listAdminUsers({ limit: 25, offset: 0, sort: 'newest' });
+  const maskEmails =
+    resolution.principal.role !== 'SUPER_ADMIN' &&
+    resolution.principal.role !== 'ADMIN';
+  const initialData = await listAdminUsers({
+    limit: 25,
+    offset: 0,
+    sort: 'newest',
+    maskEmails,
+  });
   return (
     <AdminUsersClient
       initialData={initialData}

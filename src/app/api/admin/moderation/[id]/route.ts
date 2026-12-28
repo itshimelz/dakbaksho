@@ -3,9 +3,10 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { contentModerationTerms } from '@/db/schema';
+import { recordAdminAuditLog } from '@/lib/admin/audit';
 import { requireAdminApi } from '@/lib/admin/rbac';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import {
   MODERATION_CATEGORIES,
   MODERATION_MATCH_MODES,
@@ -58,26 +59,35 @@ export async function PATCH(
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:mod:patch:${authResult.principal.userId}`, 60, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:mod:patch:${authResult.principal.userId}`, 60, 60);
     if (!rl.allowed) {
-      return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+      return NextResponse.json(
+        { error: 'Too many requests.' },
+        { status: 429, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const { id } = await context.params;
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid term identifier.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid term identifier.' },
+        { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const rawBody = await readJsonBody(request);
     if (!rawBody.ok) {
-      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+      return NextResponse.json(
+        { error: rawBody.error },
+        { status: rawBody.status, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const parsed = updateTermSchema.safeParse(rawBody.data);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Invalid update payload.', details: parsed.error.flatten() },
-        { status: 400 }
+        { error: 'Invalid update payload.' },
+        { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
 
@@ -114,6 +124,18 @@ export async function PATCH(
       }
 
       invalidateModerationCache();
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'moderation.update',
+        targetType: 'moderation_term',
+        targetId: updated.termId,
+        summary: `Updated moderation term ${updated.termId}`,
+        metadata: {
+          isActive: updated.isActive,
+          severity: updated.severity,
+          scope: updated.scope,
+        },
+      });
       return NextResponse.json(
         {
           ok: true,
@@ -147,14 +169,20 @@ export async function DELETE(
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:mod:del:${authResult.principal.userId}`, 60, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:mod:del:${authResult.principal.userId}`, 60, 60);
     if (!rl.allowed) {
-      return NextResponse.json({ error: 'Too many requests.' }, { status: 429 });
+      return NextResponse.json(
+        { error: 'Too many requests.' },
+        { status: 429, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const { id } = await context.params;
     if (!UUID_RE.test(id)) {
-      return NextResponse.json({ error: 'Invalid term identifier.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid term identifier.' },
+        { status: 400, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const [deleted] = await db
@@ -163,10 +191,20 @@ export async function DELETE(
       .returning({ termId: contentModerationTerms.termId });
 
     if (!deleted) {
-      return NextResponse.json({ error: 'Moderation term not found.' }, { status: 404 });
+      return NextResponse.json(
+        { error: 'Moderation term not found.' },
+        { status: 404, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     invalidateModerationCache();
+    await recordAdminAuditLog({
+      actor: authResult.principal,
+      action: 'moderation.delete',
+      targetType: 'moderation_term',
+      targetId: deleted.termId,
+      summary: `Deleted moderation term ${deleted.termId}`,
+    });
     return NextResponse.json(
       { ok: true, termId: deleted.termId },
       { status: 200, headers: { 'Cache-Control': 'private, no-store' } }

@@ -1,4 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
+import { db } from '@/db';
+import { users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 
 export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'MODERATOR' | 'ANALYST';
@@ -122,8 +125,21 @@ export async function resolveAdminSession(
   }
 
   const email = normalizeAdminEmail(session.user.email);
+  if (process.env.ADMIN_REQUIRE_EMAIL_VERIFIED === 'true' && !session.user.emailVerified) {
+    return { status: 'forbidden', email };
+  }
+
   const role = resolveAdminRoleForEmail(email);
   if (!role) {
+    return { status: 'forbidden', email };
+  }
+
+  const [account] = await db
+    .select({ status: users.status })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
+  if (!account || account.status !== 'ACTIVE') {
     return { status: 'forbidden', email };
   }
 

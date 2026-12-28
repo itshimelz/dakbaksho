@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withDbSession } from '@/db';
+import { recordAdminAuditLog } from '@/lib/admin/audit';
 import { requireAdminApi, resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 import {
   findAdminTargetUser,
@@ -8,7 +9,7 @@ import {
   setUserAccountStatus,
 } from '@/lib/admin/users';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +33,7 @@ export async function PATCH(
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:users:patch:${authResult.principal.userId}`, 30, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:users:patch:${authResult.principal.userId}`, 30, 60);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many requests.' },
@@ -51,7 +52,10 @@ export async function PATCH(
 
     const rawBody = await readJsonBody(request);
     if (!rawBody.ok) {
-      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+      return NextResponse.json(
+        { error: rawBody.error },
+        { status: rawBody.status, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const parsed = patchSchema.safeParse(rawBody.data);
@@ -78,15 +82,23 @@ export async function PATCH(
     }
 
     const targetRole = resolveAdminRoleForEmail(target.email);
-    if (targetRole === 'SUPER_ADMIN' && authResult.principal.role !== 'SUPER_ADMIN') {
+    if (targetRole !== null && authResult.principal.role !== 'SUPER_ADMIN') {
       return NextResponse.json(
-        { error: 'Only a Super Admin can modify another Super Admin account.' },
+        { error: 'Only a Super Admin can modify an admin, moderator, or analyst account.' },
         { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
 
     if (parsed.data.action === 'revoke_sessions') {
       const result = await revokeUserSessions(userId);
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'user.revoke_sessions',
+        targetType: 'user',
+        targetId: userId,
+        summary: `Revoked ${result.revokedCount} session(s) for ${target.name}`,
+        metadata: { revokedCount: result.revokedCount },
+      });
       return NextResponse.json(
         { ok: true, userId, ...result },
         { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
@@ -100,6 +112,19 @@ export async function PATCH(
         { status: 404, headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
+
+    await recordAdminAuditLog({
+      actor: authResult.principal,
+      action: 'user.set_status',
+      targetType: 'user',
+      targetId: userId,
+      summary: `Set account status to ${result.status} for ${target.name}`,
+      metadata: {
+        previousStatus: target.status,
+        nextStatus: result.status,
+        revokedCount: result.revokedCount,
+      },
+    });
 
     return NextResponse.json(
       { ok: true, userId, ...result },

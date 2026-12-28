@@ -11,11 +11,12 @@ interface AdminNavItem {
   label: string;
   exact?: boolean;
   permission?: AdminPermission;
-  icon: 'overview' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas';
+  icon: 'overview' | 'insights' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin', label: 'Site Overview', exact: true, permission: 'overview:read', icon: 'overview' },
+  { href: '/admin/insights', label: 'User Insights', permission: 'overview:read', icon: 'insights' },
   { href: '/admin/users', label: 'Correspondents', permission: 'users:read', icon: 'users' },
   { href: '/admin/moderation', label: 'Safety & Word Filter', permission: 'moderation:read', icon: 'moderation' },
   { href: '/admin/prompts', label: 'Postal Prompts', permission: 'content:read', icon: 'prompts' },
@@ -71,6 +72,12 @@ export function AdminShell({
                       <rect x="11" y="3" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
                       <rect x="3" y="11" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
                       <rect x="11" y="11" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  ) : item.icon === 'insights' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M3 16.5H17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      <path d="M4.5 13L8 9.2L11.2 11.4L15.8 5.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <circle cx="15.8" cy="5.8" r="1.4" fill="currentColor" />
                     </svg>
                   ) : item.icon === 'users' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

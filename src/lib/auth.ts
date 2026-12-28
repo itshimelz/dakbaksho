@@ -44,14 +44,15 @@ export const auth = betterAuth({
     minPasswordLength: 10,
     maxPasswordLength: 128,
   },
-  socialProviders: process.env.GOOGLE_CLIENT_ID
-    ? {
-        google: {
-          clientId: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-        },
-      }
-    : undefined,
+  socialProviders:
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          },
+        }
+      : undefined,
   user: {
     additionalFields: {
       poBoxCode: { type: 'string', required: false },
@@ -158,13 +159,28 @@ export const auth = betterAuth({
         },
       },
     },
+    session: {
+      create: {
+        before: async (session) => {
+          const [account] = await db
+            .select({ status: schema.users.status })
+            .from(schema.users)
+            .where(eq(schema.users.id, session.userId))
+            .limit(1);
+          if (account && account.status !== 'ACTIVE') {
+            throw new Error('This account has been suspended.');
+          }
+          return { data: session };
+        },
+      },
+    },
   },
   session: {
     expiresIn: SECONDS_PER_DAY * SESSION_TTL_DAYS,
     updateAge: SECONDS_PER_DAY,
     cookieCache: {
       enabled: true,
-      maxAge: 300,
+      maxAge: 60,
     },
   },
   advanced: {

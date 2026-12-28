@@ -22,6 +22,7 @@ import type {
 } from '@/types/random-notes';
 import type { AdminAtlasSnapshot } from './atlas-types';
 import type { AdminDbHealth } from './db-health';
+import type { AdminInsightsSnapshot } from './insights-types';
 import type { AdminPromptRecord } from './prompt-types';
 import type { AdminQueueSnapshot } from './queues';
 import type { AdminReleaseSnapshot } from './release-types';
@@ -56,6 +57,7 @@ export const DEFAULT_ADMIN_USERS_PARAMS: AdminUsersQueryParams = {
 
 export const ADMIN_QUERY_KEYS = {
   overview: ['admin', 'overview'] as const,
+  insights: ['admin', 'insights'] as const,
   dbHealth: ['admin', 'db-health'] as const,
   queues: ['admin', 'queues'] as const,
   usersRoot: ['admin', 'users'] as const,
@@ -207,6 +209,22 @@ export async function fetchAdminAtlas(options?: {
   return body.snapshot;
 }
 
+export async function fetchAdminInsights(options?: {
+  fresh?: boolean;
+  signal?: AbortSignal;
+}): Promise<AdminInsightsSnapshot> {
+  const url = options?.fresh ? '/api/admin/insights?fresh=1' : '/api/admin/insights';
+  const res = await fetch(url, {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `User insights failed (${res.status})`));
+  }
+  const body = (await res.json()) as { snapshot: AdminInsightsSnapshot };
+  return body.snapshot;
+}
+
 export function useAdminOverviewQuery(params: {
   initialData: AdminOverviewStats;
   pollIntervalMs: AdminPollIntervalMs;
@@ -315,6 +333,18 @@ export function useAdminAtlasQuery(params: {
     queryFn: ({ signal }) => fetchAdminAtlas({ signal }),
     initialData: params.initialData,
     staleTime: 20_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminInsightsQuery(params: {
+  initialData: AdminInsightsSnapshot;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.insights,
+    queryFn: ({ signal }) => fetchAdminInsights({ signal }),
+    initialData: params.initialData,
+    staleTime: 15_000,
     refetchOnWindowFocus: true,
   });
 }
@@ -772,7 +802,13 @@ export function useAdminRefreshActions() {
     return fresh;
   }
 
-  return { refreshOverview, refreshDbHealth, refreshQueues };
+  async function refreshInsights(): Promise<AdminInsightsSnapshot> {
+    const fresh = await fetchAdminInsights({ fresh: true });
+    queryClient.setQueryData(ADMIN_QUERY_KEYS.insights, fresh);
+    return fresh;
+  }
+
+  return { refreshOverview, refreshDbHealth, refreshQueues, refreshInsights };
 }
 
 export function useAdminPrefetch() {
@@ -784,6 +820,12 @@ export function useAdminPrefetch() {
         queryKey: ADMIN_QUERY_KEYS.overview,
         queryFn: ({ signal }) => fetchAdminOverview({ signal }),
         staleTime: 10_000,
+      });
+    } else if (href === '/admin/insights') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.insights,
+        queryFn: ({ signal }) => fetchAdminInsights({ signal }),
+        staleTime: 15_000,
       });
     } else if (href === '/admin/users') {
       void queryClient.prefetchQuery({

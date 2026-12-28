@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withDbSession } from '@/db';
+import { recordAdminAuditLog } from '@/lib/admin/audit';
 import {
   PROMPT_KINDS,
   PROMPT_LANGS,
@@ -10,7 +11,7 @@ import {
 } from '@/lib/admin/prompts';
 import { requireAdminApi } from '@/lib/admin/rbac';
 import { readJsonBody } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +46,7 @@ export async function PATCH(
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:prompts:patch:${authResult.principal.userId}`, 40, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:prompts:patch:${authResult.principal.userId}`, 40, 60);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many requests.' },
@@ -63,7 +64,10 @@ export async function PATCH(
 
     const rawBody = await readJsonBody(request);
     if (!rawBody.ok) {
-      return NextResponse.json({ error: rawBody.error }, { status: rawBody.status });
+      return NextResponse.json(
+        { error: rawBody.error },
+        { status: rawBody.status, headers: { 'Cache-Control': 'private, no-store' } }
+      );
     }
 
     const parsed = patchPromptSchema.safeParse(rawBody.data);
@@ -82,6 +86,14 @@ export async function PATCH(
           { status: 404, headers: { 'Cache-Control': 'private, no-store' } }
         );
       }
+      await recordAdminAuditLog({
+        actor: authResult.principal,
+        action: 'prompt.update',
+        targetType: 'prompt',
+        targetId: prompt.promptId,
+        summary: `Updated prompt ${prompt.slug}`,
+        metadata: { isActive: prompt.isActive, lang: prompt.lang, kind: prompt.kind },
+      });
       return NextResponse.json(
         { ok: true, prompt },
         { status: 200, headers: { 'Cache-Control': 'private, no-store' } }
@@ -108,7 +120,7 @@ export async function DELETE(
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:prompts:del:${authResult.principal.userId}`, 40, 1);
+    const rl = await checkPersistentRateLimit(`rl:admin:prompts:del:${authResult.principal.userId}`, 40, 60);
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many requests.' },
@@ -131,6 +143,14 @@ export async function DELETE(
         { status: 404, headers: { 'Cache-Control': 'private, no-store' } }
       );
     }
+
+    await recordAdminAuditLog({
+      actor: authResult.principal,
+      action: 'prompt.delete',
+      targetType: 'prompt',
+      targetId: id,
+      summary: `Deleted prompt ${id}`,
+    });
 
     return NextResponse.json(
       { ok: true, promptId: id },

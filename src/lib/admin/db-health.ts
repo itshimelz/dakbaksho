@@ -335,6 +335,7 @@ async function computeAdminDbHealth(): Promise<AdminDbHealth> {
         cacheAgeMs: 0,
       };
     } catch (err) {
+      console.error('Admin DB health check failed:', err);
       return {
         checkedAt,
         status: 'DOWN',
@@ -362,7 +363,7 @@ async function computeAdminDbHealth(): Promise<AdminDbHealth> {
         },
         tables: [],
         indexes: [],
-        warnings: [err instanceof Error ? err.message : 'Database connection failed.'],
+        warnings: ['Database connection check failed. Inspect server logs for details.'],
         cacheAgeMs: 0,
       };
     }
