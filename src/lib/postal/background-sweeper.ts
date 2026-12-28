@@ -130,12 +130,31 @@ export function startBackgroundArrivalSweeper(): void {
     try {
       await runArrivalSweepTick();
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const record = err && typeof err === 'object' ? (err as { code?: unknown; cause?: unknown }) : null;
+      const causeObj =
+        record?.cause && typeof record.cause === 'object'
+          ? (record.cause as { code?: unknown; message?: unknown; detail?: unknown })
+          : null;
+      const message =
+        typeof causeObj?.message === 'string' && causeObj.message
+          ? causeObj.message
+          : err instanceof Error
+            ? err.message
+            : String(err);
+      const code =
+        typeof causeObj?.code === 'string'
+          ? causeObj.code
+          : typeof record?.code === 'string'
+            ? record.code
+            : undefined;
+      const detail = typeof causeObj?.detail === 'string' ? causeObj.detail : undefined;
       console.error(
         JSON.stringify({
           level: 'error',
           component: 'background-sweeper',
+          code,
           message,
+          detail,
           ts: new Date().toISOString(),
         })
       );
