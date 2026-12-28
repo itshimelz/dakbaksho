@@ -7,6 +7,7 @@ import type { LetterRecord } from '@/types/postal';
 export type NotificationKind =
   | 'mail_in_transit'
   | 'mail_arrived'
+  | 'mail_delivered'
   | 'contact_accepted'
   | 'general';
 
@@ -165,6 +166,30 @@ export function resolveDeskNotifications(input: {
     const titleLower = n.title.trim().toLowerCase();
     if (titleLower === 'contact request') continue;
 
+    if (
+      titleLower.includes('contact') ||
+      titleLower.includes('accepted your request')
+    ) {
+      resolved.push({
+        id: n.id,
+        letterId: n.letterId,
+        kind: 'contact_accepted',
+        title: n.title,
+        message: n.message,
+        createdAtMs: n.createdAtMs,
+        read: n.read,
+        isAnonymous: false,
+        isExpress: false,
+        targetTab: 'contacts',
+        isServerNotification: true,
+      });
+      continue;
+    }
+
+    const isSenderDeliveredNotice = titleLower === 'letter delivered';
+    const isSenderReturnedNotice = titleLower.startsWith('letter returned');
+    const isSenderNotice = isSenderDeliveredNotice || isSenderReturnedNotice;
+
     const letter = n.letterId ? lettersById.get(n.letterId) : undefined;
     if (letter) {
       if (
@@ -172,6 +197,22 @@ export function resolveDeskNotifications(input: {
         letter.deliveryState === 'RECALLED' ||
         letter.deliveryState === 'QUARANTINED'
       ) {
+        continue;
+      }
+      if (letter.direction !== 'incoming' || isSenderNotice) {
+        resolved.push({
+          id: n.id,
+          letterId: n.letterId,
+          kind: isSenderDeliveredNotice ? 'mail_delivered' : 'general',
+          title: n.title,
+          message: n.message,
+          createdAtMs: n.createdAtMs,
+          read: n.read,
+          isAnonymous: false,
+          isExpress: false,
+          targetTab: 'atlas',
+          isServerNotification: true,
+        });
         continue;
       }
       const arrived = hasLetterArrived(letter, nowMs);
@@ -223,37 +264,21 @@ export function resolveDeskNotifications(input: {
       continue;
     }
 
-    if (
-      titleLower.includes('contact') ||
-      titleLower.includes('accepted your request')
-    ) {
-      resolved.push({
-        id: n.id,
-        letterId: n.letterId,
-        kind: 'contact_accepted',
-        title: n.title,
-        message: n.message,
-        createdAtMs: n.createdAtMs,
-        read: n.read,
-        isAnonymous: false,
-        isExpress: false,
-        targetTab: 'contacts',
-        isServerNotification: true,
-      });
-      continue;
-    }
-
     resolved.push({
       id: n.id,
       letterId: n.letterId,
-      kind: 'general',
+      kind: isSenderDeliveredNotice ? 'mail_delivered' : 'general',
       title: n.title,
       message: n.message,
       createdAtMs: n.createdAtMs,
       read: n.read,
       isAnonymous: titleLower.includes('anonymous'),
-      isExpress: titleLower.includes('express'),
-      targetTab: titleLower.includes('on the way') ? 'transit' : 'letterbox',
+      isExpress: !isSenderNotice && titleLower.includes('express'),
+      targetTab: isSenderNotice
+        ? 'atlas'
+        : titleLower.includes('on the way')
+          ? 'transit'
+          : 'letterbox',
       isServerNotification: true,
     });
   }

@@ -207,3 +207,107 @@ test('resolveDeskNotifications derives live reply notices for guest private desk
   assert.equal(notices[2].read, true);
   assert.equal(notices[2].title, 'Anonymous reply on the way');
 });
+
+test('resolveDeskNotifications preserves sender delivery, return, and contact notices referencing letters', () => {
+  const letters = [
+    makeLetter({
+      id: 'ltr-out-delivered',
+      direction: 'outgoing',
+      senderName: 'Shankhaneel',
+      recipientName: 'Rahat',
+      postage: 'Express · 4d',
+      arrivesAtMs: 1_100_000,
+      deliveryState: 'OPENED',
+      opened: true,
+    }),
+    makeLetter({
+      id: 'ltr-out-returned',
+      direction: 'outgoing',
+      senderName: 'Shankhaneel',
+      recipientName: 'unregistered@example.com',
+      arrivesAtMs: 1_050_000,
+      deliveryState: 'RETURNED_TO_SENDER',
+      opened: false,
+    }),
+    makeLetter({
+      id: 'ltr-in-contact',
+      direction: 'incoming',
+      senderName: 'Afifa',
+      arrivesAtMs: 1_020_000,
+      deliveryState: 'OPENED',
+      opened: true,
+    }),
+  ];
+
+  const serverNotifications = [
+    {
+      id: 'ntf-delivered',
+      letterId: 'ltr-out-delivered',
+      title: 'Letter delivered',
+      message: 'Your letter to Rahat has arrived in their waiting stack and is ready to collect.',
+      createdAtMs: 1_100_000,
+      read: false,
+    },
+    {
+      id: 'ntf-delivered-unloaded',
+      letterId: 'ltr-not-in-page',
+      title: 'Letter delivered',
+      message: 'Your letter to Karim has arrived in their waiting stack and is ready to collect.',
+      createdAtMs: 1_090_000,
+      read: true,
+    },
+    {
+      id: 'ntf-returned',
+      letterId: 'ltr-out-returned',
+      title: 'Letter Returned (Unclaimed)',
+      message: 'A letter sent to an unregistered email was not claimed within 30 days and has been returned.',
+      createdAtMs: 1_080_000,
+      read: false,
+    },
+    {
+      id: 'ntf-contact-with-letter',
+      letterId: 'ltr-in-contact',
+      title: 'Afifa accepted your request',
+      message: 'Now in your Contacts — you can send Express mail.',
+      createdAtMs: 1_070_000,
+      read: false,
+    },
+  ];
+
+  const notices = resolveDeskNotifications({
+    serverNotifications,
+    letters,
+    nowMs: 1_200_000,
+    isSignedIn: true,
+    guestReadIds: new Set(),
+  });
+
+  assert.equal(notices.length, 4);
+
+  assert.equal(notices[0].id, 'ntf-delivered');
+  assert.equal(notices[0].kind, 'mail_delivered');
+  assert.equal(notices[0].title, 'Letter delivered');
+  assert.equal(
+    notices[0].message,
+    'Your letter to Rahat has arrived in their waiting stack and is ready to collect.'
+  );
+  assert.equal(notices[0].isExpress, false);
+  assert.equal(notices[0].isAnonymous, false);
+  assert.equal(notices[0].targetTab, 'atlas');
+
+  assert.equal(notices[1].id, 'ntf-delivered-unloaded');
+  assert.equal(notices[1].kind, 'mail_delivered');
+  assert.equal(notices[1].title, 'Letter delivered');
+  assert.equal(notices[1].targetTab, 'atlas');
+
+  assert.equal(notices[2].id, 'ntf-returned');
+  assert.equal(notices[2].kind, 'general');
+  assert.equal(notices[2].title, 'Letter Returned (Unclaimed)');
+  assert.equal(notices[2].targetTab, 'atlas');
+
+  assert.equal(notices[3].id, 'ntf-contact-with-letter');
+  assert.equal(notices[3].kind, 'contact_accepted');
+  assert.equal(notices[3].title, 'Afifa accepted your request');
+  assert.equal(notices[3].message, 'Now in your Contacts — you can send Express mail.');
+  assert.equal(notices[3].targetTab, 'contacts');
+});

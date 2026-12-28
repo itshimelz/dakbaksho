@@ -443,6 +443,7 @@ fun ArchivalNoticesPopoverContent(
             key = { it.id },
         ) { notice ->
             val isContact = notice.kind == "contact_accepted"
+            val isDelivered = notice.kind == "mail_delivered"
             val isArrived = notice.kind == "mail_arrived"
             val rowBg = if (notice.read) palette.parchment else unreadBg
 
@@ -459,6 +460,14 @@ fun ArchivalNoticesPopoverContent(
                     avatarBg = if (isDark) Color(0xFF1F3027) else Color(0xFFDEE5DC)
                     avatarBorder = if (isDark) Color(0xFF335241) else Color(0xFFB8C7B4)
                     avatarTint = if (isDark) Color(0xFF7EC49B) else palette.waxPine
+                    badgeBg = palette.waxPine
+                    badgeIcon = ArchivalIcons.Check
+                }
+                isDelivered -> {
+                    icon = ArchivalIcons.Envelope
+                    avatarBg = if (isDark) Color(0xFF35211F) else Color(0xFFEBD9D4)
+                    avatarBorder = if (isDark) Color(0xFF633733) else Color(0xFFD5B5AC)
+                    avatarTint = if (isDark) Color(0xFFE07570) else palette.waxRed
                     badgeBg = palette.waxPine
                     badgeIcon = ArchivalIcons.Check
                 }

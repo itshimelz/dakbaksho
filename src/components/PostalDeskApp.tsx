@@ -2423,19 +2423,22 @@ function PostalDeskAppInner({
                     )}
                     {resolvedNotifications.map((n) => {
                       const isContact = n.kind === 'contact_accepted';
+                      const isDelivered = n.kind === 'mail_delivered';
                       const isArrived = n.kind === 'mail_arrived';
                       const isAnonymous = n.isAnonymous;
                       const isExpress = n.isExpress;
                       const avatarTone = isContact
                         ? 'tone-contact'
-                        : isAnonymous
-                          ? 'tone-anonymous'
-                          : isExpress
-                            ? 'tone-express'
-                            : isArrived
-                              ? 'tone-arrived'
-                              : 'tone-transit';
-                      const badgeTone = isContact || isArrived
+                        : isDelivered
+                          ? 'tone-delivered'
+                          : isAnonymous
+                            ? 'tone-anonymous'
+                            : isExpress
+                              ? 'tone-express'
+                              : isArrived
+                                ? 'tone-arrived'
+                                : 'tone-transit';
+                      const badgeTone = isContact || isArrived || isDelivered
                         ? 'badge-pine'
                         : isExpress
                           ? 'badge-crimson'
@@ -2478,6 +2481,8 @@ function PostalDeskAppInner({
                           <span className={`notif-avatar ${avatarTone}`} aria-hidden="true">
                             {isContact ? (
                               <ContactCheckIcon className="notif-avatar-ico" />
+                            ) : isDelivered ? (
+                              <LetterboxIcon className="notif-avatar-ico" />
                             ) : isAnonymous ? (
                               <AnonymousMailIcon className="notif-avatar-ico" />
                             ) : isExpress ? (
@@ -2488,7 +2493,7 @@ function PostalDeskAppInner({
                               <ClockIcon className="notif-avatar-ico" />
                             )}
                             <span className={`notif-avatar-badge ${badgeTone}`}>
-                              {isContact ? (
+                              {isContact || isDelivered ? (
                                 <CheckIcon className="notif-badge-ico" />
                               ) : isArrived ? (
                                 <ArrowDownLeftIcon className="notif-badge-ico" />
