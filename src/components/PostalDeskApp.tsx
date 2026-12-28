@@ -1665,6 +1665,13 @@ function PostalDeskAppInner({
         });
         return;
       }
+      if (detail.type === 'claim_handle') {
+        startTransition(() => {
+          setActiveTab('profile');
+        });
+        setOpenClaimSignal((n) => n + 1);
+        return;
+      }
       if (detail.type === 'toggle_gaslamp') {
         setPrefs((p) => ({ ...p, gaslampEnabled: !p.gaslampEnabled }));
         return;

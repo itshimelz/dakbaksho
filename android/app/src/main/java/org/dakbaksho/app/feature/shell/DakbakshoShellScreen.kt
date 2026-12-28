@@ -68,6 +68,7 @@ fun DakbakshoShellContent(
     onRetryLoad: () -> Unit,
     modifier: Modifier = Modifier,
     navBarBottom: Dp = 0.dp,
+    onClaimHandle: () -> Unit = {},
     nativeContentSlot: (@Composable (topPadding: Dp, bottomPadding: Dp) -> Unit)? = null,
     webContent: @Composable () -> Unit,
 ) {
@@ -219,6 +220,7 @@ fun DakbakshoShellContent(
                                 onToggleGaslamp = onToggleGaslamp,
                                 onCheckUpdates = onCheckUpdates,
                                 onAuthAction = onAuthAction,
+                                onClaimHandle = onClaimHandle,
                             )
                         }
                     }

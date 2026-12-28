@@ -157,6 +157,17 @@ class ShellViewModel(
         emitEffect(ShellEffect.DispatchNativeAction(payload))
     }
 
+    fun onClaimHandle() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        val destination = DeskDestination.Tab(DeskTab.PROFILE)
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+        val payload = buildJsonObject {
+            put("type", "claim_handle")
+        }.toString()
+        emitEffect(ShellEffect.DispatchNativeAction(payload))
+    }
+
     fun onCheckUpdates() {
         localState.update { it.copy(menuOpen = false) }
         emitEffect(ShellEffect.CheckForUpdate(silent = false))

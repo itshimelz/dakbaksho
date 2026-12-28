@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 6,
-  "latestVersionName": "0.0.6",
+  "latestVersionCode": 7,
+  "latestVersionName": "0.0.7",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Native Jetpack Compose archival top bar with 1886 brass crest, bottom nav bar, Notices & Menu bottom sheets, Dakbaksho-styled Gaslamp switch, and dynamic letter image export sizing."
+  "releaseNotes": "Added Claim Handle action directly in the native menu for signed-in users without a custom handle, plus Navigation 3 back stack, Compose update sheet, and bottom sheet flicker fix."
 }

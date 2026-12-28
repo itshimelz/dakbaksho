@@ -323,6 +323,7 @@ class MainActivity : ComponentActivity() {
                         onMarkAllNoticesRead = viewModel::onMarkAllNoticesRead,
                         onRespondContactRequest = viewModel::onRespondContactRequest,
                         onToggleGaslamp = viewModel::onToggleGaslamp,
+                        onClaimHandle = viewModel::onClaimHandle,
                         onCheckUpdates = viewModel::onCheckUpdates,
                         onAuthAction = viewModel::onAuthAction,
                         onConfirmSheet = viewModel::onConfirmSheet,

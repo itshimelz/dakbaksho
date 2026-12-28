@@ -578,6 +578,7 @@ fun ArchivalMenuPopover(
     onCheckUpdates: () -> Unit,
     onAuthAction: (isSignOut: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onClaimHandle: () -> Unit = {},
 ) {
     ArchivalPopover(
         title = "MENU",
@@ -591,6 +592,7 @@ fun ArchivalMenuPopover(
             onToggleGaslamp = onToggleGaslamp,
             onCheckUpdates = onCheckUpdates,
             onAuthAction = onAuthAction,
+            onClaimHandle = onClaimHandle,
         )
     }
 }
@@ -602,6 +604,7 @@ fun ArchivalMenuPopoverContent(
     onToggleGaslamp: () -> Unit,
     onCheckUpdates: () -> Unit,
     onAuthAction: (isSignOut: Boolean) -> Unit,
+    onClaimHandle: () -> Unit = {},
 ) {
     val palette = DakbakshoColors.current
     val haptic = LocalHapticFeedback.current
@@ -660,6 +663,14 @@ fun ArchivalMenuPopoverContent(
             label = "Contacts",
             onClick = { onNavigate(DeskTab.CONTACTS) },
         )
+        if (state.isSignedIn && state.postalHandle.isNullOrBlank()) {
+            MenuRow(
+                icon = ArchivalIcons.Quill,
+                label = "Claim handle",
+                accent = true,
+                onClick = onClaimHandle,
+            )
+        }
         MenuRow(
             icon = ArchivalIcons.Settings,
             label = "Settings",
@@ -737,9 +748,11 @@ fun ArchivalMenuPopoverContent(
 private fun MenuRow(
     icon: ImageVector,
     label: String,
+    accent: Boolean = false,
     onClick: () -> Unit,
 ) {
     val palette = DakbakshoColors.current
+    val tint = if (accent) palette.waxRed else palette.inkPrimary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -750,14 +763,16 @@ private fun MenuRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = palette.inkPrimary,
+            tint = tint,
             modifier = Modifier.size(18.dp),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = label.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.inkPrimary,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (accent) FontWeight.Bold else FontWeight.Medium,
+            ),
+            color = tint,
         )
     }
 }

@@ -326,6 +326,45 @@ export const WritingDesk = React.memo(function WritingDesk({
 }) {
   const [openPopover, setOpenPopover] = useState<'stationery' | 'stamp' | 'music' | 'address' | null>(null);
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
+  const deskRootRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    function handleDeskArrowNav(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (openPopover !== null) return;
+
+      const root = deskRootRef.current;
+      if (!root || root.closest('[hidden]')) return;
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[contenteditable="true"], [role="textbox"], [role="slider"], [role="listbox"], [role="tablist"]')
+        ) {
+          return;
+        }
+      }
+
+      if (event.key === 'ArrowRight' && mobilePane === 'write') {
+        event.preventDefault();
+        setMobilePane('dispatch');
+      } else if (event.key === 'ArrowLeft' && mobilePane === 'dispatch') {
+        event.preventDefault();
+        setMobilePane('write');
+      }
+    }
+
+    window.addEventListener('keydown', handleDeskArrowNav);
+    return () => window.removeEventListener('keydown', handleDeskArrowNav);
+  }, [mobilePane, openPopover]);
   const [draftPill, setDraftPill] = useState('Draft Saved');
   const [submitting, setSubmitting] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
@@ -1111,7 +1150,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   }
 
   return (
-    <main id="view-desk" className="view-panel active view-panel-contents">
+    <main ref={deskRootRef} id="view-desk" className="view-panel active view-panel-contents">
       <nav
         id="deskMobileSubtabs"
         className={`desk-stepper${mobilePane === 'dispatch' ? ' is-step-2' : ''}`}
@@ -1128,6 +1167,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               className="desk-step-btn"
               data-desk-pane="write"
               aria-current={mobilePane === 'write' ? 'step' : undefined}
+              title="Write letter (←)"
               onClick={() => setMobilePane('write')}
             >
               <span className="desk-step-node" aria-hidden="true">
@@ -1154,6 +1194,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               className="desk-step-btn"
               data-desk-pane="dispatch"
               aria-current={mobilePane === 'dispatch' ? 'step' : undefined}
+              title="Address & dispatch (→)"
               onClick={() => setMobilePane('dispatch')}
             >
               <span className="desk-step-node" aria-hidden="true">
