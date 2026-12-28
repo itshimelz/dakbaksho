@@ -4,17 +4,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { AdminPermission, AdminPrincipal } from '@/lib/admin/rbac';
+import { useAdminPrefetch } from '@/lib/admin/use-admin-queries';
 
 interface AdminNavItem {
   href: string;
   label: string;
   exact?: boolean;
   permission?: AdminPermission;
-  icon: 'overview' | 'health' | 'moderation';
+  icon: 'overview' | 'users' | 'health' | 'moderation';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin', label: 'Site Overview', exact: true, permission: 'overview:read', icon: 'overview' },
+  { href: '/admin/users', label: 'Correspondents', permission: 'users:read', icon: 'users' },
   { href: '/admin/moderation', label: 'Safety & Word Filter', permission: 'moderation:read', icon: 'moderation' },
   { href: '/admin/health', label: 'DB & System Health', permission: 'system:read', icon: 'health' },
 ];
@@ -27,6 +29,7 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const prefetchRoute = useAdminPrefetch();
   const visibleItems = ADMIN_NAV_ITEMS.filter(
     (item) => !item.permission || principal.permissions.includes(item.permission)
   );
@@ -52,6 +55,12 @@ export function AdminShell({
                   href={item.href}
                   className={`admin-nav-link${isActive ? ' active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
+                  onMouseEnter={() => {
+                    if (!isActive) prefetchRoute(item.href);
+                  }}
+                  onFocus={() => {
+                    if (!isActive) prefetchRoute(item.href);
+                  }}
                 >
                   {item.icon === 'overview' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -59,6 +68,13 @@ export function AdminShell({
                       <rect x="11" y="3" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
                       <rect x="3" y="11" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
                       <rect x="11" y="11" width="6" height="6" stroke="currentColor" strokeWidth="1.5" />
+                    </svg>
+                  ) : item.icon === 'users' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <circle cx="7.5" cy="7" r="2.75" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M2.75 16C2.75 13.38 4.88 11.25 7.5 11.25C10.12 11.25 12.25 13.38 12.25 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      <circle cx="13.5" cy="7.5" r="2" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M13.75 11.6C15.72 11.86 17.25 13.55 17.25 15.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                     </svg>
                   ) : item.icon === 'moderation' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

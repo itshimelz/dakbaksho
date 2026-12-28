@@ -3,6 +3,15 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { RefreshIcon } from '@/components/icons/PostalIcons';
 import {
+  useAdminModerationQuery,
+  useBulkModerationMutation,
+  useCreateModerationTermMutation,
+  useDeleteModerationTermMutation,
+  useSeedModerationDefaultsMutation,
+  useTestModerationMutation,
+  useUpdateModerationTermMutation,
+} from '@/lib/admin/use-admin-queries';
+import {
   MODERATION_CATEGORIES,
   MODERATION_MATCH_MODES,
   MODERATION_SCOPES,
@@ -15,6 +24,7 @@ import {
   type ModerationTarget,
 } from '@/lib/security/moderation';
 import type { ModerationTermRecord } from '@/lib/security/moderation-store';
+import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
 import { AdminInfoTip } from './AdminTooltip';
 
 const CATEGORY_LABELS: Record<ModerationCategory, string> = {
@@ -52,14 +62,9 @@ export function AdminModerationClient({
   canWrite: boolean;
   migrationRequired: boolean;
 }) {
-  const [terms, setTerms] = useState<ModerationTermRecord[]>(initialTerms);
   const [statusMessage, setStatusMessage] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
     null
   );
-  const [refreshing, setRefreshing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [seeding, setSeeding] = useState(false);
-  const [busyTermId, setBusyTermId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [entryMode, setEntryMode] = useState<'single' | 'bulk'>('single');
@@ -79,9 +84,38 @@ export function AdminModerationClient({
   const [testText, setTestText] = useState('');
   const [testTarget, setTestTarget] = useState<ModerationTarget>('NAMES');
   const [testResult, setTestResult] = useState<ModerationDecision | null>(null);
-  const [testing, setTesting] = useState(false);
 
+  const {
+    data: terms = initialTerms,
+    isFetching: refreshing,
+    error: queryError,
+    refetch,
+  } = useAdminModerationQuery({
+    initialData: initialTerms,
+    enabled: !migrationRequired,
+  });
+
+  const createMutation = useCreateModerationTermMutation();
+  const bulkMutation = useBulkModerationMutation();
+  const seedMutation = useSeedModerationDefaultsMutation();
+  const updateMutation = useUpdateModerationTermMutation();
+  const deleteMutation = useDeleteModerationTermMutation();
+  const testMutation = useTestModerationMutation();
+
+  const saving = createMutation.isPending || bulkMutation.isPending;
+  const seeding = seedMutation.isPending;
+  const testing = testMutation.isPending;
   const globalBusy = refreshing || saving || seeding;
+  const busyTermId = updateMutation.isPending
+    ? updateMutation.variables?.termId ?? null
+    : deleteMutation.isPending
+      ? deleteMutation.variables ?? null
+      : null;
+
+  const displayBanner =
+    statusMessage ??
+    (queryError instanceof Error ? { tone: 'err' as const, text: queryError.message } : null);
+
   const hasActiveFilters =
     search.trim().length > 0 ||
     filterCategory !== 'ALL' ||
@@ -122,25 +156,6 @@ export function AdminModerationClient({
     setFilterActive('ALL');
   }
 
-  async function refreshTerms() {
-    if (globalBusy || migrationRequired) return;
-    setRefreshing(true);
-    setStatusMessage(null);
-    try {
-      const res = await fetch('/api/admin/moderation', { cache: 'no-store' });
-      const data = (await res.json()) as { terms?: ModerationTermRecord[]; error?: string };
-      if (!res.ok) {
-        setStatusMessage({ tone: 'err', text: data.error || 'Could not load filter rules.' });
-        return;
-      }
-      setTerms(data.terms ?? []);
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error while refreshing filter rules.' });
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
   async function handleAddSubmit(e: FormEvent) {
     e.preventDefault();
     if (!canWrite || globalBusy || migrationRequired) return;
@@ -152,37 +167,26 @@ export function AdminModerationClient({
         setStatusMessage({ tone: 'err', text: 'Enter at least 2 characters.' });
         return;
       }
-      setSaving(true);
       try {
-        const res = await fetch('/api/admin/moderation', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'create',
-            term: trimmed,
-            category,
-            matchMode,
-            scope,
-            severity,
-            notes: notes.trim() || undefined,
-          }),
+        const created = await createMutation.mutateAsync({
+          term: trimmed,
+          category,
+          matchMode,
+          scope,
+          severity,
+          notes: notes.trim() || undefined,
         });
-        const data = (await res.json()) as { term?: ModerationTermRecord; error?: string };
-        if (!res.ok || !data.term) {
-          setStatusMessage({ tone: 'err', text: data.error || 'Could not add word.' });
-          return;
-        }
-        setTerms((prev) => [data.term!, ...prev]);
         setTermInput('');
         setNotes('');
         setStatusMessage({
           tone: 'ok',
-          text: `Added "${data.term.term}" to the active safety filter.`,
+          text: `Added "${created.term}" to the active safety filter.`,
         });
-      } catch {
-        setStatusMessage({ tone: 'err', text: 'Network error while saving term.' });
-      } finally {
-        setSaving(false);
+      } catch (err) {
+        setStatusMessage({
+          tone: 'err',
+          text: err instanceof Error ? err.message : 'Could not add word.',
+        });
       }
       return;
     }
@@ -192,66 +196,34 @@ export function AdminModerationClient({
       setStatusMessage({ tone: 'err', text: 'Paste at least one word or phrase.' });
       return;
     }
-    setSaving(true);
     try {
-      const res = await fetch('/api/admin/moderation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk',
-          rawTerms: rawBulk,
-          category,
-          matchMode,
-          scope,
-          severity,
-          notes: notes.trim() || undefined,
-        }),
+      const data = await bulkMutation.mutateAsync({
+        rawTerms: rawBulk,
+        category,
+        matchMode,
+        scope,
+        severity,
+        notes: notes.trim() || undefined,
       });
-      const data = (await res.json()) as {
-        inserted?: number;
-        skipped?: number;
-        terms?: ModerationTermRecord[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setStatusMessage({ tone: 'err', text: data.error || 'Bulk import failed.' });
-        return;
-      }
-      if (data.terms) setTerms(data.terms);
       setBulkInput('');
       setNotes('');
       setStatusMessage({
         tone: 'ok',
         text: `Added ${data.inserted ?? 0} new rule(s)${data.skipped ? ` (${data.skipped} duplicates skipped)` : ''}.`,
       });
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error during bulk import.' });
-    } finally {
-      setSaving(false);
+    } catch (err) {
+      setStatusMessage({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Bulk import failed.',
+      });
     }
   }
 
   async function handleSeedDefaults() {
     if (!canWrite || globalBusy || migrationRequired) return;
-    setSeeding(true);
     setStatusMessage(null);
     try {
-      const res = await fetch('/api/admin/moderation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'seed_defaults' }),
-      });
-      const data = (await res.json()) as {
-        inserted?: number;
-        totalSeeds?: number;
-        terms?: ModerationTermRecord[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setStatusMessage({ tone: 'err', text: data.error || 'Could not seed starter pack.' });
-        return;
-      }
-      if (data.terms) setTerms(data.terms);
+      const data = await seedMutation.mutateAsync();
       setStatusMessage({
         tone: 'ok',
         text:
@@ -259,109 +231,206 @@ export function AdminModerationClient({
             ? `Loaded ${data.inserted} starter Bengali & safety rules into the database.`
             : 'All starter safety rules are already present.',
       });
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error while loading starter pack.' });
-    } finally {
-      setSeeding(false);
+    } catch (err) {
+      setStatusMessage({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Could not seed starter pack.',
+      });
     }
   }
 
   async function handleToggleActive(item: ModerationTermRecord) {
     if (!canWrite || busyTermId !== null) return;
-    setBusyTermId(item.termId);
     setStatusMessage(null);
     try {
-      const res = await fetch(`/api/admin/moderation/${encodeURIComponent(item.termId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !item.isActive }),
+      await updateMutation.mutateAsync({
+        termId: item.termId,
+        patch: { isActive: !item.isActive },
       });
-      const data = (await res.json()) as { term?: ModerationTermRecord; error?: string };
-      if (!res.ok || !data.term) {
-        setStatusMessage({ tone: 'err', text: data.error || 'Could not update rule.' });
-        return;
-      }
-      setTerms((prev) => prev.map((t) => (t.termId === item.termId ? data.term! : t)));
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error while updating rule.' });
-    } finally {
-      setBusyTermId(null);
+    } catch (err) {
+      setStatusMessage({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Could not update rule.',
+      });
     }
   }
 
   async function handleToggleSeverity(item: ModerationTermRecord) {
     if (!canWrite || busyTermId !== null) return;
-    const nextSeverity: ModerationSeverity = item.severity === 'BLOCK' ? 'QUARANTINE' : 'BLOCK';
-    setBusyTermId(item.termId);
     setStatusMessage(null);
     try {
-      const res = await fetch(`/api/admin/moderation/${encodeURIComponent(item.termId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ severity: nextSeverity }),
+      await updateMutation.mutateAsync({
+        termId: item.termId,
+        patch: { severity: item.severity === 'BLOCK' ? 'QUARANTINE' : 'BLOCK' },
       });
-      const data = (await res.json()) as { term?: ModerationTermRecord; error?: string };
-      if (!res.ok || !data.term) {
-        setStatusMessage({ tone: 'err', text: data.error || 'Could not change severity.' });
-        return;
-      }
-      setTerms((prev) => prev.map((t) => (t.termId === item.termId ? data.term! : t)));
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error while updating severity.' });
-    } finally {
-      setBusyTermId(null);
+    } catch (err) {
+      setStatusMessage({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Could not change severity.',
+      });
     }
   }
 
   async function handleDelete(item: ModerationTermRecord) {
     if (!canWrite || busyTermId !== null) return;
-    setBusyTermId(item.termId);
     setConfirmDeleteId(null);
     setStatusMessage(null);
     try {
-      const res = await fetch(`/api/admin/moderation/${encodeURIComponent(item.termId)}`, {
-        method: 'DELETE',
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setStatusMessage({ tone: 'err', text: data.error || 'Could not delete rule.' });
-        return;
-      }
-      setTerms((prev) => prev.filter((t) => t.termId !== item.termId));
+      await deleteMutation.mutateAsync(item.termId);
       setStatusMessage({ tone: 'ok', text: `Removed "${item.term}".` });
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error while deleting rule.' });
-    } finally {
-      setBusyTermId(null);
+    } catch (err) {
+      setStatusMessage({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Could not delete rule.',
+      });
     }
   }
 
   async function handleRunTest(e: FormEvent) {
     e.preventDefault();
     if (!testText.trim() || testing) return;
-    setTesting(true);
+    setStatusMessage(null);
     try {
-      const res = await fetch('/api/admin/moderation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'test',
-          text: testText,
-          target: testTarget,
-        }),
+      const decision = await testMutation.mutateAsync({
+        text: testText,
+        target: testTarget,
       });
-      const data = (await res.json()) as { decision?: ModerationDecision; error?: string };
-      if (res.ok && data.decision) {
-        setTestResult(data.decision);
-      } else {
-        setStatusMessage({ tone: 'err', text: data.error || 'Could not run filter check.' });
-      }
-    } catch {
-      setStatusMessage({ tone: 'err', text: 'Network error while running filter check.' });
-    } finally {
-      setTesting(false);
+      setTestResult(decision);
+    } catch (err) {
+      setStatusMessage({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Could not run filter check.',
+      });
     }
   }
+
+  const columns = useMemo<AdminColumnDef<ModerationTermRecord>[]>(() => {
+    const base: AdminColumnDef<ModerationTermRecord>[] = [
+      {
+        id: 'term',
+        accessorFn: (row) => row.term,
+        header: 'Word / Phrase',
+        cell: ({ row }) => (
+          <div className="admin-mod-term-cell">
+            <strong>{row.original.term}</strong>
+            {row.original.notes && <span className="admin-mod-note">{row.original.notes}</span>}
+          </div>
+        ),
+      },
+      {
+        id: 'category',
+        accessorFn: (row) => CATEGORY_LABELS[row.category],
+        header: 'Category',
+        cell: ({ row }) => (
+          <span className="admin-mod-pill">{CATEGORY_LABELS[row.original.category]}</span>
+        ),
+      },
+      {
+        id: 'matchMode',
+        accessorFn: (row) => MATCH_MODE_LABELS[row.matchMode],
+        header: 'Match',
+        cell: ({ row }) => (
+          <span className="admin-nowrap">{MATCH_MODE_LABELS[row.original.matchMode]}</span>
+        ),
+      },
+      {
+        id: 'scope',
+        accessorFn: (row) => SCOPE_LABELS[row.scope],
+        header: 'Scope',
+        cell: ({ row }) => (
+          <span className="admin-nowrap">{SCOPE_LABELS[row.original.scope]}</span>
+        ),
+      },
+      {
+        id: 'severity',
+        accessorFn: (row) => row.severity,
+        header: 'Action',
+        cell: ({ row }) => {
+          const item = row.original;
+          const rowBusy = busyTermId === item.termId;
+          return (
+            <button
+              type="button"
+              className={`admin-mod-pill is-clickable ${
+                item.severity === 'BLOCK' ? 'tone-block' : 'tone-quarantine'
+              }`}
+              disabled={!canWrite || rowBusy}
+              onClick={() => void handleToggleSeverity(item)}
+              title="Click to toggle between Block and Quarantine"
+            >
+              {SEVERITY_LABELS[item.severity]}
+            </button>
+          );
+        },
+      },
+      {
+        id: 'isActive',
+        accessorFn: (row) => (row.isActive ? 1 : 0),
+        header: 'Status',
+        cell: ({ row }) => {
+          const item = row.original;
+          const rowBusy = busyTermId === item.termId;
+          return (
+            <button
+              type="button"
+              className={`admin-mod-pill is-clickable ${
+                item.isActive ? 'tone-active' : 'tone-paused'
+              }`}
+              disabled={!canWrite || rowBusy}
+              onClick={() => void handleToggleActive(item)}
+              title="Click to pause or resume this rule"
+            >
+              {item.isActive ? 'Active' : 'Paused'}
+            </button>
+          );
+        },
+      },
+    ];
+
+    if (canWrite) {
+      base.push({
+        id: 'manage',
+        enableSorting: false,
+        header: 'Manage',
+        cell: ({ row }) => {
+          const item = row.original;
+          const rowBusy = busyTermId === item.termId;
+          const confirmingDelete = confirmDeleteId === item.termId;
+          return confirmingDelete ? (
+            <span className="admin-mod-manage-group">
+              <button
+                type="button"
+                className="admin-mod-del-btn is-confirm"
+                disabled={rowBusy}
+                onClick={() => void handleDelete(item)}
+              >
+                {rowBusy ? 'Removing…' : 'Confirm'}
+              </button>
+              <button
+                type="button"
+                className="admin-mod-del-btn is-cancel"
+                disabled={rowBusy}
+                onClick={() => setConfirmDeleteId(null)}
+              >
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="admin-mod-del-btn"
+              disabled={rowBusy}
+              onClick={() => setConfirmDeleteId(item.termId)}
+            >
+              Remove
+            </button>
+          );
+        },
+      });
+    }
+
+    return base;
+  }, [canWrite, busyTermId, confirmDeleteId]);
 
   return (
     <div className="admin-page">
@@ -386,7 +455,10 @@ export function AdminModerationClient({
           <button
             type="button"
             className={`admin-btn${refreshing ? ' is-fetching' : ''}`}
-            onClick={() => void refreshTerms()}
+            onClick={() => {
+              setStatusMessage(null);
+              void refetch();
+            }}
             disabled={globalBusy || migrationRequired}
             aria-busy={refreshing}
           >
@@ -404,12 +476,12 @@ export function AdminModerationClient({
         </div>
       )}
 
-      {statusMessage && (
+      {displayBanner && (
         <div
-          className={`admin-mod-banner ${statusMessage.tone === 'err' ? 'is-error' : 'is-ok'}`}
-          role={statusMessage.tone === 'err' ? 'alert' : 'status'}
+          className={`admin-mod-banner ${displayBanner.tone === 'err' ? 'is-error' : 'is-ok'}`}
+          role={displayBanner.tone === 'err' ? 'alert' : 'status'}
         >
-          {statusMessage.text}
+          {displayBanner.text}
         </div>
       )}
 
@@ -767,120 +839,26 @@ export function AdminModerationClient({
           </div>
         </div>
 
-        {filteredTerms.length === 0 ? (
-          <div className="admin-mod-empty-box">
-            <p className="admin-mod-empty">
-              {terms.length === 0
-                ? 'No filter rules stored yet. Load the starter safety pack above or add your first word.'
-                : 'No rules match the current search or filters.'}
-            </p>
-            {hasActiveFilters && terms.length > 0 && (
-              <button
-                type="button"
-                className="admin-btn admin-btn-sm"
-                onClick={clearFilters}
-              >
+        <AdminDataTable
+          data={filteredTerms}
+          columns={columns}
+          getRowId={(item) => item.termId}
+          getRowClassName={(item) => (item.isActive ? undefined : 'admin-mod-row-paused')}
+          isFetching={refreshing}
+          ariaLabel="Active moderation filter rules"
+          emptyMessage={
+            terms.length === 0
+              ? 'No filter rules stored yet. Load the starter safety pack above or add your first word.'
+              : 'No rules match the current search or filters.'
+          }
+          emptyAction={
+            hasActiveFilters && terms.length > 0 ? (
+              <button type="button" className="admin-btn admin-btn-sm" onClick={clearFilters}>
                 Clear filters
               </button>
-            )}
-          </div>
-        ) : (
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Word / Phrase</th>
-                  <th>Category</th>
-                  <th>Match</th>
-                  <th>Scope</th>
-                  <th>Action</th>
-                  <th>Status</th>
-                  {canWrite && <th>Manage</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTerms.map((item) => {
-                  const rowBusy = busyTermId === item.termId;
-                  const confirmingDelete = confirmDeleteId === item.termId;
-                  return (
-                    <tr key={item.termId} className={item.isActive ? '' : 'admin-mod-row-paused'}>
-                      <td>
-                        <div className="admin-mod-term-cell">
-                          <strong>{item.term}</strong>
-                          {item.notes && <span className="admin-mod-note">{item.notes}</span>}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="admin-mod-pill">{CATEGORY_LABELS[item.category]}</span>
-                      </td>
-                      <td className="admin-nowrap">{MATCH_MODE_LABELS[item.matchMode]}</td>
-                      <td className="admin-nowrap">{SCOPE_LABELS[item.scope]}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`admin-mod-pill is-clickable ${
-                            item.severity === 'BLOCK' ? 'tone-block' : 'tone-quarantine'
-                          }`}
-                          disabled={!canWrite || rowBusy}
-                          onClick={() => void handleToggleSeverity(item)}
-                          title="Click to toggle between Block and Quarantine"
-                        >
-                          {SEVERITY_LABELS[item.severity]}
-                        </button>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`admin-mod-pill is-clickable ${
-                            item.isActive ? 'tone-active' : 'tone-paused'
-                          }`}
-                          disabled={!canWrite || rowBusy}
-                          onClick={() => void handleToggleActive(item)}
-                          title="Click to pause or resume this rule"
-                        >
-                          {item.isActive ? 'Active' : 'Paused'}
-                        </button>
-                      </td>
-                      {canWrite && (
-                        <td>
-                          {confirmingDelete ? (
-                            <span className="admin-mod-manage-group">
-                              <button
-                                type="button"
-                                className="admin-mod-del-btn is-confirm"
-                                disabled={rowBusy}
-                                onClick={() => void handleDelete(item)}
-                              >
-                                {rowBusy ? 'Removing…' : 'Confirm'}
-                              </button>
-                              <button
-                                type="button"
-                                className="admin-mod-del-btn is-cancel"
-                                disabled={rowBusy}
-                                onClick={() => setConfirmDeleteId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              className="admin-mod-del-btn"
-                              disabled={rowBusy}
-                              onClick={() => setConfirmDeleteId(item.termId)}
-                            >
-                              Remove
-                            </button>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+            ) : undefined
+          }
+        />
       </section>
     </div>
   );

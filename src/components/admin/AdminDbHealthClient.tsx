@@ -1,13 +1,22 @@
 'use client';
 
-import { useState } from 'react';
-import type { AdminDbHealth } from '@/lib/admin/db-health';
+import { useMemo, useState } from 'react';
+import { RefreshIcon } from '@/components/icons/PostalIcons';
+import type { AdminDbHealth, DbIndexHealth, DbTableHealth } from '@/lib/admin/db-health';
+import type {
+  AdminOutboxItem,
+  AdminOverdueLetterItem,
+  AdminQueueSnapshot,
+} from '@/lib/admin/queues';
 import {
   useAdminDbHealthQuery,
+  useAdminQueuesQuery,
   useAdminRefreshActions,
+  useQueueActionMutation,
   type AdminPollIntervalMs,
+  type AdminQueueActionPayload,
 } from '@/lib/admin/use-admin-queries';
-import { RefreshIcon } from '@/components/icons/PostalIcons';
+import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
 import { AdminInfoTip, AdminTooltip } from './AdminTooltip';
 
 function formatNumber(value: number): string {
@@ -36,6 +45,29 @@ function formatTime(iso: string): string {
   });
 }
 
+function formatAgeMinutes(mins: number): string {
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ${mins % 60}m`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h`;
+}
+
+function formatCityLabel(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function formatCarrierLabel(mode: string): string {
+  return mode
+    .replace(/[_-]+/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 const POLL_OPTIONS: ReadonlyArray<{ label: string; ms: AdminPollIntervalMs }> = [
   { label: 'Live 15s', ms: 15_000 },
   { label: '30s', ms: 30_000 },
@@ -44,24 +76,51 @@ const POLL_OPTIONS: ReadonlyArray<{ label: string; ms: AdminPollIntervalMs }> = 
 
 export function AdminDbHealthClient({
   initialHealth,
+  initialQueues,
+  canWrite,
 }: {
   initialHealth: AdminDbHealth;
+  initialQueues: AdminQueueSnapshot;
+  canWrite: boolean;
 }) {
   const [pollMs, setPollMs] = useState<AdminPollIntervalMs>(15_000);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
+  const [queueBanner, setQueueBanner] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmBulk, setConfirmBulk] = useState<'prune_sessions' | 'mark_all_outbox' | null>(null);
 
-  const { data: health = initialHealth, isFetching, error } = useAdminDbHealthQuery({
+  const {
+    data: health = initialHealth,
+    isFetching,
+    error,
+  } = useAdminDbHealthQuery({
     initialData: initialHealth,
     pollIntervalMs: pollMs,
   });
-  const { refreshDbHealth } = useAdminRefreshActions();
+
+  const {
+    data: queues = initialQueues,
+    isFetching: queueFetching,
+    error: queueError,
+  } = useAdminQueuesQuery({
+    initialData: initialQueues,
+    pollIntervalMs: pollMs,
+  });
+
+  const { refreshDbHealth, refreshQueues } = useAdminRefreshActions();
+  const queueMutation = useQueueActionMutation();
+
+  const activeQueueAction = queueMutation.isPending
+    ? queueMutation.variables?.action === 'mark_outbox_processed'
+      ? `outbox:${queueMutation.variables.eventId}`
+      : queueMutation.variables?.action ?? null
+    : null;
 
   async function handleRefresh() {
     setManualRefreshing(true);
     setManualError(null);
     try {
-      await refreshDbHealth();
+      await Promise.all([refreshDbHealth(), refreshQueues()]);
     } catch (err) {
       setManualError(err instanceof Error ? err.message : 'Unable to refresh DB health.');
     } finally {
@@ -69,15 +128,269 @@ export function AdminDbHealthClient({
     }
   }
 
+  async function handleRefreshQueuesOnly() {
+    setQueueBanner(null);
+    try {
+      await refreshQueues();
+    } catch (err) {
+      setQueueBanner({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Could not refresh queues.',
+      });
+    }
+  }
+
+  async function runQueueAction(payload: AdminQueueActionPayload) {
+    if (!canWrite || queueMutation.isPending) return;
+    setConfirmBulk(null);
+    setQueueBanner(null);
+    try {
+      const result = await queueMutation.mutateAsync(payload);
+      setQueueBanner({ tone: 'ok', text: result.message || 'Action completed.' });
+    } catch (err) {
+      setQueueBanner({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Queue action failed.',
+      });
+    }
+  }
+
+  const overdueColumns = useMemo<AdminColumnDef<AdminOverdueLetterItem>[]>(
+    () => [
+      {
+        id: 'deliveryState',
+        accessorFn: (row) => row.deliveryState,
+        header: 'State',
+        cell: ({ row }) => <span className="admin-tag warn">{row.original.deliveryState}</span>,
+      },
+      {
+        id: 'route',
+        accessorFn: (row) => `${row.senderCitySlug}-${row.recipientCitySlug}`,
+        header: 'Route',
+        cell: ({ row }) => (
+          <span className="admin-nowrap">
+            {formatCityLabel(row.original.senderCitySlug)} →{' '}
+            {formatCityLabel(row.original.recipientCitySlug)}
+          </span>
+        ),
+      },
+      {
+        id: 'carrier',
+        accessorFn: (row) => row.carrierMode,
+        header: 'Carrier',
+        cell: ({ row }) => (
+          <span className="admin-nowrap">{formatCarrierLabel(row.original.carrierMode)}</span>
+        ),
+      },
+      {
+        id: 'overdueMinutes',
+        accessorFn: (row) => row.overdueMinutes,
+        header: 'Overdue',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap admin-health-bad">
+            {formatAgeMinutes(row.original.overdueMinutes)}
+          </span>
+        ),
+      },
+    ],
+    []
+  );
+
+  const outboxColumns = useMemo<AdminColumnDef<AdminOutboxItem>[]>(() => {
+    const base: AdminColumnDef<AdminOutboxItem>[] = [
+      {
+        id: 'eventId',
+        accessorFn: (row) => row.eventId,
+        header: 'Event',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            #{row.original.eventId} · {row.original.eventType}
+          </span>
+        ),
+      },
+      {
+        id: 'aggregateType',
+        accessorFn: (row) => row.aggregateType,
+        header: 'Aggregate',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">{row.original.aggregateType}</span>
+        ),
+      },
+      {
+        id: 'ageMinutes',
+        accessorFn: (row) => row.ageMinutes,
+        header: 'Age',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            {formatAgeMinutes(row.original.ageMinutes)}
+          </span>
+        ),
+      },
+    ];
+
+    if (canWrite) {
+      base.push({
+        id: 'action',
+        enableSorting: false,
+        header: 'Action',
+        cell: ({ row }) => {
+          const event = row.original;
+          const rowKey = `outbox:${event.eventId}`;
+          return (
+            <button
+              type="button"
+              className="admin-btn admin-btn-ghost admin-btn-sm"
+              disabled={activeQueueAction !== null}
+              onClick={() =>
+                void runQueueAction({ action: 'mark_outbox_processed', eventId: event.eventId })
+              }
+            >
+              {activeQueueAction === rowKey ? 'Marking…' : 'Mark Done'}
+            </button>
+          );
+        },
+      });
+    }
+
+    return base;
+  }, [canWrite, activeQueueAction]);
+
+  const tableColumns = useMemo<AdminColumnDef<DbTableHealth>[]>(
+    () => [
+      {
+        id: 'tableName',
+        accessorFn: (row) => row.tableName,
+        header: 'Table',
+        cell: ({ row }) => <span className="admin-mono admin-nowrap">{row.original.tableName}</span>,
+      },
+      {
+        id: 'liveRows',
+        accessorFn: (row) => row.liveRows,
+        header: 'Live / Dead',
+        cell: ({ row }) => {
+          const t = row.original;
+          return (
+            <span className="admin-mono admin-nowrap">
+              <AdminTooltip
+                title={t.tableName}
+                placement={row.index < 2 ? 'bottom' : 'top'}
+                rows={[
+                  { label: 'Live rows', value: formatNumber(t.liveRows), tone: 'pine' },
+                  {
+                    label: 'Dead tuples',
+                    value: `${formatNumber(t.deadRows)} (${t.deadRatioPct}%)`,
+                    tone: t.deadRatioPct >= 20 ? 'crimson' : 'muted',
+                  },
+                  { label: 'Seq scans', value: formatNumber(t.seqScans) },
+                  { label: 'Idx scans', value: formatNumber(t.idxScans), tone: 'pine' },
+                ]}
+                align="left"
+              >
+                <span
+                  className={`admin-tip-trigger${t.deadRatioPct >= 20 ? ' admin-health-bad' : ''}`}
+                >
+                  {formatNumber(t.liveRows)} / {formatNumber(t.deadRows)}
+                </span>
+              </AdminTooltip>
+            </span>
+          );
+        },
+      },
+      {
+        id: 'idxScanRatioPct',
+        accessorFn: (row) => row.idxScanRatioPct,
+        header: 'Idx %',
+        cell: ({ row }) => {
+          const ratio = row.original.idxScanRatioPct;
+          return (
+            <span className="admin-mono admin-nowrap admin-idx-cell">
+              <span className="admin-idx-bar" aria-hidden="true">
+                <span
+                  className={`admin-idx-bar-fill${ratio >= 75 ? ' secure' : ''}`}
+                  style={{ width: `${Math.min(100, Math.max(0, ratio))}%` }}
+                />
+              </span>
+              <span className={`admin-tag${ratio >= 75 ? ' secure' : ' warn'}`}>{ratio}%</span>
+            </span>
+          );
+        },
+      },
+      {
+        id: 'totalBytes',
+        accessorFn: (row) => row.totalBytes,
+        header: 'Size',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">{formatBytes(row.original.totalBytes)}</span>
+        ),
+      },
+    ],
+    []
+  );
+
+  const indexColumns = useMemo<AdminColumnDef<DbIndexHealth>[]>(
+    () => [
+      {
+        id: 'indexName',
+        accessorFn: (row) => row.indexName,
+        header: 'Index',
+        cell: ({ row }) => {
+          const idx = row.original;
+          return (
+            <span className="admin-mono admin-nowrap">
+              <AdminTooltip
+                title={idx.indexName}
+                placement={row.index < 2 ? 'bottom' : 'top'}
+                rows={[
+                  { label: 'Table', value: idx.tableName },
+                  { label: 'Index scans', value: formatNumber(idx.scans), tone: 'pine' },
+                  { label: 'Tuples read', value: formatNumber(idx.tuplesRead) },
+                  { label: 'Size', value: formatBytes(idx.sizeBytes) },
+                ]}
+                align="left"
+              >
+                <span className="admin-tip-trigger">{idx.indexName}</span>
+              </AdminTooltip>
+            </span>
+          );
+        },
+      },
+      {
+        id: 'tableName',
+        accessorFn: (row) => row.tableName,
+        header: 'Table',
+        cell: ({ row }) => <span className="admin-mono admin-nowrap">{row.original.tableName}</span>,
+      },
+      {
+        id: 'scans',
+        accessorFn: (row) => row.scans,
+        header: 'Scans',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">{formatNumber(row.original.scans)}</span>
+        ),
+      },
+      {
+        id: 'sizeBytes',
+        accessorFn: (row) => row.sizeBytes,
+        header: 'Size',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">{formatBytes(row.original.sizeBytes)}</span>
+        ),
+      },
+    ],
+    []
+  );
+
   const displayError =
     manualError ?? (error instanceof Error ? error.message : null);
+  const displayQueueBanner =
+    queueBanner ?? (queueError instanceof Error ? { tone: 'err' as const, text: queueError.message } : null);
 
   return (
-    <div>
+    <div className="admin-page">
       <header className="admin-page-head">
         <div>
           <p className="admin-page-eyebrow">Admin Control · Database Diagnostics</p>
-          <h2 className="admin-page-title">PostgreSQL Health &amp; Index Audit</h2>
+          <h2 className="admin-page-title">PostgreSQL Health &amp; Queue Controls</h2>
         </div>
         <div className="admin-head-actions">
           <span className={`admin-live-pill status-${health.status.toLowerCase()}`}>
@@ -189,7 +502,7 @@ export function AdminDbHealthClient({
           </p>
         </article>
 
-        <article className="admin-card">
+        <article className={`admin-card${queues.counts.overdueLetters > 0 ? ' is-attention' : ''}`}>
           <div className="admin-kpi-head">
             <p className="admin-kpi-label">Sweeper &amp; Queues</p>
             <AdminInfoTip
@@ -197,12 +510,162 @@ export function AdminDbHealthClient({
               text="Overdue letters should stay near 0 when the background arrival sweeper is healthy."
             />
           </div>
-          <p className="admin-kpi-value">{formatNumber(health.queues.overdueInTransit)}</p>
+          <p className="admin-kpi-value">{formatNumber(queues.counts.overdueLetters)}</p>
           <p className="admin-kpi-sub">
-            <span>{formatNumber(health.queues.unprocessedOutbox)} outbox</span>
-            <span>{formatNumber(health.queues.expiredSessions)} expired sessions</span>
+            <span>{formatNumber(queues.counts.unprocessedOutbox)} outbox</span>
+            <span>{formatNumber(queues.counts.expiredSessions)} expired sessions</span>
           </p>
         </article>
+      </section>
+
+      <section className="admin-card admin-chart-card" aria-label="Outbox and sweeper controls">
+        <div className="admin-panel-head">
+          <div className="admin-panel-head-copy">
+            <h3 className="admin-panel-title">Outbox &amp; Sweeper Controls</h3>
+            <p className="admin-mod-hint">
+              Trigger due mail arrivals, prune expired sessions, and acknowledge stuck outbox events.
+              {queues.counts.recalledCleanupReady > 0
+                ? ` ${formatNumber(queues.counts.recalledCleanupReady)} recalled draft(s) ready for cleanup on next sweep.`
+                : ''}
+            </p>
+          </div>
+          <div className="admin-head-actions">
+            {!canWrite && <span className="admin-tag warn">Read-Only</span>}
+            {canWrite && (
+              <>
+                <button
+                  type="button"
+                  className={`admin-btn admin-btn-primary${activeQueueAction === 'run_sweeper' ? ' is-fetching' : ''}`}
+                  disabled={activeQueueAction !== null}
+                  aria-busy={activeQueueAction === 'run_sweeper'}
+                  onClick={() => void runQueueAction({ action: 'run_sweeper' })}
+                >
+                  {activeQueueAction === 'run_sweeper' ? 'Running Sweeper…' : 'Run Arrival Sweeper'}
+                </button>
+                {confirmBulk === 'prune_sessions' ? (
+                  <span className="admin-mod-manage-group">
+                    <button
+                      type="button"
+                      className="admin-mod-del-btn is-confirm"
+                      disabled={activeQueueAction !== null}
+                      onClick={() => void runQueueAction({ action: 'prune_sessions' })}
+                    >
+                      Confirm Prune ({formatNumber(queues.counts.expiredSessions)})
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-mod-del-btn is-cancel"
+                      disabled={activeQueueAction !== null}
+                      onClick={() => setConfirmBulk(null)}
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="admin-btn"
+                    disabled={activeQueueAction !== null || queues.counts.expiredSessions === 0}
+                    onClick={() => setConfirmBulk('prune_sessions')}
+                  >
+                    Prune Sessions ({formatNumber(queues.counts.expiredSessions)})
+                  </button>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              className={`admin-btn admin-btn-ghost${queueFetching ? ' is-fetching' : ''}`}
+              disabled={queueFetching || activeQueueAction !== null}
+              aria-busy={queueFetching}
+              onClick={() => void handleRefreshQueuesOnly()}
+            >
+              <RefreshIcon className="admin-btn-ico" />
+              <span>{queueFetching ? 'Refreshing…' : 'Refresh Queues'}</span>
+            </button>
+          </div>
+        </div>
+
+        {displayQueueBanner && (
+          <div
+            className={`admin-mod-banner ${displayQueueBanner.tone === 'err' ? 'is-error' : 'is-ok'}`}
+            role={displayQueueBanner.tone === 'err' ? 'alert' : 'status'}
+          >
+            {displayQueueBanner.text}
+          </div>
+        )}
+
+        <div className="admin-queue-grid">
+          <div className="admin-queue-pane">
+            <div className="admin-queue-subhead">
+              <h4 className="admin-subblock-title">
+                Overdue Letters ({formatNumber(queues.counts.overdueLetters)})
+              </h4>
+              <span className="admin-panel-meta">Metadata only · oldest 30</span>
+            </div>
+            <AdminDataTable
+              data={queues.overdueLetters}
+              columns={overdueColumns}
+              getRowId={(letter) => letter.letterId}
+              initialSorting={[{ id: 'overdueMinutes', desc: true }]}
+              isFetching={queueFetching}
+              dense
+              ariaLabel="Overdue letters metadata"
+              emptyMessage="All dispatched mail is on schedule."
+            />
+          </div>
+
+          <div className="admin-queue-pane">
+            <div className="admin-queue-subhead">
+              <h4 className="admin-subblock-title">
+                Unprocessed Outbox ({formatNumber(queues.counts.unprocessedOutbox)})
+              </h4>
+              {canWrite && queues.counts.unprocessedOutbox > 0 ? (
+                confirmBulk === 'mark_all_outbox' ? (
+                  <span className="admin-mod-manage-group">
+                    <button
+                      type="button"
+                      className="admin-mod-del-btn is-confirm"
+                      disabled={activeQueueAction !== null}
+                      onClick={() => void runQueueAction({ action: 'mark_all_outbox_processed' })}
+                    >
+                      Confirm All
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-mod-del-btn is-cancel"
+                      disabled={activeQueueAction !== null}
+                      onClick={() => setConfirmBulk(null)}
+                    >
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    disabled={activeQueueAction !== null}
+                    onClick={() => setConfirmBulk('mark_all_outbox')}
+                  >
+                    Acknowledge All
+                  </button>
+                )
+              ) : (
+                <span className="admin-panel-meta">Oldest 30</span>
+              )}
+            </div>
+            <AdminDataTable
+              data={queues.outbox}
+              columns={outboxColumns}
+              getRowId={(event) => String(event.eventId)}
+              initialSorting={[{ id: 'ageMinutes', desc: true }]}
+              isFetching={queueFetching}
+              dense
+              ariaLabel="Unprocessed outbox events"
+              emptyMessage="Outbox is completely drained."
+            />
+          </div>
+        </div>
       </section>
 
       <section className="admin-card admin-chart-card" aria-label="Counter coverage">
@@ -237,72 +700,15 @@ export function AdminDbHealthClient({
               text="High index scan ratios mean queries hit indexes instead of sequential scans. High dead-row ratios indicate autovacuum pressure."
             />
           </div>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Table</th>
-                  <th>Live / Dead</th>
-                  <th>Idx %</th>
-                  <th>Size</th>
-                </tr>
-              </thead>
-              <tbody>
-                {health.tables.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="admin-empty-cell">
-                      No pg_stat_user_tables data available.
-                    </td>
-                  </tr>
-                ) : (
-                  health.tables.map((t, rowIdx) => (
-                    <tr key={t.tableName}>
-                      <td className="admin-mono admin-nowrap">{t.tableName}</td>
-                      <td className="admin-mono admin-nowrap">
-                        <AdminTooltip
-                          title={t.tableName}
-                          placement={rowIdx < 2 ? 'bottom' : 'top'}
-                          rows={[
-                            { label: 'Live rows', value: formatNumber(t.liveRows), tone: 'pine' },
-                            {
-                              label: 'Dead tuples',
-                              value: `${formatNumber(t.deadRows)} (${t.deadRatioPct}%)`,
-                              tone: t.deadRatioPct >= 20 ? 'crimson' : 'muted',
-                            },
-                            { label: 'Seq scans', value: formatNumber(t.seqScans) },
-                            { label: 'Idx scans', value: formatNumber(t.idxScans), tone: 'pine' },
-                          ]}
-                          align="left"
-                        >
-                          <span
-                            className={`admin-tip-trigger${t.deadRatioPct >= 20 ? ' admin-health-bad' : ''}`}
-                          >
-                            {formatNumber(t.liveRows)} / {formatNumber(t.deadRows)}
-                          </span>
-                        </AdminTooltip>
-                      </td>
-                      <td className="admin-mono admin-nowrap">
-                        <span className="admin-idx-cell">
-                          <span className="admin-idx-bar" aria-hidden="true">
-                            <span
-                              className={`admin-idx-bar-fill${t.idxScanRatioPct >= 75 ? ' secure' : ''}`}
-                              style={{ width: `${Math.min(100, Math.max(0, t.idxScanRatioPct))}%` }}
-                            />
-                          </span>
-                          <span
-                            className={`admin-tag${t.idxScanRatioPct >= 75 ? ' secure' : ' warn'}`}
-                          >
-                            {t.idxScanRatioPct}%
-                          </span>
-                        </span>
-                      </td>
-                      <td className="admin-mono admin-nowrap">{formatBytes(t.totalBytes)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <AdminDataTable
+            data={health.tables}
+            columns={tableColumns}
+            getRowId={(row) => row.tableName}
+            initialSorting={[{ id: 'totalBytes', desc: true }]}
+            isFetching={isFetching}
+            ariaLabel="PostgreSQL table diagnostics"
+            emptyMessage="No pg_stat_user_tables data available."
+          />
         </article>
 
         <article className="admin-card">
@@ -313,50 +719,15 @@ export function AdminDbHealthClient({
               text="Verifies that your partial and composite indexes (letters, notifications, contacts) are actively scanned by PostgreSQL."
             />
           </div>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Index</th>
-                  <th>Table</th>
-                  <th>Scans</th>
-                  <th>Size</th>
-                </tr>
-              </thead>
-              <tbody>
-                {health.indexes.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="admin-empty-cell">
-                      No pg_stat_user_indexes data available.
-                    </td>
-                  </tr>
-                ) : (
-                  health.indexes.map((idx, rowIdx) => (
-                    <tr key={idx.indexName}>
-                      <td className="admin-mono admin-nowrap">
-                        <AdminTooltip
-                          title={idx.indexName}
-                          placement={rowIdx < 2 ? 'bottom' : 'top'}
-                          rows={[
-                            { label: 'Table', value: idx.tableName },
-                            { label: 'Index scans', value: formatNumber(idx.scans), tone: 'pine' },
-                            { label: 'Tuples read', value: formatNumber(idx.tuplesRead) },
-                            { label: 'Size', value: formatBytes(idx.sizeBytes) },
-                          ]}
-                          align="left"
-                        >
-                          <span className="admin-tip-trigger">{idx.indexName}</span>
-                        </AdminTooltip>
-                      </td>
-                      <td className="admin-mono admin-nowrap">{idx.tableName}</td>
-                      <td className="admin-mono admin-nowrap">{formatNumber(idx.scans)}</td>
-                      <td className="admin-mono admin-nowrap">{formatBytes(idx.sizeBytes)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <AdminDataTable
+            data={health.indexes}
+            columns={indexColumns}
+            getRowId={(row) => row.indexName}
+            initialSorting={[{ id: 'scans', desc: true }]}
+            isFetching={isFetching}
+            ariaLabel="PostgreSQL index usage"
+            emptyMessage="No pg_stat_user_indexes data available."
+          />
         </article>
       </section>
     </div>

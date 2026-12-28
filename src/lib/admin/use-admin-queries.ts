@@ -1,24 +1,75 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type {
+  ModerationCategory,
+  ModerationDecision,
+  ModerationMatchMode,
+  ModerationScope,
+  ModerationSeverity,
+  ModerationTarget,
+} from '@/lib/security/moderation';
+import type { ModerationTermRecord } from '@/lib/security/moderation-store';
 import type { AdminDbHealth } from './db-health';
+import type { AdminQueueSnapshot } from './queues';
 import type { AdminOverviewStats } from './stats';
+import type {
+  AdminUserE2eeFilter,
+  AdminUserSort,
+  AdminUserStatusFilter,
+  AdminUserVerifiedFilter,
+  ListAdminUsersResult,
+} from './users';
+
+export interface AdminUsersQueryParams {
+  search: string;
+  status: AdminUserStatusFilter;
+  e2ee: AdminUserE2eeFilter;
+  verified: AdminUserVerifiedFilter;
+  sort: AdminUserSort;
+  limit: number;
+  offset: number;
+}
+
+export const DEFAULT_ADMIN_USERS_PARAMS: AdminUsersQueryParams = {
+  search: '',
+  status: 'ALL',
+  e2ee: 'ALL',
+  verified: 'ALL',
+  sort: 'newest',
+  limit: 25,
+  offset: 0,
+};
 
 export const ADMIN_QUERY_KEYS = {
   overview: ['admin', 'overview'] as const,
   dbHealth: ['admin', 'db-health'] as const,
+  queues: ['admin', 'queues'] as const,
+  usersRoot: ['admin', 'users'] as const,
+  users: (params: AdminUsersQueryParams) => ['admin', 'users', params] as const,
+  moderation: ['admin', 'moderation'] as const,
 };
 
 export type AdminPollIntervalMs = 0 | 15_000 | 30_000 | 60_000;
 
+async function readJsonError(res: Response, fallback: string): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  return body?.error || fallback;
+}
+
 export async function fetchAdminOverview(options?: {
   fresh?: boolean;
+  signal?: AbortSignal;
 }): Promise<AdminOverviewStats> {
   const url = options?.fresh ? '/api/admin/overview?fresh=1' : '/api/admin/overview';
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: options?.signal });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error || `Overview request failed (${res.status})`);
+    throw new Error(await readJsonError(res, `Overview request failed (${res.status})`));
   }
   const data = (await res.json()) as { stats: AdminOverviewStats };
   return data.stats;
@@ -26,9 +77,10 @@ export async function fetchAdminOverview(options?: {
 
 export async function fetchAdminDbHealth(options?: {
   fresh?: boolean;
+  signal?: AbortSignal;
 }): Promise<AdminDbHealth> {
   const url = options?.fresh ? '/api/admin/db-health?fresh=1' : '/api/admin/db-health';
-  const res = await fetch(url, { cache: 'no-store' });
+  const res = await fetch(url, { cache: 'no-store', signal: options?.signal });
   const body = (await res.json().catch(() => null)) as
     | { health?: AdminDbHealth; error?: string }
     | null;
@@ -38,13 +90,77 @@ export async function fetchAdminDbHealth(options?: {
   throw new Error(body?.error || `DB health request failed (${res.status})`);
 }
 
+export async function fetchAdminQueues(options?: {
+  signal?: AbortSignal;
+}): Promise<AdminQueueSnapshot> {
+  const res = await fetch('/api/admin/queues', {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `Queue request failed (${res.status})`));
+  }
+  const body = (await res.json()) as { snapshot: AdminQueueSnapshot };
+  return body.snapshot;
+}
+
+export async function fetchAdminUsers(
+  params: AdminUsersQueryParams,
+  options?: { signal?: AbortSignal }
+): Promise<ListAdminUsersResult> {
+  const searchParams = new URLSearchParams({
+    status: params.status,
+    e2ee: params.e2ee,
+    verified: params.verified,
+    sort: params.sort,
+    limit: String(params.limit),
+    offset: String(params.offset),
+  });
+  const trimmed = params.search.trim();
+  if (trimmed) {
+    searchParams.set('search', trimmed);
+  }
+  const res = await fetch(`/api/admin/users?${searchParams.toString()}`, {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `Directory request failed (${res.status})`));
+  }
+  const body = (await res.json()) as Partial<ListAdminUsersResult>;
+  if (!Array.isArray(body.users) || !body.summary) {
+    throw new Error('Malformed directory response.');
+  }
+  return {
+    users: body.users,
+    total: body.total ?? body.users.length,
+    limit: body.limit ?? params.limit,
+    offset: body.offset ?? params.offset,
+    summary: body.summary,
+  };
+}
+
+export async function fetchAdminModeration(options?: {
+  signal?: AbortSignal;
+}): Promise<ModerationTermRecord[]> {
+  const res = await fetch('/api/admin/moderation', {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `Filter rules request failed (${res.status})`));
+  }
+  const body = (await res.json()) as { terms?: ModerationTermRecord[] };
+  return body.terms ?? [];
+}
+
 export function useAdminOverviewQuery(params: {
   initialData: AdminOverviewStats;
   pollIntervalMs: AdminPollIntervalMs;
 }) {
   return useQuery({
     queryKey: ADMIN_QUERY_KEYS.overview,
-    queryFn: () => fetchAdminOverview(),
+    queryFn: ({ signal }) => fetchAdminOverview({ signal }),
     initialData: params.initialData,
     staleTime: 10_000,
     refetchInterval: params.pollIntervalMs || false,
@@ -60,13 +176,320 @@ export function useAdminDbHealthQuery(params: {
 }) {
   return useQuery({
     queryKey: ADMIN_QUERY_KEYS.dbHealth,
-    queryFn: () => fetchAdminDbHealth(),
+    queryFn: ({ signal }) => fetchAdminDbHealth({ signal }),
     initialData: params.initialData,
     enabled: params.enabled ?? true,
     staleTime: 8_000,
     refetchInterval: params.pollIntervalMs || false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminQueuesQuery(params: {
+  initialData: AdminQueueSnapshot;
+  pollIntervalMs: AdminPollIntervalMs;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.queues,
+    queryFn: ({ signal }) => fetchAdminQueues({ signal }),
+    initialData: params.initialData,
+    staleTime: 8_000,
+    refetchInterval: params.pollIntervalMs || false,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminUsersQuery(params: {
+  filters: AdminUsersQueryParams;
+  initialData?: ListAdminUsersResult;
+  isDefaultFilters: boolean;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.users(params.filters),
+    queryFn: ({ signal }) => fetchAdminUsers(params.filters, { signal }),
+    initialData: params.isDefaultFilters ? params.initialData : undefined,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminModerationQuery(params: {
+  initialData: ModerationTermRecord[];
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.moderation,
+    queryFn: ({ signal }) => fetchAdminModeration({ signal }),
+    initialData: params.initialData,
+    enabled: params.enabled ?? true,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export type AdminQueueActionPayload =
+  | { action: 'run_sweeper' }
+  | { action: 'prune_sessions' }
+  | { action: 'mark_outbox_processed'; eventId: number }
+  | { action: 'mark_all_outbox_processed' };
+
+export function useQueueActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: AdminQueueActionPayload) => {
+      const res = await fetch('/api/admin/queues', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Queue action failed.'));
+      }
+      return (await res.json()) as {
+        ok: boolean;
+        message: string;
+        snapshot: AdminQueueSnapshot;
+        health: AdminDbHealth;
+      };
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData(ADMIN_QUERY_KEYS.queues, result.snapshot);
+      queryClient.setQueryData(ADMIN_QUERY_KEYS.dbHealth, result.health);
+      void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useAdminUserActionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      userId: string;
+      kind: 'revoke' | 'suspend' | 'restore';
+    }) => {
+      const payload =
+        input.kind === 'revoke'
+          ? { action: 'revoke_sessions' }
+          : { action: 'set_status', status: input.kind === 'suspend' ? 'SUSPENDED' : 'ACTIVE' };
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(input.userId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Correspondent action failed.'));
+      }
+      return (await res.json()) as {
+        ok: boolean;
+        userId: string;
+        status?: string;
+        revokedCount?: number;
+      };
+    },
+    onSuccess: (result, variables) => {
+      queryClient.setQueriesData<ListAdminUsersResult>(
+        { queryKey: ADMIN_QUERY_KEYS.usersRoot },
+        (prev) => {
+          if (!prev) return prev;
+          const target = prev.users.find((u) => u.id === variables.userId);
+          if (!target) return prev;
+          if (variables.kind === 'revoke') {
+            return {
+              ...prev,
+              users: prev.users.map((u) =>
+                u.id === variables.userId ? { ...u, activeSessions: 0 } : u
+              ),
+            };
+          }
+          const nextStatus = result.status ?? (variables.kind === 'suspend' ? 'SUSPENDED' : 'ACTIVE');
+          const wasActive = target.status === 'ACTIVE';
+          const nowActive = nextStatus === 'ACTIVE';
+          return {
+            ...prev,
+            summary: {
+              ...prev.summary,
+              suspendedUsers:
+                wasActive && !nowActive
+                  ? prev.summary.suspendedUsers + 1
+                  : !wasActive && nowActive
+                    ? Math.max(0, prev.summary.suspendedUsers - 1)
+                    : prev.summary.suspendedUsers,
+            },
+            users: prev.users.map((u) =>
+              u.id === variables.userId
+                ? {
+                    ...u,
+                    status: nextStatus,
+                    activeSessions: nowActive ? u.activeSessions : 0,
+                  }
+                : u
+            ),
+          };
+        }
+      );
+      void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.overview });
+    },
+  });
+}
+
+export function useCreateModerationTermMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      term: string;
+      category: ModerationCategory;
+      matchMode: ModerationMatchMode;
+      scope: ModerationScope;
+      severity: ModerationSeverity;
+      notes?: string;
+    }) => {
+      const res = await fetch('/api/admin/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', ...input }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not add word.'));
+      }
+      const body = (await res.json()) as { term?: ModerationTermRecord };
+      if (!body.term) throw new Error('Could not add word.');
+      return body.term;
+    },
+    onSuccess: (created) => {
+      queryClient.setQueryData<ModerationTermRecord[]>(
+        ADMIN_QUERY_KEYS.moderation,
+        (prev) => (prev ? [created, ...prev] : [created])
+      );
+    },
+  });
+}
+
+export function useBulkModerationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      rawTerms: string;
+      category: ModerationCategory;
+      matchMode: ModerationMatchMode;
+      scope: ModerationScope;
+      severity: ModerationSeverity;
+      notes?: string;
+    }) => {
+      const res = await fetch('/api/admin/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'bulk', ...input }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Bulk import failed.'));
+      }
+      return (await res.json()) as {
+        inserted?: number;
+        skipped?: number;
+        terms?: ModerationTermRecord[];
+      };
+    },
+    onSuccess: (data) => {
+      if (data.terms) {
+        queryClient.setQueryData(ADMIN_QUERY_KEYS.moderation, data.terms);
+      }
+    },
+  });
+}
+
+export function useSeedModerationDefaultsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/admin/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'seed_defaults' }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not seed starter pack.'));
+      }
+      return (await res.json()) as {
+        inserted?: number;
+        totalSeeds?: number;
+        terms?: ModerationTermRecord[];
+      };
+    },
+    onSuccess: (data) => {
+      if (data.terms) {
+        queryClient.setQueryData(ADMIN_QUERY_KEYS.moderation, data.terms);
+      }
+    },
+  });
+}
+
+export function useUpdateModerationTermMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      termId: string;
+      patch: { isActive?: boolean; severity?: ModerationSeverity };
+    }) => {
+      const res = await fetch(`/api/admin/moderation/${encodeURIComponent(input.termId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input.patch),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not update rule.'));
+      }
+      const body = (await res.json()) as { term?: ModerationTermRecord };
+      if (!body.term) throw new Error('Could not update rule.');
+      return body.term;
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<ModerationTermRecord[]>(
+        ADMIN_QUERY_KEYS.moderation,
+        (prev) => prev?.map((t) => (t.termId === updated.termId ? updated : t)) ?? [updated]
+      );
+    },
+  });
+}
+
+export function useDeleteModerationTermMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (termId: string) => {
+      const res = await fetch(`/api/admin/moderation/${encodeURIComponent(termId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not delete rule.'));
+      }
+      return termId;
+    },
+    onSuccess: (deletedId) => {
+      queryClient.setQueryData<ModerationTermRecord[]>(
+        ADMIN_QUERY_KEYS.moderation,
+        (prev) => prev?.filter((t) => t.termId !== deletedId) ?? []
+      );
+    },
+  });
+}
+
+export function useTestModerationMutation() {
+  return useMutation({
+    mutationFn: async (input: { text: string; target: ModerationTarget }) => {
+      const res = await fetch('/api/admin/moderation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'test', ...input }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not run filter check.'));
+      }
+      const body = (await res.json()) as { decision?: ModerationDecision };
+      if (!body.decision) throw new Error('Could not run filter check.');
+      return body.decision;
+    },
   });
 }
 
@@ -85,5 +508,50 @@ export function useAdminRefreshActions() {
     return fresh;
   }
 
-  return { refreshOverview, refreshDbHealth };
+  async function refreshQueues(): Promise<AdminQueueSnapshot> {
+    const fresh = await fetchAdminQueues();
+    queryClient.setQueryData(ADMIN_QUERY_KEYS.queues, fresh);
+    return fresh;
+  }
+
+  return { refreshOverview, refreshDbHealth, refreshQueues };
+}
+
+export function useAdminPrefetch() {
+  const queryClient = useQueryClient();
+
+  return function prefetchRoute(href: string) {
+    if (href === '/admin') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.overview,
+        queryFn: ({ signal }) => fetchAdminOverview({ signal }),
+        staleTime: 10_000,
+      });
+    } else if (href === '/admin/users') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.users(DEFAULT_ADMIN_USERS_PARAMS),
+        queryFn: ({ signal }) => fetchAdminUsers(DEFAULT_ADMIN_USERS_PARAMS, { signal }),
+        staleTime: 15_000,
+      });
+    } else if (href === '/admin/moderation') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.moderation,
+        queryFn: ({ signal }) => fetchAdminModeration({ signal }),
+        staleTime: 20_000,
+      });
+    } else if (href === '/admin/health') {
+      void Promise.all([
+        queryClient.prefetchQuery({
+          queryKey: ADMIN_QUERY_KEYS.dbHealth,
+          queryFn: ({ signal }) => fetchAdminDbHealth({ signal }),
+          staleTime: 8_000,
+        }),
+        queryClient.prefetchQuery({
+          queryKey: ADMIN_QUERY_KEYS.queues,
+          queryFn: ({ signal }) => fetchAdminQueues({ signal }),
+          staleTime: 8_000,
+        }),
+      ]);
+    }
+  };
 }

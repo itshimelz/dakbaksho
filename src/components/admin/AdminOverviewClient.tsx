@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { AdminOverviewStats } from '@/lib/admin/stats';
 import {
   useAdminDbHealthQuery,
@@ -10,6 +10,7 @@ import {
   type AdminPollIntervalMs,
 } from '@/lib/admin/use-admin-queries';
 import { RefreshIcon } from '@/components/icons/PostalIcons';
+import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
 import { AdminInfoTip, AdminTooltip } from './AdminTooltip';
 
 function formatNumber(value: number): string {
@@ -109,53 +110,123 @@ export function AdminOverviewClient({
   const displayError =
     manualError ?? (error instanceof Error ? error.message : null);
 
-  const maxDailyLetters = Math.max(1, ...stats.dailyActivity.map((d) => d.lettersSent));
-  const maxDailyUsers = Math.max(1, ...stats.dailyActivity.map((d) => d.newUsers));
+  const { maxDailyLetters, maxDailyUsers, maxHourlyLetters, maxCarrierCount } = useMemo(
+    () => ({
+      maxDailyLetters: Math.max(1, ...stats.dailyActivity.map((d) => d.lettersSent)),
+      maxDailyUsers: Math.max(1, ...stats.dailyActivity.map((d) => d.newUsers)),
+      maxHourlyLetters: Math.max(1, ...stats.hourlyPulse.map((h) => h.lettersSent)),
+      maxCarrierCount: Math.max(1, ...stats.carriers.map((c) => c.count)),
+    }),
+    [stats.dailyActivity, stats.hourlyPulse, stats.carriers]
+  );
+
   const selectedDay =
     stats.dailyActivity[selectedDayIdx] ?? stats.dailyActivity[stats.dailyActivity.length - 1];
 
-  const maxHourlyLetters = Math.max(1, ...stats.hourlyPulse.map((h) => h.lettersSent));
-  const maxCarrierCount = Math.max(1, ...stats.carriers.map((c) => c.count));
+  const pipelineRows = useMemo(
+    () => [
+      {
+        label: 'In Transit / Queued',
+        value: stats.mail.inTransit,
+        tone: 'ochre',
+        tip: 'Letters currently travelling between post offices.',
+      },
+      {
+        label: 'Waiting at Postbox',
+        value: stats.mail.waitingPickup,
+        tone: 'crimson',
+        tip: 'Arrived letters awaiting collection by the recipient.',
+      },
+      {
+        label: 'Collected & Opened',
+        value: stats.mail.opened,
+        tone: 'pine',
+        tip: 'Letters collected from the postbox or opened.',
+      },
+      {
+        label: 'Keepsake Archive',
+        value: stats.mail.archived,
+        tone: '',
+        tip: 'Letters saved to a correspondent’s permanent keepsake archive.',
+      },
+      {
+        label: 'Pending Claim (Email)',
+        value: stats.mail.pendingClaim,
+        tone: 'ochre',
+        tip: 'Letters sent to an email address not yet registered on Dakbaksho.',
+      },
+      {
+        label: 'Quarantined / Recalled',
+        value: stats.mail.quarantined + stats.mail.recalled,
+        tone: 'crimson',
+        tip: `${formatNumber(stats.mail.quarantined)} quarantined (blocked/policy) · ${formatNumber(stats.mail.recalled)} recalled within 5m.`,
+      },
+    ],
+    [stats.mail]
+  );
+  const pipelineMax = useMemo(
+    () => Math.max(1, ...pipelineRows.map((row) => row.value)),
+    [pipelineRows]
+  );
 
-  const pipelineRows = [
-    {
-      label: 'In Transit / Queued',
-      value: stats.mail.inTransit,
-      tone: 'ochre',
-      tip: 'Letters currently travelling between post offices.',
-    },
-    {
-      label: 'Waiting at Postbox',
-      value: stats.mail.waitingPickup,
-      tone: 'crimson',
-      tip: 'Arrived letters awaiting collection by the recipient.',
-    },
-    {
-      label: 'Collected & Opened',
-      value: stats.mail.opened,
-      tone: 'pine',
-      tip: 'Letters collected from the postbox or opened.',
-    },
-    {
-      label: 'Keepsake Archive',
-      value: stats.mail.archived,
-      tone: '',
-      tip: 'Letters saved to a correspondent’s permanent keepsake archive.',
-    },
-    {
-      label: 'Pending Claim (Email)',
-      value: stats.mail.pendingClaim,
-      tone: 'ochre',
-      tip: 'Letters sent to an email address not yet registered on Dakbaksho.',
-    },
-    {
-      label: 'Quarantined / Recalled',
-      value: stats.mail.quarantined + stats.mail.recalled,
-      tone: 'crimson',
-      tip: `${formatNumber(stats.mail.quarantined)} quarantined (blocked/policy) · ${formatNumber(stats.mail.recalled)} recalled within 5m.`,
-    },
-  ];
-  const pipelineMax = Math.max(1, ...pipelineRows.map((row) => row.value));
+  const recentUserColumns = useMemo<AdminColumnDef<AdminOverviewStats['recentUsers'][number]>[]>(
+    () => [
+      {
+        id: 'name',
+        accessorFn: (row) => row.name,
+        header: 'Name',
+        cell: ({ row }) => row.original.name,
+      },
+      {
+        id: 'poBoxCode',
+        accessorFn: (row) => row.poBoxCode,
+        header: 'PO Box / Handle',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            {row.original.poBoxCode}
+            {row.original.handle ? ` · @${row.original.handle}` : ''}
+          </span>
+        ),
+      },
+      {
+        id: 'homeCitySlug',
+        accessorFn: (row) => row.homeCitySlug,
+        header: 'Hub',
+        cell: ({ row }) => (
+          <span className="admin-nowrap">{formatCityLabel(row.original.homeCitySlug)}</span>
+        ),
+      },
+      {
+        id: 'e2eeEnabled',
+        accessorFn: (row) => (row.e2eeEnabled ? 1 : 0),
+        header: 'Vault',
+        cell: ({ row }) => (
+          <span className={`admin-tag${row.original.e2eeEnabled ? ' secure' : ''}`}>
+            {row.original.e2eeEnabled ? 'E2EE' : 'Standard'}
+          </span>
+        ),
+      },
+      {
+        id: 'mail',
+        accessorFn: (row) => row.sentCount + row.receivedCount,
+        header: 'Sent / Recv',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            {formatNumber(row.original.sentCount)} / {formatNumber(row.original.receivedCount)}
+          </span>
+        ),
+      },
+      {
+        id: 'createdAt',
+        accessorFn: (row) => row.createdAt,
+        header: 'Joined',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">{formatDateTime(row.original.createdAt)}</span>
+        ),
+      },
+    ],
+    []
+  );
 
   const dbStatusLabel = liveDbHealth
     ? `${liveDbHealth.status} · ${liveDbHealth.latencyMs}ms`
@@ -644,49 +715,15 @@ export function AdminOverviewClient({
           <span className="admin-panel-meta">Latest {stats.recentUsers.length} accounts</span>
         </div>
 
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>PO Box / Handle</th>
-                <th>Hub</th>
-                <th>Vault</th>
-                <th>Sent / Recv</th>
-                <th>Joined</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.recentUsers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="admin-empty-cell">
-                    No registered correspondents yet.
-                  </td>
-                </tr>
-              ) : (
-                stats.recentUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.name}</td>
-                    <td className="admin-mono admin-nowrap">
-                      {u.poBoxCode}
-                      {u.handle ? ` · @${u.handle}` : ''}
-                    </td>
-                    <td className="admin-nowrap">{formatCityLabel(u.homeCitySlug)}</td>
-                    <td>
-                      <span className={`admin-tag${u.e2eeEnabled ? ' secure' : ''}`}>
-                        {u.e2eeEnabled ? 'E2EE' : 'Standard'}
-                      </span>
-                    </td>
-                    <td className="admin-mono admin-nowrap">
-                      {formatNumber(u.sentCount)} / {formatNumber(u.receivedCount)}
-                    </td>
-                    <td className="admin-mono admin-nowrap">{formatDateTime(u.createdAt)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <AdminDataTable
+          data={stats.recentUsers}
+          columns={recentUserColumns}
+          getRowId={(u) => u.id}
+          initialSorting={[{ id: 'createdAt', desc: true }]}
+          isFetching={isFetching}
+          ariaLabel="Recent correspondents"
+          emptyMessage="No registered correspondents yet."
+        />
       </section>
     </div>
   );

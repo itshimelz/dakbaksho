@@ -6,15 +6,42 @@ export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'MODERATOR' | 'ANALYST';
 export type AdminPermission =
   | 'overview:read'
   | 'users:read'
+  | 'users:write'
   | 'activity:read'
   | 'system:read'
+  | 'system:write'
   | 'moderation:read'
   | 'moderation:write';
 
 export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
-  SUPER_ADMIN: ['overview:read', 'users:read', 'activity:read', 'system:read', 'moderation:read', 'moderation:write'],
-  ADMIN: ['overview:read', 'users:read', 'activity:read', 'system:read', 'moderation:read', 'moderation:write'],
-  MODERATOR: ['overview:read', 'users:read', 'activity:read', 'moderation:read', 'moderation:write'],
+  SUPER_ADMIN: [
+    'overview:read',
+    'users:read',
+    'users:write',
+    'activity:read',
+    'system:read',
+    'system:write',
+    'moderation:read',
+    'moderation:write',
+  ],
+  ADMIN: [
+    'overview:read',
+    'users:read',
+    'users:write',
+    'activity:read',
+    'system:read',
+    'system:write',
+    'moderation:read',
+    'moderation:write',
+  ],
+  MODERATOR: [
+    'overview:read',
+    'users:read',
+    'users:write',
+    'activity:read',
+    'moderation:read',
+    'moderation:write',
+  ],
   ANALYST: ['overview:read', 'activity:read', 'moderation:read'],
 };
 
