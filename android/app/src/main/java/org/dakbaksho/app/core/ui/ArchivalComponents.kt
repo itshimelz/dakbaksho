@@ -50,23 +50,17 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import java.util.Locale
 
-private val GaslampDangerBorder = Color(0xFFD25852)
-private val GaslampDangerText = Color(0xFFE37872)
-private val GaslampDangerBg = Color(0xFF9C2E2B)
-private val GaslampPineText = Color(0xFF77C497)
-private val DaylightOchre = Color(0xFF8F641B)
-private val GaslampOchre = Color(0xFFD4A962)
 private val GaslampOchreAvatar = Color(0xFF9A6B2F)
 private val AvatarIndigo = Color(0xFF1C2B42)
 private val AvatarCream = Color(0xFFF6EFE0)
@@ -154,7 +148,7 @@ fun ArchivalSectionHeader(
                 ) {
                     Text(
                         text = title,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 19.sp,
                         lineHeight = 23.sp,
@@ -222,8 +216,8 @@ fun ArchivalButton(
         }
         ArchivalButtonVariant.DANGER -> {
             backgroundColor = Color.Transparent
-            borderColor = if (palette.isDark) GaslampDangerBorder else palette.waxRed
-            contentColor = if (palette.isDark) GaslampDangerText else palette.waxRed
+            borderColor = palette.dangerBorder
+            contentColor = palette.dangerText
         }
         ArchivalButtonVariant.GHOST -> {
             backgroundColor = Color.Transparent
@@ -235,7 +229,7 @@ fun ArchivalButton(
     val shape = RectangleShape
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 32.dp)
+            .defaultMinSize(minHeight = 40.dp)
             .alpha(if (enabled) 1f else 0.52f)
             .background(backgroundColor, shape)
             .then(
@@ -250,7 +244,7 @@ fun ArchivalButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -292,17 +286,8 @@ fun ArchivalIconButton(
 
     Box(
         modifier = modifier
-            .size(32.dp)
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .alpha(if (enabled) 1f else 0.48f)
-            .then(
-                if (bordered) {
-                    Modifier
-                        .background(palette.parchment, shape)
-                        .border(1.dp, palette.ruleDark, shape)
-                } else {
-                    Modifier
-                }
-            )
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -310,12 +295,27 @@ fun ArchivalIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = iconTint,
-            modifier = Modifier.size(17.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .then(
+                    if (bordered) {
+                        Modifier
+                            .background(palette.parchment, shape)
+                            .border(1.dp, palette.ruleDark, shape)
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(17.dp),
+            )
+        }
     }
 }
 
@@ -337,20 +337,12 @@ fun ArchivalBadge(
             textColor = if (palette.isDark) palette.brass else palette.inkPrimary
         }
         ArchivalBadgeTone.DANGER -> {
-            backgroundColor = if (palette.isDark) {
-                GaslampDangerBg.copy(alpha = 0.22f)
-            } else {
-                palette.waxRed.copy(alpha = 0.11f)
-            }
-            borderColor = if (palette.isDark) {
-                GaslampDangerText.copy(alpha = 0.36f)
-            } else {
-                palette.waxRed.copy(alpha = 0.55f)
-            }
-            textColor = if (palette.isDark) GaslampDangerText else palette.waxRed
+            backgroundColor = palette.dangerBgTint
+            borderColor = palette.dangerBorder.copy(alpha = if (palette.isDark) 0.42f else 0.55f)
+            textColor = palette.dangerText
         }
         ArchivalBadgeTone.WARNING -> {
-            val ochre = if (palette.isDark) GaslampOchre else DaylightOchre
+            val ochre = palette.warningAccent
             backgroundColor = ochre.copy(alpha = if (palette.isDark) 0.16f else 0.13f)
             borderColor = ochre.copy(alpha = if (palette.isDark) 0.45f else 0.55f)
             textColor = ochre
@@ -393,7 +385,7 @@ fun <T> ArchivalSegmentedControl(
     compact: Boolean = false,
 ) {
     val palette = DakbakshoColors.current
-    val minHeight = if (compact) 30.dp else 36.dp
+    val minHeight = if (compact) 34.dp else 40.dp
     val fontSize = if (compact) 10.sp else 11.sp
     val horizontalPad = if (compact) 8.dp else 10.dp
 
@@ -497,7 +489,7 @@ fun ArchivalTextInput(
         enabled = enabled,
         singleLine = singleLine,
         textStyle = TextStyle(
-            fontFamily = FontFamily.Serif,
+            fontFamily = ArchivalSerifFontFamily,
             fontSize = 14.sp,
             lineHeight = 20.sp,
             color = palette.inkPrimary,
@@ -512,11 +504,11 @@ fun ArchivalTextInput(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 38.dp)
+                    .defaultMinSize(minHeight = 42.dp)
                     .alpha(if (enabled) 1f else 0.58f)
                     .background(backgroundColor, RectangleShape)
                     .border(1.dp, borderColor, RectangleShape)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -535,7 +527,7 @@ fun ArchivalTextInput(
                     if (value.isEmpty() && placeholder.isNotEmpty()) {
                         Text(
                             text = placeholder,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = ArchivalSerifFontFamily,
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
                             color = palette.inkMuted,
@@ -613,11 +605,12 @@ fun ArchivalAvatar(
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
-    val fillColor = when (archivalAvatarTone(seed)) {
+    val avatarTone = remember(seed) { archivalAvatarTone(seed) }
+    val fillColor = when (avatarTone) {
         ArchivalAvatarTone.CRIMSON -> palette.waxRed
         ArchivalAvatarTone.PINE -> palette.waxPine
         ArchivalAvatarTone.INDIGO -> AvatarIndigo
-        ArchivalAvatarTone.OCHRE -> if (palette.isDark) GaslampOchreAvatar else DaylightOchre
+        ArchivalAvatarTone.OCHRE -> if (palette.isDark) GaslampOchreAvatar else palette.warningAccent
     }
     val outerBorderColor = if (palette.isDark) palette.inkPrimary.copy(alpha = 0.5f) else palette.inkPrimary
     val innerRingColor = AvatarCream.copy(alpha = 0.42f)
@@ -664,7 +657,7 @@ fun ArchivalAvatar(
     ) {
         Text(
             text = initials,
-            fontFamily = FontFamily.Serif,
+            fontFamily = ArchivalSerifFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (size.value * 0.34f).sp,
             letterSpacing = 0.3.sp,
@@ -695,7 +688,7 @@ fun ArchivalEmptyState(
     ) {
         Text(
             text = title,
-            fontFamily = FontFamily.Serif,
+            fontFamily = ArchivalSerifFontFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 18.sp,
             lineHeight = 23.sp,
@@ -704,7 +697,7 @@ fun ArchivalEmptyState(
         )
         Text(
             text = description,
-            fontFamily = FontFamily.Serif,
+            fontFamily = ArchivalSerifFontFamily,
             fontSize = 13.5.sp,
             lineHeight = 20.sp,
             color = palette.inkMuted,
@@ -731,18 +724,18 @@ fun ArchivalAddressPill(
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
-    val copiedAccent = if (palette.isDark) GaslampPineText else palette.waxPine
+    val copiedAccent = palette.pineText
     val borderColor = if (copied) copiedAccent else palette.ruleDark
     val iconColor = if (copied) copiedAccent else palette.inkSecondary
     val textColor = if (copied) copiedAccent else palette.inkPrimary
 
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 30.dp)
+            .defaultMinSize(minHeight = 42.dp)
             .background(palette.parchment, RectangleShape)
             .border(1.dp, borderColor, RectangleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

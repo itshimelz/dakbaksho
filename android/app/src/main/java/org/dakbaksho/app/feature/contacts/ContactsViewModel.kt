@@ -3,6 +3,7 @@ package org.dakbaksho.app.feature.contacts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -11,6 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -60,6 +64,20 @@ class ContactsViewModel(
         val serverNowMs: Long? = null,
     )
 
+    private data class ContactsFilterInput(
+        val rawContacts: List<DeskContactItem>,
+        val statsByContactKey: Map<String, ContactCorrespondenceStats>,
+        val metaByContactKey: Map<String, ContactLocalMeta>,
+        val searchQuery: String,
+        val sortMode: ContactSortMode,
+        val serverNowMs: Long?,
+    )
+
+    private data class DerivedContactLists(
+        val allRows: List<ContactRowUi> = emptyList(),
+        val filteredRows: List<ContactRowUi> = emptyList(),
+    )
+
     private val localState = MutableStateFlow(ContactsLocalState())
 
     private var lastEtag: String? = null
@@ -67,31 +85,53 @@ class ContactsViewModel(
     private var refreshJob: Job? = null
     private var copyClearJob: Job? = null
 
+    private val derivedListsFlow: Flow<DerivedContactLists> = localState
+        .map { state ->
+            ContactsFilterInput(
+                rawContacts = state.rawContacts,
+                statsByContactKey = state.statsByContactKey,
+                metaByContactKey = state.metaByContactKey,
+                searchQuery = state.searchQuery,
+                sortMode = state.sortMode,
+                serverNowMs = state.serverNowMs,
+            )
+        }
+        .distinctUntilChanged()
+        .map { input ->
+            val nowMs = input.serverNowMs ?: System.currentTimeMillis()
+            val rows = buildContactRows(
+                contacts = input.rawContacts,
+                statsMap = input.statsByContactKey,
+                metaMap = input.metaByContactKey,
+                nowMs = nowMs,
+            )
+            val filtered = filterAndSortRows(
+                rows = rows,
+                query = input.searchQuery,
+                sortMode = input.sortMode,
+            )
+            DerivedContactLists(allRows = rows, filteredRows = filtered)
+        }
+        .flowOn(Dispatchers.Default)
+
+    private val chromeAuthFlow = shellStateRepository.chromeState
+        .map { it.isSignedIn to it.poBoxCode }
+        .distinctUntilChanged()
+
     val uiState: StateFlow<ContactsUiState> = combine(
         localState,
-        shellStateRepository.chromeState,
-    ) { local, chrome ->
-        val effectivePoBox = local.snapshotUserPoBox ?: chrome.poBoxCode?.takeIf { it.isNotBlank() }
-        val nowMs = local.serverNowMs ?: System.currentTimeMillis()
-        val rows = buildContactRows(
-            contacts = local.rawContacts,
-            statsMap = local.statsByContactKey,
-            metaMap = local.metaByContactKey,
-            nowMs = nowMs,
-        )
-        val filtered = filterAndSortRows(
-            rows = rows,
-            query = local.searchQuery,
-            sortMode = local.sortMode,
-        )
+        chromeAuthFlow,
+        derivedListsFlow,
+    ) { local, (isSignedIn, chromePoBox), derived ->
+        val effectivePoBox = local.snapshotUserPoBox ?: chromePoBox?.takeIf { it.isNotBlank() }
         ContactsUiState(
-            isSignedIn = chrome.isSignedIn,
+            isSignedIn = isSignedIn,
             userPoBox = effectivePoBox,
             activeTab = local.activeTab,
             searchQuery = local.searchQuery,
             sortMode = local.sortMode,
-            contacts = rows,
-            filteredContacts = filtered,
+            contacts = derived.allRows,
+            filteredContacts = derived.filteredRows,
             incomingRequests = local.incomingRequests,
             outgoingRequests = local.outgoingRequests,
             expandedContactKey = local.expandedContactKey,
@@ -148,12 +188,6 @@ class ContactsViewModel(
         }
         val cachedPoBox = localState.value.snapshotUserPoBox
             ?: shellStateRepository.chromeState.value.poBoxCode?.takeIf { it.isNotBlank() }
-        if (cachedPoBox != null && localState.value.metaByContactKey.isEmpty()) {
-            val loadedMeta = contactsRepository.loadContactMeta(cachedPoBox)
-            if (loadedMeta.isNotEmpty()) {
-                localState.update { it.copy(metaByContactKey = loadedMeta) }
-            }
-        }
 
         if (force) {
             lastEtag = null
@@ -161,6 +195,12 @@ class ContactsViewModel(
 
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
+            if (cachedPoBox != null && localState.value.metaByContactKey.isEmpty()) {
+                val loadedMeta = contactsRepository.loadContactMeta(cachedPoBox)
+                if (loadedMeta.isNotEmpty()) {
+                    localState.update { it.copy(metaByContactKey = loadedMeta) }
+                }
+            }
             val isInitial = !localState.value.hasLoadedOnce
             localState.update {
                 it.copy(
@@ -179,7 +219,7 @@ class ContactsViewModel(
                     lastEtag = snapshot.etag
                     lastSyncedAtMs = System.currentTimeMillis()
                     val metaPoBox = snapshot.userPoBox ?: cachedPoBox
-                    val meta = metaPoBox?.let(contactsRepository::loadContactMeta).orEmpty()
+                    val meta = metaPoBox?.let { contactsRepository.loadContactMeta(it) }.orEmpty()
                     localState.update { current ->
                         current.copy(
                             rawContacts = snapshot.contacts,
@@ -281,7 +321,6 @@ class ContactsViewModel(
         val updated = existing.copy(
             note = localState.value.noteDraft.trim().take(ContactLocalMeta.MAX_NOTE_LENGTH),
         )
-        contactsRepository.saveContactMeta(userPoBox, contactKey, updated)
         localState.update { current ->
             val nextMeta = current.metaByContactKey.toMutableMap()
             if (!updated.pinned && updated.note.isEmpty()) {
@@ -295,13 +334,15 @@ class ContactsViewModel(
                 noteDraft = "",
             )
         }
+        viewModelScope.launch {
+            contactsRepository.saveContactMeta(userPoBox, contactKey, updated)
+        }
     }
 
     fun onTogglePin(contactKey: String) {
         val userPoBox = currentUserPoBox() ?: return
         val existing = localState.value.metaByContactKey[contactKey] ?: ContactLocalMeta()
         val updated = existing.copy(pinned = !existing.pinned)
-        contactsRepository.saveContactMeta(userPoBox, contactKey, updated)
         localState.update { current ->
             val nextMeta = current.metaByContactKey.toMutableMap()
             if (!updated.pinned && updated.note.isEmpty()) {
@@ -310,6 +351,9 @@ class ContactsViewModel(
                 nextMeta[contactKey] = updated
             }
             current.copy(metaByContactKey = nextMeta)
+        }
+        viewModelScope.launch {
+            contactsRepository.saveContactMeta(userPoBox, contactKey, updated)
         }
     }
 

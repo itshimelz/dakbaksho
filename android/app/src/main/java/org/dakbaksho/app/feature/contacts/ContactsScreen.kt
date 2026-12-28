@@ -3,7 +3,6 @@ package org.dakbaksho.app.feature.contacts
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -36,23 +35,25 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -61,6 +62,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
@@ -83,12 +85,7 @@ import org.dakbaksho.app.domain.model.DeskContactItem
 import org.dakbaksho.app.domain.model.IncomingContactRequestItem
 import org.dakbaksho.app.domain.model.OutgoingContactRequestItem
 
-private val DaylightPinnedTint = Color(0xFFAF8E4B).copy(alpha = 0.08f)
-private val GaslampPinnedTint = Color(0xFFD4A962).copy(alpha = 0.10f)
-private val GaslampErrorBorder = Color(0xFFD25852)
-private val GaslampErrorText = Color(0xFFE37872)
-private val GaslampErrorBg = Color(0xFF9C2E2B)
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactsContent(
     state: ContactsUiState,
@@ -184,116 +181,243 @@ fun ContactsContent(
         "${state.contacts.size} mutual"
     }
 
-    LazyColumn(
+    val pullRefreshState = rememberPullToRefreshState()
+
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRetry,
+        state = pullRefreshState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullRefreshState,
+                isRefreshing = state.isRefreshing,
+                containerColor = palette.parchment,
+                color = palette.waxRed,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
+            )
+        },
         modifier = modifier
             .fillMaxSize()
             .background(palette.deskBg),
-        contentPadding = PaddingValues(
-            start = 12.dp,
-            end = 12.dp,
-            top = topPadding + 12.dp,
-            bottom = bottomPadding + 20.dp,
-        ),
     ) {
-        item(key = "contacts_sheet_header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.parchment, RectangleShape)
-                    .sheetSideAndTopBorder(palette.ruleDark, 1.5.dp)
-                    .padding(horizontal = 12.dp)
-                    .padding(top = 14.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                ArchivalSectionHeader(
-                    title = "Contacts",
-                    meta = headerMeta,
-                    actions = {
-                        ArchivalButton(
-                            text = "Add Contact",
-                            onClick = onOpenAddContactSheet,
-                            variant = ArchivalButtonVariant.PRIMARY,
-                        )
-                    },
-                )
-
-                ArchivalSegmentedControl(
-                    options = tabOptions,
-                    selected = state.activeTab,
-                    onSelect = onSelectTab,
-                    fullWidth = true,
-                    compact = false,
-                )
-
-                if (state.isRefreshing && state.hasLoadedOnce) {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp),
-                        color = palette.waxRed,
-                        trackColor = palette.ruleLight,
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = topPadding + 12.dp,
+                bottom = bottomPadding + 20.dp,
+            ),
+        ) {
+            item(key = "contacts_sheet_header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.parchment, RectangleShape)
+                        .sheetSideAndTopBorder(palette.ruleDark, 1.5.dp)
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 14.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    ArchivalSectionHeader(
+                        title = "Contacts",
+                        meta = headerMeta,
+                        actions = {
+                            ArchivalButton(
+                                text = "Add Contact",
+                                onClick = onOpenAddContactSheet,
+                                variant = ArchivalButtonVariant.PRIMARY,
+                            )
+                        },
                     )
-                }
 
-                if (!state.errorMessage.isNullOrBlank()) {
-                    ContactsErrorBanner(
-                        message = state.errorMessage,
-                        onRetry = onRetry,
+                    ArchivalSegmentedControl(
+                        options = tabOptions,
+                        selected = state.activeTab,
+                        onSelect = onSelectTab,
+                        fullWidth = true,
+                        compact = false,
                     )
-                }
 
-                if (state.activeTab == ContactsTab.CONTACTS && state.contacts.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ArchivalTextInput(
-                            value = state.searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = "Search name, city, address, or note...",
-                            singleLine = true,
-                            leadingIcon = ArchivalIcons.Search,
-                            trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                                {
-                                    ArchivalIconButton(
-                                        icon = ArchivalIcons.Close,
-                                        contentDescription = "Clear search",
-                                        onClick = onClearSearch,
-                                        iconTint = palette.inkMuted,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    if (state.isRefreshing && state.hasLoadedOnce) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp),
+                            color = palette.waxRed,
+                            trackColor = palette.ruleLight,
                         )
+                    }
 
-                        ArchivalSegmentedControl(
-                            options = sortOptions,
-                            selected = state.sortMode,
-                            onSelect = onSelectSortMode,
-                            fullWidth = true,
-                            compact = true,
+                    if (!state.errorMessage.isNullOrBlank()) {
+                        ContactsErrorBanner(
+                            message = state.errorMessage,
+                            onRetry = onRetry,
                         )
+                    }
+
+                    if (state.activeTab == ContactsTab.CONTACTS && state.contacts.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ArchivalTextInput(
+                                value = state.searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                placeholder = "Search name, city, address, or note...",
+                                singleLine = true,
+                                leadingIcon = ArchivalIcons.Search,
+                                trailingIcon = if (state.searchQuery.isNotEmpty()) {
+                                    {
+                                        ArchivalIconButton(
+                                            icon = ArchivalIcons.Close,
+                                            contentDescription = "Clear search",
+                                            onClick = onClearSearch,
+                                            iconTint = palette.inkMuted,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            )
+
+                            ArchivalSegmentedControl(
+                                options = sortOptions,
+                                selected = state.sortMode,
+                                onSelect = onSelectSortMode,
+                                fullWidth = true,
+                                compact = true,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        when (state.activeTab) {
-            ContactsTab.CONTACTS -> {
-                when {
-                    state.isLoading && state.contacts.isEmpty() -> {
-                        item(key = "contacts_loading") {
-                            SheetBodyFrame {
-                                ContactsLoadingState()
+            when (state.activeTab) {
+                ContactsTab.CONTACTS -> {
+                    when {
+                        state.isLoading && state.contacts.isEmpty() -> {
+                            item(key = "contacts_loading") {
+                                SheetBodyFrame {
+                                    ContactsLoadingState()
+                                }
+                            }
+                        }
+
+                        state.contacts.isEmpty() -> {
+                            item(key = "contacts_empty") {
+                                SheetBodyFrame {
+                                    ArchivalEmptyState(
+                                        title = "No contacts yet",
+                                        description = "Send a request with someone's PO Box or @dakbaksho.org handle. Once both sides accept, they appear here.",
+                                        action = {
+                                            ArchivalButton(
+                                                text = "Add Contact",
+                                                onClick = onOpenAddContactSheet,
+                                                variant = ArchivalButtonVariant.PRIMARY,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        state.filteredContacts.isEmpty() -> {
+                            item(key = "contacts_search_empty") {
+                                SheetBodyFrame {
+                                    ArchivalEmptyState(
+                                        title = "No matching contacts",
+                                        description = "No contacts match \"${state.searchQuery.trim()}\".",
+                                        action = {
+                                            ArchivalButton(
+                                                text = "Clear search",
+                                                onClick = onClearSearch,
+                                                variant = ArchivalButtonVariant.SECONDARY,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        else -> {
+                            itemsIndexed(
+                                items = state.filteredContacts,
+                                key = { _, row -> "contact_${row.key}" },
+                            ) { index, row ->
+                                val isFirst = index == 0
+                                val isLast = index == state.filteredContacts.lastIndex
+                                val isExpanded = state.expandedContactKey == row.key
+                                val isEditingNote = state.editingNoteKey == row.key
+                                val isBusy = row.key in state.busyContactKeys
+                                val displayAddr = row.contact.displayAddress
+                                val isCopied = displayAddr.isNotEmpty() && state.copiedAddress == displayAddr
+
+                                SheetListItemFrame(
+                                    isFirst = isFirst,
+                                    isLast = isLast,
+                                ) {
+                                    ContactRowCard(
+                                        row = row,
+                                        isExpanded = isExpanded,
+                                        isEditingNote = isEditingNote,
+                                        noteDraft = if (isEditingNote) state.noteDraft else "",
+                                        isCopied = isCopied,
+                                        isBusy = isBusy,
+                                        onToggleExpand = { onToggleExpandContact(row.key) },
+                                        onCompose = { onComposeToContact(row.contact) },
+                                        onCopyAddress = { onCopyAddress(displayAddr) },
+                                        onViewLetters = { onViewContactLetters(row.contact) },
+                                        onTogglePin = { onTogglePin(row.key) },
+                                        onRemoveClick = { onRemoveContactClick(row.contact) },
+                                        onStartEditNote = { onStartEditNote(row.key) },
+                                        onNoteDraftChange = onNoteDraftChange,
+                                        onCancelEditNote = onCancelEditNote,
+                                        onSaveNote = { onSaveNote(row.key) },
+                                    )
+                                }
                             }
                         }
                     }
+                }
 
-                    state.contacts.isEmpty() -> {
-                        item(key = "contacts_empty") {
+                ContactsTab.REQUESTS -> {
+                    if (state.incomingRequests.isEmpty()) {
+                        item(key = "requests_empty") {
                             SheetBodyFrame {
                                 ArchivalEmptyState(
-                                    title = "No contacts yet",
-                                    description = "Send a request with someone's PO Box or @dakbaksho.org handle. Once both sides accept, they appear here.",
+                                    title = "No incoming requests",
+                                    description = "When someone sends you a contact request, it will appear here for you to accept or decline.",
+                                )
+                            }
+                        }
+                    } else {
+                        itemsIndexed(
+                            items = state.incomingRequests,
+                            key = { _, req -> "incoming_${req.requestId}" },
+                        ) { index, req ->
+                            SheetListItemFrame(
+                                isFirst = index == 0,
+                                isLast = index == state.incomingRequests.lastIndex,
+                            ) {
+                                IncomingRequestRow(
+                                    request = req,
+                                    busy = req.requestId in state.busyRequestIds,
+                                    onAccept = { onAcceptRequest(req.requestId) },
+                                    onDecline = { onDeclineRequest(req.requestId) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                ContactsTab.SENT -> {
+                    if (state.outgoingRequests.isEmpty()) {
+                        item(key = "sent_empty") {
+                            SheetBodyFrame {
+                                ArchivalEmptyState(
+                                    title = "No sent requests",
+                                    description = "Requests you send to other correspondents stay pending here until they accept.",
                                     action = {
                                         ArchivalButton(
                                             text = "Add Contact",
@@ -304,60 +428,19 @@ fun ContactsContent(
                                 )
                             }
                         }
-                    }
-
-                    state.filteredContacts.isEmpty() -> {
-                        item(key = "contacts_search_empty") {
-                            SheetBodyFrame {
-                                ArchivalEmptyState(
-                                    title = "No matching contacts",
-                                    description = "No contacts match \"${state.searchQuery.trim()}\".",
-                                    action = {
-                                        ArchivalButton(
-                                            text = "Clear search",
-                                            onClick = onClearSearch,
-                                            variant = ArchivalButtonVariant.SECONDARY,
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    else -> {
+                    } else {
                         itemsIndexed(
-                            items = state.filteredContacts,
-                            key = { _, row -> "contact_${row.key}" },
-                        ) { index, row ->
-                            val isFirst = index == 0
-                            val isLast = index == state.filteredContacts.lastIndex
-                            val isExpanded = state.expandedContactKey == row.key
-                            val isEditingNote = state.editingNoteKey == row.key
-                            val isBusy = row.key in state.busyContactKeys
-                            val displayAddr = row.contact.displayAddress
-                            val isCopied = displayAddr.isNotEmpty() && state.copiedAddress == displayAddr
-
+                            items = state.outgoingRequests,
+                            key = { _, req -> "outgoing_${req.requestId}" },
+                        ) { index, req ->
                             SheetListItemFrame(
-                                isFirst = isFirst,
-                                isLast = isLast,
+                                isFirst = index == 0,
+                                isLast = index == state.outgoingRequests.lastIndex,
                             ) {
-                                ContactRowCard(
-                                    row = row,
-                                    isExpanded = isExpanded,
-                                    isEditingNote = isEditingNote,
-                                    noteDraft = state.noteDraft,
-                                    isCopied = isCopied,
-                                    isBusy = isBusy,
-                                    onToggleExpand = { onToggleExpandContact(row.key) },
-                                    onCompose = { onComposeToContact(row.contact) },
-                                    onCopyAddress = { onCopyAddress(displayAddr) },
-                                    onViewLetters = { onViewContactLetters(row.contact) },
-                                    onTogglePin = { onTogglePin(row.key) },
-                                    onRemoveClick = { onRemoveContactClick(row.contact) },
-                                    onStartEditNote = { onStartEditNote(row.key) },
-                                    onNoteDraftChange = onNoteDraftChange,
-                                    onCancelEditNote = onCancelEditNote,
-                                    onSaveNote = { onSaveNote(row.key) },
+                                OutgoingRequestRow(
+                                    request = req,
+                                    busy = req.requestId in state.busyRequestIds,
+                                    onCancel = { onCancelRequest(req.requestId) },
                                 )
                             }
                         }
@@ -365,81 +448,15 @@ fun ContactsContent(
                 }
             }
 
-            ContactsTab.REQUESTS -> {
-                if (state.incomingRequests.isEmpty()) {
-                    item(key = "requests_empty") {
-                        SheetBodyFrame {
-                            ArchivalEmptyState(
-                                title = "No incoming requests",
-                                description = "When someone sends you a contact request, it will appear here for you to accept or decline.",
-                            )
-                        }
-                    }
-                } else {
-                    itemsIndexed(
-                        items = state.incomingRequests,
-                        key = { _, req -> "incoming_${req.requestId}" },
-                    ) { index, req ->
-                        SheetListItemFrame(
-                            isFirst = index == 0,
-                            isLast = index == state.incomingRequests.lastIndex,
-                        ) {
-                            IncomingRequestRow(
-                                request = req,
-                                busy = req.requestId in state.busyRequestIds,
-                                onAccept = { onAcceptRequest(req.requestId) },
-                                onDecline = { onDeclineRequest(req.requestId) },
-                            )
-                        }
-                    }
-                }
+            item(key = "contacts_sheet_footer_cap") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                        .background(palette.parchment, RectangleShape)
+                        .sheetSideAndBottomBorder(palette.ruleDark, 1.5.dp),
+                )
             }
-
-            ContactsTab.SENT -> {
-                if (state.outgoingRequests.isEmpty()) {
-                    item(key = "sent_empty") {
-                        SheetBodyFrame {
-                            ArchivalEmptyState(
-                                title = "No sent requests",
-                                description = "Requests you send to other correspondents stay pending here until they accept.",
-                                action = {
-                                    ArchivalButton(
-                                        text = "Add Contact",
-                                        onClick = onOpenAddContactSheet,
-                                        variant = ArchivalButtonVariant.PRIMARY,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                } else {
-                    itemsIndexed(
-                        items = state.outgoingRequests,
-                        key = { _, req -> "outgoing_${req.requestId}" },
-                    ) { index, req ->
-                        SheetListItemFrame(
-                            isFirst = index == 0,
-                            isLast = index == state.outgoingRequests.lastIndex,
-                        ) {
-                            OutgoingRequestRow(
-                                request = req,
-                                busy = req.requestId in state.busyRequestIds,
-                                onCancel = { onCancelRequest(req.requestId) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item(key = "contacts_sheet_footer_cap") {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(14.dp)
-                    .background(palette.parchment, RectangleShape)
-                    .sheetSideAndBottomBorder(palette.ruleDark, 1.5.dp),
-            )
         }
     }
 }
@@ -521,29 +538,22 @@ private fun ContactsErrorBanner(
     onRetry: () -> Unit,
 ) {
     val palette = DakbakshoColors.current
-    val borderColor = if (palette.isDark) GaslampErrorBorder else palette.waxRed
-    val backgroundColor = if (palette.isDark) {
-        GaslampErrorBg.copy(alpha = 0.20f)
-    } else {
-        palette.waxRed.copy(alpha = 0.08f)
-    }
-    val textColor = if (palette.isDark) GaslampErrorText else palette.waxRed
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(backgroundColor, RectangleShape)
-            .border(1.dp, borderColor, RectangleShape)
+            .background(palette.dangerBgTint, RectangleShape)
+            .border(1.dp, palette.dangerBorder, RectangleShape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = message,
-            fontFamily = FontFamily.Serif,
+            fontFamily = ArchivalSerifFontFamily,
             fontSize = 12.5.sp,
             lineHeight = 17.sp,
-            color = textColor,
+            color = palette.dangerText,
             modifier = Modifier.weight(1f),
         )
         ArchivalButton(
@@ -577,14 +587,9 @@ private fun ContactRowCard(
     val palette = DakbakshoColors.current
     val rowBg = when {
         isExpanded -> palette.parchmentAlt
-        row.isPinned -> if (palette.isDark) GaslampPinnedTint else DaylightPinnedTint
+        row.isPinned -> palette.pinnedRowTint
         else -> palette.parchment
     }
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (isExpanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "contact_chevron",
-    )
 
     Column(
         modifier = Modifier
@@ -595,7 +600,15 @@ private fun ContactRowCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (isExpanded) "Hide details for ${row.contact.name}" else "Show details for ${row.contact.name}",
+                    onClick = onToggleExpand,
+                )
+                .semantics {
+                    stateDescription = if (isExpanded) "Expanded" else "Collapsed"
+                }
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -607,16 +620,7 @@ private fun ContactRowCard(
             )
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = if (isExpanded) "Hide details" else "Show details",
-                        onClick = onToggleExpand,
-                    )
-                    .semantics {
-                        stateDescription = if (isExpanded) "Expanded" else "Collapsed"
-                    },
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 FlowRow(
@@ -626,7 +630,7 @@ private fun ContactRowCard(
                 ) {
                     Text(
                         text = row.contact.name,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         lineHeight = 19.sp,
@@ -649,14 +653,14 @@ private fun ContactRowCard(
                 ) {
                     Text(
                         text = row.displayCity,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         color = palette.inkMuted,
                     )
                     Text(
                         text = "·",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         color = palette.inkMuted,
                     )
@@ -666,7 +670,7 @@ private fun ContactRowCard(
                         } else {
                             "Connected"
                         },
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         color = palette.inkMuted,
@@ -674,13 +678,13 @@ private fun ContactRowCard(
                     if (row.lastRelativeLabel.isNotBlank()) {
                         Text(
                             text = "·",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = ArchivalSerifFontFamily,
                             fontSize = 12.sp,
                             color = palette.inkMuted,
                         )
                         Text(
                             text = row.lastRelativeLabel,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = ArchivalSerifFontFamily,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                             color = palette.inkMuted,
@@ -691,7 +695,7 @@ private fun ContactRowCard(
                 if (row.note.isNotBlank() && !isExpanded) {
                     Text(
                         text = row.note,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontStyle = FontStyle.Italic,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -700,30 +704,6 @@ private fun ContactRowCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ArchivalButton(
-                    text = "Write",
-                    onClick = onCompose,
-                    variant = ArchivalButtonVariant.PRIMARY,
-                    leadingIcon = ArchivalIcons.Quill,
-                    enabled = !isBusy,
-                )
-                ArchivalIconButton(
-                    icon = ArchivalIcons.ChevronDown,
-                    contentDescription = if (isExpanded) {
-                        "Hide details for ${row.contact.name}"
-                    } else {
-                        "More options for ${row.contact.name}"
-                    },
-                    onClick = onToggleExpand,
-                    iconTint = palette.inkSecondary,
-                    modifier = Modifier.rotate(chevronRotation),
-                )
             }
         }
 
@@ -756,6 +736,15 @@ private fun ContactRowCard(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+
+                    ArchivalButton(
+                        text = "Write Letter",
+                        onClick = onCompose,
+                        variant = ArchivalButtonVariant.PRIMARY,
+                        leadingIcon = ArchivalIcons.Quill,
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -832,7 +821,7 @@ private fun ContactRowCard(
                         ) {
                             Text(
                                 text = row.note.ifBlank { "No private note yet" },
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = ArchivalSerifFontFamily,
                                 fontStyle = FontStyle.Italic,
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
@@ -894,7 +883,7 @@ private fun IncomingRequestRow(
                 ) {
                     Text(
                         text = request.requesterName,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         lineHeight = 19.sp,
@@ -914,13 +903,13 @@ private fun IncomingRequestRow(
                 ) {
                     Text(
                         text = cityName,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         color = palette.inkMuted,
                     )
                     Text(
                         text = "·",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         color = palette.inkMuted,
                     )
@@ -999,7 +988,7 @@ private fun OutgoingRequestRow(
                 ) {
                     Text(
                         text = request.targetName,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         lineHeight = 19.sp,
@@ -1019,13 +1008,13 @@ private fun OutgoingRequestRow(
                 ) {
                     Text(
                         text = cityName,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         color = palette.inkMuted,
                     )
                     Text(
                         text = "·",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.sp,
                         color = palette.inkMuted,
                     )
@@ -1063,6 +1052,12 @@ private fun DashedHorizontalRule(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
+    val dashEffect = remember(density) {
+        with(density) {
+            PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f)
+        }
+    }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -1073,7 +1068,7 @@ private fun DashedHorizontalRule(
             start = Offset(0f, size.height / 2f),
             end = Offset(size.width, size.height / 2f),
             strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()), 0f),
+            pathEffect = dashEffect,
         )
     }
 }

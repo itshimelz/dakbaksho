@@ -27,8 +27,9 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class DakbakshoBridge(
-    private val context: Context,
+    context: Context,
     private val hostView: () -> View?,
+    private val launchActivity: (Intent) -> Unit,
     private val onThemeChange: (Boolean) -> Unit,
     private val onRequestNotificationPermission: () -> Unit,
     private val onCheckForUpdate: () -> Unit = {},
@@ -42,6 +43,8 @@ class DakbakshoBridge(
     private val onWebModalOverlayChange: (Boolean) -> Unit = {},
     private val onGuestTokenChange: (String?) -> Unit = {},
 ) {
+    private val appContext: Context = context.applicationContext
+
     companion object {
         const val CHANNEL_MAIL = "dakbaksho_mail"
         const val CHANNEL_TRANSIT = "dakbaksho_transit"
@@ -50,7 +53,7 @@ class DakbakshoBridge(
 
         fun ensureNotificationChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val manager = context.applicationContext.getSystemService(NotificationManager::class.java) ?: return
             val channels = listOf(
                 NotificationChannel(
                     CHANNEL_MAIL,
@@ -209,7 +212,7 @@ class DakbakshoBridge(
             putExtra(Intent.EXTRA_TEXT, shareBody.ifBlank { BuildConfig.APP_URL })
         }
         hostView()?.post {
-            context.startActivity(Intent.createChooser(intent, title ?: "Share"))
+            launchActivity(Intent.createChooser(intent, title ?: "Share"))
         }
     }
 
@@ -217,24 +220,24 @@ class DakbakshoBridge(
     fun shareImageBase64(dataUrl: String?, filename: String?, title: String?) {
         if (dataUrl.isNullOrBlank()) {
             hostView()?.post {
-                Toast.makeText(context, "Could not prepare image to share.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "Could not prepare image to share.", Toast.LENGTH_SHORT).show()
             }
             return
         }
         hostView()?.post {
-            Toast.makeText(context, "Preparing image for sharing…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(appContext, "Preparing image for sharing…", Toast.LENGTH_SHORT).show()
         }
         ioExecutor.execute {
             runCatching {
                 val cleanBase64 = dataUrl.substringAfter("base64,", dataUrl)
                 val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
                 val safeName = (filename ?: "dakbaksho-share.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
-                val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+                val dir = File(appContext.cacheDir, "shared").apply { mkdirs() }
                 val file = File(dir, safeName)
                 file.writeBytes(bytes)
                 val uri = FileProvider.getUriForFile(
-                    context,
-                    "${context.packageName}.fileprovider",
+                    appContext,
+                    "${appContext.packageName}.fileprovider",
                     file,
                 )
                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -247,11 +250,11 @@ class DakbakshoBridge(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 hostView()?.post {
-                    context.startActivity(chooser)
+                    launchActivity(chooser)
                 }
             }.onFailure {
                 hostView()?.post {
-                    Toast.makeText(context, "Could not share image. Please try again.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, "Could not share image. Please try again.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -261,14 +264,14 @@ class DakbakshoBridge(
     fun saveBase64File(dataUrl: String?, filename: String?, mimeType: String?) {
         if (dataUrl.isNullOrBlank()) {
             hostView()?.post {
-                Toast.makeText(context, "Could not prepare file to save.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(appContext, "Could not prepare file to save.", Toast.LENGTH_SHORT).show()
             }
             return
         }
         val safeName = (filename ?: "dakbaksho-export.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
         val resolvedMime = mimeType?.ifBlank { "image/png" } ?: "image/png"
         hostView()?.post {
-            Toast.makeText(context, "Saving $safeName…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(appContext, "Saving $safeName…", Toast.LENGTH_SHORT).show()
         }
         ioExecutor.execute {
             runCatching {
@@ -282,7 +285,7 @@ class DakbakshoBridge(
                         put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Dakbaksho")
                         put(MediaStore.Downloads.IS_PENDING, 1)
                     }
-                    val resolver = context.contentResolver
+                    val resolver = appContext.contentResolver
                     val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         ?: error("Could not create download entry")
                     resolver.openOutputStream(uri)?.use { it.write(bytes) }
@@ -296,11 +299,11 @@ class DakbakshoBridge(
                     File(dir, safeName).writeBytes(bytes)
                 }
                 hostView()?.post {
-                    Toast.makeText(context, "Saved $safeName to Downloads/Dakbaksho", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, "Saved $safeName to Downloads/Dakbaksho", Toast.LENGTH_SHORT).show()
                 }
             }.onFailure {
                 hostView()?.post {
-                    Toast.makeText(context, "Could not save file. Please check storage and try again.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, "Could not save file. Please check storage and try again.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -310,14 +313,14 @@ class DakbakshoBridge(
     fun isNotificationsEnabled(): Boolean {
         val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(
-                context,
+                appContext,
                 android.Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
-        return granted && NotificationManagerCompat.from(context).areNotificationsEnabled()
+        return granted && NotificationManagerCompat.from(appContext).areNotificationsEnabled()
     }
 
     @JavascriptInterface
-    fun getFcmToken(): String = DakbakshoMessagingService.getSavedToken(context).orEmpty()
+    fun getFcmToken(): String = DakbakshoMessagingService.getSavedToken(appContext).orEmpty()
 
     @JavascriptInterface
     fun requestNotificationPermission() {
@@ -327,7 +330,7 @@ class DakbakshoBridge(
     @JavascriptInterface
     fun showNotification(title: String?, body: String?, kind: String?, url: String?) {
         if (!isNotificationsEnabled()) return
-        ensureNotificationChannels(context)
+        ensureNotificationChannels(appContext)
         val resolvedKind = kind?.ifBlank { "arrival" } ?: "arrival"
         val channel = when (resolvedKind) {
             "dispatch", "delivered" -> CHANNEL_TRANSIT
@@ -361,23 +364,23 @@ class DakbakshoBridge(
             url.startsWith("http") -> url
             else -> "${BuildConfig.APP_URL}$url"
         }
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("target_url", targetUrl)
         }
         val pendingIntent = PendingIntent.getActivity(
-            context,
+            appContext,
             resolvedTitle.hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val largeIcon = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.ic_notification_large)
+            BitmapFactory.decodeResource(appContext.resources, R.drawable.ic_notification_large)
         }.getOrNull()
 
-        val builder = NotificationCompat.Builder(context, channel)
+        val builder = NotificationCompat.Builder(appContext, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.wax_red))
+            .setColor(ContextCompat.getColor(appContext, R.color.wax_red))
             .setSubText(subText)
             .setContentTitle(resolvedTitle)
             .setContentText(resolvedBody)
@@ -400,7 +403,7 @@ class DakbakshoBridge(
         }
 
         runCatching {
-            NotificationManagerCompat.from(context)
+            NotificationManagerCompat.from(appContext)
                 .notify((System.currentTimeMillis() and 0xFFFFFF).toInt(), builder.build())
         }
     }

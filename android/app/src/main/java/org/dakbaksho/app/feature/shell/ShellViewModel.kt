@@ -29,6 +29,7 @@ import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
 import org.dakbaksho.app.domain.repository.SyncResult
 import org.dakbaksho.app.domain.repository.SyncScope
+import org.dakbaksho.app.navigation.DeskDestination
 
 class ShellViewModel(
     private val shellStateRepository: ShellStateRepository,
@@ -165,8 +166,9 @@ class ShellViewModel(
         localState.update { it.copy(menuOpen = false) }
         if (!isSignOut && !localState.value.webBridgeSynced) {
             val loginUrl = "${appUrl.trimEnd('/')}/login"
-            onRouteChanged(loginUrl, isDeskShellUrl(loginUrl))
-            emitEffect(ShellEffect.LoadWebUrl(loginUrl))
+            val destination = DeskDestination.WebRoute(loginUrl)
+            onDestinationActive(destination)
+            emitEffect(ShellEffect.NavigateTo(destination))
         } else {
             val payload = buildJsonObject {
                 put("type", if (isSignOut) "sign_out" else "open_auth")
@@ -280,10 +282,18 @@ class ShellViewModel(
         localState.update { it.copy(webModalOverlay = active) }
     }
 
+    fun onDestinationActive(destination: DeskDestination) {
+        localState.update { it.copy(isDeskShellRoute = destination.isDeskShellRoute) }
+        val activeTab = destination.activeTab
+        if (activeTab != null) {
+            shellStateRepository.updateActiveTab(activeTab.routeKey)
+        }
+    }
+
     fun onRouteChanged(url: String?, isDeskRoute: Boolean = isDeskShellUrl(url)) {
         localState.update { it.copy(isDeskShellRoute = isDeskRoute) }
         if (!localState.value.webBridgeSynced && !url.isNullOrBlank()) {
-            val mapped = tabRouteKeyForPath(extractUrlPath(url))
+            val mapped = tabRouteKeyForPath(DeskDestination.extractUrlPath(url))
             if (mapped != null) {
                 shellStateRepository.updateActiveTab(mapped)
             }
@@ -378,20 +388,9 @@ class ShellViewModel(
     }
 
     private fun navigateToTab(tab: DeskTab) {
-        shellStateRepository.updateActiveTab(tab.routeKey)
-        val current = localState.value
-        if (current.pageLoadedOnce && !current.hasLoadError && current.webBridgeSynced) {
-            val payload = buildJsonObject {
-                put("type", "navigate_tab")
-                put("tab", tab.routeKey)
-                put("path", tab.path)
-            }.toString()
-            emitEffect(ShellEffect.DispatchNativeAction(payload))
-        } else {
-            val targetUrl = "${appUrl.trimEnd('/')}${tab.path}"
-            onRouteChanged(targetUrl, isDeskShellUrl(targetUrl))
-            emitEffect(ShellEffect.LoadWebUrl(targetUrl))
-        }
+        val destination = DeskDestination.Tab(tab)
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
     }
 
     private fun emitEffect(effect: ShellEffect) {
@@ -399,45 +398,10 @@ class ShellViewModel(
     }
 
     companion object {
-        private val DESK_SHELL_PATHS: Set<String> = setOf(
-            "/",
-            "/transit",
-            "/letterbox",
-            "/atlas",
-            "/keepsakes",
-            "/collection",
-            "/contacts",
-            "/profile",
-            "/profile/edit",
-            "/settings",
-        )
+        fun isDeskShellUrl(url: String?): Boolean = DeskDestination.isDeskShellUrl(url)
 
-        fun isDeskShellUrl(url: String?): Boolean {
-            if (url.isNullOrBlank()) return true
-            return extractUrlPath(url) in DESK_SHELL_PATHS
-        }
-
-        private fun extractUrlPath(url: String): String {
-            val withoutFragment = url.substringBefore('#')
-            val withoutQuery = withoutFragment.substringBefore('?')
-            val schemeEnd = withoutQuery.indexOf("://")
-            val afterAuthority = if (schemeEnd >= 0) {
-                val slashIdx = withoutQuery.indexOf('/', startIndex = schemeEnd + 3)
-                if (slashIdx >= 0) withoutQuery.substring(slashIdx) else "/"
-            } else {
-                withoutQuery
-            }
-            return afterAuthority.trimEnd('/').ifEmpty { "/" }
-        }
-
-        private fun tabRouteKeyForPath(normalizedPath: String): String? = when (normalizedPath) {
-            "/" -> "desk"
-            "/transit" -> "transit"
-            "/letterbox" -> "letterbox"
-            "/atlas" -> "atlas"
-            "/contacts" -> "contacts"
-            else -> null
-        }
+        private fun tabRouteKeyForPath(normalizedPath: String): String? =
+            DeskDestination.tabForPath(normalizedPath)?.routeKey
 
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

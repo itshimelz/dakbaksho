@@ -32,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -81,6 +80,7 @@ fun ArchivalTopBar(
         ) {
             Row(
                 modifier = Modifier
+                    .defaultMinSize(minHeight = 44.dp)
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() },
@@ -117,7 +117,7 @@ fun ArchivalTopBar(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 TopBarIconButton(
                     icon = ArchivalIcons.Bell,
@@ -158,46 +158,55 @@ private fun TopBarIconButton(
     val borderColor = if (isActive) palette.waxRed else palette.ruleDark
     val borderWidth = if (isActive) 1.5.dp else 1.dp
     val iconTint = if (isActive) palette.parchment else palette.inkPrimary
-    Box(contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .border(borderWidth, borderColor)
-                .background(bgColor)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = iconTint,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        if (badgeCount > 0) {
-            val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clickable(
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 6.dp, y = (-6).dp)
-                    .defaultMinSize(minWidth = 18.dp, minHeight = 17.dp)
-                    .background(palette.waxRed, shape = RectangleShape)
-                    .border(1.dp, palette.surfaceTopBar, shape = RectangleShape)
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .size(38.dp)
+                    .border(borderWidth, borderColor)
+                    .background(bgColor),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        lineHeight = 11.sp,
-                        letterSpacing = 0.sp,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                    color = palette.onWax,
-                    maxLines = 1,
-                    modifier = Modifier.offset(y = 0.5.dp),
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = iconTint,
+                    modifier = Modifier.size(19.dp),
                 )
+            }
+            if (badgeCount > 0) {
+                val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 6.dp, y = (-6).dp)
+                        .defaultMinSize(minWidth = 18.dp, minHeight = 17.dp)
+                        .background(palette.waxRed, shape = RectangleShape)
+                        .border(1.dp, palette.surfaceTopBar, shape = RectangleShape)
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            lineHeight = 11.sp,
+                            letterSpacing = 0.sp,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        color = palette.onWax,
+                        maxLines = 1,
+                        modifier = Modifier.offset(y = 0.5.dp),
+                    )
+                }
             }
         }
     }
@@ -244,17 +253,17 @@ fun ArchivalBottomNavBar(
                 val tabBackground = if (selected) {
                     if (palette.isDark) palette.parchmentAlt else palette.parchment
                 } else {
-                    Color(0xFF1C1510)
+                    palette.navInactiveBg
                 }
                 val tabBorder = if (selected) {
                     if (palette.isDark) palette.brass else palette.ruleDark
                 } else {
-                    Color(0xFF5A4837)
+                    palette.navInactiveBorder
                 }
                 val contentColor = if (selected) {
                     palette.inkPrimary
                 } else {
-                    Color(0xFFE7DBC5)
+                    palette.navInactiveContent
                 }
 
                 Box(

@@ -8,6 +8,7 @@ import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.model.NativePostcardSheetRequest
+import org.dakbaksho.app.navigation.DeskDestination
 
 sealed interface ActiveNativeSheet {
     val requestId: String
@@ -64,6 +65,8 @@ sealed interface ShellEffect {
     ) : ShellEffect
 
     data class LoadWebUrl(val url: String) : ShellEffect
+
+    data class NavigateTo(val destination: DeskDestination) : ShellEffect
 
     data class CheckForUpdate(val silent: Boolean) : ShellEffect
 

@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -87,20 +86,14 @@ fun DakbakshoShellContent(
         ) {
             webContent()
 
-            if (state.showNativeContacts && nativeContentSlot != null) {
+            if (nativeContentSlot != null && !state.hasLoadError) {
                 val contentTopPadding = if (showChrome) statusBarTop + 55.dp else statusBarTop
                 val contentBottomPadding = when {
                     imeVisible -> 0.dp
                     showChrome -> navBarBottom + 65.dp
                     else -> navBarBottom
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(palette.deskBg),
-                ) {
-                    nativeContentSlot(contentTopPadding, contentBottomPadding)
-                }
+                nativeContentSlot(contentTopPadding, contentBottomPadding)
             }
 
             if (state.hasLoadError) {
@@ -184,7 +177,7 @@ fun DakbakshoShellContent(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0x5216100C))
+                        .background(palette.scrim.copy(alpha = 0.32f))
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },

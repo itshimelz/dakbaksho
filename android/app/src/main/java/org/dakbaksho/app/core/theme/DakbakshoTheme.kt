@@ -30,6 +30,9 @@ data class DakbakshoPalette(
     val parchmentAlt: Color,
     val surfaceTopBar: Color,
     val surfaceBottomBar: Color,
+    val navInactiveBg: Color,
+    val navInactiveBorder: Color,
+    val navInactiveContent: Color,
     val inkPrimary: Color,
     val inkSecondary: Color,
     val inkMuted: Color,
@@ -40,6 +43,14 @@ data class DakbakshoPalette(
     val waxPine: Color,
     val brass: Color,
     val onWax: Color,
+    val dangerBorder: Color,
+    val dangerText: Color,
+    val dangerBgTint: Color,
+    val warningAccent: Color,
+    val pineText: Color,
+    val pinnedRowTint: Color,
+    val unreadNoticeBg: Color,
+    val scrim: Color,
 )
 
 val DaylightPalette = DakbakshoPalette(
@@ -51,6 +62,9 @@ val DaylightPalette = DakbakshoPalette(
     parchmentAlt = Color(0xFFEDE3CB),
     surfaceTopBar = Color(0xFFF5EEDD),
     surfaceBottomBar = Color(0xFF1E1713),
+    navInactiveBg = Color(0xFF1C1510),
+    navInactiveBorder = Color(0xFF5A4837),
+    navInactiveContent = Color(0xFFE7DBC5),
     inkPrimary = Color(0xFF211914),
     inkSecondary = Color(0xFF534438),
     inkMuted = Color(0xFF756455),
@@ -61,6 +75,14 @@ val DaylightPalette = DakbakshoPalette(
     waxPine = Color(0xFF244836),
     brass = Color(0xFFAF8E4B),
     onWax = Color(0xFFFAF5EA),
+    dangerBorder = Color(0xFF86201D),
+    dangerText = Color(0xFF86201D),
+    dangerBgTint = Color(0xFF86201D).copy(alpha = 0.09f),
+    warningAccent = Color(0xFF8F641B),
+    pineText = Color(0xFF244836),
+    pinnedRowTint = Color(0xFFAF8E4B).copy(alpha = 0.08f),
+    unreadNoticeBg = Color(0xFFEFE1D2),
+    scrim = Color(0xFF16100C),
 )
 
 val GaslampPalette = DakbakshoPalette(
@@ -72,6 +94,9 @@ val GaslampPalette = DakbakshoPalette(
     parchmentAlt = Color(0xFF2A221B),
     surfaceTopBar = Color(0xFF17110E),
     surfaceBottomBar = Color(0xFF17110E),
+    navInactiveBg = Color(0xFF1C1510),
+    navInactiveBorder = Color(0xFF5A4837),
+    navInactiveContent = Color(0xFFE7DBC5),
     inkPrimary = Color(0xFFF0E6D2),
     inkSecondary = Color(0xFFC7B89E),
     inkMuted = Color(0xFF9C8D76),
@@ -82,6 +107,14 @@ val GaslampPalette = DakbakshoPalette(
     waxPine = Color(0xFF2E6B47),
     brass = Color(0xFFC29A4C),
     onWax = Color(0xFFFAF5EA),
+    dangerBorder = Color(0xFFD25852),
+    dangerText = Color(0xFFE37872),
+    dangerBgTint = Color(0xFF9C2E2B).copy(alpha = 0.22f),
+    warningAccent = Color(0xFFD4A962),
+    pineText = Color(0xFF77C497),
+    pinnedRowTint = Color(0xFFD4A962).copy(alpha = 0.10f),
+    unreadNoticeBg = Color(0xFF2B211A),
+    scrim = Color(0xFF16100C),
 )
 
 val LocalDakbakshoPalette = staticCompositionLocalOf { DaylightPalette }
@@ -94,6 +127,8 @@ private val ArchivalShapes = Shapes(
     extraLarge = RoundedCornerShape(0.dp),
 )
 
+val ArchivalSerifFontFamily: FontFamily = FontFamily.Serif
+
 val SpecialEliteFontFamily = FontFamily(
     Font(R.font.special_elite, FontWeight.Normal),
     Font(R.font.special_elite, FontWeight.Medium),
@@ -103,19 +138,19 @@ val SpecialEliteFontFamily = FontFamily(
 
 val DakbakshoTypography = Typography(
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = ArchivalSerifFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         letterSpacing = 1.4.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = ArchivalSerifFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         letterSpacing = 0.6.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
+        fontFamily = ArchivalSerifFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,

@@ -23,9 +23,9 @@ interface ContactsRepository {
 
     suspend fun removeContact(contact: DeskContactItem): ContactActionResult
 
-    fun loadContactMeta(userPoBox: String): Map<String, ContactLocalMeta>
+    suspend fun loadContactMeta(userPoBox: String): Map<String, ContactLocalMeta>
 
-    fun saveContactMeta(
+    suspend fun saveContactMeta(
         userPoBox: String,
         contactKey: String,
         meta: ContactLocalMeta,

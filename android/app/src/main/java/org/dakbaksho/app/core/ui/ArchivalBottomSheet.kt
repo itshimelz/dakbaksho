@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +40,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -54,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -65,15 +66,16 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.dakbaksho.app.AppUpdateUiState
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
 import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativePickerOption
@@ -81,7 +83,6 @@ import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.model.NativePostcardSheetRequest
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import kotlin.math.exp
-import kotlin.math.roundToInt
 
 private fun decodeDataUrlBitmap(dataUrl: String, maxDimPx: Int = 1280): Bitmap? {
     if (dataUrl.isBlank()) return null
@@ -117,6 +118,7 @@ fun ArchivalBottomSheet(
     subtitle: String? = null,
     kicker: String? = null,
     accentTopBorder: Boolean = false,
+    dismissible: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -127,17 +129,19 @@ fun ArchivalBottomSheet(
 
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
     val maxUpPullPx = with(density) { 18.dp.toPx() }
-    var sheetHeightPx by remember { mutableFloatStateOf(with(density) { 520.dp.toPx() }) }
+    val isPreview = LocalInspectionMode.current
+    var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+    var readyToShow by remember { mutableStateOf(isPreview) }
     var crossedThreshold by remember { mutableStateOf(false) }
     var dismissing by remember { mutableStateOf(false) }
 
-    val isPreview = LocalInspectionMode.current
-    val offsetY = remember {
-        Animatable(if (isPreview) 0f else with(density) { 260.dp.toPx() })
-    }
+    val offsetY = remember { Animatable(0f) }
+    val hasMeasuredHeight = sheetHeightPx > 0f
 
-    LaunchedEffect(Unit) {
-        if (!isPreview) {
+    LaunchedEffect(hasMeasuredHeight) {
+        if (!isPreview && hasMeasuredHeight && !readyToShow) {
+            offsetY.snapTo(sheetHeightPx)
+            readyToShow = true
             offsetY.animateTo(
                 targetValue = 0f,
                 animationSpec = spring(
@@ -149,11 +153,13 @@ fun ArchivalBottomSheet(
     }
 
     fun dismissSmoothly() {
-        if (dismissing) return
+        if (!dismissible || dismissing) return
         dismissing = true
         scope.launch {
+            val target = (if (sheetHeightPx > 0f) sheetHeightPx else with(density) { 420.dp.toPx() }) +
+                with(density) { 48.dp.toPx() }
             offsetY.animateTo(
-                targetValue = sheetHeightPx + with(density) { 48.dp.toPx() },
+                targetValue = target,
                 animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
             )
             onDismiss()
@@ -164,22 +170,36 @@ fun ArchivalBottomSheet(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
-                val progress = (offsetY.value / sheetHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                drawRect(Color(0xFF16100C).copy(alpha = (1f - progress) * 0.62f))
+                val scrimAlpha = if (!readyToShow) {
+                    0f
+                } else {
+                    val height = sheetHeightPx.coerceAtLeast(1f)
+                    val progress = (offsetY.value / height).coerceIn(0f, 1f)
+                    (1f - progress) * 0.62f
+                }
+                drawRect(palette.scrim.copy(alpha = scrimAlpha))
             }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
             ) {
-                dismissSmoothly()
+                if (dismissible) {
+                    dismissSmoothly()
+                }
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .onSizeChanged { sheetHeightPx = it.height.toFloat().coerceAtLeast(1f) }
+                .onSizeChanged { size ->
+                    val measured = size.height.toFloat().coerceAtLeast(1f)
+                    if (measured != sheetHeightPx) {
+                        sheetHeightPx = measured
+                    }
+                }
                 .graphicsLayer {
+                    alpha = if (readyToShow) 1f else 0f
                     translationY = offsetY.value
                 }
                 .clickable(
@@ -196,7 +216,7 @@ fun ArchivalBottomSheet(
                 .imePadding(),
         ) {
             val dragState = rememberDraggableState { delta ->
-                if (dismissing) return@rememberDraggableState
+                if (!dismissible || dismissing) return@rememberDraggableState
                 val next = dampUpwardPull(offsetY.value + delta, maxUpPullPx)
                 scope.launch { offsetY.snapTo(next) }
                 val crossed = next >= dismissThresholdPx
@@ -211,25 +231,31 @@ fun ArchivalBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .draggable(
-                        state = dragState,
-                        orientation = Orientation.Vertical,
-                        onDragStopped = { velocity ->
-                            crossedThreshold = false
-                            if (offsetY.value >= dismissThresholdPx || velocity > 900f) {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                dismissSmoothly()
-                            } else {
-                                scope.launch {
-                                    offsetY.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = spring(
-                                            stiffness = Spring.StiffnessMediumLow,
-                                            dampingRatio = 0.86f,
-                                        ),
-                                    )
-                                }
-                            }
+                    .then(
+                        if (dismissible) {
+                            Modifier.draggable(
+                                state = dragState,
+                                orientation = Orientation.Vertical,
+                                onDragStopped = { velocity ->
+                                    crossedThreshold = false
+                                    if (offsetY.value >= dismissThresholdPx || velocity > 900f) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        dismissSmoothly()
+                                    } else {
+                                        scope.launch {
+                                            offsetY.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = spring(
+                                                    stiffness = Spring.StiffnessMediumLow,
+                                                    dampingRatio = 0.86f,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                            )
+                        } else {
+                            Modifier
                         },
                     ),
             ) {
@@ -250,7 +276,7 @@ fun ArchivalBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(start = 16.dp, end = 8.dp)
                         .padding(top = 4.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -290,20 +316,28 @@ fun ArchivalBottomSheet(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .border(1.dp, palette.ruleLight, shape = RectangleShape)
-                            .clickable { dismissSmoothly() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = ArchivalIcons.Close,
-                            contentDescription = "Close",
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(16.dp),
-                        )
+                    if (dismissible) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clickable(role = Role.Button) { dismissSmoothly() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .border(1.dp, palette.ruleLight, shape = RectangleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = ArchivalIcons.Close,
+                                    contentDescription = "Close",
+                                    tint = palette.inkPrimary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -328,6 +362,148 @@ fun ArchivalBottomSheet(
                 ) {
                     footer()
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArchivalUpdateBottomSheet(
+    state: AppUpdateUiState,
+    onConfirmUpdate: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = DakbakshoColors.current
+    when (state) {
+        is AppUpdateUiState.Available -> {
+            ArchivalBottomSheet(
+                title = "Update Available",
+                kicker = "Dakbaksho · Version ${state.info.latestVersionName}",
+                accentTopBorder = state.mandatory,
+                dismissible = !state.mandatory,
+                onDismiss = onDismiss,
+                footer = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (!state.mandatory) {
+                            ArchivalButton(
+                                text = "Later",
+                                onClick = onDismiss,
+                                variant = ArchivalButtonVariant.SECONDARY,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        ArchivalButton(
+                            text = "Update Now",
+                            onClick = onConfirmUpdate,
+                            variant = ArchivalButtonVariant.PRIMARY,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                },
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Version ${state.info.latestVersionName} is ready to install.",
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                        color = palette.inkPrimary,
+                    )
+                    if (state.info.releaseNotes.isNotBlank()) {
+                        Text(
+                            text = state.info.releaseNotes,
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                            color = palette.inkSecondary,
+                        )
+                    }
+                }
+            }
+        }
+        is AppUpdateUiState.Downloading -> {
+            val label = when {
+                state.progressPercent != null -> "Downloading update… ${state.progressPercent}%"
+                !state.versionLabel.isNullOrBlank() -> "Downloading Dakbaksho ${state.versionLabel}…"
+                else -> "Downloading update…"
+            }
+            ArchivalBottomSheet(
+                title = "Updating Dakbaksho",
+                kicker = "Dakbaksho · Package Download",
+                dismissible = false,
+                onDismiss = {},
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkSecondary,
+                    )
+                    if (state.progressPercent != null) {
+                        LinearProgressIndicator(
+                            progress = { state.progressPercent / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp),
+                            color = palette.waxRed,
+                            trackColor = palette.ruleLight,
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp),
+                            color = palette.waxRed,
+                            trackColor = palette.ruleLight,
+                        )
+                    }
+                }
+            }
+        }
+        is AppUpdateUiState.PermissionRequired -> {
+            ArchivalBottomSheet(
+                title = "Allow App Updates",
+                kicker = "Dakbaksho · Installer Permission",
+                dismissible = true,
+                onDismiss = onDismiss,
+                footer = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ArchivalButton(
+                            text = "Cancel",
+                            onClick = onDismiss,
+                            variant = ArchivalButtonVariant.SECONDARY,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ArchivalButton(
+                            text = "Open Settings",
+                            onClick = onOpenSettings,
+                            variant = ArchivalButtonVariant.PRIMARY,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                },
+            ) {
+                Text(
+                    text = "Enable \"Install unknown apps\" for Dakbaksho on the next screen, then return here to finish installing the update.",
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    color = palette.inkSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                )
             }
         }
     }
@@ -636,6 +812,7 @@ fun ArchivalPostcardBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .aspectRatio(3f / 2f)
                     .graphicsLayer {
                         rotationY = rotation
                         cameraDistance = 12f * density.density
@@ -657,9 +834,9 @@ fun ArchivalPostcardBottomSheet(
                     Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = if (showBack) "Postcard QR side" else "Postcard front side",
-                        contentScale = ContentScale.FillWidth,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .fillMaxSize()
                             .graphicsLayer {
                                 if (showBack) {
                                     rotationY = 180f
@@ -668,9 +845,7 @@ fun ArchivalPostcardBottomSheet(
                     )
                 } else {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(210.dp),
+                        modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

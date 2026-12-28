@@ -1,6 +1,8 @@
 package org.dakbaksho.app.data.repository
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.dakbaksho.app.core.local.ContactMetaPrefs
 import org.dakbaksho.app.core.model.DakbakshoJson
@@ -152,15 +154,19 @@ class ContactsRepositoryImpl(
         }
     }
 
-    override fun loadContactMeta(userPoBox: String): Map<String, ContactLocalMeta> =
-        contactMetaPrefs.loadAll(userPoBox)
+    override suspend fun loadContactMeta(userPoBox: String): Map<String, ContactLocalMeta> =
+        withContext(Dispatchers.IO) {
+            contactMetaPrefs.loadAll(userPoBox)
+        }
 
-    override fun saveContactMeta(
+    override suspend fun saveContactMeta(
         userPoBox: String,
         contactKey: String,
         meta: ContactLocalMeta,
     ) {
-        contactMetaPrefs.save(userPoBox, contactKey, meta)
+        withContext(Dispatchers.IO) {
+            contactMetaPrefs.save(userPoBox, contactKey, meta)
+        }
     }
 
     private fun parseMetaPayload(

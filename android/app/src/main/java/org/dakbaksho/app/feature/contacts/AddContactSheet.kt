@@ -16,19 +16,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
@@ -36,10 +35,6 @@ import org.dakbaksho.app.core.ui.ArchivalBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalTextInput
-
-private val GaslampErrorBorder = Color(0xFFD25852)
-private val GaslampErrorText = Color(0xFFE37872)
-private val GaslampErrorBg = Color(0xFF9C2E2B)
 
 @Composable
 fun AddContactSheet(
@@ -57,6 +52,7 @@ fun AddContactSheet(
     ArchivalBottomSheet(
         title = "Send contact request",
         subtitle = "Enter a PO Box or @dakbaksho.org handle. They will receive a notice and must accept before you are added to each other's Contacts.",
+        dismissible = !busy,
         onDismiss = {
             if (!busy) {
                 keyboardController?.hide()
@@ -130,28 +126,20 @@ fun AddContactSheet(
             }
 
             if (!error.isNullOrBlank()) {
-                val borderColor = if (palette.isDark) GaslampErrorBorder else palette.waxRed
-                val backgroundColor = if (palette.isDark) {
-                    GaslampErrorBg.copy(alpha = 0.22f)
-                } else {
-                    palette.waxRed.copy(alpha = 0.09f)
-                }
-                val textColor = if (palette.isDark) GaslampErrorText else palette.waxRed
-
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(backgroundColor, RectangleShape)
-                        .border(1.dp, borderColor, RectangleShape)
+                        .background(palette.dangerBgTint, RectangleShape)
+                        .border(1.dp, palette.dangerBorder, RectangleShape)
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Text(
                         text = error,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = ArchivalSerifFontFamily,
                         fontSize = 12.5.sp,
                         lineHeight = 17.sp,
-                        color = textColor,
+                        color = palette.dangerText,
                     )
                 }
             }

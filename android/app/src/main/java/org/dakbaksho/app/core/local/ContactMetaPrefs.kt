@@ -7,6 +7,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import org.dakbaksho.app.core.model.DakbakshoJson
 import org.dakbaksho.app.domain.model.ContactLocalMeta
+import java.util.concurrent.ConcurrentHashMap
 
 interface ContactMetaPrefs {
     fun loadAll(userPoBox: String): Map<String, ContactLocalMeta>
@@ -17,9 +18,55 @@ interface ContactMetaPrefs {
 class AndroidContactMetaPrefs(context: Context) : ContactMetaPrefs {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val cache = ConcurrentHashMap<String, Map<String, ContactLocalMeta>>()
+    private val writeLock = Any()
 
     override fun loadAll(userPoBox: String): Map<String, ContactLocalMeta> {
         val storageKey = storageKeyFor(userPoBox) ?: return emptyMap()
+        cache[storageKey]?.let { return it }
+        val loaded = readFromDisk(storageKey)
+        cache[storageKey] = loaded
+        return loaded
+    }
+
+    override fun save(userPoBox: String, contactKey: String, meta: ContactLocalMeta) {
+        val storageKey = storageKeyFor(userPoBox) ?: return
+        val normalizedKey = contactKey.trim().lowercase()
+        if (normalizedKey.isEmpty()) return
+
+        val sanitizedNote = meta.note.trim().take(ContactLocalMeta.MAX_NOTE_LENGTH)
+        synchronized(writeLock) {
+            val current = (cache[storageKey] ?: readFromDisk(storageKey)).toMutableMap()
+            if (!meta.pinned && sanitizedNote.isEmpty()) {
+                current.remove(normalizedKey)
+            } else {
+                current[normalizedKey] = ContactLocalMeta(
+                    pinned = meta.pinned,
+                    note = sanitizedNote,
+                )
+            }
+            val immutable = current.toMap()
+            cache[storageKey] = immutable
+            persist(storageKey, immutable)
+        }
+    }
+
+    override fun remove(userPoBox: String, contactKey: String) {
+        val storageKey = storageKeyFor(userPoBox) ?: return
+        val normalizedKey = contactKey.trim().lowercase()
+        if (normalizedKey.isEmpty()) return
+
+        synchronized(writeLock) {
+            val current = (cache[storageKey] ?: readFromDisk(storageKey)).toMutableMap()
+            if (current.remove(normalizedKey) != null) {
+                val immutable = current.toMap()
+                cache[storageKey] = immutable
+                persist(storageKey, immutable)
+            }
+        }
+    }
+
+    private fun readFromDisk(storageKey: String): Map<String, ContactLocalMeta> {
         val raw = prefs.getString(storageKey, null) ?: return emptyMap()
         val parsed = runCatching {
             DakbakshoJson.decodeFromString(mapSerializer, raw)
@@ -37,35 +84,6 @@ class AndroidContactMetaPrefs(context: Context) : ContactMetaPrefs {
                     )
                 }
             }
-        }
-    }
-
-    override fun save(userPoBox: String, contactKey: String, meta: ContactLocalMeta) {
-        val storageKey = storageKeyFor(userPoBox) ?: return
-        val normalizedKey = contactKey.trim().lowercase()
-        if (normalizedKey.isEmpty()) return
-
-        val sanitizedNote = meta.note.trim().take(ContactLocalMeta.MAX_NOTE_LENGTH)
-        val current = loadAll(userPoBox).toMutableMap()
-        if (!meta.pinned && sanitizedNote.isEmpty()) {
-            current.remove(normalizedKey)
-        } else {
-            current[normalizedKey] = ContactLocalMeta(
-                pinned = meta.pinned,
-                note = sanitizedNote,
-            )
-        }
-        persist(storageKey, current)
-    }
-
-    override fun remove(userPoBox: String, contactKey: String) {
-        val storageKey = storageKeyFor(userPoBox) ?: return
-        val normalizedKey = contactKey.trim().lowercase()
-        if (normalizedKey.isEmpty()) return
-
-        val current = loadAll(userPoBox).toMutableMap()
-        if (current.remove(normalizedKey) != null) {
-            persist(storageKey, current)
         }
     }
 

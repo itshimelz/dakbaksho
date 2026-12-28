@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.ViewGroup
 import android.widget.Toast
 import android.webkit.CookieManager
@@ -30,13 +31,19 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
@@ -45,6 +52,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
@@ -57,13 +65,29 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
+import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.ui.ArchivalConfirmBottomSheet
+import org.dakbaksho.app.core.ui.ArchivalUpdateBottomSheet
 import org.dakbaksho.app.di.AppContainer
 import org.dakbaksho.app.domain.model.DeskContactItem
 import org.dakbaksho.app.feature.contacts.AddContactSheet
@@ -73,7 +97,9 @@ import org.dakbaksho.app.feature.contacts.ContactsViewModel
 import org.dakbaksho.app.feature.shell.DakbakshoShellContent
 import org.dakbaksho.app.feature.shell.ShellEffect
 import org.dakbaksho.app.feature.shell.ShellViewModel
+import org.dakbaksho.app.navigation.DeskDestination
 import org.json.JSONObject
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
@@ -85,6 +111,9 @@ class MainActivity : ComponentActivity() {
         private const val SPLASH_FAILSAFE_MS = 2200L
         private const val PAGE_LOAD_WATCHDOG_MS = 14000L
         private const val BACK_EVAL_TIMEOUT_MS = 350L
+        private const val PROGRAMMATIC_NAV_GUARD_MS = 700L
+        private val INTERNAL_ORIGINS = setOf("https://dakbaksho.org", "https://www.dakbaksho.org")
+        private val cookieFlushExecutor = Executors.newSingleThreadExecutor()
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -93,6 +122,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var contactsViewModel: ContactsViewModel
     private lateinit var appUpdater: AppUpdater
     private val pendingRemoveContactFlow = MutableStateFlow<DeskContactItem?>(null)
+    private val navDestinationChannel = Channel<DeskDestination>(Channel.BUFFERED)
+    private val webRouteChannel = Channel<String>(Channel.BUFFERED)
+    private var programmaticNavTarget: DeskDestination? = null
+    private var programmaticNavUntilMs: Long = 0L
 
     private var webView: WebView? = null
     private var bridgeRef: DakbakshoBridge? = null
@@ -157,7 +190,7 @@ class MainActivity : ComponentActivity() {
         }
         super.onCreate(savedInstanceState)
 
-        appContainer = AppContainer(applicationContext)
+        appContainer = (application as DakbakshoApplication).appContainer
         viewModel = ViewModelProvider(
             this,
             ShellViewModel.factory(appContainer),
@@ -170,13 +203,17 @@ class MainActivity : ComponentActivity() {
             ),
         )[ContactsViewModel::class.java]
 
-        DakbakshoBridge.ensureNotificationChannels(this)
+        DakbakshoBridge.ensureNotificationChannels(applicationContext)
         updateSystemBars(viewModel.uiState.value.chromeState.isGaslamp)
-        appUpdater = AppUpdater(this)
+        appUpdater = AppUpdater(
+            context = applicationContext,
+            baseHttpClient = appContainer.okHttpClient,
+            launchActivity = ::launchActivitySafely,
+        )
 
         val startUrl = resolveAllowedUrl(intent) ?: BuildConfig.APP_URL
         lastKnownUrl = startUrl
-        viewModel.onRouteChanged(startUrl)
+        viewModel.onDestinationActive(DeskDestination.fromUrl(startUrl, BuildConfig.APP_URL))
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -198,12 +235,62 @@ class MainActivity : ComponentActivity() {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
             val pendingRemoveContact by pendingRemoveContactFlow.collectAsStateWithLifecycle()
+            val updateUiState by appUpdater.uiState.collectAsStateWithLifecycle()
             val density = LocalDensity.current
             val imeVisible = WindowInsets.ime.getBottom(density) > 0
             val statusBarTop = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
             val navBarBottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
             val statusBarDp = statusBarTop.value.toInt()
             val navBarDp = navBarBottom.value.toInt()
+
+            val initialBackStackKeys = remember(startUrl) {
+                DeskDestination.initialBackStack(startUrl, BuildConfig.APP_URL)
+            }
+            val backStack = rememberNavBackStack(
+                DeskDestination.savedStateConfiguration,
+                *initialBackStackKeys,
+            )
+
+            LaunchedEffect(backStack) {
+                launch {
+                    navDestinationChannel.receiveAsFlow().collect { destination ->
+                        pushDestination(backStack, destination)
+                        viewModel.onDestinationActive(destination)
+                        syncWebViewToDestination(destination, isPop = false)
+                    }
+                }
+                launch {
+                    webRouteChannel.receiveAsFlow().collect { url ->
+                        val next = DeskDestination.fromUrl(url, BuildConfig.APP_URL)
+                        val guardedTarget = programmaticNavTarget
+                        val now = SystemClock.uptimeMillis()
+                        if (guardedTarget != null && now < programmaticNavUntilMs) {
+                            if (next == guardedTarget) {
+                                programmaticNavTarget = null
+                                programmaticNavUntilMs = 0L
+                            }
+                            return@collect
+                        }
+                        if (guardedTarget != null) {
+                            programmaticNavTarget = null
+                            programmaticNavUntilMs = 0L
+                        }
+                        if (syncBackStackFromWeb(backStack, next)) {
+                            val active = backStack.lastOrNull() as? DeskDestination ?: next
+                            viewModel.onDestinationActive(active)
+                        }
+                    }
+                }
+            }
+
+            val overlayBackEnabled = updateUiState != null ||
+                pendingRemoveContact != null ||
+                contactsUiState.addContactSheetOpen ||
+                (uiState.showNativeContacts && (contactsUiState.editingNoteKey != null || contactsUiState.expandedContactKey != null)) ||
+                uiState.activeNativeSheet != null ||
+                uiState.noticesOpen ||
+                uiState.menuOpen ||
+                uiState.webModalOverlay
 
             LaunchedEffect(statusBarDp, navBarDp) {
                 syncNativeInsetsToWeb(statusBarDp, navBarDp)
@@ -245,30 +332,77 @@ class MainActivity : ComponentActivity() {
                         onSaveImage = viewModel::onSaveImage,
                         onRetryLoad = viewModel::onRetryLoad,
                         nativeContentSlot = { topPadding, bottomPadding ->
-                            ContactsContent(
-                                state = contactsUiState,
-                                topPadding = topPadding,
-                                bottomPadding = bottomPadding,
-                                onSelectTab = contactsViewModel::onSelectTab,
-                                onSearchQueryChange = contactsViewModel::onSearchQueryChange,
-                                onClearSearch = contactsViewModel::onClearSearch,
-                                onSelectSortMode = contactsViewModel::onSelectSortMode,
-                                onToggleExpandContact = contactsViewModel::onToggleExpandContact,
-                                onStartEditNote = contactsViewModel::onStartEditNote,
-                                onNoteDraftChange = contactsViewModel::onNoteDraftChange,
-                                onCancelEditNote = contactsViewModel::onCancelEditNote,
-                                onSaveNote = contactsViewModel::onSaveNote,
-                                onTogglePin = contactsViewModel::onTogglePin,
-                                onCopyAddress = contactsViewModel::onCopyAddress,
-                                onComposeToContact = contactsViewModel::onComposeToContact,
-                                onViewContactLetters = contactsViewModel::onViewContactLetters,
-                                onOpenSignIn = contactsViewModel::onOpenSignIn,
-                                onOpenAddContactSheet = contactsViewModel::onOpenAddContactSheet,
-                                onAcceptRequest = contactsViewModel::onAcceptRequest,
-                                onDeclineRequest = contactsViewModel::onDeclineRequest,
-                                onCancelRequest = contactsViewModel::onCancelRequest,
-                                onRemoveContactClick = contactsViewModel::onRemoveContactClick,
-                                onRetry = { contactsViewModel.refresh(force = true) },
+                            NavDisplay(
+                                backStack = backStack,
+                                onBack = { popBackStackAndSync(backStack) },
+                                entryDecorators = listOf(
+                                    rememberSaveableStateHolderNavEntryDecorator(),
+                                    rememberViewModelStoreNavEntryDecorator(),
+                                ),
+                                transitionSpec = {
+                                    fadeIn(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                                        fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing))
+                                },
+                                popTransitionSpec = {
+                                    fadeIn(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                                        fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing))
+                                },
+                                predictivePopTransitionSpec = {
+                                    fadeIn(animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                                        fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing))
+                                },
+                                entryProvider = entryProvider {
+                                    entry<DeskDestination.Tab> { destination ->
+                                        when (destination.tab) {
+                                            DeskTab.CONTACTS -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(DakbakshoColors.current.deskBg),
+                                                ) {
+                                                    ContactsContent(
+                                                        state = contactsUiState,
+                                                        topPadding = topPadding,
+                                                        bottomPadding = bottomPadding,
+                                                        onSelectTab = contactsViewModel::onSelectTab,
+                                                        onSearchQueryChange = contactsViewModel::onSearchQueryChange,
+                                                        onClearSearch = contactsViewModel::onClearSearch,
+                                                        onSelectSortMode = contactsViewModel::onSelectSortMode,
+                                                        onToggleExpandContact = contactsViewModel::onToggleExpandContact,
+                                                        onStartEditNote = contactsViewModel::onStartEditNote,
+                                                        onNoteDraftChange = contactsViewModel::onNoteDraftChange,
+                                                        onCancelEditNote = contactsViewModel::onCancelEditNote,
+                                                        onSaveNote = contactsViewModel::onSaveNote,
+                                                        onTogglePin = contactsViewModel::onTogglePin,
+                                                        onCopyAddress = contactsViewModel::onCopyAddress,
+                                                        onComposeToContact = contactsViewModel::onComposeToContact,
+                                                        onViewContactLetters = contactsViewModel::onViewContactLetters,
+                                                        onOpenSignIn = contactsViewModel::onOpenSignIn,
+                                                        onOpenAddContactSheet = contactsViewModel::onOpenAddContactSheet,
+                                                        onAcceptRequest = contactsViewModel::onAcceptRequest,
+                                                        onDeclineRequest = contactsViewModel::onDeclineRequest,
+                                                        onCancelRequest = contactsViewModel::onCancelRequest,
+                                                        onRemoveContactClick = contactsViewModel::onRemoveContactClick,
+                                                        onRetry = { contactsViewModel.refresh(force = true) },
+                                                    )
+                                                }
+                                            }
+                                            DeskTab.DESK,
+                                            DeskTab.TRANSIT,
+                                            DeskTab.LETTERBOX,
+                                            DeskTab.ATLAS,
+                                            DeskTab.PROFILE,
+                                            DeskTab.KEEPSAKES,
+                                            DeskTab.SETTINGS,
+                                            -> {
+                                                Spacer(modifier = Modifier.fillMaxSize())
+                                            }
+                                        }
+                                    }
+                                    entry<DeskDestination.WebRoute> {
+                                        Spacer(modifier = Modifier.fillMaxSize())
+                                    }
+                                },
                             )
                         },
                     ) {
@@ -321,21 +455,30 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
+
+                    updateUiState?.let { state ->
+                        ArchivalUpdateBottomSheet(
+                            state = state,
+                            onConfirmUpdate = appUpdater::confirmAvailableUpdate,
+                            onOpenSettings = appUpdater::openUnknownSourcesSettings,
+                            onDismiss = appUpdater::dismissUi,
+                        )
+                    }
+
+                    val overlayBackState = rememberNavigationEventState(
+                        currentInfo = NavigationEventInfo.None,
+                    )
+                    NavigationBackHandler(
+                        state = overlayBackState,
+                        isBackEnabled = overlayBackEnabled,
+                        onBackCompleted = { handleOverlayBack(backStack) },
+                    )
                 }
             }
         }
 
         mainHandler.postDelayed({ initialPageReady = true }, SPLASH_FAILSAFE_MS)
         mainHandler.postDelayed({ appUpdater.checkForUpdate(silent = true) }, 2500L)
-
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    handleBackPressed()
-                }
-            },
-        )
 
         ContextCompat.registerReceiver(
             this,
@@ -352,9 +495,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         val nextUrl = resolveAllowedUrl(intent) ?: return
-        lastKnownUrl = nextUrl
-        viewModel.onRouteChanged(nextUrl)
-        webView?.loadUrl(nextUrl)
+        navDestinationChannel.trySend(DeskDestination.fromUrl(nextUrl, BuildConfig.APP_URL))
     }
 
     override fun onResume() {
@@ -366,7 +507,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        CookieManager.getInstance().flush()
+        cookieFlushExecutor.execute {
+            runCatching { CookieManager.getInstance().flush() }
+        }
         webView?.onPause()
         super.onPause()
     }
@@ -382,6 +525,12 @@ class MainActivity : ComponentActivity() {
         }
         destroyWebView()
         super.onDestroy()
+    }
+
+    private fun launchActivitySafely(intent: Intent) {
+        if (!isFinishing && !isDestroyed) {
+            runCatching { startActivity(intent) }
+        }
     }
 
     private fun handleContactsEffect(effect: ContactsEffect) {
@@ -408,9 +557,7 @@ class MainActivity : ComponentActivity() {
             }
             ContactsEffect.OpenSignIn -> {
                 val loginUrl = "${BuildConfig.APP_URL.trimEnd('/')}/login"
-                lastKnownUrl = loginUrl
-                viewModel.onRouteChanged(loginUrl)
-                webView?.loadUrl(loginUrl)
+                navDestinationChannel.trySend(DeskDestination.WebRoute(loginUrl))
             }
             is ContactsEffect.ConfirmRemoveContact -> {
                 pendingRemoveContactFlow.value = effect.contact
@@ -427,9 +574,12 @@ class MainActivity : ComponentActivity() {
                 value = effect.value,
             )
             is ShellEffect.LoadWebUrl -> {
-                lastKnownUrl = effect.url
-                viewModel.onRouteChanged(effect.url)
-                webView?.loadUrl(effect.url)
+                navDestinationChannel.trySend(
+                    DeskDestination.fromUrl(effect.url, BuildConfig.APP_URL),
+                )
+            }
+            is ShellEffect.NavigateTo -> {
+                navDestinationChannel.trySend(effect.destination)
             }
             is ShellEffect.CheckForUpdate -> appUpdater.checkForUpdate(silent = effect.silent)
             is ShellEffect.ShareImage -> bridgeRef?.shareImageBase64(
@@ -542,6 +692,23 @@ class MainActivity : ComponentActivity() {
         evaluateOnWebView(wv, script)
     }
 
+    private fun buildDocumentStartScript(statusBarDp: Int, navBarDp: Int): String {
+        val topChrome = statusBarDp + 55
+        val bottomChrome = navBarDp + 65
+        return "(function(){" +
+            "var d=document.documentElement;if(!d)return;" +
+            "d.classList.add('android-webview');" +
+            "var p=(window.location&&window.location.pathname||'/').replace(/\\/+$/,'')||'/';" +
+            "var desk={'/':1,'/transit':1,'/letterbox':1,'/atlas':1,'/keepsakes':1,'/collection':1,'/contacts':1,'/profile':1,'/profile/edit':1,'/settings':1};" +
+            "if(desk[p]){d.classList.add('android-native-chrome');}" +
+            "var s=d.style;" +
+            "s.setProperty('--native-status-bar','${statusBarDp}px');" +
+            "s.setProperty('--native-nav-bar','${navBarDp}px');" +
+            "s.setProperty('--native-chrome-top','${topChrome}px');" +
+            "s.setProperty('--native-chrome-bottom','${bottomChrome}px');" +
+            "})();"
+    }
+
     private fun updateSystemBars(dark: Boolean) {
         if (lastSystemBarDark == dark) return
         lastSystemBarDark = dark
@@ -590,15 +757,104 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun navigateBackOrFinish(wv: WebView?) {
-        if (wv != null && !viewModel.uiState.value.hasLoadError && wv.canGoBack()) {
-            wv.goBack()
-        } else {
-            finish()
+    private fun pushDestination(backStack: NavBackStack<NavKey>, target: DeskDestination) {
+        if (backStack.lastOrNull() == target) return
+        val root = DeskDestination.Tab(DeskTab.DESK)
+        if (target == root) {
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+            if (backStack.isEmpty()) {
+                backStack.add(root)
+            }
+            return
+        }
+        backStack.add(target)
+        while (backStack.size > DeskDestination.MAX_BACK_STACK_DEPTH) {
+            backStack.removeAt(1)
         }
     }
 
-    private fun handleBackPressed() {
+    private fun syncBackStackFromWeb(backStack: NavBackStack<NavKey>, next: DeskDestination): Boolean {
+        if (backStack.lastOrNull() == next) return false
+        if (backStack.size >= 2 && backStack[backStack.lastIndex - 1] == next) {
+            backStack.removeLastOrNull()
+            return true
+        }
+        val root = DeskDestination.Tab(DeskTab.DESK)
+        if (next == root && backStack.size > 1) {
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+            return true
+        }
+        pushDestination(backStack, next)
+        return true
+    }
+
+    private fun popBackStackAndSync(backStack: NavBackStack<NavKey>) {
+        if (backStack.size <= 1) return
+        backStack.removeLastOrNull()
+        val destination = backStack.lastOrNull() as? DeskDestination
+            ?: DeskDestination.Tab(DeskTab.DESK)
+        viewModel.onDestinationActive(destination)
+        syncWebViewToDestination(destination, isPop = true)
+    }
+
+    private fun syncWebViewToDestination(destination: DeskDestination, isPop: Boolean) {
+        val targetUrl = destination.toUrl(BuildConfig.APP_URL)
+        lastKnownUrl = targetUrl
+        programmaticNavTarget = destination
+        programmaticNavUntilMs = SystemClock.uptimeMillis() + PROGRAMMATIC_NAV_GUARD_MS
+
+        val wv = webView ?: return
+        val state = viewModel.uiState.value
+        when (destination) {
+            is DeskDestination.Tab -> {
+                if (state.pageLoadedOnce && !state.hasLoadError && state.webBridgeSynced) {
+                    val payload = JSONObject()
+                        .put("type", "navigate_tab")
+                        .put("tab", destination.tab.routeKey)
+                        .put("path", destination.tab.path)
+                        .toString()
+                    dispatchNativeAction(payload)
+                } else {
+                    wv.loadUrl(targetUrl)
+                }
+            }
+            is DeskDestination.WebRoute -> {
+                if (isPop && wv.canGoBack()) {
+                    val history = wv.copyBackForwardList()
+                    val previous = if (history.currentIndex > 0) {
+                        history.getItemAtIndex(history.currentIndex - 1)
+                    } else {
+                        null
+                    }
+                    if (previous?.url == targetUrl) {
+                        wv.goBack()
+                        return
+                    }
+                }
+                wv.loadUrl(targetUrl)
+            }
+        }
+    }
+
+    private fun handleOverlayBack(backStack: NavBackStack<NavKey>) {
+        when (val updateState = appUpdater.uiState.value) {
+            is AppUpdateUiState.Available -> {
+                if (!updateState.mandatory) {
+                    appUpdater.dismissUi()
+                }
+                return
+            }
+            is AppUpdateUiState.Downloading -> return
+            is AppUpdateUiState.PermissionRequired -> {
+                appUpdater.dismissUi()
+                return
+            }
+            null -> Unit
+        }
         if (pendingRemoveContactFlow.value != null) {
             pendingRemoveContactFlow.value = null
             return
@@ -614,13 +870,15 @@ class MainActivity : ComponentActivity() {
         val wv = webView
         val state = viewModel.uiState.value
         if (wv == null || state.hasLoadError || !state.pageLoadedOnce) {
-            navigateBackOrFinish(wv)
+            viewModel.onWebModalOverlayChange(false)
+            popBackStackAndSync(backStack)
             return
         }
         val handled = AtomicBoolean(false)
         val fallback = Runnable {
             if (handled.compareAndSet(false, true)) {
-                navigateBackOrFinish(wv)
+                viewModel.onWebModalOverlayChange(false)
+                popBackStackAndSync(backStack)
             }
         }
         mainHandler.postDelayed(fallback, BACK_EVAL_TIMEOUT_MS)
@@ -630,7 +888,8 @@ class MainActivity : ComponentActivity() {
             mainHandler.removeCallbacks(fallback)
             if (!handled.compareAndSet(false, true)) return@evaluateJavascript
             if (result == "true") return@evaluateJavascript
-            navigateBackOrFinish(wv)
+            viewModel.onWebModalOverlayChange(false)
+            popBackStackAndSync(backStack)
         }
     }
 
@@ -668,9 +927,7 @@ class MainActivity : ComponentActivity() {
             val customTabs = CustomTabsIntent.Builder().build()
             customTabs.launchUrl(this, uri)
         }.onFailure {
-            runCatching {
-                startActivity(Intent(Intent.ACTION_VIEW, uri))
-            }
+            launchActivitySafely(Intent(Intent.ACTION_VIEW, uri))
         }
     }
 
@@ -718,6 +975,16 @@ class MainActivity : ComponentActivity() {
                 userAgentString = "$userAgentString DakbakshoAndroid/${BuildConfig.VERSION_NAME}"
             }
 
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                runCatching {
+                    WebViewCompat.addDocumentStartJavaScript(
+                        this,
+                        buildDocumentStartScript(lastStatusBarDp, lastNavBarDp),
+                        INTERNAL_ORIGINS,
+                    )
+                }
+            }
+
             val selfWebView = this
             CookieManager.getInstance().apply {
                 setAcceptCookie(true)
@@ -725,8 +992,9 @@ class MainActivity : ComponentActivity() {
             }
 
             val bridge = DakbakshoBridge(
-                context = this@MainActivity,
+                context = applicationContext,
                 hostView = { webView },
+                launchActivity = ::launchActivitySafely,
                 onThemeChange = viewModel::onThemeFromBridge,
                 onRequestNotificationPermission = ::requestNotificationPermissionIfNeeded,
                 onCheckForUpdate = { appUpdater.checkForUpdate(silent = false) },
@@ -789,6 +1057,7 @@ class MainActivity : ComponentActivity() {
                     viewModel.onPageFinished(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
+                        webRouteChannel.trySend(url)
                     }
                     val isDeskRoute = ShellViewModel.isDeskShellUrl(url)
                     view?.evaluateJavascript(
@@ -801,7 +1070,9 @@ class MainActivity : ComponentActivity() {
 
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                     super.doUpdateVisitedHistory(view, url, isReload)
-                    viewModel.onRouteChanged(url)
+                    if (!isReload && !url.isNullOrBlank() && url.startsWith("https://")) {
+                        webRouteChannel.trySend(url)
+                    }
                 }
 
                 override fun onReceivedError(

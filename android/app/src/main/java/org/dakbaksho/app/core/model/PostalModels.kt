@@ -9,6 +9,7 @@ val DakbakshoJson: Json = Json {
     encodeDefaults = true
 }
 
+@Serializable
 enum class DeskTab(
     val routeKey: String,
     val path: String,

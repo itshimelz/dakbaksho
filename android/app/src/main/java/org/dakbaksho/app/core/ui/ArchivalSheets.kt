@@ -69,6 +69,7 @@ fun ArchivalPopover(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = DakbakshoColors.current
+    val fillPath = remember { Path() }
 
     Column(
         modifier = modifier
@@ -90,12 +91,11 @@ fun ArchivalPopover(
             val centerX = (size.width - caretEndOffset.toPx())
                 .coerceIn(halfBase + 8.dp.toPx(), size.width - halfBase - 8.dp.toPx())
             val h = size.height
-            val fillPath = Path().apply {
-                moveTo(centerX - halfBase, h)
-                lineTo(centerX, 0f)
-                lineTo(centerX + halfBase, h)
-                close()
-            }
+            fillPath.reset()
+            fillPath.moveTo(centerX - halfBase, h)
+            fillPath.lineTo(centerX, 0f)
+            fillPath.lineTo(centerX + halfBase, h)
+            fillPath.close()
             drawPath(path = fillPath, color = palette.parchment)
             drawLine(
                 color = palette.ruleDark,
@@ -145,7 +145,7 @@ fun ArchivalPopover(
                     color = palette.inkSecondary,
                     modifier = Modifier
                         .clickable(onClick = onDismiss)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                 )
             }
 
@@ -339,7 +339,7 @@ fun ArchivalNoticesPopoverContent(
 ) {
     val palette = DakbakshoColors.current
     val isDark = palette.isDark
-    val unreadBg = if (isDark) Color(0xFF2B211A) else Color(0xFFEFE1D2)
+    val unreadBg = palette.unreadNoticeBg
     val brassBadge = Color(0xFF9C7A3C)
 
     if (payload.contactRequests.isEmpty() && payload.notices.isEmpty()) {

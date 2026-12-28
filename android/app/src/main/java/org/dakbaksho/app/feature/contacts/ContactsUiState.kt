@@ -1,5 +1,6 @@
 package org.dakbaksho.app.feature.contacts
 
+import androidx.compose.runtime.Immutable
 import org.dakbaksho.app.domain.model.DeskContactItem
 import org.dakbaksho.app.domain.model.IncomingContactRequestItem
 import org.dakbaksho.app.domain.model.OutgoingContactRequestItem
@@ -16,6 +17,7 @@ enum class ContactSortMode(val label: String) {
     ALPHA("A–Z"),
 }
 
+@Immutable
 data class ContactRowUi(
     val key: String,
     val contact: DeskContactItem,
@@ -31,6 +33,7 @@ data class ContactRowUi(
     val totalCount: Int get() = sentCount + receivedCount
 }
 
+@Immutable
 data class ContactsUiState(
     val isSignedIn: Boolean = false,
     val userPoBox: String? = null,
