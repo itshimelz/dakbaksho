@@ -28,6 +28,14 @@ import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 export type EnvelopeCardMode = 'transit' | 'recalled' | 'letterbox' | 'keepsakes';
 export type EnvelopeContactState = 'none' | 'can_request' | 'pending' | 'connected';
 
+function getPostmarkTiltDeg(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return (Math.abs(hash) % 15) - 7;
+}
+
 export const EnvelopeCard = React.memo(function EnvelopeCard({
   letter,
   mode,
@@ -102,11 +110,15 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   const handleActivate = () => {
     if (clickable && onOpen) onOpen(letter.id);
   };
+  const postmarkTiltDeg = getPostmarkTiltDeg(letter.id);
 
   return (
     <article
       className={`real-envelope postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink}${clickable ? ' clickable' : ''}${isOpened ? ' opened' : ' sealed'}${mode === 'recalled' ? ' env-recalled' : mode === 'transit' ? (isIncoming ? ' env-incoming' : ' env-outgoing') : mode === 'letterbox' ? ' env-letterbox' : ' env-keepsake'}${isNew ? ' dakbaksho-card-enter' : ''}`}
-      style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}
+      style={{
+        '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily,
+        '--pc-postmark-tilt': `${postmarkTiltDeg}deg`,
+      } as React.CSSProperties}
       tabIndex={clickable ? 0 : undefined}
       role={clickable ? 'button' : undefined}
       onClick={clickable ? handleActivate : undefined}
@@ -269,11 +281,20 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
             <span className="env-progress-pct">{pct}%</span>
             <span className="env-progress-rem">{formatRemainingMs(remMs)}</span>
           </div>
-          <div className="transit-bar-track env-bar-track">
-            <div
-              className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
-              style={{ transform: `scaleX(${progress.ratio})` }}
+          <div className="env-route-strip">
+            <span className="env-route-node is-origin" aria-hidden="true" />
+            <div className="transit-bar-track env-bar-track">
+              <div
+                className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
+                style={{ transform: `scaleX(${progress.ratio})` }}
+              />
+            </div>
+            <span
+              className={`env-route-marker${isIncoming ? ' is-incoming' : ''}`}
+              style={{ left: `calc(5px + ${Math.max(0, Math.min(100, pct)) / 100} * (100% - 10px))` }}
+              aria-hidden="true"
             />
+            <span className="env-route-node is-dest" aria-hidden="true" />
           </div>
           <div className="env-progress-dates">
             <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>

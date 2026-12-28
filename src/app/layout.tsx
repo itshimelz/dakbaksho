@@ -28,6 +28,7 @@ import './styles/reader-flipbook.css';
 import './styles/fold-ritual.css';
 import './styles/pull-to-refresh.css';
 import './styles/guest-coupon.css';
+import './styles/archival-craft.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],

@@ -1174,7 +1174,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                 {mobilePane === 'dispatch' ? '✓' : '1'}
               </span>
               <span className="desk-step-copy">
-                <span className="desk-step-title">Write letter</span>
+                <span className="desk-step-title">
+                  Write letter
+                  <kbd className="desk-keycap" aria-hidden="true">
+                    <ArrowLeftIcon className="desk-keycap-ico" />
+                  </kbd>
+                </span>
                 <span className="desk-step-meta">
                   {mobilePane === 'dispatch' ? 'Done · Edit draft' : 'Draft & stationery'}
                 </span>
@@ -1201,7 +1206,12 @@ export const WritingDesk = React.memo(function WritingDesk({
                 2
               </span>
               <span className="desk-step-copy">
-                <span className="desk-step-title">Address &amp; dispatch</span>
+                <span className="desk-step-title">
+                  Address &amp; dispatch
+                  <kbd className="desk-keycap" aria-hidden="true">
+                    <ArrowRightIcon className="desk-keycap-ico" />
+                  </kbd>
+                </span>
                 <span className="desk-step-meta">Recipient &amp; post</span>
               </span>
             </button>

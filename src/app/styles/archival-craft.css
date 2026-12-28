@@ -1,0 +1,292 @@
+/* ==========================================================================
+   Dakbaksho Archival Craft Module (#1, #3, #4)
+   - Tactile rag-paper grain & Gaslamp candlelight desk vignette (zero shadows)
+   - Stacked unopened envelopes, deterministic postmark tilt & route markers
+   - Desktop stamped keycap hints & calm Write <-> Dispatch micro-motion
+   ========================================================================== */
+
+:root {
+  --archival-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  --archival-corners:
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark)),
+    linear-gradient(var(--rule-dark), var(--rule-dark));
+}
+
+body.gaslamp-mode {
+  background-image:
+    radial-gradient(ellipse 78% 64% at 50% 34%, rgba(175, 142, 75, 0.085) 0%, rgba(175, 142, 75, 0.02) 48%, transparent 74%),
+    linear-gradient(to right, rgba(255, 236, 198, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 236, 198, 0.028) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
+}
+
+.letter-sheet,
+.postcard-sheet,
+.real-envelope.postcard-card {
+  position: relative;
+}
+
+.letter-sheet::after,
+.postcard-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--archival-grain);
+  background-size: 180px 180px;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  z-index: 2;
+}
+
+body.gaslamp-mode .letter-sheet::after,
+body.gaslamp-mode .postcard-sheet::after {
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+}
+
+.empty-ledger,
+.auth-gate-card {
+  background-image: var(--archival-corners);
+  background-repeat: no-repeat;
+  background-size: 12px 1.5px, 1.5px 12px;
+  background-position:
+    top 8px left 8px, top 8px left 8px,
+    top 8px right 8px, top 8px right 8px,
+    bottom 8px left 8px, bottom 8px left 8px,
+    bottom 8px right 8px, bottom 8px right 8px;
+}
+
+.envelope-grid {
+  isolation: isolate;
+}
+
+.real-envelope.postcard-card.env-letterbox.sealed {
+  z-index: 0;
+}
+
+.real-envelope.postcard-card.env-letterbox.sealed::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  right: -4px;
+  bottom: -4px;
+  border: 1px solid var(--rule-light);
+  background-color: var(--parchment-alt);
+  z-index: -1;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.real-envelope.postcard-card.env-letterbox.sealed.clickable:hover::before {
+  transform: translate(1px, 2px);
+}
+
+body.gaslamp-mode .real-envelope.postcard-card.env-letterbox.sealed::before {
+  border-color: rgba(235, 214, 178, 0.24);
+  background-color: #2A2019;
+}
+
+.real-envelope.postcard-card .pc-postmark {
+  transform: rotate(var(--pc-postmark-tilt, -3deg));
+  opacity: 0.76;
+}
+
+.real-envelope.postcard-card .pc-stamp-slot {
+  outline: 1px dashed rgba(36, 28, 24, 0.24);
+  outline-offset: 2px;
+}
+
+body.gaslamp-mode .real-envelope.postcard-card .pc-stamp-slot {
+  outline-color: rgba(235, 214, 178, 0.24);
+}
+
+.env-route-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline: 5px;
+  margin-block: 2px;
+}
+
+.env-route-strip .env-bar-track {
+  width: 100%;
+}
+
+.env-route-node {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translateY(-50%);
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.env-route-node.is-origin {
+  left: 0;
+  border: 1.5px solid var(--ink-secondary);
+  background-color: var(--surface-paper);
+  border-radius: 50%;
+}
+
+.env-route-node.is-dest {
+  right: 0;
+  background-color: var(--ink-secondary);
+  border-radius: 50%;
+}
+
+.env-route-marker {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--surface-paper);
+  background-color: var(--wax-red);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.env-route-marker.is-incoming {
+  background-color: var(--wax-pine);
+}
+
+body.gaslamp-mode .env-route-node.is-origin {
+  border-color: var(--ink-primary);
+  background-color: var(--surface-panel);
+}
+
+body.gaslamp-mode .env-route-node.is-dest {
+  background-color: var(--brass);
+}
+
+body.gaslamp-mode .env-route-marker {
+  border-color: #261C15;
+}
+
+.env-progress-pct,
+.env-progress-rem,
+.social-stat-val,
+.subtab-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.desk-keycap {
+  display: none;
+}
+
+@media (min-width: 1025px) {
+  .desk-step-item.is-upcoming .desk-step-title {
+    color: rgba(246, 239, 224, 0.72);
+  }
+
+  .desk-step-item.is-upcoming .desk-step-meta {
+    color: rgba(216, 196, 160, 0.6);
+  }
+
+  .desk-keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 18px;
+    padding: 0;
+    margin-left: 7px;
+    border: 1px solid rgba(235, 214, 178, 0.24);
+    background-color: rgba(246, 239, 224, 0.04);
+    color: rgba(235, 214, 178, 0.68);
+    line-height: 1;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+
+  .desk-keycap-ico {
+    width: 11px;
+    height: 11px;
+    display: block;
+  }
+
+  .desk-step-item.is-active .desk-keycap {
+    border-color: rgba(175, 142, 75, 0.65);
+    background-color: rgba(246, 239, 224, 0.1);
+    color: #F6EFE0;
+  }
+
+  body.gaslamp-mode .desk-keycap {
+    border-color: rgba(235, 214, 178, 0.22);
+    background-color: rgba(246, 239, 224, 0.04);
+    color: rgba(216, 196, 160, 0.7);
+  }
+
+  body.gaslamp-mode .desk-step-item.is-active .desk-keycap {
+    border-color: var(--brass);
+    background-color: rgba(175, 142, 75, 0.18);
+    color: #F6EFE0;
+  }
+}
+
+@keyframes archivalPaneInRight {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes archivalPaneInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes archivalStampPress {
+  0% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.desk-grid[data-mobile-pane="write"] #deskWritePane {
+  animation: archivalPaneInLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.desk-grid[data-mobile-pane="dispatch"] #deskDispatchPane {
+  animation: archivalPaneInRight 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stamp-btn.active,
+.seal-btn.active {
+  animation: archivalStampPress 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-grid[data-mobile-pane="write"] #deskWritePane,
+  .desk-grid[data-mobile-pane="dispatch"] #deskDispatchPane,
+  .stamp-btn.active,
+  .seal-btn.active {
+    animation: none;
+  }
+
+  .real-envelope.postcard-card.env-letterbox.sealed::before {
+    transition: none;
+  }
+}
