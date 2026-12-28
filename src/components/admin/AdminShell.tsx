@@ -11,7 +11,7 @@ interface AdminNavItem {
   label: string;
   exact?: boolean;
   permission?: AdminPermission;
-  icon: 'overview' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases';
+  icon: 'overview' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
@@ -19,6 +19,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/users', label: 'Correspondents', permission: 'users:read', icon: 'users' },
   { href: '/admin/moderation', label: 'Safety & Word Filter', permission: 'moderation:read', icon: 'moderation' },
   { href: '/admin/prompts', label: 'Postal Prompts', permission: 'content:read', icon: 'prompts' },
+  { href: '/admin/atlas', label: 'Atlas & Stamps', permission: 'content:read', icon: 'atlas' },
   { href: '/admin/releases', label: 'Android Releases', permission: 'system:read', icon: 'releases' },
   { href: '/admin/health', label: 'DB & System Health', permission: 'system:read', icon: 'health' },
 ];
@@ -82,6 +83,12 @@ export function AdminShell({
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                       <rect x="3.25" y="3.5" width="13.5" height="13" stroke="currentColor" strokeWidth="1.5" />
                       <path d="M6.25 7.5H13.75M6.25 10.5H13.75M6.25 13.5H10.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  ) : item.icon === 'atlas' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />
+                      <ellipse cx="10" cy="10" rx="3.2" ry="7" stroke="currentColor" strokeWidth="1.35" />
+                      <path d="M3.2 10H16.8" stroke="currentColor" strokeWidth="1.35" />
                     </svg>
                   ) : item.icon === 'releases' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

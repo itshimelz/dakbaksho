@@ -20,6 +20,7 @@ import type {
   RandomNoteLanguage,
   RandomNoteMood,
 } from '@/types/random-notes';
+import type { AdminAtlasSnapshot } from './atlas-types';
 import type { AdminDbHealth } from './db-health';
 import type { AdminPromptRecord } from './prompt-types';
 import type { AdminQueueSnapshot } from './queues';
@@ -62,6 +63,7 @@ export const ADMIN_QUERY_KEYS = {
   moderation: ['admin', 'moderation'] as const,
   prompts: ['admin', 'prompts'] as const,
   releases: ['admin', 'releases'] as const,
+  atlas: ['admin', 'atlas'] as const,
 };
 
 export type AdminPollIntervalMs = 0 | 15_000 | 30_000 | 60_000;
@@ -191,6 +193,20 @@ export async function fetchAdminReleases(options?: {
   return body.snapshot;
 }
 
+export async function fetchAdminAtlas(options?: {
+  signal?: AbortSignal;
+}): Promise<AdminAtlasSnapshot> {
+  const res = await fetch('/api/admin/atlas', {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `Atlas snapshot failed (${res.status})`));
+  }
+  const body = (await res.json()) as { snapshot: AdminAtlasSnapshot };
+  return body.snapshot;
+}
+
 export function useAdminOverviewQuery(params: {
   initialData: AdminOverviewStats;
   pollIntervalMs: AdminPollIntervalMs;
@@ -288,6 +304,43 @@ export function useAdminReleasesQuery(params: {
     initialData: params.initialData,
     staleTime: 20_000,
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminAtlasQuery(params: {
+  initialData: AdminAtlasSnapshot;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.atlas,
+    queryFn: ({ signal }) => fetchAdminAtlas({ signal }),
+    initialData: params.initialData,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export type AdminAtlasTogglePayload =
+  | { kind: 'country'; countryCode: string; isActive: boolean }
+  | { kind: 'gpo'; gpoId: string; isActive: boolean };
+
+export function useToggleAtlasActiveMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: AdminAtlasTogglePayload) => {
+      const res = await fetch('/api/admin/atlas', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not update atlas status.'));
+      }
+      const body = (await res.json()) as { snapshot: AdminAtlasSnapshot };
+      return body.snapshot;
+    },
+    onSuccess: (snapshot) => {
+      queryClient.setQueryData(ADMIN_QUERY_KEYS.atlas, snapshot);
+    },
   });
 }
 
@@ -754,6 +807,12 @@ export function useAdminPrefetch() {
       void queryClient.prefetchQuery({
         queryKey: ADMIN_QUERY_KEYS.releases,
         queryFn: ({ signal }) => fetchAdminReleases({ signal }),
+        staleTime: 20_000,
+      });
+    } else if (href === '/admin/atlas') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.atlas,
+        queryFn: ({ signal }) => fetchAdminAtlas({ signal }),
         staleTime: 20_000,
       });
     } else if (href === '/admin/health') {

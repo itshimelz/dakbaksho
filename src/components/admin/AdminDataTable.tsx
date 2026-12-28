@@ -28,11 +28,17 @@ export const adminTableFeatures = tableFeatures({
 
 export type AdminTableFeatures = typeof adminTableFeatures;
 
+export interface AdminColumnMeta {
+  align?: 'left' | 'right';
+}
+
 export type AdminColumnDef<TData extends RowData> = ColumnDef<
   AdminTableFeatures,
   TData,
   unknown
->;
+> & {
+  meta?: AdminColumnMeta;
+};
 
 function SortGlyph({ direction }: { direction: false | 'asc' | 'desc' }) {
   if (direction === 'asc') {
@@ -125,8 +131,14 @@ export function AdminDataTable<TData extends RowData>({
                         : sorted === 'desc'
                           ? 'descending'
                           : 'none';
+                    const alignRight = (header.column.columnDef.meta as AdminColumnMeta | undefined)?.align === 'right';
                     return (
-                      <th key={header.id} scope="col" aria-sort={ariaSort}>
+                      <th
+                        key={header.id}
+                        scope="col"
+                        aria-sort={ariaSort}
+                        className={alignRight ? 'is-num' : undefined}
+                      >
                         {header.isPlaceholder ? null : canSort ? (
                           <button
                             type="button"
@@ -150,11 +162,14 @@ export function AdminDataTable<TData extends RowData>({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className={getRowClassName?.(row.original)}>
-                  {row.getAllCells().map((cell) => (
-                    <td key={cell.id}>
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  ))}
+                  {row.getAllCells().map((cell) => {
+                    const alignRight = (cell.column.columnDef.meta as AdminColumnMeta | undefined)?.align === 'right';
+                    return (
+                      <td key={cell.id} className={alignRight ? 'is-num' : undefined}>
+                        <table.FlexRender cell={cell} />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>
