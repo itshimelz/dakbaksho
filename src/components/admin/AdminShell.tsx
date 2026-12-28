@@ -11,13 +11,15 @@ interface AdminNavItem {
   label: string;
   exact?: boolean;
   permission?: AdminPermission;
-  icon: 'overview' | 'users' | 'health' | 'moderation';
+  icon: 'overview' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin', label: 'Site Overview', exact: true, permission: 'overview:read', icon: 'overview' },
   { href: '/admin/users', label: 'Correspondents', permission: 'users:read', icon: 'users' },
   { href: '/admin/moderation', label: 'Safety & Word Filter', permission: 'moderation:read', icon: 'moderation' },
+  { href: '/admin/prompts', label: 'Postal Prompts', permission: 'content:read', icon: 'prompts' },
+  { href: '/admin/releases', label: 'Android Releases', permission: 'system:read', icon: 'releases' },
   { href: '/admin/health', label: 'DB & System Health', permission: 'system:read', icon: 'health' },
 ];
 
@@ -75,6 +77,17 @@ export function AdminShell({
                       <path d="M2.75 16C2.75 13.38 4.88 11.25 7.5 11.25C10.12 11.25 12.25 13.38 12.25 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                       <circle cx="13.5" cy="7.5" r="2" stroke="currentColor" strokeWidth="1.5" />
                       <path d="M13.75 11.6C15.72 11.86 17.25 13.55 17.25 15.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  ) : item.icon === 'prompts' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <rect x="3.25" y="3.5" width="13.5" height="13" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M6.25 7.5H13.75M6.25 10.5H13.75M6.25 13.5H10.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  ) : item.icon === 'releases' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <rect x="5.5" y="2.5" width="9" height="15" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M8.5 14.75H11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      <path d="M10 6V10.5M10 10.5L8 8.75M10 10.5L12 8.75" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   ) : item.icon === 'moderation' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

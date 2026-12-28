@@ -35,11 +35,17 @@ test('hasAdminPermission enforces role permissions', () => {
   assert.equal(hasAdminPermission('SUPER_ADMIN', 'system:read'), true);
   assert.equal(hasAdminPermission('SUPER_ADMIN', 'system:write'), true);
   assert.equal(hasAdminPermission('SUPER_ADMIN', 'users:write'), true);
+  assert.equal(hasAdminPermission('SUPER_ADMIN', 'content:write'), true);
+  assert.equal(hasAdminPermission('ADMIN', 'content:write'), true);
   assert.equal(hasAdminPermission('MODERATOR', 'users:read'), true);
   assert.equal(hasAdminPermission('MODERATOR', 'users:write'), true);
   assert.equal(hasAdminPermission('MODERATOR', 'system:read'), false);
   assert.equal(hasAdminPermission('MODERATOR', 'system:write'), false);
+  assert.equal(hasAdminPermission('MODERATOR', 'content:read'), true);
+  assert.equal(hasAdminPermission('MODERATOR', 'content:write'), false);
   assert.equal(hasAdminPermission('ANALYST', 'overview:read'), true);
   assert.equal(hasAdminPermission('ANALYST', 'users:read'), false);
   assert.equal(hasAdminPermission('ANALYST', 'users:write'), false);
+  assert.equal(hasAdminPermission('ANALYST', 'content:read'), true);
+  assert.equal(hasAdminPermission('ANALYST', 'content:write'), false);
 });

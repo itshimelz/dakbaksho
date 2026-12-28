@@ -11,7 +11,9 @@ export type AdminPermission =
   | 'system:read'
   | 'system:write'
   | 'moderation:read'
-  | 'moderation:write';
+  | 'moderation:write'
+  | 'content:read'
+  | 'content:write';
 
 export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
   SUPER_ADMIN: [
@@ -23,6 +25,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
     'system:write',
     'moderation:read',
     'moderation:write',
+    'content:read',
+    'content:write',
   ],
   ADMIN: [
     'overview:read',
@@ -33,6 +37,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
     'system:write',
     'moderation:read',
     'moderation:write',
+    'content:read',
+    'content:write',
   ],
   MODERATOR: [
     'overview:read',
@@ -41,8 +47,9 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
     'activity:read',
     'moderation:read',
     'moderation:write',
+    'content:read',
   ],
-  ANALYST: ['overview:read', 'activity:read', 'moderation:read'],
+  ANALYST: ['overview:read', 'activity:read', 'moderation:read', 'content:read'],
 };
 
 export interface AdminPrincipal {

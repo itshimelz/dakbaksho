@@ -15,8 +15,15 @@ import type {
   ModerationTarget,
 } from '@/lib/security/moderation';
 import type { ModerationTermRecord } from '@/lib/security/moderation-store';
+import type {
+  RandomNoteKind,
+  RandomNoteLanguage,
+  RandomNoteMood,
+} from '@/types/random-notes';
 import type { AdminDbHealth } from './db-health';
+import type { AdminPromptRecord } from './prompt-types';
 import type { AdminQueueSnapshot } from './queues';
+import type { AdminReleaseSnapshot } from './release-types';
 import type { AdminOverviewStats } from './stats';
 import type {
   AdminUserE2eeFilter,
@@ -53,6 +60,8 @@ export const ADMIN_QUERY_KEYS = {
   usersRoot: ['admin', 'users'] as const,
   users: (params: AdminUsersQueryParams) => ['admin', 'users', params] as const,
   moderation: ['admin', 'moderation'] as const,
+  prompts: ['admin', 'prompts'] as const,
+  releases: ['admin', 'releases'] as const,
 };
 
 export type AdminPollIntervalMs = 0 | 15_000 | 30_000 | 60_000;
@@ -154,6 +163,34 @@ export async function fetchAdminModeration(options?: {
   return body.terms ?? [];
 }
 
+export async function fetchAdminPrompts(options?: {
+  signal?: AbortSignal;
+}): Promise<AdminPromptRecord[]> {
+  const res = await fetch('/api/admin/prompts', {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `Prompts request failed (${res.status})`));
+  }
+  const body = (await res.json()) as { prompts?: AdminPromptRecord[] };
+  return body.prompts ?? [];
+}
+
+export async function fetchAdminReleases(options?: {
+  signal?: AbortSignal;
+}): Promise<AdminReleaseSnapshot> {
+  const res = await fetch('/api/admin/releases', {
+    cache: 'no-store',
+    signal: options?.signal,
+  });
+  if (!res.ok) {
+    throw new Error(await readJsonError(res, `Release snapshot failed (${res.status})`));
+  }
+  const body = (await res.json()) as { snapshot: AdminReleaseSnapshot };
+  return body.snapshot;
+}
+
 export function useAdminOverviewQuery(params: {
   initialData: AdminOverviewStats;
   pollIntervalMs: AdminPollIntervalMs;
@@ -227,6 +264,174 @@ export function useAdminModerationQuery(params: {
     enabled: params.enabled ?? true,
     staleTime: 20_000,
     refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminPromptsQuery(params: {
+  initialData: AdminPromptRecord[];
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.prompts,
+    queryFn: ({ signal }) => fetchAdminPrompts({ signal }),
+    initialData: params.initialData,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useAdminReleasesQuery(params: {
+  initialData: AdminReleaseSnapshot;
+}) {
+  return useQuery({
+    queryKey: ADMIN_QUERY_KEYS.releases,
+    queryFn: ({ signal }) => fetchAdminReleases({ signal }),
+    initialData: params.initialData,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useCreatePromptMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      slug?: string;
+      lang: RandomNoteLanguage;
+      kind: RandomNoteKind;
+      mood: RandomNoteMood;
+      body: string;
+    }) => {
+      const res = await fetch('/api/admin/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', ...input }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not create prompt.'));
+      }
+      const body = (await res.json()) as { prompt?: AdminPromptRecord };
+      if (!body.prompt) throw new Error('Could not create prompt.');
+      return body.prompt;
+    },
+    onSuccess: (created) => {
+      queryClient.setQueryData<AdminPromptRecord[]>(
+        ADMIN_QUERY_KEYS.prompts,
+        (prev) => (prev ? [created, ...prev] : [created])
+      );
+    },
+  });
+}
+
+export function useBulkCreatePromptsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      rawLines: string;
+      lang: RandomNoteLanguage;
+      kind: RandomNoteKind;
+      mood: RandomNoteMood;
+    }) => {
+      const res = await fetch('/api/admin/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'bulk', ...input }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Bulk prompt import failed.'));
+      }
+      return (await res.json()) as {
+        inserted?: number;
+        skipped?: number;
+        prompts?: AdminPromptRecord[];
+      };
+    },
+    onSuccess: (data) => {
+      if (data.prompts) {
+        queryClient.setQueryData(ADMIN_QUERY_KEYS.prompts, data.prompts);
+      }
+    },
+  });
+}
+
+export function useSeedPromptsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/admin/prompts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'seed_defaults' }),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not seed starter prompts.'));
+      }
+      return (await res.json()) as {
+        inserted?: number;
+        totalSeeds?: number;
+        prompts?: AdminPromptRecord[];
+      };
+    },
+    onSuccess: (data) => {
+      if (data.prompts) {
+        queryClient.setQueryData(ADMIN_QUERY_KEYS.prompts, data.prompts);
+      }
+    },
+  });
+}
+
+export function useUpdatePromptMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      promptId: string;
+      patch: {
+        slug?: string;
+        lang?: RandomNoteLanguage;
+        kind?: RandomNoteKind;
+        mood?: RandomNoteMood;
+        body?: string;
+        isActive?: boolean;
+      };
+    }) => {
+      const res = await fetch(`/api/admin/prompts/${encodeURIComponent(input.promptId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input.patch),
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not update prompt.'));
+      }
+      const body = (await res.json()) as { prompt?: AdminPromptRecord };
+      if (!body.prompt) throw new Error('Could not update prompt.');
+      return body.prompt;
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<AdminPromptRecord[]>(
+        ADMIN_QUERY_KEYS.prompts,
+        (prev) => prev?.map((p) => (p.promptId === updated.promptId ? updated : p)) ?? [updated]
+      );
+    },
+  });
+}
+
+export function useDeletePromptMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (promptId: string) => {
+      const res = await fetch(`/api/admin/prompts/${encodeURIComponent(promptId)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        throw new Error(await readJsonError(res, 'Could not delete prompt.'));
+      }
+      return promptId;
+    },
+    onSuccess: (deletedId) => {
+      queryClient.setQueryData<AdminPromptRecord[]>(
+        ADMIN_QUERY_KEYS.prompts,
+        (prev) => prev?.filter((p) => p.promptId !== deletedId) ?? []
+      );
+    },
   });
 }
 
@@ -537,6 +742,18 @@ export function useAdminPrefetch() {
       void queryClient.prefetchQuery({
         queryKey: ADMIN_QUERY_KEYS.moderation,
         queryFn: ({ signal }) => fetchAdminModeration({ signal }),
+        staleTime: 20_000,
+      });
+    } else if (href === '/admin/prompts') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.prompts,
+        queryFn: ({ signal }) => fetchAdminPrompts({ signal }),
+        staleTime: 20_000,
+      });
+    } else if (href === '/admin/releases') {
+      void queryClient.prefetchQuery({
+        queryKey: ADMIN_QUERY_KEYS.releases,
+        queryFn: ({ signal }) => fetchAdminReleases({ signal }),
         staleTime: 20_000,
       });
     } else if (href === '/admin/health') {
