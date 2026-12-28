@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type FormEvent } from 'react';
+import { RefreshIcon } from '@/components/icons/PostalIcons';
 import {
   MODERATION_CATEGORIES,
   MODERATION_MATCH_MODES,
@@ -14,6 +15,7 @@ import {
   type ModerationTarget,
 } from '@/lib/security/moderation';
 import type { ModerationTermRecord } from '@/lib/security/moderation-store';
+import { AdminInfoTip } from './AdminTooltip';
 
 const CATEGORY_LABELS: Record<ModerationCategory, string> = {
   BENGALI_GALI: 'Bengali Gali',
@@ -54,7 +56,11 @@ export function AdminModerationClient({
   const [statusMessage, setStatusMessage] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
     null
   );
-  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [busyTermId, setBusyTermId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [entryMode, setEntryMode] = useState<'single' | 'bulk'>('single');
   const [termInput, setTermInput] = useState('');
@@ -74,6 +80,13 @@ export function AdminModerationClient({
   const [testTarget, setTestTarget] = useState<ModerationTarget>('NAMES');
   const [testResult, setTestResult] = useState<ModerationDecision | null>(null);
   const [testing, setTesting] = useState(false);
+
+  const globalBusy = refreshing || saving || seeding;
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    filterCategory !== 'ALL' ||
+    filterScope !== 'ALL_SCOPES' ||
+    filterActive !== 'ALL';
 
   const stats = useMemo(() => {
     const active = terms.filter((t) => t.isActive);
@@ -102,8 +115,16 @@ export function AdminModerationClient({
     });
   }, [terms, search, filterCategory, filterScope, filterActive]);
 
+  function clearFilters() {
+    setSearch('');
+    setFilterCategory('ALL');
+    setFilterScope('ALL_SCOPES');
+    setFilterActive('ALL');
+  }
+
   async function refreshTerms() {
-    setBusy(true);
+    if (globalBusy || migrationRequired) return;
+    setRefreshing(true);
     setStatusMessage(null);
     try {
       const res = await fetch('/api/admin/moderation', { cache: 'no-store' });
@@ -116,13 +137,13 @@ export function AdminModerationClient({
     } catch {
       setStatusMessage({ tone: 'err', text: 'Network error while refreshing filter rules.' });
     } finally {
-      setBusy(false);
+      setRefreshing(false);
     }
   }
 
   async function handleAddSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!canWrite || busy) return;
+    if (!canWrite || globalBusy || migrationRequired) return;
     setStatusMessage(null);
 
     if (entryMode === 'single') {
@@ -131,7 +152,7 @@ export function AdminModerationClient({
         setStatusMessage({ tone: 'err', text: 'Enter at least 2 characters.' });
         return;
       }
-      setBusy(true);
+      setSaving(true);
       try {
         const res = await fetch('/api/admin/moderation', {
           method: 'POST',
@@ -154,11 +175,14 @@ export function AdminModerationClient({
         setTerms((prev) => [data.term!, ...prev]);
         setTermInput('');
         setNotes('');
-        setStatusMessage({ tone: 'ok', text: `Added "${data.term.term}" to the active safety filter.` });
+        setStatusMessage({
+          tone: 'ok',
+          text: `Added "${data.term.term}" to the active safety filter.`,
+        });
       } catch {
         setStatusMessage({ tone: 'err', text: 'Network error while saving term.' });
       } finally {
-        setBusy(false);
+        setSaving(false);
       }
       return;
     }
@@ -168,7 +192,7 @@ export function AdminModerationClient({
       setStatusMessage({ tone: 'err', text: 'Paste at least one word or phrase.' });
       return;
     }
-    setBusy(true);
+    setSaving(true);
     try {
       const res = await fetch('/api/admin/moderation', {
         method: 'POST',
@@ -203,13 +227,13 @@ export function AdminModerationClient({
     } catch {
       setStatusMessage({ tone: 'err', text: 'Network error during bulk import.' });
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
   async function handleSeedDefaults() {
-    if (!canWrite || busy) return;
-    setBusy(true);
+    if (!canWrite || globalBusy || migrationRequired) return;
+    setSeeding(true);
     setStatusMessage(null);
     try {
       const res = await fetch('/api/admin/moderation', {
@@ -238,13 +262,13 @@ export function AdminModerationClient({
     } catch {
       setStatusMessage({ tone: 'err', text: 'Network error while loading starter pack.' });
     } finally {
-      setBusy(false);
+      setSeeding(false);
     }
   }
 
   async function handleToggleActive(item: ModerationTermRecord) {
-    if (!canWrite || busy) return;
-    setBusy(true);
+    if (!canWrite || busyTermId !== null) return;
+    setBusyTermId(item.termId);
     setStatusMessage(null);
     try {
       const res = await fetch(`/api/admin/moderation/${encodeURIComponent(item.termId)}`, {
@@ -261,14 +285,14 @@ export function AdminModerationClient({
     } catch {
       setStatusMessage({ tone: 'err', text: 'Network error while updating rule.' });
     } finally {
-      setBusy(false);
+      setBusyTermId(null);
     }
   }
 
   async function handleToggleSeverity(item: ModerationTermRecord) {
-    if (!canWrite || busy) return;
+    if (!canWrite || busyTermId !== null) return;
     const nextSeverity: ModerationSeverity = item.severity === 'BLOCK' ? 'QUARANTINE' : 'BLOCK';
-    setBusy(true);
+    setBusyTermId(item.termId);
     setStatusMessage(null);
     try {
       const res = await fetch(`/api/admin/moderation/${encodeURIComponent(item.termId)}`, {
@@ -285,13 +309,14 @@ export function AdminModerationClient({
     } catch {
       setStatusMessage({ tone: 'err', text: 'Network error while updating severity.' });
     } finally {
-      setBusy(false);
+      setBusyTermId(null);
     }
   }
 
   async function handleDelete(item: ModerationTermRecord) {
-    if (!canWrite || busy) return;
-    setBusy(true);
+    if (!canWrite || busyTermId !== null) return;
+    setBusyTermId(item.termId);
+    setConfirmDeleteId(null);
     setStatusMessage(null);
     try {
       const res = await fetch(`/api/admin/moderation/${encodeURIComponent(item.termId)}`, {
@@ -307,7 +332,7 @@ export function AdminModerationClient({
     } catch {
       setStatusMessage({ tone: 'err', text: 'Network error while deleting rule.' });
     } finally {
-      setBusy(false);
+      setBusyTermId(null);
     }
   }
 
@@ -328,7 +353,11 @@ export function AdminModerationClient({
       const data = (await res.json()) as { decision?: ModerationDecision; error?: string };
       if (res.ok && data.decision) {
         setTestResult(data.decision);
+      } else {
+        setStatusMessage({ tone: 'err', text: data.error || 'Could not run filter check.' });
       }
+    } catch {
+      setStatusMessage({ tone: 'err', text: 'Network error while running filter check.' });
     } finally {
       setTesting(false);
     }
@@ -338,33 +367,37 @@ export function AdminModerationClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Community Protection</p>
+          <p className="admin-page-eyebrow">Admin Control · Community Protection</p>
           <h2 className="admin-page-title">Safety &amp; Word Filter</h2>
         </div>
         <div className="admin-head-actions">
+          {!canWrite && <span className="admin-tag warn">Read-Only</span>}
           {canWrite && (
             <button
               type="button"
-              className="admin-btn admin-btn-primary"
-              onClick={handleSeedDefaults}
-              disabled={busy || migrationRequired}
+              className={`admin-btn admin-btn-primary${seeding ? ' is-fetching' : ''}`}
+              onClick={() => void handleSeedDefaults()}
+              disabled={globalBusy || migrationRequired}
+              aria-busy={seeding}
             >
-              Load Starter Safety Pack
+              {seeding ? 'Loading Pack…' : 'Load Starter Safety Pack'}
             </button>
           )}
           <button
             type="button"
-            className="admin-btn"
-            onClick={refreshTerms}
-            disabled={busy || migrationRequired}
+            className={`admin-btn${refreshing ? ' is-fetching' : ''}`}
+            onClick={() => void refreshTerms()}
+            disabled={globalBusy || migrationRequired}
+            aria-busy={refreshing}
           >
-            Refresh
+            <RefreshIcon className="admin-btn-ico" />
+            <span>{refreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
 
       {migrationRequired && (
-        <div className="admin-mod-banner is-error">
+        <div className="admin-mod-banner is-error" role="alert">
           Database table <code>content_moderation_terms</code> has not been created yet. Run
           migration <code>drizzle/0016_content_moderation_terms.sql</code> on Postgres. Until then,
           the built-in starter safety pack is protecting names and letters automatically.
@@ -374,48 +407,77 @@ export function AdminModerationClient({
       {statusMessage && (
         <div
           className={`admin-mod-banner ${statusMessage.tone === 'err' ? 'is-error' : 'is-ok'}`}
-          role="status"
+          role={statusMessage.tone === 'err' ? 'alert' : 'status'}
         >
           {statusMessage.text}
         </div>
       )}
 
       <section className="admin-kpi-grid" aria-label="Safety filter summary">
-        <div className="admin-kpi-card">
-          <span className="admin-kpi-label">Total Filter Rules</span>
-          <strong className="admin-kpi-value">{stats.total}</strong>
-          <span className="admin-kpi-sub">Bengali, Banglish &amp; English</span>
-        </div>
-        <div className="admin-kpi-card">
-          <span className="admin-kpi-label">Active Rules</span>
-          <strong className="admin-kpi-value">{stats.active}</strong>
-          <span className="admin-kpi-sub">Enforced in real time</span>
-        </div>
-        <div className="admin-kpi-card">
-          <span className="admin-kpi-label">Name &amp; Handle Guards</span>
-          <strong className="admin-kpi-value">{stats.nameRules}</strong>
-          <span className="admin-kpi-sub">Signup, profile, handles &amp; sender</span>
-        </div>
-        <div className="admin-kpi-card">
-          <span className="admin-kpi-label">Letter Body Guards</span>
-          <strong className="admin-kpi-value">{stats.letterRules}</strong>
-          <span className="admin-kpi-sub">Salutation, body &amp; closing</span>
-        </div>
+        <article className="admin-card">
+          <div className="admin-kpi-head">
+            <p className="admin-kpi-label">Total Filter Rules</p>
+            <AdminInfoTip
+              title="Rule Catalog"
+              text="Total moderation rules stored in Postgres across Bengali, Banglish, and English."
+            />
+          </div>
+          <p className="admin-kpi-value">{stats.total}</p>
+          <p className="admin-kpi-sub">Bengali, Banglish &amp; English</p>
+        </article>
+
+        <article className="admin-card">
+          <div className="admin-kpi-head">
+            <p className="admin-kpi-label">Active Rules</p>
+            <AdminInfoTip
+              title="Enforced Rules"
+              text="Paused rules remain stored in the ledger for reference without blocking traffic."
+            />
+          </div>
+          <p className="admin-kpi-value">{stats.active}</p>
+          <p className="admin-kpi-sub">Enforced in real time</p>
+        </article>
+
+        <article className="admin-card">
+          <div className="admin-kpi-head">
+            <p className="admin-kpi-label">Name &amp; Handle Guards</p>
+            <AdminInfoTip
+              title="Identity Coverage"
+              text="Active rules scoped to ALL or NAMES_ONLY, checked on signup, profiles, handles, and sender names."
+            />
+          </div>
+          <p className="admin-kpi-value">{stats.nameRules}</p>
+          <p className="admin-kpi-sub">Signup, profile, handles &amp; sender</p>
+        </article>
+
+        <article className="admin-card">
+          <div className="admin-kpi-head">
+            <p className="admin-kpi-label">Letter Body Guards</p>
+            <AdminInfoTip
+              title="Mail Coverage"
+              text="Active rules scoped to ALL or LETTERS_ONLY, checked across salutation, body, and closing."
+            />
+          </div>
+          <p className="admin-kpi-value">{stats.letterRules}</p>
+          <p className="admin-kpi-sub">Salutation, body &amp; closing</p>
+        </article>
       </section>
 
       <section className="admin-mod-grid">
-        <div className="admin-panel">
+        <article className="admin-card">
           <div className="admin-panel-head">
-            <div>
+            <div className="admin-panel-head-copy">
               <h3 className="admin-panel-title">Add Blocked Word, Slang or Phrase</h3>
               <p className="admin-mod-hint">
                 Automatically normalizes Bengali spelling variants, zero-width characters,
                 leetspeak (e.g. m4gi), and spaced letters (k.h.a.n.k.i).
               </p>
             </div>
-            <div className="admin-mod-mode-tabs">
+            <div className="admin-mod-mode-tabs" role="tablist" aria-label="Entry mode">
               <button
                 type="button"
+                role="tab"
+                aria-selected={entryMode === 'single'}
                 className={`admin-mod-tab${entryMode === 'single' ? ' is-active' : ''}`}
                 onClick={() => setEntryMode('single')}
               >
@@ -423,6 +485,8 @@ export function AdminModerationClient({
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={entryMode === 'bulk'}
                 className={`admin-mod-tab${entryMode === 'bulk' ? ' is-active' : ''}`}
                 onClick={() => setEntryMode('bulk')}
               >
@@ -441,7 +505,7 @@ export function AdminModerationClient({
                   value={termInput}
                   onChange={(e) => setTermInput(e.target.value)}
                   placeholder="e.g. মাগি, khanki, send nudes"
-                  disabled={!canWrite || busy || migrationRequired}
+                  disabled={!canWrite || globalBusy || migrationRequired}
                   required
                 />
               </label>
@@ -454,7 +518,7 @@ export function AdminModerationClient({
                   value={bulkInput}
                   onChange={(e) => setBulkInput(e.target.value)}
                   placeholder={'মাগি\nখানকি\nkhanki\nsend nudes'}
-                  disabled={!canWrite || busy || migrationRequired}
+                  disabled={!canWrite || globalBusy || migrationRequired}
                   required
                 />
               </label>
@@ -467,7 +531,7 @@ export function AdminModerationClient({
                   className="admin-mod-select"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ModerationCategory)}
-                  disabled={!canWrite || busy}
+                  disabled={!canWrite || globalBusy}
                 >
                   {MODERATION_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -483,7 +547,7 @@ export function AdminModerationClient({
                   className="admin-mod-select"
                   value={matchMode}
                   onChange={(e) => setMatchMode(e.target.value as ModerationMatchMode)}
-                  disabled={!canWrite || busy}
+                  disabled={!canWrite || globalBusy}
                 >
                   {MODERATION_MATCH_MODES.map((m) => (
                     <option key={m} value={m}>
@@ -501,7 +565,7 @@ export function AdminModerationClient({
                   className="admin-mod-select"
                   value={scope}
                   onChange={(e) => setScope(e.target.value as ModerationScope)}
-                  disabled={!canWrite || busy}
+                  disabled={!canWrite || globalBusy}
                 >
                   {MODERATION_SCOPES.map((s) => (
                     <option key={s} value={s}>
@@ -517,7 +581,7 @@ export function AdminModerationClient({
                   className="admin-mod-select"
                   value={severity}
                   onChange={(e) => setSeverity(e.target.value as ModerationSeverity)}
-                  disabled={!canWrite || busy}
+                  disabled={!canWrite || globalBusy}
                 >
                   {MODERATION_SEVERITIES.map((sev) => (
                     <option key={sev} value={sev}>
@@ -536,25 +600,32 @@ export function AdminModerationClient({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Context or reason for adding"
-                disabled={!canWrite || busy}
+                disabled={!canWrite || globalBusy}
               />
             </label>
 
             <div className="admin-mod-actions">
               <button
                 type="submit"
-                className="admin-btn admin-btn-primary"
-                disabled={!canWrite || busy || migrationRequired}
+                className={`admin-btn admin-btn-primary${saving ? ' is-fetching' : ''}`}
+                disabled={!canWrite || globalBusy || migrationRequired}
+                aria-busy={saving}
               >
-                {entryMode === 'single' ? 'Add Filter Rule' : 'Import All Rules'}
+                {saving
+                  ? entryMode === 'single'
+                    ? 'Adding Rule…'
+                    : 'Importing…'
+                  : entryMode === 'single'
+                    ? 'Add Filter Rule'
+                    : 'Import All Rules'}
               </button>
             </div>
           </form>
-        </div>
+        </article>
 
-        <div className="admin-panel">
+        <article className="admin-card">
           <div className="admin-panel-head">
-            <div>
+            <div className="admin-panel-head-copy">
               <h3 className="admin-panel-title">Live Filter Tester</h3>
               <p className="admin-mod-hint">
                 Verify any Bengali name, Banglish handle, or letter snippet against all active rules.
@@ -587,8 +658,25 @@ export function AdminModerationClient({
             </label>
 
             <div className="admin-mod-actions">
-              <button type="submit" className="admin-btn" disabled={testing || !testText.trim()}>
-                {testing ? 'Checking...' : 'Run Filter Check'}
+              {testResult && (
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-ghost"
+                  onClick={() => {
+                    setTestText('');
+                    setTestResult(null);
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="submit"
+                className={`admin-btn${testing ? ' is-fetching' : ''}`}
+                disabled={testing || !testText.trim()}
+                aria-busy={testing}
+              >
+                {testing ? 'Checking…' : 'Run Filter Check'}
               </button>
             </div>
           </form>
@@ -602,6 +690,7 @@ export function AdminModerationClient({
                     ? 'is-quarantine'
                     : 'is-block'
               }`}
+              aria-live="polite"
             >
               <strong>
                 {testResult.allowed
@@ -622,24 +711,26 @@ export function AdminModerationClient({
               )}
             </div>
           )}
-        </div>
+        </article>
       </section>
 
-      <section className="admin-panel admin-mod-table-panel">
+      <section className="admin-card admin-mod-table-panel" aria-label="Active filter ledger">
         <div className="admin-panel-head">
-          <div>
+          <div className="admin-panel-head-copy">
             <h3 className="admin-panel-title">Active Filter Ledger ({filteredTerms.length})</h3>
           </div>
           <div className="admin-mod-filters">
             <input
               type="search"
               className="admin-mod-input admin-mod-search"
+              aria-label="Search filter rules"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search words..."
             />
             <select
               className="admin-mod-select"
+              aria-label="Filter by category"
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value as 'ALL' | ModerationCategory)}
             >
@@ -652,6 +743,7 @@ export function AdminModerationClient({
             </select>
             <select
               className="admin-mod-select"
+              aria-label="Filter by scope"
               value={filterScope}
               onChange={(e) => setFilterScope(e.target.value as 'ALL_SCOPES' | ModerationScope)}
             >
@@ -664,6 +756,7 @@ export function AdminModerationClient({
             </select>
             <select
               className="admin-mod-select"
+              aria-label="Filter by status"
               value={filterActive}
               onChange={(e) => setFilterActive(e.target.value as 'ALL' | 'ACTIVE' | 'PAUSED')}
             >
@@ -675,11 +768,22 @@ export function AdminModerationClient({
         </div>
 
         {filteredTerms.length === 0 ? (
-          <p className="admin-mod-empty">
-            {terms.length === 0
-              ? 'No filter rules stored yet. Click "Load Starter Safety Pack" above or add your first word.'
-              : 'No rules match the current search or filters.'}
-          </p>
+          <div className="admin-mod-empty-box">
+            <p className="admin-mod-empty">
+              {terms.length === 0
+                ? 'No filter rules stored yet. Load the starter safety pack above or add your first word.'
+                : 'No rules match the current search or filters.'}
+            </p>
+            {hasActiveFilters && terms.length > 0 && (
+              <button
+                type="button"
+                className="admin-btn admin-btn-sm"
+                onClick={clearFilters}
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -695,58 +799,84 @@ export function AdminModerationClient({
                 </tr>
               </thead>
               <tbody>
-                {filteredTerms.map((item) => (
-                  <tr key={item.termId} className={item.isActive ? '' : 'admin-mod-row-paused'}>
-                    <td>
-                      <div className="admin-mod-term-cell">
-                        <strong>{item.term}</strong>
-                        {item.notes && <span className="admin-mod-note">{item.notes}</span>}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="admin-mod-pill">{CATEGORY_LABELS[item.category]}</span>
-                    </td>
-                    <td>{MATCH_MODE_LABELS[item.matchMode]}</td>
-                    <td>{SCOPE_LABELS[item.scope]}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className={`admin-mod-pill is-clickable ${
-                          item.severity === 'BLOCK' ? 'tone-block' : 'tone-quarantine'
-                        }`}
-                        disabled={!canWrite || busy}
-                        onClick={() => handleToggleSeverity(item)}
-                        title="Click to toggle between Block and Quarantine"
-                      >
-                        {SEVERITY_LABELS[item.severity]}
-                      </button>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className={`admin-mod-pill is-clickable ${
-                          item.isActive ? 'tone-active' : 'tone-paused'
-                        }`}
-                        disabled={!canWrite || busy}
-                        onClick={() => handleToggleActive(item)}
-                      >
-                        {item.isActive ? 'Active' : 'Paused'}
-                      </button>
-                    </td>
-                    {canWrite && (
+                {filteredTerms.map((item) => {
+                  const rowBusy = busyTermId === item.termId;
+                  const confirmingDelete = confirmDeleteId === item.termId;
+                  return (
+                    <tr key={item.termId} className={item.isActive ? '' : 'admin-mod-row-paused'}>
+                      <td>
+                        <div className="admin-mod-term-cell">
+                          <strong>{item.term}</strong>
+                          {item.notes && <span className="admin-mod-note">{item.notes}</span>}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="admin-mod-pill">{CATEGORY_LABELS[item.category]}</span>
+                      </td>
+                      <td className="admin-nowrap">{MATCH_MODE_LABELS[item.matchMode]}</td>
+                      <td className="admin-nowrap">{SCOPE_LABELS[item.scope]}</td>
                       <td>
                         <button
                           type="button"
-                          className="admin-mod-del-btn"
-                          disabled={busy}
-                          onClick={() => handleDelete(item)}
+                          className={`admin-mod-pill is-clickable ${
+                            item.severity === 'BLOCK' ? 'tone-block' : 'tone-quarantine'
+                          }`}
+                          disabled={!canWrite || rowBusy}
+                          onClick={() => void handleToggleSeverity(item)}
+                          title="Click to toggle between Block and Quarantine"
                         >
-                          Remove
+                          {SEVERITY_LABELS[item.severity]}
                         </button>
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      <td>
+                        <button
+                          type="button"
+                          className={`admin-mod-pill is-clickable ${
+                            item.isActive ? 'tone-active' : 'tone-paused'
+                          }`}
+                          disabled={!canWrite || rowBusy}
+                          onClick={() => void handleToggleActive(item)}
+                          title="Click to pause or resume this rule"
+                        >
+                          {item.isActive ? 'Active' : 'Paused'}
+                        </button>
+                      </td>
+                      {canWrite && (
+                        <td>
+                          {confirmingDelete ? (
+                            <span className="admin-mod-manage-group">
+                              <button
+                                type="button"
+                                className="admin-mod-del-btn is-confirm"
+                                disabled={rowBusy}
+                                onClick={() => void handleDelete(item)}
+                              >
+                                {rowBusy ? 'Removing…' : 'Confirm'}
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-mod-del-btn is-cancel"
+                                disabled={rowBusy}
+                                onClick={() => setConfirmDeleteId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="admin-mod-del-btn"
+                              disabled={rowBusy}
+                              onClick={() => setConfirmDeleteId(item.termId)}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

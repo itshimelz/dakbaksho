@@ -268,7 +268,7 @@ export function AdminOverviewClient({
           </p>
         </article>
 
-        <article className="admin-card">
+        <article className={`admin-card${stats.mail.overdueInTransit > 0 ? ' is-attention' : ''}`}>
           <div className="admin-kpi-head">
             <p className="admin-kpi-label">Active Mail Queue</p>
             <AdminInfoTip
@@ -366,7 +366,7 @@ export function AdminOverviewClient({
             </div>
           </div>
 
-          <div className="admin-bars" role="list">
+          <div className="admin-bars" role="group" aria-label={`Daily activity for the last ${stats.windowDays} days`}>
             {stats.dailyActivity.map((day, idx) => {
               const letterHeight = Math.max(
                 day.lettersSent > 0 ? 8 : 2,
@@ -394,6 +394,9 @@ export function AdminOverviewClient({
                     className={`admin-bar-col${idx === selectedDayIdx ? ' selected' : ''}`}
                     onClick={() => setSelectedDayIdx(idx)}
                     onMouseEnter={() => setSelectedDayIdx(idx)}
+                    onFocus={() => setSelectedDayIdx(idx)}
+                    aria-pressed={idx === selectedDayIdx}
+                    aria-label={`${day.date}: ${formatNumber(day.lettersSent)} letters, ${formatNumber(day.newUsers)} new users`}
                   >
                     <span className="admin-bar-pair">
                       <span className="admin-bar letters" style={{ height: `${letterHeight}%` }} />
@@ -428,7 +431,7 @@ export function AdminOverviewClient({
             />
           </div>
 
-          <div className="admin-pulse-bars" role="list">
+          <div className="admin-pulse-bars" role="group" aria-label="Hourly activity over the last 24 hours">
             {stats.hourlyPulse.map((slot, idx) => {
               const heightPct = Math.max(
                 slot.lettersSent > 0 ? 10 : 3,
@@ -445,7 +448,11 @@ export function AdminOverviewClient({
                     { label: 'New users', value: formatNumber(slot.newUsers), tone: 'pine' },
                   ]}
                 >
-                  <span className="admin-pulse-col" tabIndex={0}>
+                  <button
+                    type="button"
+                    className="admin-pulse-col"
+                    aria-label={`${slot.hourLabel} UTC: ${formatNumber(slot.lettersSent)} letters sent, ${formatNumber(slot.newUsers)} new users`}
+                  >
                     <span className="admin-pulse-track">
                       <span
                         className={`admin-pulse-fill${slot.lettersSent > 0 ? ' active' : ''}`}
@@ -457,7 +464,7 @@ export function AdminOverviewClient({
                         ? slot.hourLabel.slice(0, 2)
                         : ''}
                     </span>
-                  </span>
+                  </button>
                 </AdminTooltip>
               );
             })}
@@ -652,26 +659,28 @@ export function AdminOverviewClient({
             <tbody>
               {stats.recentUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>No registered correspondents yet.</td>
+                  <td colSpan={6} className="admin-empty-cell">
+                    No registered correspondents yet.
+                  </td>
                 </tr>
               ) : (
                 stats.recentUsers.map((u) => (
                   <tr key={u.id}>
                     <td>{u.name}</td>
-                    <td className="admin-mono">
+                    <td className="admin-mono admin-nowrap">
                       {u.poBoxCode}
                       {u.handle ? ` · @${u.handle}` : ''}
                     </td>
-                    <td>{formatCityLabel(u.homeCitySlug)}</td>
+                    <td className="admin-nowrap">{formatCityLabel(u.homeCitySlug)}</td>
                     <td>
                       <span className={`admin-tag${u.e2eeEnabled ? ' secure' : ''}`}>
                         {u.e2eeEnabled ? 'E2EE' : 'Standard'}
                       </span>
                     </td>
-                    <td className="admin-mono">
+                    <td className="admin-mono admin-nowrap">
                       {formatNumber(u.sentCount)} / {formatNumber(u.receivedCount)}
                     </td>
-                    <td className="admin-mono">{formatDateTime(u.createdAt)}</td>
+                    <td className="admin-mono admin-nowrap">{formatDateTime(u.createdAt)}</td>
                   </tr>
                 ))
               )}

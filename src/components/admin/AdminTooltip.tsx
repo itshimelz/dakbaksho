@@ -35,7 +35,6 @@ export function AdminTooltip({
       onMouseLeave={() => setOpen(false)}
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
-      onClick={() => setOpen((current) => !current)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') setOpen(false);
       }}
@@ -73,13 +72,15 @@ export function AdminInfoTip({
   title,
   text,
   align = 'right',
+  placement = 'top',
 }: {
   title?: string;
   text: string;
   align?: 'center' | 'left' | 'right';
+  placement?: 'top' | 'bottom';
 }) {
   return (
-    <AdminTooltip title={title} text={text} placement="top" align={align}>
+    <AdminTooltip title={title} text={text} placement={placement} align={align}>
       <button
         type="button"
         className="admin-info-btn"

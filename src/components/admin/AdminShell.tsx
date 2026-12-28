@@ -82,8 +82,12 @@ export function AdminShell({
         <div className="admin-sidebar-footer">
           <div className="admin-principal">
             <span className="admin-role-pill">{principal.role.replace('_', ' ')}</span>
-            <span className="admin-principal-name">{principal.name}</span>
-            <span className="admin-principal-email">{principal.email}</span>
+            <span className="admin-principal-name" title={principal.name}>
+              {principal.name}
+            </span>
+            <span className="admin-principal-email" title={principal.email}>
+              {principal.email}
+            </span>
           </div>
           <Link href="/" className="admin-back-link">
             Return to Desk

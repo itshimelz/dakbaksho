@@ -111,3 +111,24 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
     implementation("com.google.firebase:firebase-messaging")
 }
+
+val releaseApkFile = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+val publicDownloadsDir = rootProject.layout.projectDirectory.dir("../public/downloads")
+
+tasks.register<Copy>("copyReleaseApkToDownloads") {
+    from(releaseApkFile)
+    into(publicDownloadsDir)
+    rename { "dakbaksho.apk" }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    doLast {
+        val src = releaseApkFile.get().asFile
+        if (src.exists()) {
+            val dest = publicDownloadsDir.file("dakbaksho.apk").asFile
+            dest.parentFile.mkdirs()
+            src.copyTo(dest, overwrite = true)
+            logger.lifecycle("Copied release APK to ${dest.absolutePath}")
+        }
+    }
+}

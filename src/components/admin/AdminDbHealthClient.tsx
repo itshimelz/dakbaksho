@@ -250,15 +250,18 @@ export function AdminDbHealthClient({
               <tbody>
                 {health.tables.length === 0 ? (
                   <tr>
-                    <td colSpan={4}>No pg_stat_user_tables data available.</td>
+                    <td colSpan={4} className="admin-empty-cell">
+                      No pg_stat_user_tables data available.
+                    </td>
                   </tr>
                 ) : (
-                  health.tables.map((t) => (
+                  health.tables.map((t, rowIdx) => (
                     <tr key={t.tableName}>
-                      <td className="admin-mono">{t.tableName}</td>
-                      <td className="admin-mono">
+                      <td className="admin-mono admin-nowrap">{t.tableName}</td>
+                      <td className="admin-mono admin-nowrap">
                         <AdminTooltip
                           title={t.tableName}
+                          placement={rowIdx < 2 ? 'bottom' : 'top'}
                           rows={[
                             { label: 'Live rows', value: formatNumber(t.liveRows), tone: 'pine' },
                             {
@@ -271,19 +274,29 @@ export function AdminDbHealthClient({
                           ]}
                           align="left"
                         >
-                          <span className="admin-tip-trigger">
+                          <span
+                            className={`admin-tip-trigger${t.deadRatioPct >= 20 ? ' admin-health-bad' : ''}`}
+                          >
                             {formatNumber(t.liveRows)} / {formatNumber(t.deadRows)}
                           </span>
                         </AdminTooltip>
                       </td>
-                      <td className="admin-mono">
-                        <span
-                          className={`admin-tag${t.idxScanRatioPct >= 75 ? ' secure' : ''}`}
-                        >
-                          {t.idxScanRatioPct}%
+                      <td className="admin-mono admin-nowrap">
+                        <span className="admin-idx-cell">
+                          <span className="admin-idx-bar" aria-hidden="true">
+                            <span
+                              className={`admin-idx-bar-fill${t.idxScanRatioPct >= 75 ? ' secure' : ''}`}
+                              style={{ width: `${Math.min(100, Math.max(0, t.idxScanRatioPct))}%` }}
+                            />
+                          </span>
+                          <span
+                            className={`admin-tag${t.idxScanRatioPct >= 75 ? ' secure' : ' warn'}`}
+                          >
+                            {t.idxScanRatioPct}%
+                          </span>
                         </span>
                       </td>
-                      <td className="admin-mono">{formatBytes(t.totalBytes)}</td>
+                      <td className="admin-mono admin-nowrap">{formatBytes(t.totalBytes)}</td>
                     </tr>
                   ))
                 )}
@@ -313,14 +326,17 @@ export function AdminDbHealthClient({
               <tbody>
                 {health.indexes.length === 0 ? (
                   <tr>
-                    <td colSpan={4}>No pg_stat_user_indexes data available.</td>
+                    <td colSpan={4} className="admin-empty-cell">
+                      No pg_stat_user_indexes data available.
+                    </td>
                   </tr>
                 ) : (
-                  health.indexes.map((idx) => (
+                  health.indexes.map((idx, rowIdx) => (
                     <tr key={idx.indexName}>
-                      <td className="admin-mono">
+                      <td className="admin-mono admin-nowrap">
                         <AdminTooltip
                           title={idx.indexName}
+                          placement={rowIdx < 2 ? 'bottom' : 'top'}
                           rows={[
                             { label: 'Table', value: idx.tableName },
                             { label: 'Index scans', value: formatNumber(idx.scans), tone: 'pine' },
@@ -332,9 +348,9 @@ export function AdminDbHealthClient({
                           <span className="admin-tip-trigger">{idx.indexName}</span>
                         </AdminTooltip>
                       </td>
-                      <td className="admin-mono">{idx.tableName}</td>
-                      <td className="admin-mono">{formatNumber(idx.scans)}</td>
-                      <td className="admin-mono">{formatBytes(idx.sizeBytes)}</td>
+                      <td className="admin-mono admin-nowrap">{idx.tableName}</td>
+                      <td className="admin-mono admin-nowrap">{formatNumber(idx.scans)}</td>
+                      <td className="admin-mono admin-nowrap">{formatBytes(idx.sizeBytes)}</td>
                     </tr>
                   ))
                 )}
