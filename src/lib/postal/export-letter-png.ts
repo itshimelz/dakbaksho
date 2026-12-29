@@ -12,6 +12,8 @@ import type { AttachedMusicTrack, LetterRecord, SealEmblemId } from '@/types/pos
 
 const WAVEFORM_BAR_COUNT = 28;
 
+const paperTextureCache = new Map<string, Promise<HTMLImageElement | null>>();
+
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -20,6 +22,91 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+function loadCachedPaperTexture(src: string | undefined): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  let pending = paperTextureCache.get(src);
+  if (!pending) {
+    pending = loadImage(src).then((img) => {
+      if (!img) paperTextureCache.delete(src);
+      return img;
+    });
+    paperTextureCache.set(src, pending);
+  }
+  return pending;
+}
+
+function drawPaperStockTexture(
+  ctx: CanvasRenderingContext2D,
+  paperId: string,
+  tileImg: HTMLImageElement | null,
+  opacity: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  if (tileImg && tileImg.naturalWidth > 0 && tileImg.naturalHeight > 0) {
+    const pattern = ctx.createPattern(tileImg, 'repeat');
+    if (pattern) {
+      const targetTilePx = 320;
+      const sx = targetTilePx / tileImg.naturalWidth;
+      const sy = targetTilePx / tileImg.naturalHeight;
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = opacity;
+      ctx.translate(x, y);
+      ctx.scale(sx, sy);
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, w / sx, h / sy);
+      ctx.restore();
+    }
+  }
+
+  if (paperId === 'stock-parchment') {
+    const grad = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.48,
+      Math.min(w, h) * 0.16,
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.max(w, h) * 0.74
+    );
+    grad.addColorStop(0, 'rgba(252, 246, 232, 0.22)');
+    grad.addColorStop(0.62, 'rgba(252, 246, 232, 0)');
+    grad.addColorStop(1, 'rgba(128, 96, 54, 0.08)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+  } else if (paperId === 'stock-foreign') {
+    const sheen = ctx.createLinearGradient(x, y, x + w, y + h);
+    sheen.addColorStop(0, 'rgba(255, 255, 252, 0.24)');
+    sheen.addColorStop(0.48, 'rgba(255, 255, 252, 0)');
+    sheen.addColorStop(1, 'rgba(164, 152, 134, 0.08)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x, y, w, h);
+  } else if (paperId === 'stock-botanical') {
+    const grad = ctx.createRadialGradient(
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.min(w, h) * 0.18,
+      x + w * 0.5,
+      y + h * 0.5,
+      Math.max(w, h) * 0.74
+    );
+    grad.addColorStop(0, 'rgba(250, 252, 244, 0.20)');
+    grad.addColorStop(0.65, 'rgba(250, 252, 244, 0)');
+    grad.addColorStop(1, 'rgba(112, 118, 88, 0.12)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  ctx.restore();
 }
 
 async function svgMarkupToImage(svgMarkup: string): Promise<HTMLImageElement | null> {
@@ -788,13 +875,14 @@ async function renderLetterCardCanvas(
       : getInitials(letter.senderName);
   const liveWaxSvg = sheetElement?.querySelector('.reader-clean-seal svg') as SVGElement | null;
 
-  const [waxImg, artworkImg] = await Promise.all([
+  const [waxImg, artworkImg, paperTileImg] = await Promise.all([
     liveWaxSvg
       ? svgElementToImage(liveWaxSvg, bnSerifFont)
       : svgMarkupToImage(
           buildWaxSealSvgMarkup(letter.seal, sealInitials, letter.waxColor, bnSerifFont)
         ),
     track?.artworkUrl ? loadImage(track.artworkUrl) : Promise.resolve(null),
+    loadCachedPaperTexture(pMeta.textureUrl),
   ]);
 
   const canvas = document.createElement('canvas');
@@ -831,6 +919,17 @@ async function renderLetterCardCanvas(
 
   ctx.fillStyle = paperBg;
   ctx.fillRect(sheetX, sheetY, sheetW, sheetH);
+
+  drawPaperStockTexture(
+    ctx,
+    letter.paper,
+    paperTileImg,
+    pMeta.textureOpacity,
+    sheetX,
+    sheetY,
+    sheetW,
+    sheetH
+  );
 
   if (isAgedPaper) {
     drawAgedPaperTexture(ctx, sheetX, sheetY, sheetW, sheetH);

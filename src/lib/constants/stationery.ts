@@ -10,13 +10,62 @@ import type {
 
 export const MAX_LETTER_WORDS = 500;
 
-export const PAPERS: readonly { id: PaperStockId; label: string; bgHex: string; gaslampHex: string }[] = [
-  { id: 'stock-cream', label: 'Cream Laid', bgHex: '#F5EFE0', gaslampHex: '#E6D6B7' },
-  { id: 'stock-parchment', label: 'Aged Parchment', bgHex: '#ECE0C6', gaslampHex: '#DBC7A2' },
-  { id: 'stock-foreign', label: 'Foreign Post', bgHex: '#F3F0E9', gaslampHex: '#E2D5BC' },
-  { id: 'stock-botanical', label: 'Botanical', bgHex: '#EFF0E4', gaslampHex: '#DDD2B6' },
-  { id: 'stock-aged', label: 'Old Vintage Paper', bgHex: '#DFC89E', gaslampHex: '#CBB082' },
-  { id: 'stock-lined', label: 'Lined Paper', bgHex: '#F7F2E6', gaslampHex: '#E5D8BD' },
+export const PAPERS: readonly {
+  id: PaperStockId;
+  label: string;
+  bgHex: string;
+  gaslampHex: string;
+  textureUrl: string;
+  textureOpacity: number;
+}[] = [
+  {
+    id: 'stock-cream',
+    label: 'Cream Laid',
+    bgHex: '#F5EFE0',
+    gaslampHex: '#E6D6B7',
+    textureUrl: '/assets/textures/paper-laid.webp',
+    textureOpacity: 0.50,
+  },
+  {
+    id: 'stock-parchment',
+    label: 'Aged Parchment',
+    bgHex: '#ECE0C6',
+    gaslampHex: '#DBC7A2',
+    textureUrl: '/assets/textures/paper-parchment.webp',
+    textureOpacity: 0.52,
+  },
+  {
+    id: 'stock-foreign',
+    label: 'Foreign Post',
+    bgHex: '#F3F0E9',
+    gaslampHex: '#E2D5BC',
+    textureUrl: '/assets/textures/paper-foreign.webp',
+    textureOpacity: 0.42,
+  },
+  {
+    id: 'stock-botanical',
+    label: 'Botanical',
+    bgHex: '#EFF0E4',
+    gaslampHex: '#DDD2B6',
+    textureUrl: '/assets/textures/paper-botanical.webp',
+    textureOpacity: 0.48,
+  },
+  {
+    id: 'stock-aged',
+    label: 'Old Vintage Paper',
+    bgHex: '#DFC89E',
+    gaslampHex: '#CBB082',
+    textureUrl: '/assets/textures/paper-aged.webp',
+    textureOpacity: 0.58,
+  },
+  {
+    id: 'stock-lined',
+    label: 'Lined Paper',
+    bgHex: '#F7F2E6',
+    gaslampHex: '#E5D8BD',
+    textureUrl: '/assets/textures/paper-lined.webp',
+    textureOpacity: 0.44,
+  },
 ];
 
 export const FRAMES: readonly { id: FrameStyleId; label: string }[] = [

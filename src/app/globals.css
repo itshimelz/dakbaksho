@@ -621,16 +621,24 @@
     .letter-sheet {
       padding: 28px 32px 26px;
       background-color: var(--parchment);
-      background-image: repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 5px,
-        rgba(90, 75, 63, 0.035) 5px,
-        rgba(90, 75, 63, 0.035) 6px
-      );
       position: relative;
+      isolation: isolate;
       border: 1px solid var(--rule-light);
       overflow: hidden;
+    }
+
+    /* Seamless tactile paper fiber grain (composited on GPU without SVG filter repaints) */
+    .letter-sheet::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image: var(--paper-grain-image, none);
+      background-repeat: repeat;
+      background-size: var(--paper-grain-size, 320px 320px);
+      opacity: var(--paper-grain-opacity, 0);
+      mix-blend-mode: var(--paper-grain-blend, multiply);
     }
 
     .sheet-corner-ornament {
@@ -685,7 +693,12 @@
     .letter-crease-bottom { top: 68%; }
 
     /* Paper Stocks */
-    .letter-sheet.stock-cream { background-color: #F5EFE0; }
+    .letter-sheet.stock-cream {
+      background-color: #F5EFE0;
+      --paper-grain-image: url('/assets/textures/paper-laid.webp');
+      --paper-grain-opacity: 0.50;
+      box-shadow: inset 0 0 24px rgba(132, 108, 72, 0.14), inset 0 1px 0 rgba(255, 252, 242, 0.55);
+    }
     .letter-sheet.stock-cream .vintage-textarea {
       background-image: repeating-linear-gradient(
         to bottom,
@@ -699,15 +712,34 @@
       padding-top: 0;
       padding-bottom: 0;
     }
-    .letter-sheet.stock-parchment { background-color: #ECE0C6; }
-    .letter-sheet.stock-foreign { background-color: #F3F0E9; }
-    .letter-sheet.stock-botanical { background-color: #EFF0E4; }
+    .letter-sheet.stock-parchment {
+      background-color: #ECE0C6;
+      --paper-grain-image: url('/assets/textures/paper-parchment.webp');
+      --paper-grain-opacity: 0.52;
+      background-image: radial-gradient(ellipse at 50% 48%, rgba(252, 246, 232, 0.22) 0%, transparent 66%, rgba(128, 96, 54, 0.08) 100%);
+      box-shadow: inset 0 0 24px rgba(122, 92, 52, 0.12), inset 0 0 6px rgba(96, 68, 36, 0.06);
+    }
+    .letter-sheet.stock-foreign {
+      background-color: #F3F0E9;
+      --paper-grain-image: url('/assets/textures/paper-foreign.webp');
+      --paper-grain-opacity: 0.42;
+      background-image: linear-gradient(135deg, rgba(255, 255, 252, 0.26) 0%, transparent 48%, rgba(164, 152, 134, 0.08) 100%);
+      box-shadow: inset 0 0 18px rgba(130, 120, 104, 0.10);
+    }
+    .letter-sheet.stock-botanical {
+      background-color: #EFF0E4;
+      --paper-grain-image: url('/assets/textures/paper-botanical.webp');
+      --paper-grain-opacity: 0.48;
+      background-image: radial-gradient(ellipse at 50% 50%, rgba(250, 252, 244, 0.20) 0%, transparent 65%, rgba(112, 118, 88, 0.12) 100%);
+      box-shadow: inset 0 0 24px rgba(104, 110, 82, 0.14);
+    }
     .letter-sheet.stock-aged {
       background-color: #DFC89E;
       isolation: isolate;
+      --paper-grain-image: url('/assets/textures/paper-aged.webp');
+      --paper-grain-opacity: 0.58;
       border-color: rgba(104, 68, 32, 0.58);
       background-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E"),
         linear-gradient(to bottom, transparent 0%, transparent calc(34% - 1px), rgba(104, 68, 30, 0.14) calc(34% - 1px), rgba(104, 68, 30, 0.14) 34%, rgba(255, 244, 218, 0.2) 34%, rgba(255, 244, 218, 0.2) calc(34% + 1px), transparent calc(34% + 1px), transparent calc(68% - 1px), rgba(104, 68, 30, 0.14) calc(68% - 1px), rgba(104, 68, 30, 0.14) 68%, rgba(255, 244, 218, 0.2) 68%, rgba(255, 244, 218, 0.2) calc(68% + 1px), transparent calc(68% + 1px)),
         radial-gradient(ellipse 36% 28% at 14% 16%, rgba(148, 100, 44, 0.16) 0%, transparent 72%),
         radial-gradient(ellipse 32% 24% at 86% 18%, rgba(122, 78, 34, 0.14) 0%, transparent 70%),
@@ -718,6 +750,20 @@
     }
     .letter-sheet.stock-aged .letter-crease {
       border-top-color: rgba(104, 68, 30, 0.26);
+    }
+    /* Ink-into-paper absorption across all stocks */
+    .letter-sheet .vintage-textarea,
+    .letter-sheet .salutation-input,
+    .letter-sheet .closing-input,
+    .letter-sheet .signature-input,
+    .letter-sheet .reader-body-text,
+    .letter-sheet .reader-clean-salutation,
+    .letter-sheet .reader-clean-closing,
+    .letter-sheet .reader-clean-signature,
+    .letter-sheet .reader-clean-dateline,
+    .letter-sheet .letter-dateline,
+    .letter-sheet .letterhead-crest {
+      mix-blend-mode: multiply;
     }
     .letter-sheet.stock-aged .vintage-textarea,
     .letter-sheet.stock-aged .salutation-input,
@@ -730,7 +776,6 @@
     .letter-sheet.stock-aged .reader-clean-dateline,
     .letter-sheet.stock-aged .letter-dateline,
     .letter-sheet.stock-aged .letterhead-crest {
-      mix-blend-mode: multiply;
       opacity: 0.92;
       text-shadow: 0 0.5px 0 rgba(255, 244, 218, 0.32), 0 0 0.45px currentColor;
     }
@@ -5847,22 +5892,37 @@
     }
     .real-envelope.stock-cream, .stack-letter-card.stock-cream, .stage-letter-slip.stock-cream, .fold-letter-sheet.stock-cream {
       background-color: #F5EFE0;
+      background-image: url('/assets/textures/paper-laid.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
     .real-envelope.stock-parchment, .stack-letter-card.stock-parchment, .stage-letter-slip.stock-parchment, .fold-letter-sheet.stock-parchment {
       background-color: #ECE0C6;
+      background-image: url('/assets/textures/paper-parchment.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
     .real-envelope.stock-foreign, .stack-letter-card.stock-foreign, .stage-letter-slip.stock-foreign, .fold-letter-sheet.stock-foreign {
       background-color: #F3F0E9;
+      background-image: url('/assets/textures/paper-foreign.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
     .real-envelope.stock-botanical, .stack-letter-card.stock-botanical, .stage-letter-slip.stock-botanical, .fold-letter-sheet.stock-botanical {
       background-color: #EFF0E4;
+      background-image: url('/assets/textures/paper-botanical.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
     .real-envelope.stock-aged, .stack-letter-card.stock-aged, .stage-letter-slip.stock-aged, .fold-letter-sheet.stock-aged {
       background-color: #DFC89E;
       background-image:
+        url('/assets/textures/paper-aged.webp'),
         radial-gradient(ellipse 40% 34% at 18% 20%, rgba(148, 100, 44, 0.14) 0%, transparent 72%),
         radial-gradient(ellipse 38% 32% at 84% 82%, rgba(122, 78, 34, 0.16) 0%, transparent 72%),
         radial-gradient(ellipse at 50% 48%, rgba(248, 236, 206, 0.24) 0%, rgba(212, 178, 124, 0.1) 60%, rgba(118, 76, 32, 0.3) 100%);
+      background-size: 280px 280px, 100% 100%, 100% 100%, 100% 100%;
+      background-blend-mode: multiply, normal, normal, normal;
       box-shadow: inset 0 0 24px rgba(108, 68, 28, 0.28), inset 0 0 6px rgba(78, 46, 18, 0.18);
     }
     body.gaslamp-mode .real-envelope.stock-cream, body.gaslamp-mode .stack-letter-card.stock-cream { background-color: #E6D6B7; }
@@ -13893,27 +13953,42 @@
 
     .postcard-card.pc-paper-stock-cream {
       background-color: #F5EFE0;
+      background-image: url('/assets/textures/paper-laid.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
 
     .postcard-card.pc-paper-stock-parchment {
       background-color: #ECE0C6;
+      background-image: url('/assets/textures/paper-parchment.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
 
     .postcard-card.pc-paper-stock-foreign {
       background-color: #F3F0E9;
+      background-image: url('/assets/textures/paper-foreign.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
 
     .postcard-card.pc-paper-stock-botanical {
       background-color: #EFF0E4;
+      background-image: url('/assets/textures/paper-botanical.webp');
+      background-size: 280px 280px;
+      background-blend-mode: multiply;
     }
 
     .postcard-card.pc-paper-stock-aged {
       background-color: #DFC89E;
       isolation: isolate;
       background-image:
+        url('/assets/textures/paper-aged.webp'),
         radial-gradient(ellipse 38% 30% at 15% 18%, rgba(148, 100, 44, 0.16) 0%, transparent 72%),
         radial-gradient(ellipse 36% 28% at 86% 84%, rgba(122, 78, 34, 0.15) 0%, transparent 74%),
         radial-gradient(ellipse at 50% 48%, rgba(248, 236, 206, 0.24) 0%, rgba(212, 178, 124, 0.1) 60%, rgba(118, 76, 32, 0.32) 100%);
+      background-size: 280px 280px, 100% 100%, 100% 100%, 100% 100%;
+      background-blend-mode: multiply, normal, normal, normal;
       box-shadow: inset 0 0 26px rgba(108, 68, 28, 0.3), inset 0 0 7px rgba(78, 46, 18, 0.2);
     }
 
@@ -13928,23 +14003,31 @@
 
     body.gaslamp-mode .postcard-card.pc-paper-stock-cream {
       background-color: #2B231B;
+      background-blend-mode: soft-light;
     }
 
     body.gaslamp-mode .postcard-card.pc-paper-stock-parchment {
       background-color: #281F17;
+      background-blend-mode: soft-light;
     }
 
     body.gaslamp-mode .postcard-card.pc-paper-stock-foreign {
       background-color: #27241E;
+      background-blend-mode: soft-light;
     }
 
     body.gaslamp-mode .postcard-card.pc-paper-stock-botanical {
       background-color: #242820;
+      background-blend-mode: soft-light;
     }
 
     body.gaslamp-mode .postcard-card.pc-paper-stock-aged {
       background-color: #322618;
-      background-image: radial-gradient(ellipse at 50% 48%, rgba(76, 56, 34, 0.28) 0%, rgba(36, 26, 16, 0.12) 65%, rgba(12, 8, 4, 0.42) 100%);
+      background-image:
+        url('/assets/textures/paper-aged.webp'),
+        radial-gradient(ellipse at 50% 48%, rgba(76, 56, 34, 0.28) 0%, rgba(36, 26, 16, 0.12) 65%, rgba(12, 8, 4, 0.42) 100%);
+      background-size: 280px 280px, 100% 100%;
+      background-blend-mode: soft-light, normal;
       box-shadow: inset 0 0 24px rgba(10, 6, 3, 0.48);
     }
 
@@ -15658,6 +15741,9 @@
     .letter-sheet.stock-lined {
       background-color: #F7F2E6;
       background-image: none;
+      --paper-grain-image: url('/assets/textures/paper-lined.webp');
+      --paper-grain-opacity: 0.44;
+      box-shadow: inset 0 0 18px rgba(136, 118, 92, 0.12);
     }
 
     #letterSheet.letter-sheet.stock-lined .vintage-textarea,
@@ -15720,13 +15806,17 @@
     #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-lined,
     #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-lined {
       background-color: #F7F2E6;
-      background-image: repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 19px,
-        rgba(110, 126, 144, 0.14) 19px,
-        rgba(110, 126, 144, 0.14) 20px
-      );
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 19px,
+          rgba(110, 126, 144, 0.14) 19px,
+          rgba(110, 126, 144, 0.14) 20px
+        ),
+        url('/assets/textures/paper-lined.webp');
+      background-size: 100% 20px, 280px 280px;
+      background-blend-mode: normal, multiply;
     }
 
     body.gaslamp-mode .real-envelope.stock-lined,
@@ -15735,13 +15825,17 @@
     body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-back.pc-paper-stock-lined,
     body.gaslamp-mode #unsealModal.unseal-modal-backdrop .stage-env-front-card.pc-paper-stock-lined {
       background-color: #2A241C;
-      background-image: repeating-linear-gradient(
-        to bottom,
-        transparent 0px,
-        transparent 19px,
-        rgba(220, 208, 184, 0.08) 19px,
-        rgba(220, 208, 184, 0.08) 20px
-      );
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 19px,
+          rgba(220, 208, 184, 0.08) 19px,
+          rgba(220, 208, 184, 0.08) 20px
+        ),
+        url('/assets/textures/paper-lined.webp');
+      background-size: 100% 20px, 280px 280px;
+      background-blend-mode: normal, soft-light;
     }
 
     #unsealModal.unseal-modal-backdrop .stage-env-flap.pc-paper-stock-lined .stage-env-flap-poly {
@@ -15986,23 +16080,39 @@
 
     .mini-paper-swatch.preview-stock-cream {
       background-color: #F5EFE0;
+      background-image: url('/assets/textures/paper-laid.webp');
+      background-size: 140px 140px;
+      background-blend-mode: multiply;
     }
 
     .mini-paper-swatch.preview-stock-parchment {
       background-color: #ECE0C6;
+      background-image: url('/assets/textures/paper-parchment.webp');
+      background-size: 140px 140px;
+      background-blend-mode: multiply;
     }
 
     .mini-paper-swatch.preview-stock-foreign {
       background-color: #F3F0E9;
+      background-image: url('/assets/textures/paper-foreign.webp');
+      background-size: 140px 140px;
+      background-blend-mode: multiply;
     }
 
     .mini-paper-swatch.preview-stock-botanical {
       background-color: #EFF0E4;
+      background-image: url('/assets/textures/paper-botanical.webp');
+      background-size: 140px 140px;
+      background-blend-mode: multiply;
     }
 
     .mini-paper-swatch.preview-stock-aged {
       background-color: #DFC89E;
-      background-image: radial-gradient(ellipse at 50% 45%, rgba(248, 236, 206, 0.3) 0%, rgba(118, 76, 32, 0.38) 100%);
+      background-image:
+        url('/assets/textures/paper-aged.webp'),
+        radial-gradient(ellipse at 50% 45%, rgba(248, 236, 206, 0.3) 0%, rgba(118, 76, 32, 0.38) 100%);
+      background-size: 140px 140px, 100% 100%;
+      background-blend-mode: multiply, normal;
     }
 
     .mini-paper-swatch.preview-stock-lined {
