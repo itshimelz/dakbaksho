@@ -36,6 +36,7 @@ data class ShellUiState(
     val notices: NativeNoticesPayload = NativeNoticesPayload(),
     val activeNativeSheet: ActiveNativeSheet? = null,
     val isDeskShellRoute: Boolean = true,
+    val isSealedLinksRoute: Boolean = false,
     val webBridgeSynced: Boolean = false,
     val webModalOverlay: Boolean = false,
     val hasLoadError: Boolean = false,
@@ -52,7 +53,10 @@ data class ShellUiState(
         get() = DeskTab.fromRouteKey(chromeState.activeTab)
 
     val showNativeContacts: Boolean
-        get() = isDeskShellRoute && activeTab == DeskTab.CONTACTS && !hasLoadError
+        get() = isDeskShellRoute && !isSealedLinksRoute && activeTab == DeskTab.CONTACTS && !hasLoadError
+
+    val showNativeSealedLinks: Boolean
+        get() = isDeskShellRoute && isSealedLinksRoute && !hasLoadError
 }
 
 sealed interface ShellEffect {

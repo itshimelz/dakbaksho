@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -32,17 +33,17 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,10 +56,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -166,7 +174,7 @@ fun ArchivalBottomSheet(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .drawBehind {
@@ -175,7 +183,7 @@ fun ArchivalBottomSheet(
                 } else {
                     val height = sheetHeightPx.coerceAtLeast(1f)
                     val progress = (offsetY.value / height).coerceIn(0f, 1f)
-                    (1f - progress) * 0.62f
+                    (1f - progress) * 0.60f
                 }
                 drawRect(palette.scrim.copy(alpha = scrimAlpha))
             }
@@ -189,9 +197,19 @@ fun ArchivalBottomSheet(
             },
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val sheetShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
+        val topBorderColor = when {
+            accentTopBorder -> palette.waxRed
+            palette.isDark -> palette.inkPrimary.copy(alpha = 0.24f)
+            else -> palette.inkPrimary
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(top = 24.dp)
+                .heightIn(max = maxHeight * 0.90f)
                 .onSizeChanged { size ->
                     val measured = size.height.toFloat().coerceAtLeast(1f)
                     if (measured != sheetHeightPx) {
@@ -206,12 +224,45 @@ fun ArchivalBottomSheet(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                 ) {}
-                .background(palette.parchment, shape = RectangleShape)
-                .border(
-                    width = 1.5.dp,
-                    color = if (accentTopBorder) palette.waxRed else palette.inkPrimary,
-                    shape = RectangleShape,
+                .shadow(
+                    elevation = 16.dp,
+                    shape = sheetShape,
+                    clip = false,
                 )
+                .clip(sheetShape)
+                .background(palette.parchment, shape = sheetShape)
+                .drawWithContent {
+                    drawContent()
+                    val strokePx = 1.5.dp.toPx()
+                    val half = strokePx / 2f
+                    val radiusPx = 18.dp.toPx() - half
+                    val diameter = radiusPx * 2f
+                    val topPath = Path().apply {
+                        arcTo(
+                            rect = Rect(half, half, half + diameter, half + diameter),
+                            startAngleDegrees = 180f,
+                            sweepAngleDegrees = 90f,
+                            forceMoveTo = true,
+                        )
+                        lineTo(size.width - half - radiusPx, half)
+                        arcTo(
+                            rect = Rect(
+                                size.width - half - diameter,
+                                half,
+                                size.width - half,
+                                half + diameter,
+                            ),
+                            startAngleDegrees = 270f,
+                            sweepAngleDegrees = 90f,
+                            forceMoveTo = false,
+                        )
+                    }
+                    drawPath(
+                        path = topPath,
+                        color = topBorderColor,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    )
+                }
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
@@ -262,81 +313,75 @@ fun ArchivalBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 6.dp),
+                        .padding(top = 10.dp, bottom = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(36.dp)
-                            .height(2.5.dp)
-                            .background(palette.ruleDark),
+                            .width(38.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (palette.isDark) {
+                                    palette.inkPrimary.copy(alpha = 0.45f)
+                                } else {
+                                    palette.ruleDark.copy(alpha = 0.42f)
+                                },
+                            ),
                     )
                 }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 8.dp)
-                        .padding(top = 4.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(start = 16.dp, end = 10.dp)
+                        .padding(top = 6.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.Top,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        if (!kicker.isNullOrBlank()) {
-                            Text(
-                                text = kicker.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
-                                    letterSpacing = 1.sp,
-                                ),
-                                color = palette.waxRed,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                        }
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 18.sp,
-                                letterSpacing = 0.4.sp,
+                                fontSize = 19.5.sp,
+                                lineHeight = 24.sp,
+                                letterSpacing = (-0.2).sp,
+                                fontWeight = FontWeight.Bold,
                             ),
                             color = palette.inkPrimary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (!subtitle.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = subtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkMuted,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    fontWeight = FontWeight.Normal,
+                                ),
+                                color = palette.inkSecondary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                     if (dismissible) {
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(40.dp)
+                                .clip(CircleShape)
                                 .clickable(role = Role.Button) { dismissSmoothly() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .border(1.dp, palette.ruleLight, shape = RectangleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = ArchivalIcons.Close,
-                                    contentDescription = "Close",
-                                    tint = palette.inkPrimary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = ArchivalIcons.Close,
+                                contentDescription = "Close",
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(17.dp),
+                            )
                         }
                     }
                 }
@@ -520,7 +565,6 @@ fun ArchivalConfirmBottomSheet(
 
     ArchivalBottomSheet(
         title = request.title,
-        kicker = "Dakbaksho · Confirmation",
         accentTopBorder = isDanger,
         onDismiss = onDismiss,
         footer = {
@@ -528,33 +572,19 @@ fun ArchivalConfirmBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                ArchivalButton(
+                    text = request.cancelLabel,
                     onClick = onDismiss,
-                    shape = RectangleShape,
+                    variant = ArchivalButtonVariant.SECONDARY,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = request.cancelLabel.uppercase(),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
-                Button(
+                )
+                ArchivalButton(
+                    text = request.confirmLabel,
                     onClick = onConfirm,
-                    shape = RectangleShape,
+                    variant = if (isDanger) ArchivalButtonVariant.PRIMARY else ArchivalButtonVariant.SECONDARY,
+                    active = !isDanger,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDanger) palette.waxRed else palette.inkPrimary,
-                        contentColor = if (isDanger) palette.onWax else palette.parchment,
-                    ),
-                ) {
-                    Text(
-                        text = request.confirmLabel.uppercase(),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
             }
         },
     ) {
@@ -773,7 +803,8 @@ fun ArchivalPostcardBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                ArchivalButton(
+                    text = "Share",
                     enabled = activeReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -790,17 +821,11 @@ fun ArchivalPostcardBottomSheet(
                             )
                         }
                     },
-                    shape = RectangleShape,
+                    variant = ArchivalButtonVariant.SECONDARY,
                     modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = "SHARE",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
-                Button(
+                )
+                ArchivalButton(
+                    text = "Download",
                     enabled = activeReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -813,19 +838,9 @@ fun ArchivalPostcardBottomSheet(
                             onDownloadImage(activeDataUrl, activeFilename)
                         }
                     },
-                    shape = RectangleShape,
+                    variant = ArchivalButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.waxRed,
-                        contentColor = palette.onWax,
-                    ),
-                ) {
-                    Text(
-                        text = "DOWNLOAD",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
             }
         },
     ) {
@@ -932,7 +947,8 @@ fun ArchivalImageShareBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
+                ArchivalButton(
+                    text = "Share Image",
                     enabled = actionReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -942,20 +958,11 @@ fun ArchivalImageShareBottomSheet(
                             onShareImage(request.imageDataUrl, request.filename, request.shareTitle)
                         }
                     },
-                    shape = RectangleShape,
+                    variant = ArchivalButtonVariant.PRIMARY,
                     modifier = Modifier.weight(1.2f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.waxRed,
-                        contentColor = palette.onWax,
-                    ),
-                ) {
-                    Text(
-                        text = "SHARE IMAGE",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
-                OutlinedButton(
+                )
+                ArchivalButton(
+                    text = "Save",
                     enabled = actionReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -965,16 +972,9 @@ fun ArchivalImageShareBottomSheet(
                             onSaveImage(request.imageDataUrl, request.filename)
                         }
                     },
-                    shape = RectangleShape,
+                    variant = ArchivalButtonVariant.SECONDARY,
                     modifier = Modifier.weight(0.8f),
-                ) {
-                    Text(
-                        text = "SAVE",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = palette.inkPrimary,
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
             }
         },
     ) {

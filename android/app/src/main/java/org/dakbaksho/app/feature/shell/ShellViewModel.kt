@@ -51,6 +51,7 @@ class ShellViewModel(
     private data class ShellLocalState(
         val activeNativeSheet: ActiveNativeSheet? = null,
         val isDeskShellRoute: Boolean = true,
+        val isSealedLinksRoute: Boolean = false,
         val webBridgeSynced: Boolean = false,
         val webModalOverlay: Boolean = false,
         val hasLoadError: Boolean = false,
@@ -73,6 +74,7 @@ class ShellViewModel(
             notices = notices,
             activeNativeSheet = local.activeNativeSheet,
             isDeskShellRoute = local.isDeskShellRoute,
+            isSealedLinksRoute = local.isSealedLinksRoute,
             webBridgeSynced = local.webBridgeSynced,
             webModalOverlay = local.webModalOverlay,
             hasLoadError = local.hasLoadError,
@@ -147,6 +149,11 @@ class ShellViewModel(
             put("isServerNotification", notice.isServerNotification)
         }.toString()
         emitEffect(ShellEffect.DispatchNativeAction(payload))
+        if (notice.targetPath == "/profile/shared") {
+            val destination = DeskDestination.SealedLinks
+            onDestinationActive(destination)
+            emitEffect(ShellEffect.NavigateTo(destination))
+        }
     }
 
     fun onMarkAllNoticesRead() {
@@ -323,7 +330,13 @@ class ShellViewModel(
     }
 
     fun onDestinationActive(destination: DeskDestination) {
-        localState.update { it.copy(isDeskShellRoute = destination.isDeskShellRoute) }
+        val isSealedLinks = destination == DeskDestination.SealedLinks
+        localState.update {
+            it.copy(
+                isDeskShellRoute = destination.isDeskShellRoute,
+                isSealedLinksRoute = isSealedLinks,
+            )
+        }
         val activeTab = destination.activeTab
         if (activeTab != null) {
             shellStateRepository.updateActiveTab(activeTab.routeKey)
@@ -331,9 +344,16 @@ class ShellViewModel(
     }
 
     fun onRouteChanged(url: String?, isDeskRoute: Boolean = isDeskShellUrl(url)) {
-        localState.update { it.copy(isDeskShellRoute = isDeskRoute) }
-        if (!localState.value.webBridgeSynced && !url.isNullOrBlank()) {
-            val mapped = tabRouteKeyForPath(DeskDestination.extractUrlPath(url))
+        val normalizedPath = if (!url.isNullOrBlank()) DeskDestination.extractUrlPath(url) else null
+        val isSealedLinks = normalizedPath == "/profile/shared"
+        localState.update {
+            it.copy(
+                isDeskShellRoute = isDeskRoute,
+                isSealedLinksRoute = isSealedLinks,
+            )
+        }
+        if (!localState.value.webBridgeSynced && normalizedPath != null) {
+            val mapped = tabRouteKeyForPath(normalizedPath)
             if (mapped != null) {
                 shellStateRepository.updateActiveTab(mapped)
             }

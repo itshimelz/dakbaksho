@@ -16,11 +16,14 @@ import org.dakbaksho.app.core.local.db.DraftDao
 import org.dakbaksho.app.core.local.db.LetterDao
 import org.dakbaksho.app.core.network.DakbakshoApiClient
 import org.dakbaksho.app.data.remote.ContactsApi
+import org.dakbaksho.app.data.remote.SharedLinksApi
 import org.dakbaksho.app.data.remote.SyncApi
 import org.dakbaksho.app.data.repository.ContactsRepositoryImpl
+import org.dakbaksho.app.data.repository.SharedLinksRepositoryImpl
 import org.dakbaksho.app.data.repository.ShellStateRepositoryImpl
 import org.dakbaksho.app.data.repository.SyncRepositoryImpl
 import org.dakbaksho.app.domain.repository.ContactsRepository
+import org.dakbaksho.app.domain.repository.SharedLinksRepository
 import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
 import org.dakbaksho.app.domain.usecase.LoadContactsUseCase
@@ -64,6 +67,8 @@ class AppContainer(context: Context) {
         contactsApi = contactsApi,
         contactMetaPrefs = contactMetaPrefs,
     )
+    val sharedLinksApi: SharedLinksApi = SharedLinksApi(apiClient)
+    val sharedLinksRepository: SharedLinksRepository = SharedLinksRepositoryImpl(sharedLinksApi)
     val syncApi: SyncApi = SyncApi(apiClient)
     val syncRepository: SyncRepository = SyncRepositoryImpl(syncApi)
 

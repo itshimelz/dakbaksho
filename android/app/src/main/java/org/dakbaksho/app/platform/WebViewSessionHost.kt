@@ -184,6 +184,9 @@ class WebViewSessionHost(
                     wv.loadUrl(targetUrl)
                 }
             }
+            DeskDestination.SealedLinks -> {
+                Unit
+            }
             is DeskDestination.WebRoute -> {
                 if (isPop && wv.canGoBack()) {
                     val history = wv.copyBackForwardList()

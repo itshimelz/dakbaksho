@@ -46,10 +46,12 @@ class DeskDestinationTest {
     }
 
     @Test
-    fun `profile shared remains a desk shell WebRoute`() {
+    fun `profile shared maps to native SealedLinks desk shell destination`() {
         val profileShared = DeskDestination.fromUrl("https://dakbaksho.org/profile/shared", appUrl)
-        assertTrue(profileShared is DeskDestination.WebRoute)
+        assertEquals(DeskDestination.SealedLinks, profileShared)
+        assertEquals(DeskTab.PROFILE, profileShared.activeTab)
         assertTrue(profileShared.isDeskShellRoute)
+        assertEquals("https://dakbaksho.org/profile/shared", profileShared.toUrl(appUrl))
         assertTrue(DeskDestination.isDeskShellUrl("https://dakbaksho.org/profile/shared"))
     }
 

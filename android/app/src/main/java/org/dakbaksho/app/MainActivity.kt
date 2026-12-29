@@ -64,6 +64,10 @@ import org.dakbaksho.app.feature.contacts.AddContactSheet
 import org.dakbaksho.app.feature.contacts.ContactsContent
 import org.dakbaksho.app.feature.contacts.ContactsEffect
 import org.dakbaksho.app.feature.contacts.ContactsViewModel
+import org.dakbaksho.app.feature.sealedlinks.SealedLinksContent
+import org.dakbaksho.app.feature.sealedlinks.SealedLinksEffect
+import org.dakbaksho.app.feature.sealedlinks.SealedLinksViewModel
+import org.dakbaksho.app.feature.sealedlinks.components.SealedLinkPreviewSheet
 import org.dakbaksho.app.feature.shell.DakbakshoShellContent
 import org.dakbaksho.app.feature.shell.ShellEffect
 import org.dakbaksho.app.feature.shell.ShellViewModel
@@ -89,6 +93,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var appContainer: AppContainer
     private lateinit var viewModel: ShellViewModel
     private lateinit var contactsViewModel: ContactsViewModel
+    private lateinit var sealedLinksViewModel: SealedLinksViewModel
     private lateinit var appUpdater: AppUpdater
     private lateinit var webViewHost: WebViewSessionHost
     private lateinit var fcmCoordinator: FcmSyncCoordinator
@@ -134,6 +139,10 @@ class MainActivity : ComponentActivity() {
             this,
             ContactsViewModel.factory(appContainer),
         )[ContactsViewModel::class.java]
+        sealedLinksViewModel = ViewModelProvider(
+            this,
+            SealedLinksViewModel.factory(appContainer),
+        )[SealedLinksViewModel::class.java]
 
         DakbakshoBridge.ensureNotificationChannels(applicationContext)
         updateSystemBars(viewModel.uiState.value.chromeState.isGaslamp)
@@ -176,6 +185,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.effects.collect(::handleShellEffect) }
                 launch { contactsViewModel.effects.collect(::handleContactsEffect) }
+                launch { sealedLinksViewModel.effects.collect(::handleSealedLinksEffect) }
             }
         }
 
@@ -184,6 +194,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
+            val sealedLinksUiState by sealedLinksViewModel.uiState.collectAsStateWithLifecycle()
             val pendingRemoveContact by pendingRemoveContactFlow.collectAsStateWithLifecycle()
             val updateUiState by appUpdater.uiState.collectAsStateWithLifecycle()
             val density = LocalDensity.current
@@ -224,6 +235,8 @@ class MainActivity : ComponentActivity() {
             val overlayBackEnabled = updateUiState != null ||
                 pendingRemoveContact != null ||
                 contactsUiState.addContactSheetOpen ||
+                sealedLinksUiState.pendingRevokeItem != null ||
+                sealedLinksUiState.previewItem != null ||
                 (uiState.showNativeContacts && (contactsUiState.editingNoteKey != null || contactsUiState.expandedContactKey != null)) ||
                 uiState.activeNativeSheet != null ||
                 uiState.noticesOpen ||
@@ -241,6 +254,14 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(uiState.activeTab, uiState.chromeState.isSignedIn) {
                 if (uiState.activeTab == DeskTab.CONTACTS) {
                     contactsViewModel.onScreenVisible()
+                }
+            }
+
+            LaunchedEffect(uiState.showNativeSealedLinks, uiState.chromeState.isSignedIn) {
+                if (uiState.showNativeSealedLinks) {
+                    sealedLinksViewModel.onScreenVisible()
+                } else {
+                    sealedLinksViewModel.onScreenHidden()
                 }
             }
 
@@ -339,6 +360,36 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
+                                    entry<DeskDestination.SealedLinks> {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(DakbakshoColors.current.deskBg),
+                                        ) {
+                                            SealedLinksContent(
+                                                state = sealedLinksUiState,
+                                                topPadding = topPadding,
+                                                bottomPadding = bottomPadding,
+                                                onBackToProfile = {
+                                                    if (backStack.size > 1) {
+                                                        popBackStackAndSync(backStack)
+                                                    } else {
+                                                        sealedLinksViewModel.onBackToProfileClick()
+                                                    }
+                                                },
+                                                onNewLink = sealedLinksViewModel::onNewLinkClick,
+                                                onSelectFilter = sealedLinksViewModel::onSelectFilter,
+                                                onPreview = { item -> sealedLinksViewModel.onOpenPreview(item.slug) },
+                                                onCopy = sealedLinksViewModel::onCopyLink,
+                                                onShare = sealedLinksViewModel::onShareLink,
+                                                onUnfreeze = sealedLinksViewModel::onUnfreezeLink,
+                                                onRequestRevoke = { item -> sealedLinksViewModel.onRequestRevoke(item.slug) },
+                                                onLoadMore = sealedLinksViewModel::loadMore,
+                                                onRetry = { sealedLinksViewModel.refresh(force = true) },
+                                                onOpenSignIn = sealedLinksViewModel::onOpenSignIn,
+                                            )
+                                        }
+                                    }
                                     entry<DeskDestination.WebRoute> {
                                         Spacer(modifier = Modifier.fillMaxSize())
                                     }
@@ -362,6 +413,33 @@ class MainActivity : ComponentActivity() {
                             onAddressChange = contactsViewModel::onAddContactAddressChange,
                             onSubmit = contactsViewModel::onSubmitAddContact,
                             onDismiss = contactsViewModel::onDismissAddContactSheet,
+                        )
+                    }
+
+                    sealedLinksUiState.previewItem?.let { previewItem ->
+                        SealedLinkPreviewSheet(
+                            item = previewItem,
+                            nowMs = sealedLinksUiState.nowMs,
+                            copied = sealedLinksUiState.copiedSlug == previewItem.slug,
+                            onCopy = { sealedLinksViewModel.onCopyLink(previewItem) },
+                            onShare = { sealedLinksViewModel.onShareLink(previewItem) },
+                            onOpenLink = { sealedLinksViewModel.onOpenExternalLink(previewItem) },
+                            onDismiss = sealedLinksViewModel::onDismissPreview,
+                        )
+                    }
+
+                    sealedLinksUiState.pendingRevokeItem?.let { revokeItem ->
+                        ArchivalConfirmBottomSheet(
+                            request = NativeConfirmSheetRequest(
+                                requestId = "native-revoke-shared-${revokeItem.slug}",
+                                title = "Revoke sealed link?",
+                                message = "Anyone opening this link for ${revokeItem.targetLabel} will no longer be able to read the letter. Your rolling quotas remain unchanged.",
+                                confirmLabel = "Revoke link",
+                                cancelLabel = "Keep link",
+                                tone = "danger",
+                            ),
+                            onConfirm = sealedLinksViewModel::onConfirmRevoke,
+                            onDismiss = sealedLinksViewModel::onDismissRevoke,
                         )
                     }
 
@@ -493,6 +571,12 @@ class MainActivity : ComponentActivity() {
             pendingRemoveContactFlow.value = null
             return
         }
+        if ((sealedLinksViewModel.uiState.value.pendingRevokeItem != null ||
+                sealedLinksViewModel.uiState.value.previewItem != null) &&
+            sealedLinksViewModel.onBackPressed()
+        ) {
+            return
+        }
         if ((contactsViewModel.uiState.value.addContactSheetOpen || viewModel.uiState.value.showNativeContacts) &&
             contactsViewModel.onBackPressed()
         ) {
@@ -503,6 +587,39 @@ class MainActivity : ComponentActivity() {
         }
         webViewHost.handleWebBack {
             popBackStackAndSync(backStack)
+        }
+    }
+
+    private fun handleSealedLinksEffect(effect: SealedLinksEffect) {
+        when (effect) {
+            is SealedLinksEffect.ShowToast -> {
+                Toast.makeText(this, effect.message, Toast.LENGTH_SHORT).show()
+            }
+            is SealedLinksEffect.CopyLink -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Sealed Letter Link", effect.url))
+            }
+            is SealedLinksEffect.ShareLink -> {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, effect.title)
+                    putExtra(Intent.EXTRA_TEXT, effect.url)
+                }
+                launchActivitySafely(Intent.createChooser(sendIntent, "Share sealed link"))
+            }
+            is SealedLinksEffect.OpenLinkUrl -> {
+                navCoordinator.requestNavigate(DeskDestination.WebRoute(effect.url))
+            }
+            SealedLinksEffect.OpenNewLinkDesk -> {
+                viewModel.onSelectTab(DeskTab.DESK)
+            }
+            SealedLinksEffect.NavigateBackToProfile -> {
+                viewModel.onSelectTab(DeskTab.PROFILE)
+            }
+            SealedLinksEffect.OpenSignIn -> {
+                val loginUrl = "${BuildConfig.APP_URL.trimEnd('/')}/login"
+                navCoordinator.requestNavigate(DeskDestination.WebRoute(loginUrl))
+            }
         }
     }
 

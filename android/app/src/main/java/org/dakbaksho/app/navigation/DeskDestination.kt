@@ -14,17 +14,21 @@ sealed interface DeskDestination : NavKey {
     data class Tab(val tab: DeskTab) : DeskDestination
 
     @Serializable
+    data object SealedLinks : DeskDestination
+
+    @Serializable
     data class WebRoute(val url: String) : DeskDestination
 
     val activeTab: DeskTab?
         get() = when (this) {
             is Tab -> tab
+            SealedLinks -> DeskTab.PROFILE
             is WebRoute -> null
         }
 
     val isDeskShellRoute: Boolean
         get() = when (this) {
-            is Tab -> true
+            is Tab, SealedLinks -> true
             is WebRoute -> extractUrlPath(url) in DESK_SHELL_PATHS
         }
 
@@ -32,6 +36,7 @@ sealed interface DeskDestination : NavKey {
         val base = appUrl.trimEnd('/')
         return when (this) {
             is Tab -> if (tab.path == "/") base else "$base${tab.path}"
+            SealedLinks -> "$base/profile/shared"
             is WebRoute -> url
         }
     }
@@ -58,6 +63,7 @@ sealed interface DeskDestination : NavKey {
                 serializersModule = SerializersModule {
                     polymorphic(NavKey::class) {
                         subclass(Tab::class, Tab.serializer())
+                        subclass(SealedLinks::class, SealedLinks.serializer())
                         subclass(WebRoute::class, WebRoute.serializer())
                     }
                 }
@@ -102,6 +108,7 @@ sealed interface DeskDestination : NavKey {
         fun fromUrl(url: String?, appUrl: String): DeskDestination {
             if (url.isNullOrBlank()) return Tab(DeskTab.DESK)
             val path = extractUrlPath(url)
+            if (path == "/profile/shared") return SealedLinks
             val preserveReplyShare = path == "/" && url.contains("replyShare=")
             val matchedTab = if (preserveReplyShare) null else tabForPath(path)
             if (matchedTab != null) return Tab(matchedTab)

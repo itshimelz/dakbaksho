@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +29,7 @@ data class DakbakshoPalette(
     val deskBorder: Color,
     val parchment: Color,
     val parchmentAlt: Color,
+    val surfaceElevated: Color,
     val surfaceTopBar: Color,
     val surfaceBottomBar: Color,
     val navInactiveBg: Color,
@@ -48,6 +50,7 @@ data class DakbakshoPalette(
     val dangerBgTint: Color,
     val warningAccent: Color,
     val pineText: Color,
+    val infoBlue: Color,
     val pinnedRowTint: Color,
     val unreadNoticeBg: Color,
     val scrim: Color,
@@ -60,6 +63,7 @@ val DaylightPalette = DakbakshoPalette(
     deskBorder = Color(0xFF4C3C2F),
     parchment = Color(0xFFF6EFE0),
     parchmentAlt = Color(0xFFEDE3CB),
+    surfaceElevated = Color(0xFFFCF8F0),
     surfaceTopBar = Color(0xFFF5EEDD),
     surfaceBottomBar = Color(0xFF1E1713),
     navInactiveBg = Color(0xFF1C1510),
@@ -80,6 +84,7 @@ val DaylightPalette = DakbakshoPalette(
     dangerBgTint = Color(0xFF86201D).copy(alpha = 0.09f),
     warningAccent = Color(0xFF8F641B),
     pineText = Color(0xFF244836),
+    infoBlue = Color(0xFF1C3D63),
     pinnedRowTint = Color(0xFFAF8E4B).copy(alpha = 0.08f),
     unreadNoticeBg = Color(0xFFEFE1D2),
     scrim = Color(0xFF16100C),
@@ -92,6 +97,7 @@ val GaslampPalette = DakbakshoPalette(
     deskBorder = Color(0xFF4C3C2F),
     parchment = Color(0xFF1F1914),
     parchmentAlt = Color(0xFF2A221B),
+    surfaceElevated = Color(0xFF261F19),
     surfaceTopBar = Color(0xFF17110E),
     surfaceBottomBar = Color(0xFF17110E),
     navInactiveBg = Color(0xFF1C1510),
@@ -112,6 +118,7 @@ val GaslampPalette = DakbakshoPalette(
     dangerBgTint = Color(0xFF9C2E2B).copy(alpha = 0.22f),
     warningAccent = Color(0xFFD4A962),
     pineText = Color(0xFF77C497),
+    infoBlue = Color(0xFF8BB8E8),
     pinnedRowTint = Color(0xFFD4A962).copy(alpha = 0.10f),
     unreadNoticeBg = Color(0xFF2B211A),
     scrim = Color(0xFF16100C),
@@ -127,7 +134,14 @@ private val ArchivalShapes = Shapes(
     extraLarge = RoundedCornerShape(0.dp),
 )
 
-val ArchivalSerifFontFamily: FontFamily = FontFamily.Serif
+val ArchivalSerifFontFamily = FontFamily(
+    Font(R.font.eb_garamond_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.eb_garamond_regular, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.eb_garamond_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.eb_garamond_italic, FontWeight.Medium, FontStyle.Italic),
+    Font(R.font.eb_garamond_bold, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.eb_garamond_bold, FontWeight.Bold, FontStyle.Normal),
+)
 
 val SpecialEliteFontFamily = FontFamily(
     Font(R.font.special_elite, FontWeight.Normal),

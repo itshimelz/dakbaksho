@@ -4,6 +4,7 @@ import android.icu.text.BreakIterator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -78,6 +80,8 @@ enum class ArchivalButtonVariant {
 
 enum class ArchivalBadgeTone {
     ACCENT,
+    SUCCESS,
+    INFO,
     DANGER,
     WARNING,
     NEUTRAL,
@@ -190,6 +194,7 @@ fun ArchivalButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     active: Boolean = false,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
@@ -227,9 +232,17 @@ fun ArchivalButton(
     }
 
     val shape = RectangleShape
+    val minHeight = if (compact) 34.dp else 40.dp
+    val hPad = if (compact) 8.dp else 12.dp
+    val vPad = if (compact) 6.dp else 8.dp
+    val iconSize = if (compact) 12.dp else 14.dp
+    val iconGap = if (compact) 4.dp else 6.dp
+    val textSize = if (compact) 9.5.sp else 10.5.sp
+    val textTracking = if (compact) 0.5.sp else 0.8.sp
+
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 40.dp)
+            .defaultMinSize(minHeight = minHeight)
             .alpha(if (enabled) 1f else 0.52f)
             .background(backgroundColor, shape)
             .then(
@@ -244,7 +257,7 @@ fun ArchivalButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = hPad, vertical = vPad),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -253,16 +266,16 @@ fun ArchivalButton(
                 imageVector = leadingIcon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(iconSize),
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(iconGap))
         }
         Text(
             text = text.uppercase(Locale.ROOT),
             fontFamily = SpecialEliteFontFamily,
-            fontSize = 10.5.sp,
-            letterSpacing = 0.8.sp,
-            lineHeight = 13.sp,
+            fontSize = textSize,
+            letterSpacing = textTracking,
+            lineHeight = 12.sp,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -323,6 +336,7 @@ fun ArchivalIconButton(
 fun ArchivalBadge(
     text: String,
     tone: ArchivalBadgeTone = ArchivalBadgeTone.NEUTRAL,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
@@ -335,6 +349,18 @@ fun ArchivalBadge(
             backgroundColor = palette.brass.copy(alpha = if (palette.isDark) 0.18f else 0.14f)
             borderColor = palette.brass.copy(alpha = if (palette.isDark) 0.52f else 0.58f)
             textColor = if (palette.isDark) palette.brass else palette.inkPrimary
+        }
+        ArchivalBadgeTone.SUCCESS -> {
+            val pine = if (palette.isDark) palette.pineText else Color(0xFF1B5133)
+            backgroundColor = pine.copy(alpha = if (palette.isDark) 0.16f else 0.10f)
+            borderColor = pine.copy(alpha = if (palette.isDark) 0.48f else 0.40f)
+            textColor = pine
+        }
+        ArchivalBadgeTone.INFO -> {
+            val info = palette.infoBlue
+            backgroundColor = info.copy(alpha = if (palette.isDark) 0.18f else 0.10f)
+            borderColor = info.copy(alpha = if (palette.isDark) 0.50f else 0.42f)
+            textColor = info
         }
         ArchivalBadgeTone.DANGER -> {
             backgroundColor = palette.dangerBgTint
@@ -354,13 +380,22 @@ fun ArchivalBadge(
         }
     }
 
-    Box(
+    Row(
         modifier = modifier
             .background(backgroundColor, RectangleShape)
             .border(1.dp, borderColor, RectangleShape)
             .padding(horizontal = 6.dp, vertical = 2.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        if (leadingIcon != null) {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                tint = textColor,
+                modifier = Modifier.size(10.dp),
+            )
+        }
         Text(
             text = text.uppercase(Locale.ROOT),
             fontFamily = SpecialEliteFontFamily,
@@ -383,11 +418,25 @@ fun <T> ArchivalSegmentedControl(
     modifier: Modifier = Modifier,
     fullWidth: Boolean = true,
     compact: Boolean = false,
+    scrollable: Boolean = false,
 ) {
     val palette = DakbakshoColors.current
     val minHeight = if (compact) 34.dp else 40.dp
-    val fontSize = if (compact) 10.sp else 11.sp
-    val horizontalPad = if (compact) 8.dp else 10.dp
+    val dense = compact && options.size >= 5
+    val fontSize = when {
+        dense -> 8.8.sp
+        compact -> 10.sp
+        else -> 11.sp
+    }
+    val letterSpacing = if (dense) 0.25.sp else 0.7.sp
+    val horizontalPad = when {
+        scrollable -> 10.dp
+        dense -> 4.dp
+        compact -> 8.dp
+        else -> 10.dp
+    }
+    val countGap = if (dense) 3.dp else 5.dp
+    val useWeights = fullWidth && !scrollable
 
     Row(
         modifier = modifier
@@ -395,6 +444,7 @@ fun <T> ArchivalSegmentedControl(
             .height(IntrinsicSize.Min)
             .background(palette.parchmentAlt, RectangleShape)
             .border(1.dp, palette.ruleDark, RectangleShape)
+            .then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -405,7 +455,7 @@ fun <T> ArchivalSegmentedControl(
 
             Row(
                 modifier = Modifier
-                    .then(if (fullWidth) Modifier.weight(1f) else Modifier)
+                    .then(if (useWeights) Modifier.weight(if (dense) option.label.length.coerceAtLeast(4).toFloat() else 1f) else Modifier)
                     .fillMaxHeight()
                     .defaultMinSize(minHeight = minHeight)
                     .background(bgColor, RectangleShape)
@@ -422,20 +472,20 @@ fun <T> ArchivalSegmentedControl(
                     text = option.label.uppercase(Locale.ROOT),
                     fontFamily = SpecialEliteFontFamily,
                     fontSize = fontSize,
-                    letterSpacing = 0.7.sp,
-                    lineHeight = 13.sp,
+                    letterSpacing = letterSpacing,
+                    lineHeight = 12.sp,
                     color = fgColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(platformStyle = StampTextPlatformStyle),
                 )
                 if (option.count != null) {
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(countGap))
                     Text(
                         text = option.count.toString(),
                         fontFamily = SpecialEliteFontFamily,
                         fontSize = (fontSize.value * 0.92f).sp,
-                        letterSpacing = 0.4.sp,
+                        letterSpacing = 0.2.sp,
                         lineHeight = 12.sp,
                         color = fgColor.copy(alpha = 0.78f),
                         maxLines = 1,

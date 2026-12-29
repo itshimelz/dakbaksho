@@ -453,4 +453,66 @@ object ArchivalIcons {
             }
         }.build()
     }
+
+    val ArrowLeft: ImageVector by lazy {
+        ImageVector.Builder("ArrowLeft", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(19f, 12f)
+                horizontalLineTo(5f)
+                moveTo(11f, 6f)
+                lineTo(5f, 12f)
+                lineTo(11f, 18f)
+            }
+        }.build()
+    }
+
+    val Share: ImageVector by lazy {
+        ImageVector.Builder("Share", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 15f)
+                verticalLineTo(4f)
+                moveTo(7.5f, 8.5f)
+                lineTo(12f, 4f)
+                lineTo(16.5f, 8.5f)
+                moveTo(5f, 14f)
+                verticalLineTo(19.5f)
+                horizontalLineTo(19f)
+                verticalLineTo(14f)
+            }
+        }.build()
+    }
+
+    val Link: ImageVector by lazy {
+        ImageVector.Builder("Link", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(10f, 13.5f)
+                lineTo(14f, 10.5f)
+                moveTo(9.2f, 16.5f)
+                lineTo(7.4f, 18.2f)
+                arcTo(3.4f, 3.4f, 0f, false, true, 2.7f, 13.3f)
+                lineTo(5.8f, 10.3f)
+                arcTo(3.4f, 3.4f, 0f, false, true, 10.5f, 10.3f)
+                moveTo(14.8f, 7.5f)
+                lineTo(16.6f, 5.8f)
+                arcTo(3.4f, 3.4f, 0f, false, true, 21.3f, 10.7f)
+                lineTo(18.2f, 13.7f)
+                arcTo(3.4f, 3.4f, 0f, false, true, 13.5f, 13.7f)
+            }
+        }.build()
+    }
 }
