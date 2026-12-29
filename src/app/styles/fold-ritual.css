@@ -340,7 +340,7 @@ html.android-webview #ritualModal.fold-modal-backdrop {
 
 #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-letter-slip {
   z-index: 8;
-  transform: translateY(-44%) scale(1);
+  transform: translateY(-64%) scale(1);
 }
 
 #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-slip-lower,
@@ -351,19 +351,20 @@ html.android-webview #ritualModal.fold-modal-backdrop {
   transform: rotateX(176deg);
 }
 
-#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-letter-slip {
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-letter-slip,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-letter-slip {
   z-index: 2;
-  opacity: 0.92;
-  transform: translateY(10%) scale(0.96);
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(8%) scale(0.96);
 }
 
-#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-letter-slip,
 #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-letter-slip,
 #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-letter-slip {
   z-index: 2;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(14%) scale(0.95);
+  transform: translateY(10%) scale(0.95);
 }
 
 #ritualModal.fold-modal-backdrop .fold-env-pocket {
@@ -480,6 +481,90 @@ html.android-webview #ritualModal.fold-modal-backdrop {
   line-height: 1.25;
 }
 
+#ritualModal.fold-modal-backdrop .fold-frame-trim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+#ritualModal.fold-modal-backdrop .fold-frame-trim.frame-airmail {
+  border: 4px solid transparent;
+  border-image: repeating-linear-gradient(
+    -45deg,
+    #7a1f1f 0px, #7a1f1f 8px,
+    #f4ecd8 8px, #f4ecd8 14px,
+    #22364e 14px, #22364e 22px,
+    #f4ecd8 22px, #f4ecd8 28px
+  ) 6;
+}
+
+#ritualModal.fold-modal-backdrop .fold-frame-trim.frame-classic {
+  border: 3px double rgba(36, 28, 24, 0.62);
+}
+
+#ritualModal.fold-modal-backdrop .fold-frame-trim.frame-ornate {
+  border: 1.5px solid #241c18;
+  outline: 1px solid #a8833e;
+  outline-offset: -6px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-frame-trim.frame-plain {
+  border: 1px solid rgba(36, 28, 24, 0.3);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-present .fold-frame-trim.frame-airmail,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-frame-trim.frame-airmail,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-frame-trim.frame-airmail,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-frame-trim.frame-airmail {
+  border-image-width: 0 4px 4px 4px;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-present .fold-frame-trim.frame-classic,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-frame-trim.frame-classic,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-frame-trim.frame-classic,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-frame-trim.frame-classic,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-present .fold-frame-trim.frame-plain,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-frame-trim.frame-plain,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-frame-trim.frame-plain,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-frame-trim.frame-plain {
+  border-top-color: transparent;
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-present .fold-frame-trim.frame-ornate,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-folding .fold-frame-trim.frame-ornate,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-tucking .fold-frame-trim.frame-ornate,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-frame-trim.frame-ornate {
+  border-top-color: transparent;
+  clip-path: inset(6px 0 0 0);
+}
+
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-frame-trim,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-frame-trim {
+  z-index: 5;
+}
+
+@keyframes foldFlapClose {
+  0% {
+    transform: rotateX(176deg);
+    z-index: 1;
+    animation-timing-function: cubic-bezier(0.42, 0, 0.88, 0.62);
+  }
+  49% {
+    transform: rotateX(91deg);
+    z-index: 1;
+  }
+  50% {
+    transform: rotateX(89deg);
+    z-index: 5;
+    animation-timing-function: cubic-bezier(0.14, 0.55, 0.28, 1);
+  }
+  100% {
+    transform: rotateX(0deg);
+    z-index: 5;
+  }
+}
+
 #ritualModal.fold-modal-backdrop .fold-env-flap {
   position: absolute;
   top: 0;
@@ -492,41 +577,39 @@ html.android-webview #ritualModal.fold-modal-backdrop {
   will-change: transform;
   z-index: 1;
   pointer-events: none;
-  filter: none;
-  transition: transform 0.56s cubic-bezier(0.22, 1, 0.36, 1), filter 0.42s ease;
+  transition: none !important;
 }
 
-#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-env-flap,
+#ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-env-flap {
+  animation: foldFlapClose 0.58s linear forwards;
+}
+
 #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-env-flap,
 #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-env-flap {
+  animation: none;
   z-index: 5;
   transform: rotateX(0deg);
-  filter: drop-shadow(0 6px 10px rgba(18, 12, 8, 0.22));
-}
-
-html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-flapping .fold-env-flap,
-html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-sealing .fold-env-flap,
-html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-handoff .fold-env-flap {
-  filter: none;
 }
 
 #ritualModal.fold-modal-backdrop .fold-env-flap-face {
   position: absolute;
   inset: 0;
+  clip-path: none !important;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   pointer-events: none;
 }
 
 #ritualModal.fold-modal-backdrop .fold-env-flap-front {
-  transform: rotateX(0deg);
+  transform: rotateX(0deg) translateZ(0.5px);
 }
 
 #ritualModal.fold-modal-backdrop .fold-env-flap-back {
   inset: 0;
   height: 100%;
   transform-origin: 50% 50%;
-  transform: rotateX(180deg);
+  transform: rotateX(180deg) translateZ(0.5px);
+  clip-path: none !important;
 }
 
 #ritualModal.fold-modal-backdrop .fold-env-flap-liner-stripe {
@@ -801,7 +884,7 @@ html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-
 
 @media (max-width: 520px) {
   #ritualModal.fold-modal-backdrop .fold-envelope-wrap {
-    margin: clamp(76px, 12vh, 108px) auto 20px;
+    margin: clamp(96px, 14vh, 128px) auto 20px;
   }
 
   #ritualModal.fold-modal-backdrop .fold-env-flap-content {
@@ -836,6 +919,7 @@ html.android-webview #ritualModal.fold-modal-backdrop .fold-envelope-wrap.phase-
   #ritualModal.fold-modal-backdrop .fold-letter-slip,
   #ritualModal.fold-modal-backdrop .fold-slip-lower,
   #ritualModal.fold-modal-backdrop .fold-env-flap,
+  #ritualModal.fold-modal-backdrop .fold-frame-trim,
   #ritualModal.fold-modal-backdrop .fold-stamp-mark,
   #ritualModal.fold-modal-backdrop .fold-postmark-ring,
   #ritualModal.fold-modal-backdrop .fold-wax-seal,

@@ -1,22 +1,21 @@
 import React from 'react';
+import { SealedLedgerBackdrop } from '@/components/share/SealedLedgerBackdrop';
 
 export default function SealedLinkLoading() {
   return (
     <main className="sealed-stage" role="status" aria-busy="true" aria-label="Loading sealed letter">
-      <div className="sealed-stage-inner">
-        <div className="sealed-stage-topbar">
-          <div className="sealed-skel-block sealed-skel-sound" aria-hidden="true" />
-        </div>
+      <SealedLedgerBackdrop />
+      <div className="sealed-skel-block sealed-skel-sound sealed-sound-floating" aria-hidden="true" />
 
-        <div className="sealed-unseal-scope">
-          <div className="sealed-unseal-header sealed-skel-header" aria-hidden="true">
+      <div className="sealed-stage-inner">
+        <div className="sealed-skel-scope" aria-hidden="true">
+          <div className="sealed-skel-header">
             <div className="sealed-skel-block sealed-skel-kicker" />
             <div className="sealed-skel-block sealed-skel-title" />
             <div className="sealed-skel-block sealed-skel-meta" />
-            <div className="sealed-skel-block sealed-skel-pill" />
           </div>
 
-          <div className="stage-envelope-wrap sealed-skel-envelope" aria-hidden="true">
+          <div className="sealed-skel-envelope">
             <svg
               className="sealed-skel-folds"
               viewBox="0 0 440 268"
@@ -41,7 +40,7 @@ export default function SealedLinkLoading() {
             </div>
           </div>
 
-          <div className="sealed-skel-block sealed-skel-prompt" aria-hidden="true" />
+          <div className="sealed-skel-block sealed-skel-prompt" />
         </div>
       </div>
     </main>

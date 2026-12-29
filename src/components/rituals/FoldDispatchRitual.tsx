@@ -263,6 +263,7 @@ export function FoldDispatchRitual({
   const theme = pickPostcardVariant(letter, 'letterbox');
   const isExpressLetter = letter.postage.toLowerCase().includes('express');
   const paperClass = letter.paper || 'stock-cream';
+  const frameClass = letter.frame || 'frame-classic';
   const inkClass = letter.ink || 'ink-sepia';
   const fontClass = letter.font || 'font-literary';
   const sealColor = letter.waxColor || '#7A1F1F';
@@ -317,6 +318,7 @@ export function FoldDispatchRitual({
     `phase-${phase}`,
     `pc-paper-${paperClass}`,
     `pc-ink-${inkClass}`,
+    frameClass,
   ].join(' ');
 
   const slipClass = ['fold-letter-slip', paperClass, inkClass, fontClass].join(' ');
@@ -453,6 +455,8 @@ export function FoldDispatchRitual({
                   </div>
                 </div>
               </div>
+
+              <div className={`fold-frame-trim ${frameClass}`} aria-hidden="true" />
 
               <div className={`fold-env-flap pc-paper-${paperClass}`} aria-hidden="true">
                 <div className="fold-env-flap-face fold-env-flap-front">

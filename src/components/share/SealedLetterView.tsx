@@ -1,21 +1,34 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { StampSvg } from '@/components/postal/StampSvg';
-import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
-import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  DownloadIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ReplyIcon,
   ShareIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
 } from '@/components/icons/PostalIcons';
-import { blobToDataUrl, getNativeBridge } from '@/lib/native-bridge';
+import { LetterFlipBook, type LetterFlipBookHandle } from '@/components/letterbox/LetterFlipBook';
+import { LetterShareModal } from '@/components/letterbox/LetterShareModal';
+import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
+import { StampSvg } from '@/components/postal/StampSvg';
+import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
+import { getCityById } from '@/lib/constants/cities';
+import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
-  exportLetterAsPng,
-  renderLetterPngBlob,
-} from '@/lib/postal/export-letter-png';
+  registerNativeBackHandler,
+  setNativeReaderEdgeGestures,
+} from '@/lib/native-bridge';
+import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
+import { measureLetterLayout } from '@/lib/postal/measure-pages';
 import type { PublicSealedLinkPayload } from '@/lib/postal/shared-link-types';
+import {
+  format1886Date,
+  formatPostalDateTime,
+  paginateLetterText,
+} from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
 
 interface SealedLetterViewProps {
@@ -24,6 +37,8 @@ interface SealedLetterViewProps {
   senderAddressBadge: string | null;
   senderInitials: string;
   displayDate: string;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
 }
 
 export function SealedLetterView({
@@ -32,11 +47,26 @@ export function SealedLetterView({
   senderAddressBadge,
   senderInitials,
   displayDate,
+  soundEnabled,
+  onToggleSound,
 }: SealedLetterViewProps) {
-  const [savingPng, setSavingPng] = useState(false);
-  const [sharingPng, setSharingPng] = useState(false);
+  const [pageIdx, setPageIdx] = useState(0);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const [exportingPng, setExportingPng] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
-  const sheetRef = useRef<HTMLElement | null>(null);
+  const [folioSize, setFolioSize] = useState<{ width: number; height: number } | null>(null);
+  const [fontsVersion, setFontsVersion] = useState(0);
+  const [measuredLayout, setMeasuredLayout] = useState<{
+    pages: string[];
+    recommendedHeight: number;
+  } | null>(null);
+
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const flipBookRef = useRef<LetterFlipBookHandle | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const attachedTrack = payload.stationery.attachedTrack ?? null;
   const salutation = payload.salutation ?? 'Dear Friend,';
@@ -83,9 +113,156 @@ export function SealedLetterView({
     [payload, salutation, bodyText, closing, attachedTrack]
   );
 
-  const handleSavePng = useCallback(async () => {
-    if (savingPng || sharingPng) return;
-    setSavingPng(true);
+  const origin = useMemo(() => getCityById(exportRecord.senderCity), [exportRecord.senderCity]);
+  const originShort = useMemo(() => origin.name.split(' (')[0], [origin.name]);
+  const datelineOrigin = `${originShort}, ${origin.region}`;
+  const datelineDate = useMemo(() => format1886Date(exportRecord.sentAtMs), [exportRecord.sentAtMs]);
+  const pMeta = PAPER_MAP[exportRecord.paper];
+  const fMeta = FRAME_MAP[exportRecord.frame];
+  const iMeta = INK_MAP[exportRecord.ink];
+  const fnMeta = FONT_MAP[exportRecord.font] ?? FONT_MAP['font-literary'];
+
+  const handleFolioSizeChange = useCallback((next: { width: number; height: number }) => {
+    setFolioSize((prev) =>
+      prev && prev.width === next.width && prev.height === next.height ? prev : next
+    );
+  }, []);
+
+  useEffect(() => {
+    setPageIdx(0);
+    setMoreOpen(false);
+    setShareOpen(false);
+    setShowDetails(false);
+    setCopiedText(false);
+    setActionNotice(null);
+  }, [payload.slug]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !('fonts' in document)) return;
+    let active = true;
+    void document.fonts.ready.then(() => {
+      if (active) setFontsVersion((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [exportRecord.font]);
+
+  const fallbackPages = useMemo(() => {
+    const maxW = typeof window !== 'undefined' && window.innerWidth <= 720 ? 84 : 98;
+    return paginateLetterText(exportRecord.body, maxW);
+  }, [exportRecord.body]);
+
+  useLayoutEffect(() => {
+    if (!folioSize) {
+      setMeasuredLayout(null);
+      return;
+    }
+
+    const next = measureLetterLayout({
+      body: exportRecord.body,
+      paper: exportRecord.paper,
+      frame: exportRecord.frame,
+      ink: exportRecord.ink,
+      font: exportRecord.font,
+      salutation: exportRecord.salutation,
+      closing: exportRecord.closing,
+      senderName: exportRecord.senderName,
+      originLabel: datelineOrigin,
+      dateLabel: datelineDate,
+      folioWidth: folioSize.width,
+      folioHeight: folioSize.height,
+    });
+    setMeasuredLayout((prev) => {
+      if (
+        prev &&
+        prev.recommendedHeight === next.recommendedHeight &&
+        prev.pages.length === next.pages.length &&
+        prev.pages.every((p, i) => p === next.pages[i])
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [exportRecord, datelineOrigin, datelineDate, folioSize, fontsVersion]);
+
+  const pages = measuredLayout?.pages ?? fallbackPages;
+  const preferredFolioHeight = measuredLayout?.recommendedHeight ?? null;
+
+  useEffect(() => {
+    setPageIdx((prev) => {
+      const maxIdx = Math.max(0, pages.length - 1);
+      return prev > maxIdx ? maxIdx : prev;
+    });
+  }, [pages.length]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [moreOpen]);
+
+  useEffect(() => {
+    setNativeReaderEdgeGestures(true);
+    const unregisterBack = registerNativeBackHandler(() => {
+      if (shareOpen) {
+        setShareOpen(false);
+        return true;
+      }
+      if (moreOpen) {
+        setMoreOpen(false);
+        return true;
+      }
+      return false;
+    });
+    return () => {
+      unregisterBack();
+      setNativeReaderEdgeGestures(false);
+    };
+  }, [shareOpen, moreOpen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (shareOpen) {
+          setShareOpen(false);
+        } else if (moreOpen) {
+          setMoreOpen(false);
+        }
+      }
+      if (e.key === 'ArrowRight' && pageIdx < pages.length - 1) {
+        flipBookRef.current?.flipNext();
+      }
+      if (e.key === 'ArrowLeft' && pageIdx > 0) {
+        flipBookRef.current?.flipPrev();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shareOpen, moreOpen, pageIdx, pages.length]);
+
+  const handleCopyText = useCallback(async () => {
+    const text = `${exportRecord.salutation}\n\n${exportRecord.body}\n\n${exportRecord.closing}\n${exportRecord.senderName}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedText(true);
+      setActionNotice('Copied letter text.');
+      window.setTimeout(() => setCopiedText(false), 1800);
+    } catch {
+      window.prompt('Copy letter text:', text);
+    }
+    setMoreOpen(false);
+  }, [exportRecord]);
+
+  const handleDownloadPng = useCallback(async () => {
+    if (exportingPng) return;
+    setMoreOpen(false);
+    setExportingPng(true);
     setActionNotice(null);
     try {
       const res = await exportLetterAsPng(exportRecord, sheetRef.current);
@@ -93,146 +270,259 @@ export function SealedLetterView({
     } catch {
       setActionNotice('Could not export image.');
     } finally {
-      setSavingPng(false);
+      setExportingPng(false);
     }
-  }, [exportRecord, savingPng, sharingPng]);
-
-  const handleSharePng = useCallback(async () => {
-    if (sharingPng || savingPng) return;
-    setSharingPng(true);
-    setActionNotice(null);
-    const filename = `dakbaksho-letter-${exportRecord.id}.png`;
-    const title = `A sealed letter from ${payload.senderDisplayName}`;
-    try {
-      const blob = await renderLetterPngBlob(exportRecord, sheetRef.current, { mode: 'export' });
-      if (!blob) {
-        setActionNotice('Could not prepare PNG for sharing.');
-        return;
-      }
-
-      const nativeBridge = getNativeBridge();
-      if (nativeBridge?.shareImageBase64) {
-        const dataUrl = await blobToDataUrl(blob);
-        nativeBridge.haptic?.('confirm');
-        nativeBridge.shareImageBase64(dataUrl, filename, title);
-        setActionNotice('Opened share sheet.');
-        return;
-      }
-
-      const file = new File([blob], filename, { type: 'image/png' });
-      if (
-        typeof navigator !== 'undefined' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] }) &&
-        typeof navigator.share === 'function'
-      ) {
-        try {
-          await navigator.share({ title, files: [file] });
-          setActionNotice('Shared PNG keepsake.');
-          return;
-        } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') {
-            return;
-          }
-        }
-      }
-
-      const fallback = await exportLetterAsPng(exportRecord, sheetRef.current);
-      setActionNotice(
-        fallback.ok
-          ? 'Sharing images is not supported here — saved PNG instead.'
-          : 'Could not share or save image.'
-      );
-    } catch {
-      setActionNotice('Could not share image.');
-    } finally {
-      setSharingPng(false);
-    }
-  }, [exportRecord, payload.senderDisplayName, savingPng, sharingPng]);
+  }, [exportRecord, exportingPng]);
 
   return (
-    <div className="sealed-opened-wrap">
+    <div id="readerModal" className="sealed-opened-wrap sealed-reader-host">
       <header className="sealed-letter-details-bar">
         <div className="sealed-letter-details-sender">
-          <span className="sealed-envelope-label">Letter Details · From</span>
+          <span className="sealed-envelope-label">From</span>
           <div className="sealed-letter-details-name">{payload.senderDisplayName}</div>
           <div className="sealed-letter-details-sub">
             {senderAddressBadge ? (
               <span className="sealed-letter-details-pobox">{senderAddressBadge}</span>
             ) : null}
-            <span>· {senderCityLabel}</span>
+            <span>{senderAddressBadge ? `· ${senderCityLabel}` : senderCityLabel}</span>
             <span>· {displayDate}</span>
           </div>
         </div>
-        <StampSvg stampId={payload.stationery.stamp} size={46} />
+        <div className="sealed-letter-details-right">
+          <StampSvg stampId={payload.stationery.stamp} size={34} />
+          <button
+            type="button"
+            className="sealed-sound-toggle sealed-sound-toggle-compact"
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Mute envelope sounds' : 'Unmute envelope sounds'}
+            onClick={onToggleSound}
+          >
+            {soundEnabled ? (
+              <VolumeOnIcon className="btn-svg-ico btn-ico-xs" />
+            ) : (
+              <VolumeOffIcon className="btn-svg-ico btn-ico-xs" />
+            )}
+            <span className="sealed-sound-label">{soundEnabled ? 'Sound On' : 'Muted'}</span>
+          </button>
+        </div>
       </header>
+
+      <div
+        className={`smooth-collapse${showDetails ? ' is-open' : ''}`}
+        aria-hidden={!showDetails}
+      >
+        <div className="smooth-collapse-inner">
+          <div className="reader-details-drawer sealed-details-drawer">
+            <div className="reader-details-head">
+              <div className="reader-details-lead">
+                <StampSvg stampId={exportRecord.stamp} size={30} />
+                <div className="reader-details-heading-copy">
+                  <div className="reader-details-title">Postal Details</div>
+                  <div className="reader-details-summary">
+                    Sealed Dispatch · {senderCityLabel}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="reader-details-hide-btn"
+                onClick={() => setShowDetails(false)}
+              >
+                Close
+              </button>
+            </div>
+            <div className="reader-details-grid">
+              <div className="reader-detail-cell">
+                <span className="field-caption">Posted</span>
+                <div className="reader-detail-value">
+                  {formatPostalDateTime(exportRecord.sentAtMs)}
+                </div>
+              </div>
+              <div className="reader-detail-cell">
+                <span className="field-caption">Stationery</span>
+                <div className="reader-detail-value">
+                  {pMeta.label} · {fMeta.label}
+                </div>
+              </div>
+              <div className="reader-detail-cell">
+                <span className="field-caption">Ink &amp; Script</span>
+                <div className="reader-detail-value">
+                  <span className="colophon-swatch" style={{ background: iMeta.hex }} />{' '}
+                  {iMeta.label} · {fnMeta.label}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       {attachedTrack ? <LetterGramophoneBar track={attachedTrack} /> : null}
 
-      <div className="letter-sheet-frame sealed-sheet-frame">
-        <article
-          ref={sheetRef}
-          className={`letter-sheet reader-clean-sheet sealed-letter-paper ${payload.stationery.paper} ${payload.stationery.frame} ${payload.stationery.ink} ${payload.stationery.font}`}
-        >
-          <div className="reader-clean-dateline">
-            <span>{senderCityLabel}</span>
-            <span>{displayDate}</span>
-          </div>
-
-          {salutation ? (
-            <div className="reader-salutation reader-clean-salutation">
-              <FormattedLetterText text={salutation} />
-            </div>
-          ) : null}
-
-          <div className="reader-body-text reader-clean-body">
-            <FormattedLetterText text={bodyText} />
-          </div>
-
-          <div className="reader-clean-signoff">
-            <div className="reader-clean-seal" aria-hidden="true">
-              <WaxSealSvg
-                sealId={payload.stationery.seal}
-                initials={senderInitials}
-                size={30}
-                color={payload.stationery.waxColor}
-              />
-            </div>
-            <div className="reader-clean-signature">
-              {closing ? (
-                <div className="reader-closing">
-                  <FormattedLetterText text={closing} />
+      <LetterFlipBook
+        ref={flipBookRef}
+        letterId={exportRecord.id}
+        pages={pages}
+        pageIdx={pageIdx}
+        onPageChange={setPageIdx}
+        onFolioSizeChange={handleFolioSizeChange}
+        preferredHeight={preferredFolioHeight}
+        activeSheetRef={sheetRef}
+        renderSheet={(pageText, idx, total) => {
+          const sheetIsFirst = idx === 0;
+          const sheetIsLast = idx === total - 1;
+          return (
+            <div className="letter-sheet-frame reader-sheet-frame">
+              <div
+                className={`letter-sheet reader-clean-sheet ${exportRecord.paper} ${exportRecord.frame} ${exportRecord.ink} ${exportRecord.font}`}
+              >
+                <div className="reader-clean-dateline">
+                  <span>{datelineOrigin}</span>
+                  <span>{datelineDate}</span>
                 </div>
-              ) : null}
-              <div className="signature-preview">{payload.senderDisplayName}</div>
+
+                {sheetIsFirst ? (
+                  exportRecord.salutation ? (
+                    <div className="reader-salutation reader-clean-salutation">
+                      <FormattedLetterText text={exportRecord.salutation} />
+                    </div>
+                  ) : null
+                ) : (
+                  <div className="reader-running-head">
+                    <span>{exportRecord.senderName}</span>
+                  </div>
+                )}
+
+                <div className="reader-body-text reader-clean-body">
+                  <FormattedLetterText text={pageText} />
+                </div>
+
+                {sheetIsLast ? (
+                  <div className="reader-clean-signoff">
+                    <div className="reader-clean-seal" aria-hidden="true">
+                      <WaxSealSvg
+                        sealId={exportRecord.seal}
+                        initials={senderInitials}
+                        size={30}
+                        color={exportRecord.waxColor}
+                      />
+                    </div>
+                    <div className="reader-clean-signature">
+                      {exportRecord.closing ? (
+                        <div className="reader-closing">
+                          <FormattedLetterText text={exportRecord.closing} />
+                        </div>
+                      ) : null}
+                      <div className="signature-preview">{exportRecord.senderName}</div>
+                    </div>
+                  </div>
+                ) : null}
+
+                {total > 1 ? (
+                  <div
+                    className={`reader-sheet-page-num${sheetIsLast ? ' is-after-signoff' : ''}`}
+                  >
+                    {idx + 1} / {total}
+                  </div>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </article>
-      </div>
+          );
+        }}
+      />
+
+      {pages.length > 1 ? (
+        <nav className="sealed-folio-pager" aria-label="Letter pages">
+          <button
+            type="button"
+            className="sealed-folio-nav-btn"
+            aria-label="Previous page"
+            disabled={pageIdx <= 0}
+            onClick={() => flipBookRef.current?.flipPrev()}
+          >
+            <ArrowLeftIcon className="btn-svg-ico btn-ico-xs" />
+            <span>Prev</span>
+          </button>
+          <span className="sealed-folio-page-label">
+            Page {pageIdx + 1} of {pages.length}
+          </span>
+          <button
+            type="button"
+            className="sealed-folio-nav-btn"
+            aria-label="Next page"
+            disabled={pageIdx >= pages.length - 1}
+            onClick={() => flipBookRef.current?.flipNext()}
+          >
+            <span>Next</span>
+            <ArrowRightIcon className="btn-svg-ico btn-ico-xs" />
+          </button>
+        </nav>
+      ) : null}
 
       <div className="sealed-actions-bar">
         <a href={replyHref} className="sealed-action-btn primary">
           <ReplyIcon className="btn-svg-ico btn-ico-sm" />
-          <span>Reply to Sender</span>
+          <span>
+            Reply<span className="sealed-btn-reply-tail"> to Sender</span>
+          </span>
         </a>
         <button
           type="button"
           className="sealed-action-btn secondary"
-          onClick={handleSavePng}
-          disabled={savingPng || sharingPng}
-        >
-          <DownloadIcon className="btn-svg-ico btn-ico-sm" />
-          <span>{savingPng ? 'Saving PNG…' : 'Save PNG'}</span>
-        </button>
-        <button
-          type="button"
-          className="sealed-action-btn secondary"
-          onClick={handleSharePng}
-          disabled={sharingPng || savingPng}
+          aria-label="Share or save letter image"
+          onClick={() => {
+            setMoreOpen(false);
+            setShareOpen(true);
+          }}
         >
           <ShareIcon className="btn-svg-ico btn-ico-sm" />
-          <span>{sharingPng ? 'Preparing…' : 'Share PNG'}</span>
+          <span>Share</span>
         </button>
+
+        <div className="reader-more-wrap sealed-more-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className={`sealed-action-btn secondary sealed-more-btn${moreOpen ? ' active' : ''}`}
+            aria-label="More letter actions"
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            onClick={() => setMoreOpen((v) => !v)}
+          >
+            <span>&bull;&bull;&bull;</span>
+          </button>
+
+          {moreOpen ? (
+            <div className="reader-more-menu sealed-more-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                className="reader-more-item"
+                onClick={() => {
+                  setShowDetails((v) => !v);
+                  setMoreOpen(false);
+                }}
+              >
+                {showDetails ? 'Hide postal details' : 'Postal details'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="reader-more-item"
+                onClick={handleCopyText}
+              >
+                {copiedText ? 'Copied' : 'Copy letter text'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="reader-more-item"
+                disabled={exportingPng}
+                onClick={handleDownloadPng}
+              >
+                {exportingPng ? 'Downloading PNG…' : 'Download PNG'}
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {actionNotice ? (
@@ -240,6 +530,13 @@ export function SealedLetterView({
           {actionNotice}
         </div>
       ) : null}
+
+      <LetterShareModal
+        open={shareOpen}
+        letter={exportRecord}
+        sheetRef={sheetRef}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }

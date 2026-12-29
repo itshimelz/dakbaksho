@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { VolumeOffIcon, VolumeOnIcon } from '@/components/icons/PostalIcons';
-import { SealedEnvelopeStage } from '@/components/share/SealedEnvelopeStage';
+import { UnsealRitual } from '@/components/rituals/UnsealRitual';
+import { SealedCountdown } from '@/components/share/SealedCountdown';
 import { SealedErrorView } from '@/components/share/SealedErrorView';
+import { SealedLedgerBackdrop } from '@/components/share/SealedLedgerBackdrop';
 import { SealedLetterView } from '@/components/share/SealedLetterView';
 import {
   useSealedLinkState,
@@ -11,7 +13,8 @@ import {
 } from '@/components/share/useSealedLinkState';
 import { getCityById } from '@/lib/constants/cities';
 import type { PublicSealedLinkPayload } from '@/lib/postal/shared-link-types';
-import { format1886Date, getInitials } from '@/lib/postal/transit';
+import { format1886Date } from '@/lib/postal/transit';
+import type { LetterRecord } from '@/types/postal';
 
 interface SealedLinkViewerProps {
   initialState: SealedLinkViewStatus;
@@ -31,6 +34,44 @@ function formatUtcDateLabel(ms: number): string {
   }
 }
 
+function toEnvelopeRecord(data: PublicSealedLinkPayload): LetterRecord {
+  return {
+    id: data.slug,
+    direction: 'incoming',
+    senderType: 'USER',
+    senderName: data.senderDisplayName,
+    senderCity: data.senderCitySlug,
+    recipientName: data.recipientLabel || 'Dear Reader',
+    recipientCity: data.senderCitySlug,
+    senderPostalAddress: data.senderPostalAddress || data.senderPoBoxCode || undefined,
+    salutation: data.salutation ?? '',
+    body: data.bodyText ?? '',
+    closing: data.closing ?? 'Yours faithfully,',
+    bodyLoaded: Boolean(data.bodyText),
+    paper: data.stationery.paper,
+    frame: data.stationery.frame,
+    ink: data.stationery.ink,
+    font: data.stationery.font,
+    stamp: data.stationery.stamp,
+    seal: data.stationery.seal,
+    waxColor: data.stationery.waxColor,
+    postcardVariant: data.stationery.postcardVariant,
+    attachedTrack: data.stationery.attachedTrack ?? null,
+    sentAtMs: data.sentAtMs,
+    arrivesAtMs: data.sentAtMs,
+    distanceKm: 0,
+    leagues: 0,
+    carrier: 'City Foot Post',
+    totalHours: 0,
+    postage: 'Sealed Dispatch',
+    opened: data.alreadyOpened,
+    archived: false,
+    collected: false,
+    deliveryState: 'SHARED_LINK',
+    version: 1,
+  };
+}
+
 export function SealedLinkViewer({
   initialState,
   initialPayload,
@@ -45,12 +86,12 @@ export function SealedLinkViewer({
     linkStatus,
     payload,
     stage,
-    envelopePhase,
     errorMsg,
     soundEnabled,
     remainingMs,
     toggleSound,
-    breakSeal,
+    requestOpen,
+    completeOpen,
   } = useSealedLinkState(initialState, initialPayload);
 
   const senderCityLabel = useMemo(() => {
@@ -59,10 +100,26 @@ export function SealedLinkViewer({
     return city ? `${city.name}${city.country ? `, ${city.country}` : ''}` : payload.senderCitySlug;
   }, [payload]);
 
-  const senderInitials = useMemo(
-    () => getInitials(payload?.senderDisplayName || 'Dakbaksho'),
-    [payload?.senderDisplayName]
+  const senderInitials = useMemo(() => {
+    const raw = payload?.senderDisplayName || 'Dakbaksho';
+    const parts = raw.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'DB';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }, [payload?.senderDisplayName]);
+
+  const envelopeRecord = useMemo(
+    () => (payload ? toEnvelopeRecord(payload) : null),
+    [payload]
   );
+
+  const handleBeforeUnseal = useCallback(async () => {
+    const hydrated = await requestOpen();
+    if (!hydrated) return null;
+    return toEnvelopeRecord(hydrated);
+  }, [requestOpen]);
+
+  const handleNoopCancel = useCallback(() => {}, []);
 
   if (linkStatus === 'revoked') {
     return <SealedErrorView variant="revoked" />;
@@ -76,7 +133,7 @@ export function SealedLinkViewer({
     return <SealedErrorView variant="frozen" />;
   }
 
-  if (linkStatus === 'missing' || !payload) {
+  if (linkStatus === 'missing' || !payload || !envelopeRecord) {
     return <SealedErrorView variant="missing" />;
   }
 
@@ -90,38 +147,78 @@ export function SealedLinkViewer({
     ? format1886Date(payload.sentAtMs)
     : formatUtcDateLabel(payload.sentAtMs);
 
-  return (
-    <main className="sealed-stage">
-      <div className="sealed-stage-inner">
-        <div className="sealed-stage-topbar">
-          <button
-            type="button"
-            className="sealed-sound-toggle"
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute envelope sounds' : 'Unmute envelope sounds'}
-            onClick={toggleSound}
-          >
-            {soundEnabled ? (
-              <VolumeOnIcon className="btn-svg-ico btn-ico-xs" />
-            ) : (
-              <VolumeOffIcon className="btn-svg-ico btn-ico-xs" />
-            )}
-            <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>
-          </button>
-        </div>
+  const isOpened = stage === 'OPENED';
+  const isLocked = stage === 'LOCKED_COUNTDOWN';
+  const metaLine = [senderAddressBadge, senderCityLabel, displayDate]
+    .filter(Boolean)
+    .join(' · ');
+  const footerTitle = payload.recipientLabel
+    ? `For ${payload.recipientLabel}`
+    : payload.senderDisplayName;
+  const footerSub = payload.senderPoBoxCode
+    ? `${payload.senderPoBoxCode} · ${senderCityLabel}`
+    : senderCityLabel;
+  const promptText = isLocked
+    ? 'Locked'
+    : payload.alreadyOpened
+      ? 'Tap to view again'
+      : 'Tap to open';
 
-        {stage !== 'OPENED' ? (
-          <SealedEnvelopeStage
-            payload={payload}
-            stage={stage}
-            envelopePhase={envelopePhase}
-            remainingMs={remainingMs}
-            senderCityLabel={senderCityLabel}
-            senderAddressBadge={senderAddressBadge}
-            senderInitials={senderInitials}
-            displayDate={displayDate}
-            errorMsg={errorMsg}
-            onBreakSeal={breakSeal}
+  return (
+    <main className={`sealed-stage${isOpened ? ' is-opened' : ''}`}>
+      <SealedLedgerBackdrop />
+
+      {!isOpened ? (
+        <button
+          type="button"
+          className="sealed-sound-toggle sealed-sound-floating"
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute envelope sounds' : 'Unmute envelope sounds'}
+          onClick={toggleSound}
+        >
+          {soundEnabled ? (
+            <VolumeOnIcon className="btn-svg-ico btn-ico-xs" />
+          ) : (
+            <VolumeOffIcon className="btn-svg-ico btn-ico-xs" />
+          )}
+          <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>
+        </button>
+      ) : null}
+
+      <div className="sealed-stage-inner">
+        {!isOpened ? (
+          <UnsealRitual
+            inline
+            open
+            letter={envelopeRecord}
+            soundEnabled={soundEnabled}
+            locked={isLocked}
+            kickerText="From the desk of"
+            headingText={payload.senderDisplayName}
+            metaText={metaLine}
+            badgeText={!isLocked && payload.alreadyOpened ? 'Opened earlier' : null}
+            footerTitle={footerTitle}
+            footerSub={footerSub}
+            promptText={promptText}
+            showStamp
+            showFrameBorder
+            onBeforeUnseal={handleBeforeUnseal}
+            onCancel={handleNoopCancel}
+            onUnsealed={completeOpen}
+            belowContent={
+              <>
+                {isLocked && payload.unlockAtMs ? (
+                  <div className="sealed-countdown-wrap">
+                    <SealedCountdown unlockAtMs={payload.unlockAtMs} remainingMs={remainingMs} />
+                  </div>
+                ) : null}
+                {errorMsg ? (
+                  <div className="sealed-inline-error" role="alert">
+                    {errorMsg}
+                  </div>
+                ) : null}
+              </>
+            }
           />
         ) : (
           <SealedLetterView
@@ -130,6 +227,8 @@ export function SealedLinkViewer({
             senderAddressBadge={senderAddressBadge}
             senderInitials={senderInitials}
             displayDate={displayDate}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
           />
         )}
       </div>

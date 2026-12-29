@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { notifications, pushSubscriptions, userMailboxCounters } from '@/db/schema';
@@ -166,50 +166,57 @@ export async function POST(
         }
 
         if (isWebPushConfigured()) {
-          try {
-            const subs = await db
-              .select({
-                id: pushSubscriptions.id,
-                endpoint: pushSubscriptions.endpoint,
-                p256dh: pushSubscriptions.p256dh,
-                auth: pushSubscriptions.auth,
-              })
-              .from(pushSubscriptions)
-              .where(eq(pushSubscriptions.userId, result.senderUserId));
+          const senderUserId = result.senderUserId;
+          const linkId = result.linkId;
+          const serverNowMs = result.response.serverNowMs;
+          after(async () => {
+            await withDbSession(async () => {
+              try {
+                const subs = await db
+                  .select({
+                    id: pushSubscriptions.id,
+                    endpoint: pushSubscriptions.endpoint,
+                    p256dh: pushSubscriptions.p256dh,
+                    auth: pushSubscriptions.auth,
+                  })
+                  .from(pushSubscriptions)
+                  .where(eq(pushSubscriptions.userId, senderUserId));
 
-            const expiredIds: string[] = [];
-            await Promise.all(
-              subs.map(async (sub) => {
-                try {
-                  const pushResult = await sendWebPushNotification(
-                    {
-                      endpoint: sub.endpoint,
-                      p256dh: sub.p256dh,
-                      auth: sub.auth,
-                    },
-                    {
-                      title,
-                      body: message,
-                      url: '/profile/shared',
-                      tag: `shared-open-${result.linkId}`,
-                      kind: 'sealed_link_opened',
-                      timestamp: result.response.serverNowMs,
-                    }
-                  );
-                  if (pushResult.expired) {
-                    expiredIds.push(sub.id);
-                  }
-                } catch {}
-              })
-            );
-            if (expiredIds.length > 0) {
-              await db
-                .delete(pushSubscriptions)
-                .where(inArray(pushSubscriptions.id, expiredIds));
-            }
-          } catch (err) {
-            console.error('Sealed link push dispatch failed:', err);
-          }
+                const expiredIds: string[] = [];
+                await Promise.all(
+                  subs.map(async (sub) => {
+                    try {
+                      const pushResult = await sendWebPushNotification(
+                        {
+                          endpoint: sub.endpoint,
+                          p256dh: sub.p256dh,
+                          auth: sub.auth,
+                        },
+                        {
+                          title,
+                          body: message,
+                          url: '/profile/shared',
+                          tag: `shared-open-${linkId}`,
+                          kind: 'sealed_link_opened',
+                          timestamp: serverNowMs,
+                        }
+                      );
+                      if (pushResult.expired) {
+                        expiredIds.push(sub.id);
+                      }
+                    } catch {}
+                  })
+                );
+                if (expiredIds.length > 0) {
+                  await db
+                    .delete(pushSubscriptions)
+                    .where(inArray(pushSubscriptions.id, expiredIds));
+                }
+              } catch (err) {
+                console.error('Sealed link push dispatch failed:', err);
+              }
+            });
+          });
         }
       }
 

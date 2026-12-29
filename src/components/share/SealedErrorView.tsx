@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { SealedLedgerBackdrop } from '@/components/share/SealedLedgerBackdrop';
 
 interface SealedErrorViewProps {
   variant: 'revoked' | 'missing' | 'claimed' | 'frozen' | 'error';
@@ -39,6 +40,7 @@ export function SealedErrorView({ variant, message, onRetry }: SealedErrorViewPr
 
   return (
     <main className="sealed-stage">
+      <SealedLedgerBackdrop />
       <div className="sealed-empty-card" role={variant === 'error' ? 'alert' : undefined}>
         <h1 className="sealed-empty-title">{copy.title}</h1>
         {body ? <p className="sealed-empty-body">{body}</p> : null}

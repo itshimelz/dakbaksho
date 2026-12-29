@@ -7,8 +7,7 @@ import type {
   PublicSealedLinkPayload,
 } from '@/lib/postal/shared-link-types';
 
-export type ViewerStage = 'LOCKED_COUNTDOWN' | 'SEALED' | 'OPENING' | 'OPENED';
-export type EnvelopePhase = 'idle' | 'crack' | 'flap' | 'slide' | 'unfold';
+export type ViewerStage = 'LOCKED_COUNTDOWN' | 'SEALED' | 'OPENED';
 export type SealedLinkViewStatus = 'ok' | 'revoked' | 'claimed' | 'frozen' | 'missing';
 
 const PREFS_STORAGE_KEY = 'vintage_post_1886_prefs_v1';
@@ -31,19 +30,6 @@ function readInitialSoundEnabled(): boolean {
   return true;
 }
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
 export function useSealedLinkState(
   initialStatus: SealedLinkViewStatus,
   initialPayload: PublicSealedLinkPayload | null
@@ -54,7 +40,6 @@ export function useSealedLinkState(
     if (!initialPayload) return 'SEALED';
     return initialPayload.locked ? 'LOCKED_COUNTDOWN' : 'SEALED';
   });
-  const [envelopePhase, setEnvelopePhase] = useState<EnvelopePhase>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [remainingMs, setRemainingMs] = useState<number>(() => {
@@ -205,52 +190,36 @@ export function useSealedLinkState(
     };
   }, [linkStatus, stage, payload?.unlockAtMs, payload?.slug, refreshUnlockedPayload, clearRetryTimer]);
 
-  const breakSeal = useCallback(async () => {
+  const requestOpen = useCallback(async (): Promise<PublicSealedLinkPayload | null> => {
     if (!payload || linkStatus !== 'ok' || stage !== 'SEALED' || openingInFlightRef.current) {
-      return;
+      return null;
     }
 
     openingInFlightRef.current = true;
     setErrorMsg(null);
-    setStage('OPENING');
-    setEnvelopePhase('crack');
 
-    const reduced = prefersReducedMotion();
-    playVintageSound('crack', soundEnabled);
-
-    const flapPromise = reduced
-      ? Promise.resolve()
-      : delay(240).then(async () => {
-          if (mountedRef.current && openingInFlightRef.current) {
-            setEnvelopePhase('flap');
-          }
-          await delay(560);
-        });
-
-    let openData: OpenSealedLinkResponse | null = null;
     try {
       const res = await fetch(`/api/share/${encodeURIComponent(payload.slug)}/open`, {
         method: 'POST',
         cache: 'no-store',
       });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return null;
+      }
 
       if (res.status === 410) {
-        setEnvelopePhase('idle');
         setLinkStatus('revoked');
-        return;
+        return null;
       }
 
       if (res.status === 423) {
-        setEnvelopePhase('idle');
         setLinkStatus('frozen');
-        return;
+        return null;
       }
 
       if (res.status === 404) {
-        setEnvelopePhase('idle');
         setLinkStatus('missing');
-        return;
+        return null;
       }
 
       if (res.status === 403) {
@@ -262,9 +231,8 @@ export function useSealedLinkState(
           serverNowMs?: number;
         };
         if (body.code === 'ALREADY_CLAIMED' || body.claimed) {
-          setEnvelopePhase('idle');
           setLinkStatus('claimed');
-          return;
+          return null;
         }
         if (typeof body.serverNowMs === 'number') {
           serverSkewMsRef.current = Date.now() - body.serverNowMs;
@@ -287,51 +255,30 @@ export function useSealedLinkState(
               : prev
           );
           setRemainingMs(nextUnlockMs ? Math.max(0, nextUnlockMs - serverNow) : 0);
-          setEnvelopePhase('idle');
           setStage('LOCKED_COUNTDOWN');
           setErrorMsg(null);
-          return;
+          return null;
         }
-        setEnvelopePhase('idle');
-        setStage('SEALED');
         setErrorMsg(body.error || 'This sealed letter cannot be opened right now.');
-        return;
+        return null;
       }
 
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
-        setEnvelopePhase('idle');
-        setStage('SEALED');
         setErrorMsg(body.error || 'Could not break the seal right now. Please tap to retry.');
-        return;
+        return null;
       }
 
-      openData = (await res.json()) as OpenSealedLinkResponse;
-    } catch {
-      if (!mountedRef.current) return;
-      setEnvelopePhase('idle');
-      setStage('SEALED');
-      setErrorMsg('Connection lost while breaking the seal. Please check your network and try again.');
-      return;
-    } finally {
-      if (!openData) {
-        openingInFlightRef.current = false;
+      const openData = (await res.json()) as OpenSealedLinkResponse;
+      if (!mountedRef.current) {
+        return null;
       }
-    }
 
-    await flapPromise;
-    if (!mountedRef.current || !openData) {
-      openingInFlightRef.current = false;
-      return;
-    }
-
-    serverSkewMsRef.current = Date.now() - openData.serverNowMs;
-    setPayload((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
+      serverSkewMsRef.current = Date.now() - openData.serverNowMs;
+      const hydrated: PublicSealedLinkPayload = {
+        ...payload,
         locked: false,
-        alreadyOpened: !openData.firstOpen || prev.alreadyOpened,
+        alreadyOpened: !openData.firstOpen || payload.alreadyOpened,
         letterId: openData.letterId,
         salutation: openData.salutation,
         bodyText: openData.bodyText,
@@ -339,33 +286,25 @@ export function useSealedLinkState(
         openedAtMs: openData.openedAtMs,
         serverNowMs: openData.serverNowMs,
         stationery: {
-          ...prev.stationery,
+          ...payload.stationery,
           attachedTrack: openData.attachedTrack,
         },
       };
-    });
-
-    playVintageSound('paper', soundEnabled);
-
-    if (!reduced) {
-      setEnvelopePhase('slide');
-      await delay(600);
-      if (!mountedRef.current) {
-        openingInFlightRef.current = false;
-        return;
+      setPayload(hydrated);
+      return hydrated;
+    } catch {
+      if (mountedRef.current) {
+        setErrorMsg('Connection lost while breaking the seal. Please check your network and try again.');
       }
-      setEnvelopePhase('unfold');
-      await delay(580);
-      if (!mountedRef.current) {
-        openingInFlightRef.current = false;
-        return;
-      }
+      return null;
+    } finally {
+      openingInFlightRef.current = false;
     }
+  }, [payload, linkStatus, stage]);
 
-    setEnvelopePhase('idle');
+  const completeOpen = useCallback(() => {
     setStage('OPENED');
-    openingInFlightRef.current = false;
-  }, [payload, linkStatus, stage, soundEnabled]);
+  }, []);
 
   const clearError = useCallback(() => {
     setErrorMsg(null);
@@ -375,12 +314,12 @@ export function useSealedLinkState(
     linkStatus,
     payload,
     stage,
-    envelopePhase,
     errorMsg,
     soundEnabled,
     remainingMs,
     toggleSound,
-    breakSeal,
+    requestOpen,
+    completeOpen,
     clearError,
   };
 }
