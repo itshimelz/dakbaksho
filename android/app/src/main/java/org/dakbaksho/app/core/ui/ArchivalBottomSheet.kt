@@ -98,7 +98,7 @@ private fun decodeDataUrlBitmap(dataUrl: String, maxDimPx: Int = 1280): Bitmap? 
         }
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }.getOrNull()
@@ -730,6 +730,7 @@ fun ArchivalPostcardBottomSheet(
     onShareImage: (dataUrl: String, filename: String, title: String) -> Unit,
     onDownloadImage: (dataUrl: String, filename: String) -> Unit,
     onDismiss: () -> Unit,
+    onSheetAction: (requestId: String, action: String) -> Unit = { _, _ -> },
 ) {
     val palette = DakbakshoColors.current
     val density = LocalDensity.current
@@ -737,10 +738,18 @@ fun ArchivalPostcardBottomSheet(
     var flipped by remember(request.requestId) { mutableStateOf(false) }
 
     val frontBitmap by produceState<Bitmap?>(initialValue = null, request.frontDataUrl) {
-        value = withContext(Dispatchers.Default) { decodeDataUrlBitmap(request.frontDataUrl) }
+        value = if (request.frontDataUrl.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.Default) { decodeDataUrlBitmap(request.frontDataUrl) }
+        }
     }
     val backBitmap by produceState<Bitmap?>(initialValue = null, request.backDataUrl) {
-        value = withContext(Dispatchers.Default) { decodeDataUrlBitmap(request.backDataUrl) }
+        value = if (request.backDataUrl.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.Default) { decodeDataUrlBitmap(request.backDataUrl) }
+        }
     }
 
     val rotation by animateFloatAsState(
@@ -754,6 +763,7 @@ fun ArchivalPostcardBottomSheet(
     val showBack = rotation > 90f
     val activeDataUrl = if (flipped) request.backDataUrl else request.frontDataUrl
     val activeFilename = if (flipped) request.backFilename else request.frontFilename
+    val activeReady = request.deferredExport || activeDataUrl.isNotBlank()
 
     ArchivalBottomSheet(
         title = request.title,
@@ -764,13 +774,21 @@ fun ArchivalPostcardBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedButton(
+                    enabled = activeReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onShareImage(
-                            activeDataUrl,
-                            activeFilename,
-                            request.shareTitle.ifBlank { request.title },
-                        )
+                        if (request.deferredExport) {
+                            onSheetAction(
+                                request.requestId,
+                                if (flipped) "share_back" else "share_front",
+                            )
+                        } else {
+                            onShareImage(
+                                activeDataUrl,
+                                activeFilename,
+                                request.shareTitle.ifBlank { request.title },
+                            )
+                        }
                     },
                     shape = RectangleShape,
                     modifier = Modifier.weight(1f),
@@ -783,9 +801,17 @@ fun ArchivalPostcardBottomSheet(
                     )
                 }
                 Button(
+                    enabled = activeReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onDownloadImage(activeDataUrl, activeFilename)
+                        if (request.deferredExport) {
+                            onSheetAction(
+                                request.requestId,
+                                if (flipped) "download_back" else "download_front",
+                            )
+                        } else {
+                            onDownloadImage(activeDataUrl, activeFilename)
+                        }
                     },
                     shape = RectangleShape,
                     modifier = Modifier.weight(1f),
@@ -844,10 +870,21 @@ fun ArchivalPostcardBottomSheet(
                             },
                     )
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp),
+                            color = palette.waxRed,
+                            trackColor = palette.ruleLight,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Preparing postcard...",
                             style = MaterialTheme.typography.labelSmall,
@@ -874,12 +911,18 @@ fun ArchivalImageShareBottomSheet(
     onShareImage: (dataUrl: String, filename: String, title: String) -> Unit,
     onSaveImage: (dataUrl: String, filename: String) -> Unit,
     onDismiss: () -> Unit,
+    onSheetAction: (requestId: String, action: String) -> Unit = { _, _ -> },
 ) {
     val palette = DakbakshoColors.current
     val haptic = LocalHapticFeedback.current
     val bitmap by produceState<Bitmap?>(initialValue = null, request.imageDataUrl) {
-        value = withContext(Dispatchers.Default) { decodeDataUrlBitmap(request.imageDataUrl) }
+        value = if (request.imageDataUrl.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.Default) { decodeDataUrlBitmap(request.imageDataUrl) }
+        }
     }
+    val actionReady = request.deferredExport || request.imageDataUrl.isNotBlank()
 
     ArchivalBottomSheet(
         title = request.title,
@@ -890,9 +933,14 @@ fun ArchivalImageShareBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
+                    enabled = actionReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onShareImage(request.imageDataUrl, request.filename, request.shareTitle)
+                        if (request.deferredExport) {
+                            onSheetAction(request.requestId, "share")
+                        } else {
+                            onShareImage(request.imageDataUrl, request.filename, request.shareTitle)
+                        }
                     },
                     shape = RectangleShape,
                     modifier = Modifier.weight(1.2f),
@@ -908,9 +956,14 @@ fun ArchivalImageShareBottomSheet(
                     )
                 }
                 OutlinedButton(
+                    enabled = actionReady,
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSaveImage(request.imageDataUrl, request.filename)
+                        if (request.deferredExport) {
+                            onSheetAction(request.requestId, "save")
+                        } else {
+                            onSaveImage(request.imageDataUrl, request.filename)
+                        }
                     },
                     shape = RectangleShape,
                     modifier = Modifier.weight(0.8f),
@@ -946,12 +999,26 @@ fun ArchivalImageShareBottomSheet(
                         .heightIn(max = 390.dp),
                 )
             } else {
-                Text(
-                    text = "Preparing image...",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.inkMuted,
-                    modifier = Modifier.padding(vertical = 64.dp),
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 56.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                        color = palette.waxRed,
+                        trackColor = palette.ruleLight,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "Preparing image...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.inkMuted,
+                    )
+                }
             }
         }
     }

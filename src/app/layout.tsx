@@ -30,6 +30,7 @@ import './styles/pull-to-refresh.css';
 import './styles/guest-coupon.css';
 import './styles/archival-craft.css';
 import './styles/sealed-link.css';
+import './styles/letterbox-envelope.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],

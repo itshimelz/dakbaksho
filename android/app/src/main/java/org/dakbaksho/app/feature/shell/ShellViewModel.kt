@@ -239,6 +239,10 @@ class ShellViewModel(
         emitEffect(ShellEffect.SaveImage(dataUrl = dataUrl, filename = filename))
     }
 
+    fun onSheetAction(requestId: String, action: String) {
+        emitEffect(ShellEffect.DispatchSheetResult(requestId = requestId, action = action))
+    }
+
     fun onRetryLoad() {
         localState.update { it.copy(hasLoadError = false) }
         emitEffect(ShellEffect.RetryLoad)
@@ -294,6 +298,11 @@ class ShellViewModel(
         val parsed = runCatching {
             DakbakshoJson.decodeFromString<NativePostcardSheetRequest>(rawJson)
         }.getOrNull() ?: return
+        val existing = localState.value.activeNativeSheet
+        if (existing is ActiveNativeSheet.Postcard && existing.request.requestId == parsed.requestId) {
+            localState.update { it.copy(activeNativeSheet = ActiveNativeSheet.Postcard(parsed)) }
+            return
+        }
         openNativeSheet(ActiveNativeSheet.Postcard(parsed))
     }
 
@@ -301,6 +310,11 @@ class ShellViewModel(
         val parsed = runCatching {
             DakbakshoJson.decodeFromString<NativeImageShareSheetRequest>(rawJson)
         }.getOrNull() ?: return
+        val existing = localState.value.activeNativeSheet
+        if (existing is ActiveNativeSheet.ImageShare && existing.request.requestId == parsed.requestId) {
+            localState.update { it.copy(activeNativeSheet = ActiveNativeSheet.ImageShare(parsed)) }
+            return
+        }
         openNativeSheet(ActiveNativeSheet.ImageShare(parsed))
     }
 

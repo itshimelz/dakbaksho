@@ -264,7 +264,7 @@ export function useSealedLinkDispatch({
 
       const payload: Record<string, unknown> = {
         clientDispatchId,
-        senderName: userName || draft.senderName || '',
+        senderName: draft.senderName.trim() || userName || '',
         senderCity: safeSenderCity,
         recipientLabel: trimmedRecipientLabel,
         unlockAt: unlockAtIso,

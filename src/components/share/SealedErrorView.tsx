@@ -3,7 +3,7 @@
 import React from 'react';
 
 interface SealedErrorViewProps {
-  variant: 'revoked' | 'missing' | 'claimed' | 'error';
+  variant: 'revoked' | 'missing' | 'claimed' | 'frozen' | 'error';
   message?: string;
   onRetry?: () => void;
 }
@@ -22,6 +22,11 @@ const COPY_BY_VARIANT: Record<
     title: 'Private Letter Claimed',
     defaultMessage:
       'This 1-to-1 sealed letter has already been opened by its intended recipient.',
+  },
+  frozen: {
+    title: 'Link Temporarily Paused',
+    defaultMessage:
+      'Unusual traffic was detected on this private 1-to-1 link. It has been paused to protect both sender and recipient.',
   },
   error: {
     title: 'Unable to Open',

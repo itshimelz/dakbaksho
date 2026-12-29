@@ -3,7 +3,14 @@ export interface FcmPushPayload {
   body: string;
   url?: string;
   tag?: string;
-  kind?: 'dispatch' | 'arrival' | 'delivered' | 'contact' | 'sealed_link_opened' | 'test';
+  kind?:
+    | 'dispatch'
+    | 'arrival'
+    | 'delivered'
+    | 'contact'
+    | 'sealed_link_opened'
+    | 'sealed_link_frozen'
+    | 'test';
   count?: number;
   timestamp?: number;
 }
@@ -138,6 +145,9 @@ async function getGoogleAccessToken(): Promise<string> {
 function resolveChannelId(kind?: FcmPushPayload['kind']): string {
   if (kind === 'dispatch' || kind === 'delivered') return 'dakbaksho_transit';
   if (kind === 'contact') return 'dakbaksho_contacts';
+  if (kind === 'sealed_link_opened' || kind === 'sealed_link_frozen') {
+    return 'dakbaksho_sealed_links';
+  }
   return 'dakbaksho_mail';
 }
 

@@ -44,7 +44,7 @@ export async function generateMetadata({
   const { claimToken, viewerUserId } = await resolveViewerContext(slug);
   const result = await loadSealedLink(slug, claimToken, viewerUserId);
 
-  if (result.status === 'claimed') {
+  if (result.status === 'claimed' || result.status === 'frozen') {
     return {
       title: 'Private Sealed Letter · Dakbaksho',
       robots: { index: false, follow: false },
@@ -121,6 +121,10 @@ export default async function SealedLinkPage({
 
   if (result.status === 'claimed') {
     return <SealedLinkViewer initialState="claimed" initialPayload={null} />;
+  }
+
+  if (result.status === 'frozen') {
+    return <SealedLinkViewer initialState="frozen" initialPayload={null} />;
   }
 
   return <SealedLinkViewer initialState="ok" initialPayload={result.payload} />;

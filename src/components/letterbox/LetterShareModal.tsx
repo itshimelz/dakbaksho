@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import {
   exportLetterAsPng,
   renderLetterPngBlob,
+  renderLetterPreviewDataUrl,
 } from '@/lib/postal/export-letter-png';
 import {
   CheckIcon,
@@ -21,7 +22,7 @@ import {
   blobToDataUrl,
   getNativeBridge,
   hasNativeBottomSheets,
-  openNativeImageShareSheet,
+  openNativeImageShareSheetController,
   registerNativeBackHandler,
   triggerNativeHaptic,
 } from '@/lib/native-bridge';
@@ -76,24 +77,56 @@ export function LetterShareModal({
     setCopiedImage(false);
 
     if (hasNativeBottomSheets()) {
-      void renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })
-        .then(async (blob) => {
-          if (cancelled || !blob) {
+      const filename = `dakbaksho-letter-${letter.id}.png`;
+      const shareTitle = `Letter from ${letter.senderName}`;
+      let hdDataUrlPromise: Promise<string | null> | null = null;
+
+      const ensureHdDataUrl = (): Promise<string | null> => {
+        if (!hdDataUrlPromise) {
+          hdDataUrlPromise = renderLetterPngBlob(letter, sheetRef.current, { mode: 'export' })
+            .then((blob) => (blob ? blobToDataUrl(blob) : null));
+        }
+        return hdDataUrlPromise;
+      };
+
+      const controller = openNativeImageShareSheetController({
+        title: 'Share letter image',
+        imageDataUrl: '',
+        filename,
+        shareTitle,
+        deferredExport: true,
+        onAction: (action) => {
+          const bridge = getNativeBridge();
+          if (!bridge) return;
+          void ensureHdDataUrl()
+            .then((dataUrl) => {
+              if (!dataUrl) return;
+              if (action === 'share') {
+                bridge.haptic?.('confirm');
+                bridge.shareImageBase64?.(dataUrl, filename, shareTitle);
+              } else if (action === 'save') {
+                bridge.haptic?.('confirm');
+                bridge.saveBase64File?.(dataUrl, filename, 'image/png');
+              }
+            })
+            .catch(() => {});
+        },
+      });
+
+      if (controller) {
+        void controller.closed.then(() => {
+          if (!cancelled) onClose();
+        });
+      }
+
+      void renderLetterPreviewDataUrl(letter, sheetRef.current)
+        .then((previewUrl) => {
+          if (cancelled || !previewUrl) {
             if (!cancelled) onClose();
             return;
           }
-          const dataUrl = await blobToDataUrl(blob);
-          if (cancelled) return;
-          const result = openNativeImageShareSheet({
-            title: 'Share letter image',
-            imageDataUrl: dataUrl,
-            filename: `dakbaksho-letter-${letter.id}.png`,
-            shareTitle: `Letter from ${letter.senderName}`,
-          });
-          if (result) {
-            await result;
-            if (!cancelled) onClose();
-          }
+          controller?.update({ imageDataUrl: previewUrl });
+          void ensureHdDataUrl().catch(() => {});
         })
         .catch(() => {
           if (!cancelled) onClose();

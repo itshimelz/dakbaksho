@@ -540,7 +540,73 @@ body.gaslamp-mode .dispatch-ledger-head {
 
 @media (prefers-reduced-motion: reduce) {
   .smooth-collapse,
-  .smooth-chevron {
+  .smooth-chevron,
+  .postcard-line-input,
+  #letterSheet.letter-sheet .salutation-input,
+  #letterSheet.letter-sheet .closing-input,
+  #letterSheet.letter-sheet .signature-inline-input {
     transition: none;
   }
+}
+
+.postcard-line-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--ink-primary) 34%, transparent);
+  border-radius: 0;
+  padding: 6px 2px;
+  min-height: 36px;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  color: var(--ink-primary);
+  transition: border-color 150ms ease;
+}
+
+.postcard-line-input::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.72;
+}
+
+.postcard-line-input:hover:not(:disabled) {
+  border-bottom-color: color-mix(in srgb, var(--ink-primary) 58%, transparent);
+}
+
+.postcard-line-input:focus {
+  outline: none;
+  border-bottom-style: solid;
+  border-bottom-color: var(--wax-red);
+}
+
+.postcard-line-input:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+#letterSheet.letter-sheet .salutation-input,
+#letterSheet.letter-sheet .closing-input,
+#letterSheet.letter-sheet .signature-inline-input {
+  border-bottom: 1px dashed color-mix(in srgb, currentColor 28%, transparent);
+  transition: border-color 140ms ease;
+}
+
+#letterSheet.letter-sheet .salutation-input::placeholder,
+#letterSheet.letter-sheet .closing-input::placeholder,
+#letterSheet.letter-sheet .signature-inline-input::placeholder {
+  color: inherit;
+  opacity: 0.56;
+}
+
+#letterSheet.letter-sheet .salutation-input:hover,
+#letterSheet.letter-sheet .closing-input:hover,
+#letterSheet.letter-sheet .signature-inline-input:hover {
+  border-bottom-color: color-mix(in srgb, currentColor 48%, transparent);
+}
+
+#letterSheet.letter-sheet .salutation-input:focus,
+#letterSheet.letter-sheet .closing-input:focus,
+#letterSheet.letter-sheet .signature-inline-input:focus {
+  outline: none;
+  border-bottom-style: solid;
+  border-bottom-color: color-mix(in srgb, currentColor 66%, transparent);
 }

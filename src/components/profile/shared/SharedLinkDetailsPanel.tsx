@@ -23,6 +23,7 @@ const STATUS_LABELS: Record<SharedLinkStatus, string> = {
   SEALED: 'Sealed',
   OPENED: 'Opened',
   REPLIED: 'Replied',
+  FROZEN: 'Paused',
   REVOKED: 'Revoked',
 };
 

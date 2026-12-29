@@ -21,10 +21,16 @@ import { Button } from '@/components/ui/primitives';
 import {
   getNativeBridge,
   hasNativeBottomSheets,
-  openNativePostcardSheet,
+  openNativePostcardSheetController,
 } from '@/lib/native-bridge';
 import type { DeskUser } from '@/types/desk';
 import type { NameVisibility, ReceivingPolicy, StampId } from '@/types/postal';
+
+function encodePreviewDataUrl(canvas: HTMLCanvasElement): string {
+  const webp = canvas.toDataURL('image/webp', 0.86);
+  if (webp.startsWith('data:image/webp')) return webp;
+  return canvas.toDataURL('image/png');
+}
 
 export function CallingCardModal({
   open,
@@ -129,27 +135,85 @@ export function CallingCardModal({
     if (hasNativeBottomSheets()) {
       let cancelled = false;
       const safeName = user.poBox.replace(/[^a-zA-Z0-9_-]/g, '-');
+      const frontFilename = `dakbaksho-postcard-${safeName}.png`;
+      const backFilename = `dakbaksho-qr-${safeName}.png`;
+      let frontHdPromise: Promise<string> | null = null;
+      let backHdPromise: Promise<string> | null = null;
+
+      const ensureHdDataUrl = (side: 'front' | 'back'): Promise<string> => {
+        if (side === 'front') {
+          if (!frontHdPromise) {
+            frontHdPromise = (async () => {
+              const canvas = document.createElement('canvas');
+              await renderPostcardFrontCanvas(canvas, renderSpec, { scale: 1 });
+              return canvas.toDataURL('image/png');
+            })();
+          }
+          return frontHdPromise;
+        }
+        if (!backHdPromise) {
+          backHdPromise = (async () => {
+            const canvas = document.createElement('canvas');
+            await renderPostcardQrBackCanvas(canvas, renderSpec, { scale: 1 });
+            return canvas.toDataURL('image/png');
+          })();
+        }
+        return backHdPromise;
+      };
+
+      const controller = openNativePostcardSheetController({
+        title: 'Shareable Postcard',
+        frontDataUrl: '',
+        backDataUrl: '',
+        shareTitle: `${user.name} · Dakbaksho`,
+        shareText: `Send me a letter at ${user.poBox}`,
+        shareUrl: cardLink,
+        frontFilename,
+        backFilename,
+        deferredExport: true,
+        onAction: (action) => {
+          const bridge = getNativeBridge();
+          if (!bridge) return;
+          const isBack = action.endsWith('_back');
+          const side: 'front' | 'back' = isBack ? 'back' : 'front';
+          const filename = isBack ? backFilename : frontFilename;
+          void ensureHdDataUrl(side)
+            .then((dataUrl) => {
+              if (action.startsWith('share_')) {
+                bridge.haptic?.('confirm');
+                bridge.shareImageBase64?.(dataUrl, filename, `${user.name} · Dakbaksho`);
+              } else if (action.startsWith('download_')) {
+                bridge.haptic?.('confirm');
+                bridge.saveBase64File?.(dataUrl, filename, 'image/png');
+              }
+            })
+            .catch(() => {
+              if (!cancelled) onToast('Could not prepare HD postcard PNG.');
+            });
+        },
+      });
+
+      if (controller) {
+        void controller.closed.then(() => {
+          if (!cancelled) onClose();
+        });
+      }
+
       void (async () => {
         try {
           const frontCanvas = document.createElement('canvas');
           const backCanvas = document.createElement('canvas');
-          await renderPostcardFrontCanvas(frontCanvas, renderSpec, { scale: 0.75 });
-          await renderPostcardQrBackCanvas(backCanvas, renderSpec, { scale: 0.75 });
+          await Promise.all([
+            renderPostcardFrontCanvas(frontCanvas, renderSpec, { scale: 0.55 }),
+            renderPostcardQrBackCanvas(backCanvas, renderSpec, { scale: 0.55 }),
+          ]);
           if (cancelled) return;
-          const result = openNativePostcardSheet({
-            title: 'Shareable Postcard',
-            frontDataUrl: frontCanvas.toDataURL('image/png'),
-            backDataUrl: backCanvas.toDataURL('image/png'),
-            shareTitle: `${user.name} · Dakbaksho`,
-            shareText: `Send me a letter at ${user.poBox}`,
-            shareUrl: cardLink,
-            frontFilename: `dakbaksho-postcard-${safeName}.png`,
-            backFilename: `dakbaksho-qr-${safeName}.png`,
+          controller?.update({
+            frontDataUrl: encodePreviewDataUrl(frontCanvas),
+            backDataUrl: encodePreviewDataUrl(backCanvas),
           });
-          if (result) {
-            await result;
-            if (!cancelled) onClose();
-          }
+          void ensureHdDataUrl('front').catch(() => {});
+          void ensureHdDataUrl('back').catch(() => {});
         } catch {
           if (!cancelled) {
             onToast('Could not prepare postcard preview.');
@@ -161,13 +225,13 @@ export function CallingCardModal({
         cancelled = true;
       };
     }
-    if (frontCanvasRef.current) {
-      const scale = getPostcardPreviewScale(frontCanvasRef.current);
-      void renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec, { scale });
-    }
-    if (backCanvasRef.current) {
-      const scale = getPostcardPreviewScale(backCanvasRef.current);
-      void renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec, { scale });
+    if (frontCanvasRef.current && backCanvasRef.current) {
+      const frontScale = getPostcardPreviewScale(frontCanvasRef.current);
+      const backScale = getPostcardPreviewScale(backCanvasRef.current);
+      void Promise.all([
+        renderPostcardFrontCanvas(frontCanvasRef.current, renderSpec, { scale: frontScale }),
+        renderPostcardQrBackCanvas(backCanvasRef.current, renderSpec, { scale: backScale }),
+      ]);
     }
   }, [open, renderSpec, user.poBox, user.name, cardLink, onClose, onToast]);
 

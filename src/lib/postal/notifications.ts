@@ -10,6 +10,7 @@ export type NotificationKind =
   | 'mail_delivered'
   | 'contact_accepted'
   | 'sealed_link_opened'
+  | 'sealed_link_frozen'
   | 'general';
 
 export interface ResolvedDeskNotification {
@@ -164,6 +165,7 @@ export function resolveDeskNotifications(input: {
   }
 
   const resolved: ResolvedDeskNotification[] = [];
+  const seenIncomingLetterIds = new Set<string>();
   for (const n of serverNotifications) {
     const titleLower = n.title.trim().toLowerCase();
     if (titleLower === 'contact request') continue;
@@ -206,6 +208,24 @@ export function resolveDeskNotifications(input: {
       continue;
     }
 
+    if (titleLower === 'sealed link paused') {
+      resolved.push({
+        id: n.id,
+        letterId: n.letterId,
+        kind: 'sealed_link_frozen',
+        title: n.title,
+        message: n.message,
+        createdAtMs: n.createdAtMs,
+        read: n.read,
+        isAnonymous: false,
+        isExpress: false,
+        targetTab: 'atlas',
+        targetPath: '/profile/shared',
+        isServerNotification: true,
+      });
+      continue;
+    }
+
     const isSenderDeliveredNotice = titleLower === 'letter delivered';
     const isSenderReturnedNotice = titleLower.startsWith('letter returned');
     const isSenderNotice = isSenderDeliveredNotice || isSenderReturnedNotice;
@@ -235,6 +255,10 @@ export function resolveDeskNotifications(input: {
         });
         continue;
       }
+      if (seenIncomingLetterIds.has(letter.id)) {
+        continue;
+      }
+      seenIncomingLetterIds.add(letter.id);
       const arrived = hasLetterArrived(letter, nowMs);
       const originHidden = isOriginHidden(letter);
       const isExpress = letter.postage.toLowerCase().includes('express');

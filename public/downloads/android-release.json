@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 7,
-  "latestVersionName": "0.0.7",
+  "latestVersionCode": 8,
+  "latestVersionName": "0.0.8",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Added Claim Handle action directly in the native menu for signed-in users without a custom handle, plus Navigation 3 back stack, Compose update sheet, and bottom sheet flicker fix."
+  "releaseNotes": "Instant native postcard and letter image bottom sheets with lossless HD exports, automatic sealed-link traffic freeze protection, and deduplicated arrival notices."
 }

@@ -69,6 +69,7 @@ fun DakbakshoShellContent(
     modifier: Modifier = Modifier,
     navBarBottom: Dp = 0.dp,
     onClaimHandle: () -> Unit = {},
+    onSheetAction: (requestId: String, action: String) -> Unit = { _, _ -> },
     nativeContentSlot: (@Composable (topPadding: Dp, bottomPadding: Dp) -> Unit)? = null,
     webContent: @Composable () -> Unit,
 ) {
@@ -248,6 +249,7 @@ fun DakbakshoShellContent(
                     request = sheet.request,
                     onShareImage = onShareImage,
                     onDownloadImage = onSaveImage,
+                    onSheetAction = onSheetAction,
                     onDismiss = onDismissSheet,
                 )
             }
@@ -256,6 +258,7 @@ fun DakbakshoShellContent(
                     request = sheet.request,
                     onShareImage = onShareImage,
                     onSaveImage = onSaveImage,
+                    onSheetAction = onSheetAction,
                     onDismiss = onDismissSheet,
                 )
             }

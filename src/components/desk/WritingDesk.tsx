@@ -79,10 +79,12 @@ import {
 import { getGuestDeskToken, guestAuthHeaders } from '@/lib/postal/guest-desk';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
-import type { LetterRecord } from '@/types/postal';
+import type { LetterRecord, NameVisibility } from '@/types/postal';
 
 interface ResolvedAddressData {
   displayName?: string | null;
+  canonicalCode?: string | null;
+  postalEmail?: string | null;
   destinationCitySlug?: string;
   acceptsAnonymous?: boolean;
   receivingPolicy?: string;
@@ -115,10 +117,25 @@ function setBoundedCache<T>(cache: Map<string, T>, key: string, value: T): void 
   cache.set(key, value);
 }
 
+function findMatchingContact(
+  contacts: DeskContact[],
+  lookupValue: string,
+  data: ResolvedAddressData
+): DeskContact | null {
+  const candidates = new Set(
+    [lookupValue, data.canonicalCode, data.postalEmail]
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      .map((v) => v.trim().toLowerCase())
+  );
+  if (candidates.size === 0) return null;
+  return contacts.find((c) => candidates.has(c.poBox.trim().toLowerCase())) ?? null;
+}
+
 function formatResolvedAddressStatus(
   data: ResolvedAddressData,
   isPostalEmail: boolean,
-  anonymous: boolean
+  anonymous: boolean,
+  matchedName?: string | null
 ): { tone: 'ok' | 'warn'; label: string } {
   if (data.receivingPolicy === 'PAUSED') {
     return { tone: 'warn', label: 'Recipient paused incoming mail' };
@@ -135,11 +152,14 @@ function formatResolvedAddressStatus(
       label: `Verified @${POSTAL_EMAIL_DOMAIN} (guest hold)`,
     };
   }
+  const visibleName = (isPostalEmail ? data.displayName : null) || matchedName?.trim() || null;
   const prefix = isPostalEmail
-    ? data.displayName
-      ? `Verified handle · ${data.displayName}`
+    ? visibleName
+      ? `Verified handle · ${visibleName}`
       : `Verified @${POSTAL_EMAIL_DOMAIN}`
-    : 'Verified PO Box · Name private';
+    : visibleName
+      ? `Verified PO Box · ${visibleName}`
+      : 'Verified PO Box · Name private';
   return {
     tone: 'ok',
     label: data.hasPublicKey ? `${prefix} · Encrypted` : prefix,
@@ -299,6 +319,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPoBox = null,
   userName = null,
   hideHandle = false,
+  nameVisibility = 'ONLY_ME',
   savedDefaultTheme,
   postalLocation,
   focusMode = false,
@@ -322,6 +343,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   userPoBox?: string | null;
   userName?: string | null;
   hideHandle?: boolean;
+  nameVisibility?: NameVisibility;
   savedDefaultTheme?: StationeryTheme;
   postalLocation: PostalLocationState;
   focusMode?: boolean;
@@ -407,6 +429,8 @@ export const WritingDesk = React.memo(function WritingDesk({
   } | null>(null);
   const formLoadedAtRef = useRef<number>(Date.now());
   const autoFilledRecipientNameRef = useRef<string | null>(null);
+  const contactsRef = useRef(contacts);
+  contactsRef.current = contacts;
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const onDraftChangeRef = useRef(onDraftChange);
@@ -480,9 +504,13 @@ export const WritingDesk = React.memo(function WritingDesk({
   );
   const publicSenderAddress =
     userPostalEmail && !hideHandle ? userPostalEmail : userPoBox || '';
+  const defaultSignedInSenderName =
+    isSignedIn && nameVisibility !== 'ONLY_ME' && userName?.trim()
+      ? userName.trim()
+      : '';
   const activeSenderDisplay = draft.anonymous
     ? (draft.anonymousAlias?.trim() || '')
-    : draft.senderName.trim() || publicSenderAddress;
+    : draft.senderName.trim() || defaultSignedInSenderName || publicSenderAddress;
   const monogramLabel = formatMonogram(
     draft.anonymous ? activeSenderDisplay || 'A C' : activeSenderDisplay || 'C'
   );
@@ -672,13 +700,15 @@ export const WritingDesk = React.memo(function WritingDesk({
     if (data.destinationCitySlug && data.destinationCitySlug !== currentDraft.recipientCity) {
       draftPatch.recipientCity = data.destinationCitySlug;
     }
-    if (isPostalEmail && data.displayName) {
+    const matchedContact = findMatchingContact(contactsRef.current, lookupValue, data);
+    const resolvedName = (isPostalEmail ? data.displayName : null) || matchedContact?.name || null;
+    if (resolvedName) {
       const currentName = currentDraft.recipientName.trim();
       if (!currentName || currentName === autoFilledRecipientNameRef.current) {
-        if (data.displayName !== currentDraft.recipientName) {
-          draftPatch.recipientName = data.displayName;
+        if (resolvedName !== currentDraft.recipientName) {
+          draftPatch.recipientName = resolvedName;
         }
-        autoFilledRecipientNameRef.current = data.displayName;
+        autoFilledRecipientNameRef.current = resolvedName;
       }
     } else if (
       autoFilledRecipientNameRef.current &&
@@ -690,7 +720,9 @@ export const WritingDesk = React.memo(function WritingDesk({
     if (Object.keys(draftPatch).length > 0) {
       onDraftChangeRef.current(draftPatch);
     }
-    setAddressStatus(formatResolvedAddressStatus(data, isPostalEmail, currentDraft.anonymous));
+    setAddressStatus(
+      formatResolvedAddressStatus(data, isPostalEmail, currentDraft.anonymous, resolvedName)
+    );
   };
 
   useEffect(() => {
@@ -833,11 +865,21 @@ export const WritingDesk = React.memo(function WritingDesk({
 
   useEffect(() => {
     if (!verifiedAddress) return;
+    const matchedContact = findMatchingContact(
+      contactsRef.current,
+      verifiedAddress.lookupValue,
+      verifiedAddress.data
+    );
+    const resolvedName =
+      (verifiedAddress.isPostalEmail ? verifiedAddress.data.displayName : null) ||
+      matchedContact?.name ||
+      null;
     setAddressStatus(
       formatResolvedAddressStatus(
         verifiedAddress.data,
         verifiedAddress.isPostalEmail,
-        draft.anonymous
+        draft.anonymous,
+        resolvedName
       )
     );
   }, [draft.anonymous, verifiedAddress]);
@@ -962,6 +1004,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     const effectiveSenderName = draft.anonymous
       ? (draft.anonymousAlias?.trim() || DEFAULT_ANONYMOUS_SENDER_NAME)
       : draft.senderName.trim() ||
+        defaultSignedInSenderName ||
         (userPostalEmail && !hideHandle ? userPostalEmail : '') ||
         (isSignedIn
           ? userPoBox || 'A Correspondent'
@@ -971,7 +1014,16 @@ export const WritingDesk = React.memo(function WritingDesk({
       draft.recipientIdentifier.trim() ||
       'Correspondent';
     const isBn = FONT_MAP[draft.font]?.lang === 'bn';
-    const effectiveSalutation = draft.salutation.trim() || (isBn ? 'প্রিয় সুহৃদ,' : 'Dear Correspondent,');
+    const knownRecipientName = draft.recipientName.trim();
+    const effectiveSalutation =
+      draft.salutation.trim() ||
+      (isBn
+        ? knownRecipientName
+          ? `প্রিয় ${knownRecipientName},`
+          : 'প্রিয় সুহৃদ,'
+        : knownRecipientName
+          ? `Dear ${knownRecipientName},`
+          : 'Dear Correspondent,');
     const effectiveClosing = draft.closing.trim() || (isBn ? 'ইতি আপনার,' : 'Yours faithfully,');
     const clientDispatchId = crypto.randomUUID();
     const now = Date.now();
@@ -1689,11 +1741,25 @@ export const WritingDesk = React.memo(function WritingDesk({
                     onChange={(e) => onDraftChange({ closing: e.target.value })}
                     placeholder={FONT_MAP[draft.font]?.lang === 'bn' ? 'ইতি আপনার,' : 'Yours faithfully,'}
                   />
-                  <div id="signaturePreview" className="signature-preview">
-                    {draft.anonymous
-                      ? activeSenderDisplay || DEFAULT_ANONYMOUS_SENDER_NAME
-                      : activeSenderDisplay || 'Correspondent'}
-                  </div>
+                  <input
+                    id="signaturePreview"
+                    type="text"
+                    autoComplete="off"
+                    maxLength={80}
+                    aria-label={draft.anonymous ? 'Pen name signature' : 'Sender signature'}
+                    className="vintage-input signature-preview signature-inline-input"
+                    value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
+                    onChange={(e) =>
+                      draft.anonymous
+                        ? onDraftChange({ anonymousAlias: e.target.value })
+                        : onDraftChange({ senderName: e.target.value })
+                    }
+                    placeholder={
+                      draft.anonymous
+                        ? DEFAULT_ANONYMOUS_SENDER_NAME
+                        : defaultSignedInSenderName || publicSenderAddress || 'Your name (optional)'
+                    }
+                  />
                 </div>
                 <div className="signoff-left-group">
                   <img
@@ -1947,6 +2013,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onUnlockLocalChange={sealedLink.setSealedUnlockLocal}
                   minUnlockLocal={sealedLink.minUnlockLocal}
                   maxUnlockLocal={sealedLink.maxUnlockLocal}
+                  inputFontFamily={(FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily}
                   userPoBox={userPoBox}
                 />
               ) : (
@@ -2061,11 +2128,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                                 type="button"
                                 className="address-book-item"
                                 onClick={() => {
+                                  autoFilledRecipientNameRef.current = c.name;
                                   onDraftChange({
                                     recipientName: c.name,
                                     recipientCity: c.city,
                                     recipientIdentifier: c.poBox,
                                   });
+                                  setShowRecipientName(false);
                                   setOpenPopover(null);
                                   setAddressBookQuery('');
                                 }}
@@ -2168,7 +2237,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
 
                   {(() => {
-                    const recipientNameOpen = showRecipientName || Boolean(draft.recipientName.trim());
+                    const recipientNameOpen = showRecipientName;
+                    const currentRecipientName = draft.recipientName.trim();
                     return (
                       <div className="dispatch-optional-field">
                         {!recipientNameOpen && (
@@ -2178,7 +2248,11 @@ export const WritingDesk = React.memo(function WritingDesk({
                             aria-expanded={false}
                             onClick={() => setShowRecipientName(true)}
                           >
-                            <span>+ Add recipient name (optional)</span>
+                            <span>
+                              {currentRecipientName
+                                ? `Envelope name: ${currentRecipientName} · Edit`
+                                : '+ Add recipient name (optional)'}
+                            </span>
                           </button>
                         )}
                         <div
@@ -2191,15 +2265,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                                 <label htmlFor="recipientName" className="field-caption caption-flush">
                                   Recipient Name (Optional)
                                 </label>
-                                {!draft.recipientName.trim() && (
-                                  <button
-                                    type="button"
-                                    className="dispatch-inline-link-btn"
-                                    onClick={() => setShowRecipientName(false)}
-                                  >
-                                    Hide
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  className="dispatch-inline-link-btn"
+                                  onClick={() => setShowRecipientName(false)}
+                                >
+                                  Done
+                                </button>
                               </div>
                               <input
                                 id="recipientName"
@@ -2381,7 +2453,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                     ? `${draft.anonymousAlias.trim()} · Origin hidden`
                     : 'Anonymous · Origin hidden'
                   : [
-                      draft.senderName.trim() || (isSignedIn ? publicSenderAddress : null),
+                      activeSenderDisplay || null,
                       `${origin.name.split(' (')[0]} (${origin.postCode})`,
                     ]
                       .filter(Boolean)
@@ -2452,59 +2524,44 @@ export const WritingDesk = React.memo(function WritingDesk({
                               }
                             />
                           </div>
-                          <div className="postcard-sender-fields">
-                            <div>
-                              <label htmlFor="senderName" className="field-caption">
-                                {draft.anonymous ? 'Pen Name (Optional)' : 'Your Name (Optional)'}
-                              </label>
-                              <input
-                                id="senderName"
-                                type="text"
-                                autoComplete="off"
-                                tabIndex={senderExpanded ? 0 : -1}
-                                className="postcard-line-input"
-                                style={{
-                                  fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
-                                }}
-                                value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
-                                onChange={(e) =>
-                                  draft.anonymous
-                                    ? onDraftChange({ anonymousAlias: e.target.value })
-                                    : onDraftChange({ senderName: e.target.value })
-                                }
-                                placeholder={
-                                  draft.anonymous
-                                    ? 'Optional alias'
-                                    : 'Leave blank to keep name private'
-                                }
-                              />
-                              {isSignedIn && !draft.anonymous && !draft.senderName.trim() && userName && (
-                                <button
-                                  type="button"
-                                  className="icon-btn compact-chip-btn sender-name-chip"
-                                  tabIndex={senderExpanded ? 0 : -1}
-                                  onClick={() => onDraftChange({ senderName: userName })}
-                                >
-                                  <ContactCheckIcon className="btn-svg-ico btn-ico-xs" />
-                                  <span>Use account name</span>
-                                </button>
-                              )}
-                            </div>
-                            <div>
-                              {draft.anonymous ? (
-                                <div className="anon-origin-sealed-box" role="status">
-                                  <div className="anon-origin-sealed-head">
-                                    <span className="field-caption caption-flush">
-                                      Origin post office
-                                    </span>
-                                    <span className="anon-origin-sealed-tag">Hidden</span>
-                                  </div>
-                                  <div className="anon-origin-sealed-title">Origin hidden</div>
-                                  <p className="anon-origin-sealed-desc">
-                                    Hidden from the recipient and envelope. Used only to estimate transit time.
-                                  </p>
+                          <div className={`postcard-sender-fields${draft.anonymous ? '' : ' is-single'}`}>
+                            {draft.anonymous ? (
+                              <>
+                                <div>
+                                  <label htmlFor="senderName" className="field-caption">
+                                    Pen Name (Optional)
+                                  </label>
+                                  <input
+                                    id="senderName"
+                                    type="text"
+                                    autoComplete="off"
+                                    tabIndex={senderExpanded ? 0 : -1}
+                                    className="postcard-line-input"
+                                    style={{
+                                      fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
+                                    }}
+                                    value={draft.anonymousAlias ?? ''}
+                                    onChange={(e) => onDraftChange({ anonymousAlias: e.target.value })}
+                                    placeholder="Optional alias"
+                                  />
                                 </div>
-                              ) : (
+                                <div>
+                                  <div className="anon-origin-sealed-box" role="status">
+                                    <div className="anon-origin-sealed-head">
+                                      <span className="field-caption caption-flush">
+                                        Origin post office
+                                      </span>
+                                      <span className="anon-origin-sealed-tag">Hidden</span>
+                                    </div>
+                                    <div className="anon-origin-sealed-title">Origin hidden</div>
+                                    <p className="anon-origin-sealed-desc">
+                                      Hidden from the recipient and envelope. Used only to estimate transit time.
+                                    </p>
+                                  </div>
+                                </div>
+                              </>
+                            ) : (
+                              <div>
                                 <LocationPostOfficeField
                                   label="Origin Post Office"
                                   cityId={draft.senderCity}
@@ -2512,8 +2569,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                                   onManualSelect={(cityId) => onDraftChange({ senderCity: cityId })}
                                   compact
                                 />
-                              )}
-                            </div>
+                              </div>
+                            )}
                           </div>
                           {isSignedIn && publicSenderAddress && !draft.anonymous && (
                             <div className="addr-resolve-pill tone-ok desk-top-gap">
@@ -2541,7 +2598,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               {effectiveChannel === 'sealed_link' ? (
                 <SealedLinkPreviewCard
                   draft={draft}
-                  senderDisplayName={userName || draft.senderName || publicSenderAddress}
+                  senderDisplayName={draft.senderName.trim() || userName || publicSenderAddress}
                   senderPoBox={userPoBox}
                   originCityName={origin.name}
                   sealInitials={previewSealInitials}
@@ -2621,7 +2678,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                             draft.recipientName && hasNonAscii(draft.recipientName) ? ' is-indic' : ''
                           }`}
                         >
-                          {draft.recipientName || 'Recipient'}
+                          {draft.recipientName.trim() || draft.recipientIdentifier.trim() || 'Recipient'}
                         </span>
                       </div>
 

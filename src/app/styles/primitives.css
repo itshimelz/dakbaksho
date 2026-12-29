@@ -1997,6 +1997,7 @@ html.android-webview .nav-bar,
 html.android-webview .popover-trigger,
 html.android-webview .envelope-card,
 html.android-webview .transit-card,
+html.android-webview .lbe-envelope,
 html.android-webview button {
   -webkit-touch-callout: none;
   user-select: none;

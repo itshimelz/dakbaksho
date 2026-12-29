@@ -5,6 +5,11 @@ import {
   SEALED_CLAIM_COOKIE_NAME,
   getClaimTokenForSlug,
 } from '@/lib/postal/shared-link-claim';
+import {
+  freezeSealedLinkAtomic,
+  recordSharedLinkVisitorAndCheckFreeze,
+  unfreezeSealedLink,
+} from '@/lib/postal/shared-link-freeze';
 import { fetchPublicSealedLink, revokeSealedLink } from '@/lib/postal/shared-links';
 import { isBlockedBotUserAgent } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
@@ -71,7 +76,29 @@ export async function GET(
           { status: 410, headers: NO_STORE_HEADERS }
         );
       }
+      if (result.status === 'frozen') {
+        return NextResponse.json(
+          {
+            error: 'This private link has been temporarily paused due to unusual traffic.',
+            code: 'FROZEN',
+            frozen: true,
+          },
+          { status: 423, headers: NO_STORE_HEADERS }
+        );
+      }
       if (result.status === 'claimed') {
+        const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
+        if (shouldFreeze) {
+          await freezeSealedLinkAtomic(slug);
+          return NextResponse.json(
+            {
+              error: 'This private link has been temporarily paused due to unusual traffic.',
+              code: 'FROZEN',
+              frozen: true,
+            },
+            { status: 423, headers: NO_STORE_HEADERS }
+          );
+        }
         return NextResponse.json(
           {
             error: 'This private 1-to-1 letter has already been opened by its recipient.',
@@ -80,6 +107,21 @@ export async function GET(
           },
           { status: 403, headers: NO_STORE_HEADERS }
         );
+      }
+
+      if (!claimToken && !viewerUserId) {
+        const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
+        if (shouldFreeze) {
+          await freezeSealedLinkAtomic(slug);
+          return NextResponse.json(
+            {
+              error: 'This private link has been temporarily paused due to unusual traffic.',
+              code: 'FROZEN',
+              frozen: true,
+            },
+            { status: 423, headers: NO_STORE_HEADERS }
+          );
+        }
       }
 
       return NextResponse.json(result.payload, { headers: NO_STORE_HEADERS });
@@ -118,6 +160,45 @@ export async function DELETE(
       console.error('Revoke sealed link error:', err);
       return NextResponse.json(
         { error: 'Unable to revoke sealed link.' },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
+    }
+  });
+}
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ slug: string }> }
+) {
+  return withDbSession(async () => {
+    try {
+      const session = await auth.api.getSession({ headers: request.headers });
+      if (!session?.user) {
+        return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
+      }
+
+      const body = (await request.json().catch(() => ({}))) as { action?: string };
+      if (body.action !== 'unfreeze') {
+        return NextResponse.json(
+          { error: 'Unsupported action.' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const { slug } = await context.params;
+      const result = await unfreezeSealedLink(slug, session.user.id);
+      if (result === 'not_found') {
+        return NextResponse.json(
+          { error: 'Sealed link not found or already revoked.' },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      return NextResponse.json({ ok: true, unfrozen: true }, { headers: NO_STORE_HEADERS });
+    } catch (err) {
+      console.error('Unfreeze sealed link error:', err);
+      return NextResponse.json(
+        { error: 'Unable to resume sealed link.' },
         { status: 500, headers: NO_STORE_HEADERS }
       );
     }

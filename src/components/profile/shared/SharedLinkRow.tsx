@@ -20,6 +20,7 @@ const STATUS_LABELS: Record<SharedLinkStatus, string> = {
   SEALED: 'Sealed',
   OPENED: 'Opened',
   REPLIED: 'Replied',
+  FROZEN: 'Paused',
   REVOKED: 'Revoked',
 };
 
@@ -43,9 +44,11 @@ export interface SharedLinkRowProps {
   nowMs: number;
   copied: boolean;
   revoking: boolean;
+  unfreezing?: boolean;
   onPreview: (item: SharedLinkListItem) => void;
   onCopy: (item: SharedLinkListItem) => void;
   onShare: (item: SharedLinkListItem) => void;
+  onUnfreeze?: (item: SharedLinkListItem) => void;
   onRequestRevoke: (item: SharedLinkListItem) => void;
 }
 
@@ -55,9 +58,11 @@ export function SharedLinkRow({
   nowMs,
   copied,
   revoking,
+  unfreezing = false,
   onPreview,
   onCopy,
   onShare,
+  onUnfreeze,
   onRequestRevoke,
 }: SharedLinkRowProps) {
   const isLockedNow =
@@ -186,6 +191,18 @@ export function SharedLinkRow({
           >
             View
           </Button>
+          {effectiveStatus === 'FROZEN' && onUnfreeze ? (
+            <Button
+              variant="primary"
+              size="sm"
+              className="shared-links-ctrl-btn"
+              disabled={unfreezing}
+              aria-label={`Resume link for ${targetLabel}`}
+              onClick={() => onUnfreeze(item)}
+            >
+              {unfreezing ? 'Resuming…' : 'Resume'}
+            </Button>
+          ) : null}
           {effectiveStatus !== 'REVOKED' ? (
             <>
               <Button

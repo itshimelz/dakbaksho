@@ -16,7 +16,14 @@ export interface WebPushPayload {
   body: string;
   url?: string;
   tag?: string;
-  kind?: 'dispatch' | 'arrival' | 'delivered' | 'contact' | 'sealed_link_opened' | 'test';
+  kind?:
+    | 'dispatch'
+    | 'arrival'
+    | 'delivered'
+    | 'contact'
+    | 'sealed_link_opened'
+    | 'sealed_link_frozen'
+    | 'test';
   count?: number;
   timestamp?: number;
 }

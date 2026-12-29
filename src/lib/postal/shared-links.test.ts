@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  AUTO_FREEZE_DISTINCT_IP_THRESHOLD,
+  shouldTripAutoFreeze,
+} from '@/lib/postal/shared-link-freeze';
+import {
   generateRecipientClaimToken,
   getClaimTokenForSlug,
   hashRecipientClaimToken,
@@ -390,5 +394,35 @@ test('createSharedLetterSchema rejects replies (including empty string), control
   assert.equal(
     createSharedLetterSchema.safeParse({ ...valid, encryptionVersion: 1 }).success,
     false
+  );
+});
+
+test('auto-freeze tripwire and FROZEN status priority work correctly', () => {
+  assert.equal(shouldTripAutoFreeze(0), false);
+  assert.equal(shouldTripAutoFreeze(AUTO_FREEZE_DISTINCT_IP_THRESHOLD - 1), false);
+  assert.equal(shouldTripAutoFreeze(AUTO_FREEZE_DISTINCT_IP_THRESHOLD), true);
+  assert.equal(shouldTripAutoFreeze(AUTO_FREEZE_DISTINCT_IP_THRESHOLD + 5), true);
+
+  const nowMs = 1_000_000;
+  assert.equal(
+    computeSharedLinkStatus({
+      revokedAtMs: null,
+      frozenAtMs: nowMs,
+      replied: true,
+      openedAtMs: nowMs,
+      unlockAtMs: nowMs + 60_000,
+      nowMs,
+    }),
+    'FROZEN'
+  );
+  assert.equal(
+    computeSharedLinkStatus({
+      revokedAtMs: nowMs,
+      frozenAtMs: nowMs,
+      replied: true,
+      openedAtMs: nowMs,
+      nowMs,
+    }),
+    'REVOKED'
   );
 });

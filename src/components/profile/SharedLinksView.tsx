@@ -36,7 +36,7 @@ export function SharedLinksView({ user, onBackToProfile, onOpenDesk, onToast }: 
     const out = { all: s.items.length, active: 0, opened: 0, replied: 0, revoked: 0 };
     for (const item of s.items) {
       const status = resolveEffectiveStatus(item, s.nowMs);
-      if (status === 'LOCKED' || status === 'SEALED') out.active += 1;
+      if (status === 'LOCKED' || status === 'SEALED' || status === 'FROZEN') out.active += 1;
       else if (status === 'OPENED') out.opened += 1;
       else if (status === 'REPLIED') out.replied += 1;
       else if (status === 'REVOKED') out.revoked += 1;
@@ -48,7 +48,7 @@ export function SharedLinksView({ user, onBackToProfile, onOpenDesk, onToast }: 
     if (filter === 'all') return s.items;
     return s.items.filter((item) => {
       const status = resolveEffectiveStatus(item, s.nowMs);
-      if (filter === 'active') return status === 'LOCKED' || status === 'SEALED';
+      if (filter === 'active') return status === 'LOCKED' || status === 'SEALED' || status === 'FROZEN';
       if (filter === 'opened') return status === 'OPENED';
       if (filter === 'replied') return status === 'REPLIED';
       return status === 'REVOKED';
@@ -196,9 +196,11 @@ export function SharedLinksView({ user, onBackToProfile, onOpenDesk, onToast }: 
                 nowMs={s.nowMs}
                 copied={s.copiedSlug === item.slug}
                 revoking={s.revokingSlug === item.slug}
+                unfreezing={s.unfreezingSlug === item.slug}
                 onPreview={(row) => setPreviewSlug(row.slug)}
                 onCopy={(row) => void s.copyLink(row)}
                 onShare={(row) => void s.shareLink(row)}
+                onUnfreeze={(row) => void s.unfreezeLink(row)}
                 onRequestRevoke={(row) => {
                   s.clearRevokeError();
                   setRevokeSlug(row.slug);

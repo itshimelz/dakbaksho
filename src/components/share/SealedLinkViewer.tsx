@@ -72,6 +72,10 @@ export function SealedLinkViewer({
     return <SealedErrorView variant="claimed" />;
   }
 
+  if (linkStatus === 'frozen') {
+    return <SealedErrorView variant="frozen" />;
+  }
+
   if (linkStatus === 'missing' || !payload) {
     return <SealedErrorView variant="missing" />;
   }

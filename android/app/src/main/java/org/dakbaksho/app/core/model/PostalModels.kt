@@ -110,20 +110,22 @@ data class NativePickerSheetRequest(
 data class NativePostcardSheetRequest(
     val requestId: String,
     val title: String = "Shareable Postcard",
-    val frontDataUrl: String,
-    val backDataUrl: String,
+    val frontDataUrl: String = "",
+    val backDataUrl: String = "",
     val shareTitle: String = "",
     val shareText: String = "",
     val shareUrl: String = "",
     val frontFilename: String = "dakbaksho-postcard.png",
     val backFilename: String = "dakbaksho-qr-card.png",
+    val deferredExport: Boolean = false,
 )
 
 @Serializable
 data class NativeImageShareSheetRequest(
     val requestId: String,
     val title: String = "Share letter image",
-    val imageDataUrl: String,
+    val imageDataUrl: String = "",
     val filename: String = "dakbaksho-letter.png",
     val shareTitle: String = "Dakbaksho Letter",
+    val deferredExport: Boolean = false,
 )

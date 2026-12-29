@@ -433,6 +433,7 @@ export const sharedLetterLinks = pgTable(
     openedAt: timestamp('opened_at', { withTimezone: true }),
     openCount: integer('open_count').notNull().default(0),
     claimedTokenHash: text('claimed_token_hash'),
+    frozenAt: timestamp('frozen_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

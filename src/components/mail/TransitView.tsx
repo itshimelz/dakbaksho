@@ -135,74 +135,71 @@ export const TransitView = React.memo(function TransitView({
         </div>
       ) : (
         <div className="transit-view-wrap">
-          <div className="transit-bar-row">
-            <div className="transit-filter-bar" role="tablist" aria-label="Filter transit mail">
+          <div className="filter-bar transit-filter-toolbar">
+            <div className="transit-filter-pills" role="tablist" aria-label="Filter transit mail">
               <button
                 type="button"
                 role="tab"
                 aria-selected={filter === 'all'}
                 aria-label={`All (${inTransit.length})`}
-                className={`transit-filter-pill${filter === 'all' ? ' active' : ''}`}
+                className={`transit-tab-pill${filter === 'all' ? ' active' : ''}`}
                 onClick={() => setFilter('all')}
               >
-                <span className="transit-filter-head">
-                  <ClockIcon className="btn-svg-ico btn-ico-xs" />
-                  <span className="transit-filter-count">{inTransit.length}</span>
-                </span>
-                <span className="transit-filter-label">All</span>
+                <ClockIcon className="letterbox-filter-ico" />
+                <span className="transit-tab-label">All</span>
+                <span className="transit-tab-count">{inTransit.length}</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={filter === 'incoming'}
                 aria-label={`Receiving (${incoming.length})`}
-                className={`transit-filter-pill incoming${filter === 'incoming' ? ' active' : ''}`}
+                className={`transit-tab-pill incoming${filter === 'incoming' ? ' active' : ''}`}
                 onClick={() => setFilter('incoming')}
               >
-                <span className="transit-filter-head">
-                  <ArrowDownLeftIcon className="btn-svg-ico btn-ico-xs" />
-                  <span className="transit-filter-count">{incoming.length}</span>
-                </span>
-                <span className="transit-filter-label">Receiving</span>
+                <ArrowDownLeftIcon className="letterbox-filter-ico" />
+                <span className="transit-tab-label">Receiving</span>
+                <span className="transit-tab-count">{incoming.length}</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={filter === 'outgoing'}
                 aria-label={`Sending (${outgoing.length})`}
-                className={`transit-filter-pill outgoing${filter === 'outgoing' ? ' active' : ''}`}
+                className={`transit-tab-pill outgoing${filter === 'outgoing' ? ' active' : ''}`}
                 onClick={() => setFilter('outgoing')}
               >
-                <span className="transit-filter-head">
-                  <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                  <span className="transit-filter-count">{outgoing.length}</span>
-                </span>
-                <span className="transit-filter-label">Sending</span>
+                <ArrowUpRightIcon className="letterbox-filter-ico" />
+                <span className="transit-tab-label">Sending</span>
+                <span className="transit-tab-count">{outgoing.length}</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={filter === 'recalled'}
                 aria-label={`Recalled (${recalled.length})`}
-                className={`transit-filter-pill recalled${filter === 'recalled' ? ' active' : ''}`}
+                className={`transit-tab-pill recalled${filter === 'recalled' ? ' active' : ''}`}
                 onClick={() => setFilter('recalled')}
               >
-                <span className="transit-filter-head">
-                  <ArrowLeftIcon className="btn-svg-ico btn-ico-xs" />
-                  <span className="transit-filter-count">{recalled.length}</span>
-                </span>
-                <span className="transit-filter-label">Recalled</span>
+                <ArrowLeftIcon className="letterbox-filter-ico" />
+                <span className="transit-tab-label">Recalled</span>
+                <span className="transit-tab-count">{recalled.length}</span>
               </button>
             </div>
+            <span className="transit-toolbar-summary">
+              {inTransit.length > 0 ? `${inTransit.length} in transit` : `${recalled.length} recalled`}
+            </span>
           </div>
 
           {filter === 'all' ? (
             <div className="transit-grouped-lists">
               {incoming.length > 0 && (
                 <div className="transit-group-block">
-                  <div className="transit-group-heading incoming">
+                  <div className="transit-section-head incoming">
                     <span className="env-dir-dot" aria-hidden="true" />
-                    <span>Receiving · On the way to you ({incoming.length})</span>
+                    <span>Receiving</span>
+                    <span className="transit-section-count">{incoming.length}</span>
+                    <span className="transit-section-rule" aria-hidden="true" />
                   </div>
                   <div className={`envelope-grid${incoming.length === 1 ? ' single-item' : ''}`}>
                     {incoming.map((l) => (
@@ -221,20 +218,20 @@ export const TransitView = React.memo(function TransitView({
 
               {outgoing.length > 0 && (
                 <div className="transit-group-block">
-                  <div className="transit-group-heading outgoing">
+                  <div className="transit-section-head outgoing">
                     <ArrowUpRightIcon className="btn-svg-ico btn-ico-xs" />
-                    <span className="field-caption-inline">
-                      <span>Sending · Dispatched by you ({outgoing.length})</span>
-                      <InfoTip
-                        align="left"
-                        label="About sent mail"
-                        text={
-                          isSignedIn
-                            ? 'Queued letters can be recalled within 5 minutes of sending before they leave the post office.'
-                            : 'Letters posted without an account include a private reply link saved on this device.'
-                        }
-                      />
-                    </span>
+                    <span>Sending</span>
+                    <span className="transit-section-count">{outgoing.length}</span>
+                    <InfoTip
+                      align="left"
+                      label="About sent mail"
+                      text={
+                        isSignedIn
+                          ? 'Queued letters can be recalled within 5 minutes of sending before they leave the post office.'
+                          : 'Letters posted without an account include a private reply link saved on this device.'
+                      }
+                    />
+                    <span className="transit-section-rule" aria-hidden="true" />
                   </div>
                   <div className={`envelope-grid${outgoing.length === 1 ? ' single-item' : ''}`}>
                     {outgoing.map((l) => (
@@ -253,15 +250,15 @@ export const TransitView = React.memo(function TransitView({
 
               {recalled.length > 0 && (
                 <div className="transit-group-block">
-                  <div className="transit-group-heading recalled">
-                    <span className="field-caption-inline">
-                      <span>Recalled ({recalled.length})</span>
-                      <InfoTip
-                        align="left"
-                        label="About recalled letters"
-                        text="Recalled letters stay here for 7 days, then are removed automatically."
-                      />
-                    </span>
+                  <div className="transit-section-head recalled">
+                    <span>Recalled</span>
+                    <span className="transit-section-count">{recalled.length}</span>
+                    <InfoTip
+                      align="left"
+                      label="About recalled letters"
+                      text="Recalled letters stay here for 7 days, then are removed automatically."
+                    />
+                    <span className="transit-section-rule" aria-hidden="true" />
                   </div>
                   <div className={`envelope-grid${recalled.length === 1 ? ' single-item' : ''}`}>
                     {recalled.map((l) => (
@@ -285,15 +282,15 @@ export const TransitView = React.memo(function TransitView({
             ) : (
               <div className="transit-grouped-lists">
                 <div className="transit-group-block">
-                  <div className="transit-group-heading recalled">
-                    <span className="field-caption-inline">
-                      <span>Recalled ({recalled.length})</span>
-                      <InfoTip
-                        align="left"
-                        label="About recalled letters"
-                        text="Recalled letters stay here for 7 days, then are removed automatically."
-                      />
-                    </span>
+                  <div className="transit-section-head recalled">
+                    <span>Recalled</span>
+                    <span className="transit-section-count">{recalled.length}</span>
+                    <InfoTip
+                      align="left"
+                      label="About recalled letters"
+                      text="Recalled letters stay here for 7 days, then are removed automatically."
+                    />
+                    <span className="transit-section-rule" aria-hidden="true" />
                   </div>
                   <div className={`envelope-grid${recalled.length === 1 ? ' single-item' : ''}`}>
                     {recalled.map((l) => (

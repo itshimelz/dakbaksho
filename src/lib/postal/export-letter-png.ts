@@ -1138,6 +1138,19 @@ export async function renderLetterPngBlob(
   });
 }
 
+export async function renderLetterPreviewDataUrl(
+  letter: LetterRecord,
+  sheetElement: HTMLElement | null
+): Promise<string | null> {
+  const canvas = await renderLetterCardCanvas(letter, sheetElement, { mode: 'preview' });
+  if (!canvas) return null;
+  const webp = canvas.toDataURL('image/webp', 0.86);
+  if (webp.startsWith('data:image/webp')) {
+    return webp;
+  }
+  return canvas.toDataURL('image/png');
+}
+
 export async function exportLetterAsPng(
   letter: LetterRecord,
   sheetElement: HTMLElement | null

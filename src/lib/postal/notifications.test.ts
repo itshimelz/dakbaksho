@@ -335,3 +335,60 @@ test('resolveDeskNotifications maps Wax seal broken to sealed_link_opened and /p
   assert.equal(notices[0].targetPath, '/profile/shared');
   assert.equal(notices[0].isServerNotification, true);
 });
+
+test('resolveDeskNotifications deduplicates dispatch and arrival rows for the same incoming letter', () => {
+  const notices = resolveDeskNotifications({
+    serverNotifications: [
+      {
+        id: 'ntf-arrived',
+        letterId: 'ltr-dup-1',
+        title: 'Mail arrived',
+        message: 'Ready in waiting stack.',
+        createdAtMs: 1_200_000,
+        read: false,
+      },
+      {
+        id: 'ntf-dispatch',
+        letterId: 'ltr-dup-1',
+        title: 'Letter from Ayesha',
+        message: 'Via City Foot Post.',
+        createdAtMs: 1_000_000,
+        read: false,
+      },
+    ],
+    letters: [
+      makeLetter({ id: 'ltr-dup-1', arrivesAtMs: 1_190_000, deliveryState: 'ARRIVED_AT_POSTBOX' }),
+    ],
+    nowMs: 1_250_000,
+    isSignedIn: true,
+    guestReadIds: new Set(),
+  });
+
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].id, 'ntf-arrived');
+  assert.equal(notices[0].kind, 'mail_arrived');
+});
+
+test('resolveDeskNotifications maps Sealed link paused to sealed_link_frozen and /profile/shared', () => {
+  const notices = resolveDeskNotifications({
+    serverNotifications: [
+      {
+        id: 'ntf-sealed-frozen',
+        letterId: 'ltr-shared-2',
+        title: 'Sealed link paused',
+        message: 'Unusual traffic detected.',
+        createdAtMs: 1_160_000,
+        read: false,
+      },
+    ],
+    letters: [],
+    nowMs: 1_200_000,
+    isSignedIn: true,
+    guestReadIds: new Set(),
+  });
+
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].kind, 'sealed_link_frozen');
+  assert.equal(notices[0].targetPath, '/profile/shared');
+  assert.equal(notices[0].isServerNotification, true);
+});

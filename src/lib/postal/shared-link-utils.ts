@@ -85,12 +85,14 @@ function toEpochMs(value: Date | string | number | null | undefined): number | n
 
 export function computeSharedLinkStatus(input: {
   revokedAtMs?: number | null;
+  frozenAtMs?: number | null;
   replied?: boolean;
   openedAtMs?: number | null;
   unlockAtMs?: number | null;
   nowMs?: number;
 }): SharedLinkStatus {
   if (input.revokedAtMs !== null && input.revokedAtMs !== undefined) return 'REVOKED';
+  if (input.frozenAtMs !== null && input.frozenAtMs !== undefined) return 'FROZEN';
   if (input.replied) return 'REPLIED';
   if (input.openedAtMs !== null && input.openedAtMs !== undefined) return 'OPENED';
   const now = input.nowMs ?? Date.now();

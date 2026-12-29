@@ -97,6 +97,33 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `onSheetAction emits DispatchSheetResult without dismissing active sheet`() = runTest {
+        val vm = createViewModel()
+        vm.onOpenImageShareSheet(
+            """{"requestId":"img-1","title":"Share","deferredExport":true}""",
+        )
+
+        vm.effects.test {
+            vm.onSheetAction("img-1", "share")
+            assertEquals(
+                ShellEffect.DispatchSheetResult(requestId = "img-1", action = "share"),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val active = vm.uiState.value.activeNativeSheet
+        assertTrue(active is ActiveNativeSheet.ImageShare)
+        assertEquals("", (active as ActiveNativeSheet.ImageShare).request.imageDataUrl)
+
+        vm.onOpenImageShareSheet(
+            """{"requestId":"img-1","title":"Share","imageDataUrl":"data:image/webp;base64,AAA","deferredExport":true}""",
+        )
+        val updated = vm.uiState.value.activeNativeSheet as ActiveNativeSheet.ImageShare
+        assertEquals("data:image/webp;base64,AAA", updated.request.imageDataUrl)
+    }
+
+    @Test
     fun `onAuthAction falls back to login WebRoute when bridge is not synced`() = runTest {
         val vm = createViewModel(appUrl = "https://dakbaksho.org/")
 

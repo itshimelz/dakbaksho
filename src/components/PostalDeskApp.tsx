@@ -1898,9 +1898,27 @@ function PostalDeskAppInner({
   const ritualLetterRef = useRef(ritualLetter);
   ritualLetterRef.current = ritualLetter;
 
-  const handleDispatched = useCallback((letter: LetterRecord) => {
-    setRitualLetter(letter);
-  }, []);
+  const invalidateLiveSyncCache = useCallback(
+    (guestTokenOverride?: string | null) => {
+      const uid = authSession?.user?.id;
+      const activeGuestToken = !uid ? (guestTokenOverride ?? guestToken) : null;
+      const actorKey = uid ?? (activeGuestToken ? `guest:${activeGuestToken}` : null);
+      clearDeskSyncEtags();
+      if (!actorKey) return;
+      queryClient.removeQueries({ queryKey: DESK_QUERY_KEYS.sync(actorKey, 'live') });
+      queryClient.removeQueries({ queryKey: DESK_QUERY_KEYS.sync(actorKey, 'all') });
+    },
+    [authSession?.user?.id, guestToken, queryClient]
+  );
+
+  const handleDispatched = useCallback(
+    (letter: LetterRecord) => {
+      mutationEpochRef.current += 1;
+      invalidateLiveSyncCache(letter.replyCoupon ?? null);
+      setRitualLetter(letter);
+    },
+    [invalidateLiveSyncCache]
+  );
 
   const handleRecallLetter = useCallback(
     async (letter: LetterRecord) => {
@@ -1913,6 +1931,7 @@ function PostalDeskAppInner({
       if (!ok) return;
       const recalledAtMs = Date.now();
       mutationEpochRef.current += 1;
+      invalidateLiveSyncCache();
       setLetters((prev) =>
         prev.map((x) =>
           x.id === letter.id ? { ...x, deliveryState: 'RECALLED', recalledAtMs } : x
@@ -1930,7 +1949,7 @@ function PostalDeskAppInner({
       }
       showToast('Letter recalled. Kept in Recalled for 7 days.');
     },
-    [authSession?.user?.id, guestToken, confirm, showToast]
+    [authSession?.user?.id, guestToken, confirm, showToast, invalidateLiveSyncCache]
   );
 
   const handleBlockSender = useCallback(
@@ -2054,6 +2073,7 @@ function PostalDeskAppInner({
       );
       if (!ok) return;
       mutationEpochRef.current += 1;
+      invalidateLiveSyncCache();
       if (action === 'accept') {
         setLetters((prev) =>
           prev.map((x) =>
@@ -2088,7 +2108,7 @@ function PostalDeskAppInner({
         }).catch(() => {});
       }
     },
-    [confirm, showToast]
+    [confirm, showToast, invalidateLiveSyncCache]
   );
 
   useEffect(() => {
@@ -2151,6 +2171,8 @@ function PostalDeskAppInner({
     const letter = ritualLetterRef.current;
     if (!letter) return;
     ritualLetterRef.current = null;
+    mutationEpochRef.current += 1;
+    invalidateLiveSyncCache(letter.replyCoupon ?? null);
     setRitualLetter(null);
     setEraTick(Date.now());
     setLetters((prev) => (prev.some((x) => x.id === letter.id) ? prev : [letter, ...prev]));
@@ -2188,8 +2210,10 @@ function PostalDeskAppInner({
         showToast('Letter posted · Saved to your Private Desk');
       }
       void syncFromServer({ force: true, scope: 'live', guestTokenOverride: letter.replyCoupon });
+    } else if (authSession?.user?.id) {
+      void syncFromServer({ force: true, scope: 'live' });
     }
-  }, [authSession?.user, user, prefs, showToast, syncFromServer]);
+  }, [authSession?.user?.id, user, prefs, showToast, syncFromServer, invalidateLiveSyncCache]);
 
   const hydrateLetterBody = useCallback(
     (letter: LetterRecord) => {
@@ -2467,7 +2491,8 @@ function PostalDeskAppInner({
                     )}
                     {resolvedNotifications.map((n) => {
                       const isContact = n.kind === 'contact_accepted';
-                      const isSealBroken = n.kind === 'sealed_link_opened';
+                      const isSealBroken =
+                        n.kind === 'sealed_link_opened' || n.kind === 'sealed_link_frozen';
                       const isDelivered = n.kind === 'mail_delivered';
                       const isArrived = n.kind === 'mail_arrived';
                       const isAnonymous = n.isAnonymous;
@@ -2865,6 +2890,7 @@ function PostalDeskAppInner({
               userPoBox={user?.poBox ?? null}
               userName={user?.name ?? null}
               hideHandle={prefs.hideHandle}
+              nameVisibility={prefs.nameVisibility}
               savedDefaultTheme={savedDefaultTheme}
               postalLocation={postalLocation}
               focusMode={focusMode}

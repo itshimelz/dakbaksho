@@ -431,16 +431,28 @@ export const LetterGridView = React.memo(function LetterGridView({
       )}
 
       {mode === 'keepsakes' && (
-        <div className="filter-bar">
-          <input
-            id="keepsakeSearch"
-            type="text"
-            className="filter-input"
-            placeholder="Search keepsakes by correspondent, city, or words..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <span id="keepsakeCountLabel" className="word-count">
+        <div className="filter-bar keepsakes-filter-bar">
+          <div className="keepsakes-search-wrap">
+            <input
+              id="keepsakeSearch"
+              type="search"
+              className="keepsakes-search-input"
+              placeholder="Search keepsakes..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query.trim().length > 0 ? (
+              <button
+                type="button"
+                className="keepsakes-search-clear"
+                aria-label="Clear search"
+                onClick={() => setQuery('')}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+          <span id="keepsakeCountLabel" className="keepsakes-count-label">
             {list.length} archived
           </span>
         </div>

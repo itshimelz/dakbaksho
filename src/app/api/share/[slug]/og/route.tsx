@@ -210,6 +210,7 @@ export async function GET(
         unlockAt: sharedLetterLinks.unlockAt,
         openedAt: sharedLetterLinks.openedAt,
         claimedTokenHash: sharedLetterLinks.claimedTokenHash,
+        frozenAt: sharedLetterLinks.frozenAt,
         revokedAt: sharedLetterLinks.revokedAt,
         senderDisplayName: letters.senderDisplayName,
         senderCitySlug: letters.senderCitySlug,
@@ -254,6 +255,20 @@ export async function GET(
       headlineOverride: 'Letter Withdrawn by Sender',
       footerLabel: 'THIS SEALED LINK HAS BEEN REVOKED',
       status: 410,
+      cacheControl: 'private, no-store, max-age=0',
+    });
+  }
+
+  if (row.frozenAt !== null) {
+    return renderCard({
+      senderName: '',
+      poBox: 'DAKBAKSHO · 1886',
+      cityLabel: 'PAUSED',
+      recipientLabel: '',
+      waxColor: '#5B4B3F',
+      headlineOverride: 'Private Sealed Letter',
+      footerLabel: 'THIS LINK IS TEMPORARILY PAUSED',
+      status: 200,
       cacheControl: 'private, no-store, max-age=0',
     });
   }

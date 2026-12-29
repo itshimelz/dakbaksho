@@ -6,7 +6,6 @@ import {
   ArchivalDateTimePicker,
   formatReleaseLabel,
 } from '@/components/ui/ArchivalDateTimePicker';
-import { Button, Switch } from '@/components/ui/primitives';
 import type { SharedLinkQuota } from '@/lib/postal/shared-link-types';
 
 export interface SealedLinkFormPanelProps {
@@ -24,6 +23,7 @@ export interface SealedLinkFormPanelProps {
   onUnlockLocalChange: (value: string) => void;
   minUnlockLocal: string;
   maxUnlockLocal: string;
+  inputFontFamily?: string;
   userPoBox: string | null;
 }
 
@@ -42,6 +42,7 @@ export function SealedLinkFormPanel({
   onUnlockLocalChange,
   minUnlockLocal,
   maxUnlockLocal,
+  inputFontFamily,
 }: SealedLinkFormPanelProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const releaseLabel = formatReleaseLabel(unlockLocal);
@@ -60,74 +61,90 @@ export function SealedLinkFormPanel({
       id={id}
       role="tabpanel"
       aria-labelledby={labelledBy}
-      className="sealed-dispatch-card dispatch-channel-panel-enter"
+      className="dispatch-channel-panel-enter"
     >
-      {quotaError ? (
-        <div className="sealed-dispatch-quota is-error" role="alert">
-          <span>{quotaError}</span>
-          <Button variant="secondary" size="sm" onClick={onRetryQuota}>
-            Retry
-          </Button>
+      <div className="dispatch-section dispatch-section-recipient sealed-dispatch-section">
+        <div className="postcard-to-header sealed-section-header">
+          <label
+            htmlFor="sealedRecipientLabelInput"
+            className="route-party-badge to-badge sealed-inline-badge"
+          >
+            For · Optional
+          </label>
+          {quotaError ? (
+            <span className="sealed-quota-inline is-error" role="alert">
+              <span>{quotaError}</span>
+              <button
+                type="button"
+                className="dispatch-inline-link-btn sealed-quota-retry"
+                onClick={onRetryQuota}
+              >
+                Retry
+              </button>
+            </span>
+          ) : quota ? (
+            <span
+              className={`sealed-quota-inline${!quota.canCreate ? ' is-error' : ''}`}
+              aria-live="polite"
+            >
+              <SealLinkIcon className="btn-svg-ico btn-ico-xs" />
+              <span>
+                {quota.remainingToday}/{quota.dailyLimit} today · {quota.remainingThisMonth}/{quota.monthlyLimit} month
+              </span>
+            </span>
+          ) : (
+            <span className="sealed-quota-inline" aria-live="polite">
+              {quotaLoading ? 'Checking quota…' : 'Quota unavailable'}
+            </span>
+          )}
         </div>
-      ) : quota ? (
-        <div className="sealed-dispatch-quota" aria-live="polite">
-          <span className="sealed-quota-heading">
-            <SealLinkIcon className="btn-svg-ico btn-ico-xs" />
-            <span>Quota</span>
-          </span>
-          <span className="sealed-quota-values">
-            {quota.remainingToday}/{quota.dailyLimit} today · {quota.remainingThisMonth}/{quota.monthlyLimit} month
-          </span>
-        </div>
-      ) : (
-        <div className="sealed-dispatch-quota" aria-live="polite">
-          <span>{quotaLoading ? 'Checking quota…' : 'Quota unavailable'}</span>
-        </div>
-      )}
 
-      <div className="dispatch-section">
-        <label htmlFor="sealedRecipientLabelInput" className="route-party-badge to-badge sealed-inline-badge">
-          For · Optional
-        </label>
         <input
           id="sealedRecipientLabelInput"
           type="text"
-          className="sealed-field-input"
+          autoComplete="off"
+          className="postcard-line-input"
+          style={inputFontFamily ? { fontFamily: inputFontFamily } : undefined}
           maxLength={80}
-          placeholder="Recipient label"
+          placeholder="Recipient label (optional)"
           value={recipientLabel}
           onChange={(e) => onRecipientLabelChange(e.target.value)}
         />
-      </div>
 
-      <div className="dispatch-section">
-        <Switch
-          id="sealedHoldToggle"
-          checked={holdEnabled}
-          onChange={handleToggleHold}
-          label="Hold Seal Until"
-          className="sealed-switch-row"
-        />
-
-        <div className={`dispatch-collapse${holdEnabled ? ' is-open' : ''}`}>
-          <div className="dispatch-collapse-inner">
-            <div className="sealed-hold-trigger-wrap">
-              <button
-                type="button"
-                id="sealedUnlockAtTrigger"
-                className="sealed-hold-trigger"
-                onClick={() => setPickerOpen(true)}
-                aria-haspopup="dialog"
-                aria-expanded={pickerOpen}
-              >
-                <span className="sealed-hold-trigger-left">
-                  <CalendarIcon className="btn-svg-ico btn-ico-xs" />
-                  <span>{releaseLabel || 'Choose date & time'}</span>
-                </span>
-                <span className="sealed-hold-trigger-action">Change</span>
-              </button>
-            </div>
+        <div className="sealed-hold-row">
+          <div className="sealed-hold-lead">
+            <CalendarIcon className="btn-svg-ico btn-ico-xs sealed-hold-ico" />
+            <label htmlFor="sealedHoldToggle" className="sealed-hold-label">
+              Hold seal until
+            </label>
           </div>
+
+          {holdEnabled ? (
+            <button
+              type="button"
+              id="sealedUnlockAtTrigger"
+              className="sealed-hold-date-btn"
+              onClick={() => setPickerOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={pickerOpen}
+            >
+              <span className="sealed-hold-date-text">
+                {releaseLabel || 'Choose date & time'}
+              </span>
+              <span className="sealed-hold-date-action">Edit</span>
+            </button>
+          ) : null}
+
+          <button
+            id="sealedHoldToggle"
+            type="button"
+            role="switch"
+            aria-checked={holdEnabled}
+            className={`ui-switch-track sealed-hold-switch${holdEnabled ? ' is-checked' : ''}`}
+            onClick={() => handleToggleHold(!holdEnabled)}
+          >
+            <span className="ui-switch-thumb" aria-hidden="true" />
+          </button>
         </div>
       </div>
 

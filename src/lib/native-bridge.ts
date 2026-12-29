@@ -126,6 +126,14 @@ export interface NativePickerOptionPayload {
 }
 
 const sheetResultListeners = new Map<string, (detail: NativeSheetResultDetail) => void>();
+const NON_CLOSING_SHEET_ACTIONS = new Set([
+  'share',
+  'save',
+  'share_front',
+  'download_front',
+  'share_back',
+  'download_back',
+]);
 let sheetListenerBound = false;
 let sheetRequestCounter = 0;
 
@@ -137,7 +145,9 @@ function ensureSheetResultListener(): void {
     if (!detail || typeof detail.requestId !== 'string') return;
     const listener = sheetResultListeners.get(detail.requestId);
     if (!listener) return;
-    sheetResultListeners.delete(detail.requestId);
+    if (!NON_CLOSING_SHEET_ACTIONS.has(detail.action)) {
+      sheetResultListeners.delete(detail.requestId);
+    }
     listener(detail);
   });
 }
@@ -239,6 +249,76 @@ export function openNativePickerSheet(options: {
   });
 }
 
+export interface NativePostcardSheetController {
+  requestId: string;
+  update: (patch: { frontDataUrl?: string; backDataUrl?: string }) => void;
+  closed: Promise<void>;
+}
+
+export function openNativePostcardSheetController(options: {
+  title?: string;
+  frontDataUrl?: string;
+  backDataUrl?: string;
+  shareTitle?: string;
+  shareText?: string;
+  shareUrl?: string;
+  frontFilename?: string;
+  backFilename?: string;
+  deferredExport?: boolean;
+  onAction?: (action: string) => void;
+}): NativePostcardSheetController | null {
+  const bridge = getNativeBridge();
+  if (!bridge?.openPostcardSheet || !hasNativeBottomSheets()) {
+    return null;
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('postcard');
+  const current = {
+    requestId,
+    title: options.title ?? 'Shareable Postcard',
+    frontDataUrl: options.frontDataUrl ?? '',
+    backDataUrl: options.backDataUrl ?? '',
+    shareTitle: options.shareTitle ?? '',
+    shareText: options.shareText ?? '',
+    shareUrl: options.shareUrl ?? '',
+    frontFilename: options.frontFilename ?? 'dakbaksho-postcard.png',
+    backFilename: options.backFilename ?? 'dakbaksho-qr-card.png',
+    deferredExport: Boolean(options.deferredExport),
+  };
+
+  let isClosed = false;
+  const closed = new Promise<void>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      if (NON_CLOSING_SHEET_ACTIONS.has(detail.action)) {
+        options.onAction?.(detail.action);
+        return;
+      }
+      isClosed = true;
+      resolve();
+    });
+    try {
+      bridge.openPostcardSheet?.(JSON.stringify(current));
+    } catch {
+      isClosed = true;
+      sheetResultListeners.delete(requestId);
+      resolve();
+    }
+  });
+
+  return {
+    requestId,
+    update(patch) {
+      if (isClosed) return;
+      if (patch.frontDataUrl !== undefined) current.frontDataUrl = patch.frontDataUrl;
+      if (patch.backDataUrl !== undefined) current.backDataUrl = patch.backDataUrl;
+      try {
+        bridge.openPostcardSheet?.(JSON.stringify(current));
+      } catch {}
+    },
+    closed,
+  };
+}
+
 export function openNativePostcardSheet(options: {
   title?: string;
   frontDataUrl: string;
@@ -249,33 +329,72 @@ export function openNativePostcardSheet(options: {
   frontFilename?: string;
   backFilename?: string;
 }): Promise<void> | null {
+  const controller = openNativePostcardSheetController({
+    ...options,
+    deferredExport: false,
+  });
+  return controller ? controller.closed : null;
+}
+
+export interface NativeImageShareSheetController {
+  requestId: string;
+  update: (patch: { imageDataUrl?: string }) => void;
+  closed: Promise<void>;
+}
+
+export function openNativeImageShareSheetController(options: {
+  title?: string;
+  imageDataUrl?: string;
+  filename?: string;
+  shareTitle?: string;
+  deferredExport?: boolean;
+  onAction?: (action: string) => void;
+}): NativeImageShareSheetController | null {
   const bridge = getNativeBridge();
-  if (!bridge?.openPostcardSheet || !hasNativeBottomSheets()) {
+  if (!bridge?.openImageShareSheet || !hasNativeBottomSheets()) {
     return null;
   }
   ensureSheetResultListener();
-  const requestId = nextSheetRequestId('postcard');
-  return new Promise<void>((resolve) => {
-    sheetResultListeners.set(requestId, () => resolve());
+  const requestId = nextSheetRequestId('imgshare');
+  const current = {
+    requestId,
+    title: options.title ?? 'Share letter image',
+    imageDataUrl: options.imageDataUrl ?? '',
+    filename: options.filename ?? 'dakbaksho-letter.png',
+    shareTitle: options.shareTitle ?? 'Dakbaksho Letter',
+    deferredExport: Boolean(options.deferredExport),
+  };
+
+  let isClosed = false;
+  const closed = new Promise<void>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      if (NON_CLOSING_SHEET_ACTIONS.has(detail.action)) {
+        options.onAction?.(detail.action);
+        return;
+      }
+      isClosed = true;
+      resolve();
+    });
     try {
-      bridge.openPostcardSheet?.(
-        JSON.stringify({
-          requestId,
-          title: options.title ?? 'Shareable Postcard',
-          frontDataUrl: options.frontDataUrl,
-          backDataUrl: options.backDataUrl,
-          shareTitle: options.shareTitle ?? '',
-          shareText: options.shareText ?? '',
-          shareUrl: options.shareUrl ?? '',
-          frontFilename: options.frontFilename ?? 'dakbaksho-postcard.png',
-          backFilename: options.backFilename ?? 'dakbaksho-qr-card.png',
-        })
-      );
+      bridge.openImageShareSheet?.(JSON.stringify(current));
     } catch {
+      isClosed = true;
       sheetResultListeners.delete(requestId);
       resolve();
     }
   });
+
+  return {
+    requestId,
+    update(patch) {
+      if (isClosed) return;
+      if (patch.imageDataUrl !== undefined) current.imageDataUrl = patch.imageDataUrl;
+      try {
+        bridge.openImageShareSheet?.(JSON.stringify(current));
+      } catch {}
+    },
+    closed,
+  };
 }
 
 export function openNativeImageShareSheet(options: {
@@ -284,29 +403,11 @@ export function openNativeImageShareSheet(options: {
   filename?: string;
   shareTitle?: string;
 }): Promise<void> | null {
-  const bridge = getNativeBridge();
-  if (!bridge?.openImageShareSheet || !hasNativeBottomSheets()) {
-    return null;
-  }
-  ensureSheetResultListener();
-  const requestId = nextSheetRequestId('imgshare');
-  return new Promise<void>((resolve) => {
-    sheetResultListeners.set(requestId, () => resolve());
-    try {
-      bridge.openImageShareSheet?.(
-        JSON.stringify({
-          requestId,
-          title: options.title ?? 'Share letter image',
-          imageDataUrl: options.imageDataUrl,
-          filename: options.filename ?? 'dakbaksho-letter.png',
-          shareTitle: options.shareTitle ?? 'Dakbaksho Letter',
-        })
-      );
-    } catch {
-      sheetResultListeners.delete(requestId);
-      resolve();
-    }
+  const controller = openNativeImageShareSheetController({
+    ...options,
+    deferredExport: false,
   });
+  return controller ? controller.closed : null;
 }
 
 export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' | 'page_turn' = 'tap'): void {

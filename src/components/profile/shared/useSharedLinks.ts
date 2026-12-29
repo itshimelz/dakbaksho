@@ -28,6 +28,7 @@ export function useSharedLinks(userId: string | null | undefined, onToast?: (msg
   const [error, setError] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [revokingSlug, setRevokingSlug] = useState<string | null>(null);
+  const [unfreezingSlug, setUnfreezingSlug] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [statusFeedback, setStatusFeedback] = useState<SharedLinksFeedback | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
@@ -257,6 +258,34 @@ export function useSharedLinks(userId: string | null | undefined, onToast?: (msg
     [revokingSlug, clockOffsetMs, reportFeedback]
   );
 
+  const unfreezeLink = useCallback(
+    async (item: SharedLinkListItem): Promise<boolean> => {
+      if (unfreezingSlug) return false;
+      setUnfreezingSlug(item.slug);
+      try {
+        const res = await fetch(`/api/share/${encodeURIComponent(item.slug)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'unfreeze' }),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          reportFeedback('error', data.error || 'Could not resume sealed link.');
+          return false;
+        }
+        await loadLinks();
+        reportFeedback('success', 'Sealed link resumed.');
+        return true;
+      } catch {
+        reportFeedback('error', 'Network error while resuming sealed link.');
+        return false;
+      } finally {
+        setUnfreezingSlug(null);
+      }
+    },
+    [unfreezingSlug, loadLinks, reportFeedback]
+  );
+
   return {
     items,
     quota,
@@ -266,6 +295,7 @@ export function useSharedLinks(userId: string | null | undefined, onToast?: (msg
     error,
     copiedSlug,
     revokingSlug,
+    unfreezingSlug,
     revokeError,
     statusFeedback,
     nowMs,
@@ -273,6 +303,7 @@ export function useSharedLinks(userId: string | null | undefined, onToast?: (msg
     loadMore,
     copyLink,
     shareLink,
+    unfreezeLink,
     confirmRevoke,
     clearRevokeError,
   };

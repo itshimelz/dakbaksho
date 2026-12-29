@@ -9,6 +9,10 @@ import {
   getSealedClaimCookieOptions,
   serializeClaimCookie,
 } from '@/lib/postal/shared-link-claim';
+import {
+  freezeSealedLinkAtomic,
+  recordSharedLinkVisitorAndCheckFreeze,
+} from '@/lib/postal/shared-link-freeze';
 import { openSealedLinkAtomic } from '@/lib/postal/shared-links';
 import { isBlockedBotUserAgent } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
@@ -74,7 +78,29 @@ export async function POST(
           { status: 410, headers: NO_STORE_HEADERS }
         );
       }
+      if (result.status === 'frozen') {
+        return NextResponse.json(
+          {
+            error: 'This private link has been temporarily paused due to unusual traffic.',
+            code: 'FROZEN',
+            frozen: true,
+          },
+          { status: 423, headers: NO_STORE_HEADERS }
+        );
+      }
       if (result.status === 'claimed') {
+        const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
+        if (shouldFreeze) {
+          await freezeSealedLinkAtomic(slug);
+          return NextResponse.json(
+            {
+              error: 'This private link has been temporarily paused due to unusual traffic.',
+              code: 'FROZEN',
+              frozen: true,
+            },
+            { status: 423, headers: NO_STORE_HEADERS }
+          );
+        }
         return NextResponse.json(
           {
             error: 'This private 1-to-1 letter has already been opened by its recipient.',
@@ -95,6 +121,13 @@ export async function POST(
           },
           { status: 403, headers: NO_STORE_HEADERS }
         );
+      }
+
+      if (!result.senderPreview && result.newClaimToken) {
+        const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
+        if (shouldFreeze) {
+          await freezeSealedLinkAtomic(slug);
+        }
       }
 
       if (result.response.firstOpen && !result.senderPreview) {

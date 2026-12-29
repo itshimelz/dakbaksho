@@ -446,7 +446,8 @@ fun ArchivalNoticesPopoverContent(
             key = { it.id },
         ) { notice ->
             val isContact = notice.kind == "contact_accepted"
-            val isSealBroken = notice.kind == "sealed_link_opened"
+            val isSealBroken =
+                notice.kind == "sealed_link_opened" || notice.kind == "sealed_link_frozen"
             val isDelivered = notice.kind == "mail_delivered"
             val isArrived = notice.kind == "mail_arrived"
             val sealPlum = if (isDark) Color(0xFFE49CB2) else Color(0xFF6E233A)

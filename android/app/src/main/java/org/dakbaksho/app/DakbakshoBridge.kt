@@ -99,6 +99,17 @@ class DakbakshoBridge(
                     smallIconRes = R.drawable.ic_notification_seal_broken,
                     colorRes = R.color.seal_plum,
                 )
+                "sealed_link_frozen" -> NotificationPresentation(
+                    channelId = CHANNEL_SEALED_LINKS,
+                    defaultTitle = "Sealed link paused",
+                    defaultBody = "Unusual traffic was detected on your sealed link.",
+                    defaultUrl = "/profile/shared",
+                    subText = "Link Paused",
+                    actionLabel = "Review Link",
+                    category = NotificationCompat.CATEGORY_STATUS,
+                    smallIconRes = R.drawable.ic_notification_seal_broken,
+                    colorRes = R.color.seal_plum,
+                )
                 "contact" -> NotificationPresentation(
                     channelId = CHANNEL_CONTACTS,
                     defaultTitle = "Postal contact update",

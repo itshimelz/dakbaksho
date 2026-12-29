@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
                         onSelectPickerOption = viewModel::onSelectPickerOption,
                         onShareImage = viewModel::onShareImage,
                         onSaveImage = viewModel::onSaveImage,
+                        onSheetAction = viewModel::onSheetAction,
                         onRetryLoad = viewModel::onRetryLoad,
                         nativeContentSlot = { topPadding, bottomPadding ->
                             NavDisplay(

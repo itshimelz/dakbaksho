@@ -9,7 +9,7 @@ import type {
 
 export type ViewerStage = 'LOCKED_COUNTDOWN' | 'SEALED' | 'OPENING' | 'OPENED';
 export type EnvelopePhase = 'idle' | 'crack' | 'flap' | 'slide' | 'unfold';
-export type SealedLinkViewStatus = 'ok' | 'revoked' | 'claimed' | 'missing';
+export type SealedLinkViewStatus = 'ok' | 'revoked' | 'claimed' | 'frozen' | 'missing';
 
 const PREFS_STORAGE_KEY = 'vintage_post_1886_prefs_v1';
 const SEALED_SOUND_KEY = 'dakbaksho_sealed_sound_v1';
@@ -130,6 +130,10 @@ export function useSealedLinkState(
           setLinkStatus('revoked');
           return;
         }
+        if (res.status === 423) {
+          setLinkStatus('frozen');
+          return;
+        }
         if (res.status === 403) {
           setLinkStatus('claimed');
           return;
@@ -234,6 +238,12 @@ export function useSealedLinkState(
       if (res.status === 410) {
         setEnvelopePhase('idle');
         setLinkStatus('revoked');
+        return;
+      }
+
+      if (res.status === 423) {
+        setEnvelopePhase('idle');
+        setLinkStatus('frozen');
         return;
       }
 

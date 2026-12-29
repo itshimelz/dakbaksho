@@ -275,6 +275,7 @@ export async function createSharedLetterLink(
 export type PublicSealedLinkLookupResult =
   | { status: 'ok'; payload: PublicSealedLinkPayload }
   | { status: 'claimed' }
+  | { status: 'frozen' }
   | { status: 'revoked' }
   | { status: 'missing' };
 
@@ -294,6 +295,7 @@ export async function fetchPublicSealedLink(
       unlockAt: sharedLetterLinks.unlockAt,
       openedAt: sharedLetterLinks.openedAt,
       claimedTokenHash: sharedLetterLinks.claimedTokenHash,
+      frozenAt: sharedLetterLinks.frozenAt,
       revokedAt: sharedLetterLinks.revokedAt,
       letterId: letters.letterId,
       sentAt: letters.sentAt,
@@ -328,6 +330,9 @@ export async function fetchPublicSealedLink(
 
   const isSender = Boolean(viewer?.viewerUserId && viewer.viewerUserId === row.senderUserId);
   const isClaimant = verifyRecipientClaimToken(row.slug, viewer?.claimToken, row.claimedTokenHash);
+  if (row.frozenAt && !isSender && !isClaimant) {
+    return { status: 'frozen' };
+  }
   if (row.claimedTokenHash !== null && !isSender && !isClaimant) {
     return { status: 'claimed' };
   }
@@ -381,6 +386,7 @@ export type OpenSealedLinkAtomicResult =
       response: OpenSealedLinkResponse;
     }
   | { status: 'claimed' }
+  | { status: 'frozen' }
   | { status: 'locked'; unlockAtMs: number; serverNowMs: number }
   | { status: 'revoked' }
   | { status: 'missing' };
@@ -403,6 +409,7 @@ export async function openSealedLinkAtomic(
         unlockAt: sharedLetterLinks.unlockAt,
         openedAt: sharedLetterLinks.openedAt,
         claimedTokenHash: sharedLetterLinks.claimedTokenHash,
+        frozenAt: sharedLetterLinks.frozenAt,
         revokedAt: sharedLetterLinks.revokedAt,
       })
       .from(sharedLetterLinks)
@@ -476,8 +483,10 @@ export async function openSealedLinkAtomic(
     if (link.claimedTokenHash !== null) {
       const validClaim = verifyRecipientClaimToken(slug, viewer?.claimToken, link.claimedTokenHash);
       if (!validClaim) {
-        return { status: 'claimed' };
+        return { status: link.frozenAt ? 'frozen' : 'claimed' };
       }
+    } else if (link.frozenAt) {
+      return { status: 'frozen' };
     } else {
       firstOpen = link.openedAt === null;
       newClaimToken = generateRecipientClaimToken();
@@ -577,6 +586,7 @@ export async function listProfileSharedLinks(
         unlockAt: sharedLetterLinks.unlockAt,
         openedAt: sharedLetterLinks.openedAt,
         openCount: sharedLetterLinks.openCount,
+        frozenAt: sharedLetterLinks.frozenAt,
         revokedAt: sharedLetterLinks.revokedAt,
         createdAt: sharedLetterLinks.createdAt,
         sentAt: letters.sentAt,
@@ -639,6 +649,7 @@ export async function listProfileSharedLinks(
     const replyInfo = replyMap.get(row.letterId) ?? { count: 0, latestAtMs: null };
     const unlockAtMs = row.unlockAt ? row.unlockAt.getTime() : null;
     const openedAtMs = row.openedAt ? row.openedAt.getTime() : null;
+    const frozenAtMs = row.frozenAt ? row.frozenAt.getTime() : null;
     const revokedAtMs = row.revokedAt ? row.revokedAt.getTime() : null;
 
     return {
@@ -650,6 +661,7 @@ export async function listProfileSharedLinks(
       recipientLabel: row.recipientLabel,
       status: computeSharedLinkStatus({
         revokedAtMs,
+        frozenAtMs,
         replied: replyInfo.count > 0,
         openedAtMs,
         unlockAtMs,
@@ -658,6 +670,7 @@ export async function listProfileSharedLinks(
       unlockAtMs,
       openedAtMs,
       openCount: row.openCount,
+      frozenAtMs,
       revokedAtMs,
       createdAtMs: row.createdAt.getTime(),
       sentAtMs: row.sentAt.getTime(),

@@ -4734,6 +4734,13 @@ body.gaslamp-mode .contact-row-drawer {
   text-align: center;
 }
 
+.dispatch-actions-stack .dispatch-error-pill.tone-err {
+  color: #f6d5cf;
+  background-color: rgba(145, 36, 32, 0.24);
+  border: 1px solid rgba(224, 122, 112, 0.48);
+  padding: 8px 12px;
+}
+
 .envelope-mode-badge.is-flush {
   margin: 0;
 }

@@ -488,6 +488,7 @@ export async function POST(request: NextRequest) {
                 unlockAt: sharedLetterLinks.unlockAt,
                 openedAt: sharedLetterLinks.openedAt,
                 claimedTokenHash: sharedLetterLinks.claimedTokenHash,
+                frozenAt: sharedLetterLinks.frozenAt,
                 revokedAt: sharedLetterLinks.revokedAt,
               })
               .from(sharedLetterLinks)
@@ -508,6 +509,7 @@ export async function POST(request: NextRequest) {
             if (
               refLink &&
               !refLink.revokedAt &&
+              !refLink.frozenAt &&
               unlocked &&
               Boolean(refLink.openedAt) &&
               claimAuthorized &&
