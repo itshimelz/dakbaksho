@@ -10012,10 +10012,18 @@
       min-height: 36px;
     }
 
+    .reader-bar-share {
+      flex: 1;
+      justify-content: center;
+      min-height: 36px;
+      white-space: nowrap;
+    }
+
     .reader-bar-save {
       flex: 1;
       justify-content: center;
       min-height: 36px;
+      white-space: nowrap;
     }
 
     .reader-more-wrap {
@@ -10034,18 +10042,42 @@
     .reader-more-menu {
       position: absolute;
       right: 0;
-      bottom: calc(100% + 8px);
-      min-width: 186px;
+      bottom: calc(100% + 12px);
+      min-width: 196px;
       background-color: var(--parchment);
-      border: 1.5px solid var(--ink-primary);
-      outline: 1px solid var(--rule-light);
-      outline-offset: -4px;
+      border: 1px solid var(--rule-dark);
+      box-shadow: 0 8px 22px rgba(28, 20, 14, 0.16), 0 2px 6px rgba(28, 20, 14, 0.08);
       padding: 6px;
-      z-index: 40;
+      z-index: 60;
       display: flex;
       flex-direction: column;
       gap: 2px;
       animation: sheetSlideUp 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .reader-more-menu::before,
+    .reader-more-menu::after {
+      content: "";
+      position: absolute;
+      right: 20px;
+      transform: translateX(50%);
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .reader-more-menu::before {
+      bottom: -8px;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 8px solid var(--rule-dark);
+    }
+
+    .reader-more-menu::after {
+      bottom: -7px;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 7px solid var(--parchment);
     }
 
     .reader-more-item {

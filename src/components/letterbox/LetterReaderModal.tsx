@@ -27,6 +27,7 @@ import {
   CloseIcon,
   KeepsakeIcon,
   ReplyIcon,
+  ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { LetterShareModal } from '@/components/letterbox/LetterShareModal';
 import { IconButton } from '@/components/ui/primitives';
@@ -776,6 +777,21 @@ export function LetterReaderModal({
 
           <button
             type="button"
+            className="icon-btn reader-bar-share"
+            aria-label="Share or save letter image"
+            title="Share letter as post or story image"
+            disabled={isLockedEncrypted}
+            onClick={() => {
+              setMoreOpen(false);
+              setShareOpen(true);
+            }}
+          >
+            <ShareIcon />
+            <span>Share</span>
+          </button>
+
+          <button
+            type="button"
             className="icon-btn reader-bar-save"
             aria-label={letter.archived ? 'Return to Letterbox' : 'Move to Keepsakes'}
             onClick={() => onToggleArchive(letter)}
@@ -854,18 +870,6 @@ export function LetterReaderModal({
                   }}
                 >
                   {exportingPng ? 'Downloading PNG...' : 'Download PNG'}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="reader-more-item"
-                  disabled={isLockedEncrypted}
-                  onClick={() => {
-                    setMoreOpen(false);
-                    setShareOpen(true);
-                  }}
-                >
-                  Share post / story
                 </button>
                 {letter.direction === 'incoming' && onBlockSender && (
                   <button
