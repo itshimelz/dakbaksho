@@ -5,9 +5,15 @@ import okhttp3.Cache
 import okhttp3.OkHttpClient
 import org.dakbaksho.app.BuildConfig
 import org.dakbaksho.app.core.local.AndroidContactMetaPrefs
+import org.dakbaksho.app.core.local.AndroidDakbakshoPreferences
 import org.dakbaksho.app.core.local.AndroidShellCachePrefs
 import org.dakbaksho.app.core.local.ContactMetaPrefs
+import org.dakbaksho.app.core.local.DakbakshoPreferences
 import org.dakbaksho.app.core.local.ShellCachePrefs
+import org.dakbaksho.app.core.local.db.ContactDao
+import org.dakbaksho.app.core.local.db.DakbakshoDatabase
+import org.dakbaksho.app.core.local.db.DraftDao
+import org.dakbaksho.app.core.local.db.LetterDao
 import org.dakbaksho.app.core.network.DakbakshoApiClient
 import org.dakbaksho.app.data.remote.ContactsApi
 import org.dakbaksho.app.data.remote.SyncApi
@@ -17,6 +23,9 @@ import org.dakbaksho.app.data.repository.SyncRepositoryImpl
 import org.dakbaksho.app.domain.repository.ContactsRepository
 import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
+import org.dakbaksho.app.domain.usecase.LoadContactsUseCase
+import org.dakbaksho.app.domain.usecase.ManageContactUseCase
+import org.dakbaksho.app.domain.usecase.SyncMailboxUseCase
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -36,9 +45,20 @@ class AppContainer(context: Context) {
         baseUrl = appUrl,
         httpClient = okHttpClient,
     )
+
+    // Local persistence: Room (offline letters, contacts, drafts) + Preferences DataStore
+    val database: DakbakshoDatabase by lazy { DakbakshoDatabase.create(appContext) }
+    val letterDao: LetterDao by lazy { database.letterDao() }
+    val contactDao: ContactDao by lazy { database.contactDao() }
+    val draftDao: DraftDao by lazy { database.draftDao() }
+    val preferences: DakbakshoPreferences = AndroidDakbakshoPreferences(appContext)
+
+    // Legacy SharedPreferences caches retained for seamless upgrade compatibility
     val shellCachePrefs: ShellCachePrefs = AndroidShellCachePrefs(appContext)
     val shellStateRepository: ShellStateRepository = ShellStateRepositoryImpl(shellCachePrefs)
     val contactMetaPrefs: ContactMetaPrefs = AndroidContactMetaPrefs(appContext)
+
+    // Remote APIs & Repositories
     val contactsApi: ContactsApi = ContactsApi(apiClient)
     val contactsRepository: ContactsRepository = ContactsRepositoryImpl(
         contactsApi = contactsApi,
@@ -46,6 +66,14 @@ class AppContainer(context: Context) {
     )
     val syncApi: SyncApi = SyncApi(apiClient)
     val syncRepository: SyncRepository = SyncRepositoryImpl(syncApi)
+
+    // Domain Use Cases
+    val syncMailboxUseCase: SyncMailboxUseCase = SyncMailboxUseCase(
+        syncRepository = syncRepository,
+        preferences = preferences,
+    )
+    val loadContactsUseCase: LoadContactsUseCase = LoadContactsUseCase(contactsRepository)
+    val manageContactUseCase: ManageContactUseCase = ManageContactUseCase(contactsRepository)
 
     private companion object {
         const val HTTP_CACHE_SIZE_BYTES = 10L * 1024L * 1024L

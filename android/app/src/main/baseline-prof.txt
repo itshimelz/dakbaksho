@@ -1,0 +1,30 @@
+# Dakbaksho ART Baseline Profile
+# Pre-compiles hot startup, shell chrome, navigation, and native contacts classes
+# via androidx.profileinstaller for faster cold start on Android devices.
+
+HSPLorg/dakbaksho/app/DakbakshoApplication;->**(**)**
+HSPLorg/dakbaksho/app/MainActivity;->**(**)**
+HSPLorg/dakbaksho/app/DakbakshoBridge;->**(**)**
+HSPLorg/dakbaksho/app/di/AppContainer;->**(**)**
+HSPLorg/dakbaksho/app/navigation/DeskDestination**;->**(**)**
+HSPLorg/dakbaksho/app/platform/**;->**(**)**
+HSPLorg/dakbaksho/app/feature/shell/**;->**(**)**
+HSPLorg/dakbaksho/app/feature/contacts/**;->**(**)**
+HSPLorg/dakbaksho/app/core/theme/**;->**(**)**
+HSPLorg/dakbaksho/app/core/ui/**;->**(**)**
+HSPLorg/dakbaksho/app/core/model/**;->**(**)**
+HSPLorg/dakbaksho/app/core/local/**;->**(**)**
+HSPLorg/dakbaksho/app/core/network/**;->**(**)**
+HSPLorg/dakbaksho/app/data/**;->**(**)**
+HSPLorg/dakbaksho/app/domain/**;->**(**)**
+
+Lorg/dakbaksho/app/DakbakshoApplication;
+Lorg/dakbaksho/app/MainActivity;
+Lorg/dakbaksho/app/di/AppContainer;
+Lorg/dakbaksho/app/navigation/DeskDestination;
+Lorg/dakbaksho/app/navigation/DeskDestination$Tab;
+Lorg/dakbaksho/app/navigation/DeskDestination$WebRoute;
+Lorg/dakbaksho/app/feature/shell/ShellViewModel;
+Lorg/dakbaksho/app/feature/shell/ShellUiState;
+Lorg/dakbaksho/app/feature/contacts/ContactsViewModel;
+Lorg/dakbaksho/app/feature/contacts/ContactsUiState;

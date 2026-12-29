@@ -29,13 +29,25 @@ import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
 import org.dakbaksho.app.domain.repository.SyncResult
 import org.dakbaksho.app.domain.repository.SyncScope
+import org.dakbaksho.app.domain.usecase.SyncMailboxUseCase
 import org.dakbaksho.app.navigation.DeskDestination
 
 class ShellViewModel(
     private val shellStateRepository: ShellStateRepository,
-    private val syncRepository: SyncRepository,
+    private val syncMailboxUseCase: SyncMailboxUseCase,
     private val appUrl: String,
 ) : ViewModel() {
+
+    constructor(
+        shellStateRepository: ShellStateRepository,
+        syncRepository: SyncRepository,
+        appUrl: String,
+    ) : this(
+        shellStateRepository = shellStateRepository,
+        syncMailboxUseCase = SyncMailboxUseCase(syncRepository),
+        appUrl = appUrl,
+    )
+
     private data class ShellLocalState(
         val activeNativeSheet: ActiveNativeSheet? = null,
         val isDeskShellRoute: Boolean = true,
@@ -88,7 +100,7 @@ class ShellViewModel(
         beforeSentAt: Long? = null,
         limit: Int? = null,
         guestToken: String? = null,
-    ): SyncResult = syncRepository.fetchSync(
+    ): SyncResult = syncMailboxUseCase(
         scope = scope,
         ifNoneMatch = ifNoneMatch,
         beforeSentAt = beforeSentAt,
@@ -423,7 +435,7 @@ class ShellViewModel(
                     }
                     return ShellViewModel(
                         shellStateRepository = container.shellStateRepository,
-                        syncRepository = container.syncRepository,
+                        syncMailboxUseCase = container.syncMailboxUseCase,
                         appUrl = container.appUrl,
                     ) as T
                 }

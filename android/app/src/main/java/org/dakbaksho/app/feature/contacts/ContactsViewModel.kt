@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.dakbaksho.app.di.AppContainer
 import org.dakbaksho.app.domain.model.ContactActionResult
 import org.dakbaksho.app.domain.model.ContactCorrespondenceStats
 import org.dakbaksho.app.domain.model.ContactLocalMeta
@@ -30,12 +31,24 @@ import org.dakbaksho.app.domain.model.IncomingContactRequestItem
 import org.dakbaksho.app.domain.model.OutgoingContactRequestItem
 import org.dakbaksho.app.domain.repository.ContactsRepository
 import org.dakbaksho.app.domain.repository.ShellStateRepository
+import org.dakbaksho.app.domain.usecase.LoadContactsUseCase
+import org.dakbaksho.app.domain.usecase.ManageContactUseCase
 import java.util.Locale
 
 class ContactsViewModel(
-    private val contactsRepository: ContactsRepository,
+    private val loadContactsUseCase: LoadContactsUseCase,
+    private val manageContactUseCase: ManageContactUseCase,
     private val shellStateRepository: ShellStateRepository,
 ) : ViewModel() {
+
+    constructor(
+        contactsRepository: ContactsRepository,
+        shellStateRepository: ShellStateRepository,
+    ) : this(
+        loadContactsUseCase = LoadContactsUseCase(contactsRepository),
+        manageContactUseCase = ManageContactUseCase(contactsRepository),
+        shellStateRepository = shellStateRepository,
+    )
 
     private data class ContactsLocalState(
         val activeTab: ContactsTab = ContactsTab.CONTACTS,
@@ -196,7 +209,7 @@ class ContactsViewModel(
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             if (cachedPoBox != null && localState.value.metaByContactKey.isEmpty()) {
-                val loadedMeta = contactsRepository.loadContactMeta(cachedPoBox)
+                val loadedMeta = loadContactsUseCase.loadLocalMeta(cachedPoBox)
                 if (loadedMeta.isNotEmpty()) {
                     localState.update { it.copy(metaByContactKey = loadedMeta) }
                 }
@@ -209,7 +222,7 @@ class ContactsViewModel(
                     errorMessage = null,
                 )
             }
-            val result = contactsRepository.loadContacts(
+            val result = loadContactsUseCase.loadSnapshot(
                 ifNoneMatch = if (force) null else lastEtag,
                 includeStats = true,
             )
@@ -219,7 +232,7 @@ class ContactsViewModel(
                     lastEtag = snapshot.etag
                     lastSyncedAtMs = System.currentTimeMillis()
                     val metaPoBox = snapshot.userPoBox ?: cachedPoBox
-                    val meta = metaPoBox?.let { contactsRepository.loadContactMeta(it) }.orEmpty()
+                    val meta = metaPoBox?.let { loadContactsUseCase.loadLocalMeta(it) }.orEmpty()
                     localState.update { current ->
                         current.copy(
                             rawContacts = snapshot.contacts,
@@ -335,7 +348,7 @@ class ContactsViewModel(
             )
         }
         viewModelScope.launch {
-            contactsRepository.saveContactMeta(userPoBox, contactKey, updated)
+            manageContactUseCase.saveLocalMeta(userPoBox, contactKey, updated)
         }
     }
 
@@ -353,7 +366,7 @@ class ContactsViewModel(
             current.copy(metaByContactKey = nextMeta)
         }
         viewModelScope.launch {
-            contactsRepository.saveContactMeta(userPoBox, contactKey, updated)
+            manageContactUseCase.saveLocalMeta(userPoBox, contactKey, updated)
         }
     }
 
@@ -417,13 +430,13 @@ class ContactsViewModel(
         val address = localState.value.addContactAddressDraft.trim()
         if (address.isEmpty()) {
             localState.update {
-                it.copy(addContactError = "Enter a valid PO Box code or @dakbaksho.org handle.")
+                it.copy(addContactError = ManageContactUseCase.INVALID_ADDRESS_MESSAGE)
             }
             return
         }
         viewModelScope.launch {
             localState.update { it.copy(addContactBusy = true, addContactError = null) }
-            val result = contactsRepository.sendContactRequest(address)
+            val result = manageContactUseCase.sendRequest(address)
             when (result) {
                 is ContactActionResult.RequestSent -> {
                     localState.update {
@@ -495,7 +508,7 @@ class ContactsViewModel(
         if (requestId in localState.value.busyRequestIds) return
         viewModelScope.launch {
             localState.update { it.copy(busyRequestIds = it.busyRequestIds + requestId) }
-            val result = contactsRepository.respondContactRequest(requestId, action)
+            val result = manageContactUseCase.respondToRequest(requestId, action)
             when (result) {
                 is ContactActionResult.RequestAccepted -> {
                     localState.update { current ->
@@ -550,7 +563,7 @@ class ContactsViewModel(
         if (requestId in localState.value.busyRequestIds) return
         viewModelScope.launch {
             localState.update { it.copy(busyRequestIds = it.busyRequestIds + requestId) }
-            val result = contactsRepository.cancelContactRequest(requestId)
+            val result = manageContactUseCase.cancelRequest(requestId)
             when (result) {
                 ContactActionResult.RequestCancelled -> {
                     localState.update { current ->
@@ -610,7 +623,7 @@ class ContactsViewModel(
         if (key in localState.value.busyContactKeys) return
         viewModelScope.launch {
             localState.update { it.copy(busyContactKeys = it.busyContactKeys + key) }
-            val result = contactsRepository.removeContact(contact)
+            val result = manageContactUseCase.removeContact(contact)
             when (result) {
                 ContactActionResult.ContactRemoved -> {
                     localState.update { current ->
@@ -772,6 +785,21 @@ class ContactsViewModel(
             }
             return (hash % 4u).toInt()
         }
+
+        fun factory(container: AppContainer): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    require(modelClass.isAssignableFrom(ContactsViewModel::class.java)) {
+                        "Unknown ViewModel class: ${modelClass.name}"
+                    }
+                    return ContactsViewModel(
+                        loadContactsUseCase = container.loadContactsUseCase,
+                        manageContactUseCase = container.manageContactUseCase,
+                        shellStateRepository = container.shellStateRepository,
+                    ) as T
+                }
+            }
 
         fun factory(
             contactsRepository: ContactsRepository,

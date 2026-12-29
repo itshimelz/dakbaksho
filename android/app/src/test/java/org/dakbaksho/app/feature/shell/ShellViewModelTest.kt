@@ -1,0 +1,189 @@
+package org.dakbaksho.app.feature.shell
+
+import app.cash.turbine.test
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.runTest
+import org.dakbaksho.app.MainDispatcherRule
+import org.dakbaksho.app.core.local.AppPreferencesSnapshot
+import org.dakbaksho.app.core.local.DakbakshoPreferences
+import org.dakbaksho.app.core.model.DeskTab
+import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeNoticesPayload
+import org.dakbaksho.app.domain.repository.ShellStateRepository
+import org.dakbaksho.app.domain.repository.SyncRepository
+import org.dakbaksho.app.domain.repository.SyncResult
+import org.dakbaksho.app.domain.repository.SyncScope
+import org.dakbaksho.app.domain.usecase.SyncMailboxUseCase
+import org.dakbaksho.app.navigation.DeskDestination
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ShellViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun `onSelectTab updates activeTab, closes popovers, and emits NavigateTo`() = runTest {
+        val repo = FakeShellStateRepository()
+        val vm = createViewModel(shellRepo = repo)
+
+        vm.onToggleNotices()
+        assertTrue(vm.uiState.value.noticesOpen)
+
+        vm.effects.test {
+            vm.onSelectTab(DeskTab.CONTACTS)
+            assertEquals(ShellEffect.NavigateTo(DeskDestination.Tab(DeskTab.CONTACTS)), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(DeskTab.CONTACTS, vm.uiState.value.activeTab)
+        assertFalse(vm.uiState.value.noticesOpen)
+        assertTrue(vm.uiState.value.showNativeContacts)
+    }
+
+    @Test
+    fun `onBackPressed dismisses active sheet before notices and menu`() = runTest {
+        val vm = createViewModel()
+        vm.onToggleMenu()
+        vm.onOpenConfirmSheet(
+            """{"requestId":"req-1","title":"Archive","message":"Archive letter?"}""",
+        )
+
+        assertTrue(vm.uiState.value.activeNativeSheet is ActiveNativeSheet.Confirm)
+        assertFalse(vm.uiState.value.menuOpen)
+
+        vm.effects.test {
+            assertTrue(vm.onBackPressed())
+            assertEquals(
+                ShellEffect.DispatchSheetResult(requestId = "req-1", action = "dismiss"),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertNull(vm.uiState.value.activeNativeSheet)
+        assertFalse(vm.onBackPressed())
+    }
+
+    @Test
+    fun `onChromeStateFromBridge updates theme and emits RequestSystemBarsUpdate on change`() = runTest {
+        val repo = FakeShellStateRepository()
+        val vm = createViewModel(shellRepo = repo)
+
+        vm.effects.test {
+            vm.onChromeStateFromBridge(
+                """{"activeTab":"letterbox","isSignedIn":true,"isGaslamp":true,"sealedLetterboxCount":3}""",
+            )
+            assertEquals(ShellEffect.RequestSystemBarsUpdate(dark = true), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertTrue(vm.uiState.value.webBridgeSynced)
+        assertTrue(vm.uiState.value.chromeState.isGaslamp)
+        assertEquals(3, vm.uiState.value.chromeState.sealedLetterboxCount)
+        assertNull(repo.guestDeskToken.value)
+    }
+
+    @Test
+    fun `onAuthAction falls back to login WebRoute when bridge is not synced`() = runTest {
+        val vm = createViewModel(appUrl = "https://dakbaksho.org/")
+
+        vm.effects.test {
+            vm.onAuthAction(isSignOut = false)
+            assertEquals(
+                ShellEffect.NavigateTo(DeskDestination.WebRoute("https://dakbaksho.org/login")),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertFalse(vm.uiState.value.isDeskShellRoute)
+    }
+
+    @Test
+    fun `fetchSync delegates to SyncMailboxUseCase and persists sync metadata`() = runTest {
+        val prefs = FakeDakbakshoPreferences()
+        val syncRepo = FakeSyncRepository(
+            nextResult = SyncResult.Success(
+                body = """{"ok":true}""",
+                etag = "\"etag-42\"",
+                serverNowMs = 1_760_000_000_000L,
+            ),
+        )
+        val vm = createViewModel(syncRepo = syncRepo, preferences = prefs)
+
+        val result = vm.fetchSync(scope = SyncScope.LIVE)
+        assertTrue(result is SyncResult.Success)
+        assertEquals("\"etag-42\"", prefs.snapshot.value.lastSyncEtag)
+        assertEquals(1_760_000_000_000L, prefs.snapshot.value.lastSyncAtMs)
+    }
+
+    private fun createViewModel(
+        shellRepo: FakeShellStateRepository = FakeShellStateRepository(),
+        syncRepo: FakeSyncRepository = FakeSyncRepository(),
+        preferences: FakeDakbakshoPreferences = FakeDakbakshoPreferences(),
+        appUrl: String = "https://dakbaksho.org",
+    ): ShellViewModel = ShellViewModel(
+        shellStateRepository = shellRepo,
+        syncMailboxUseCase = SyncMailboxUseCase(syncRepo, preferences),
+        appUrl = appUrl,
+    )
+
+    private class FakeShellStateRepository(
+        initialChrome: NativeChromeState = NativeChromeState(),
+    ) : ShellStateRepository {
+        private val _chromeState = MutableStateFlow(initialChrome)
+        private val _notices = MutableStateFlow(NativeNoticesPayload())
+        private val _guestDeskToken = MutableStateFlow<String?>("guest-tok")
+
+        override val chromeState: StateFlow<NativeChromeState> = _chromeState.asStateFlow()
+        override val notices: StateFlow<NativeNoticesPayload> = _notices.asStateFlow()
+        override val guestDeskToken: StateFlow<String?> = _guestDeskToken.asStateFlow()
+
+        override fun loadCachedChrome(): NativeChromeState = _chromeState.value
+        override fun updateChromeState(state: NativeChromeState) { _chromeState.value = state }
+        override fun updateActiveTab(routeKey: String) { _chromeState.update { it.copy(activeTab = routeKey) } }
+        override fun updateGaslamp(isGaslamp: Boolean) { _chromeState.update { it.copy(isGaslamp = isGaslamp) } }
+        override fun updateNotices(payload: NativeNoticesPayload) { _notices.value = payload }
+        override fun updateGuestDeskToken(token: String?) { _guestDeskToken.value = token }
+    }
+
+    private class FakeSyncRepository(
+        var nextResult: SyncResult = SyncResult.NotModified(etag = null, serverNowMs = null),
+    ) : SyncRepository {
+        override suspend fun fetchSync(
+            scope: SyncScope,
+            ifNoneMatch: String?,
+            beforeSentAt: Long?,
+            limit: Int?,
+            guestToken: String?,
+        ): SyncResult = nextResult
+    }
+
+    private class FakeDakbakshoPreferences : DakbakshoPreferences {
+        val snapshot = MutableStateFlow(AppPreferencesSnapshot())
+        override val preferencesFlow: Flow<AppPreferencesSnapshot> = snapshot.asStateFlow()
+
+        override suspend fun setGaslampEnabled(enabled: Boolean) {
+            snapshot.update { it.copy(gaslampEnabled = enabled) }
+        }
+
+        override suspend fun setHapticsEnabled(enabled: Boolean) {
+            snapshot.update { it.copy(hapticsEnabled = enabled) }
+        }
+
+        override suspend fun updateSyncMetadata(etag: String?, syncedAtMs: Long) {
+            snapshot.update { it.copy(lastSyncEtag = etag, lastSyncAtMs = syncedAtMs) }
+        }
+    }
+}
