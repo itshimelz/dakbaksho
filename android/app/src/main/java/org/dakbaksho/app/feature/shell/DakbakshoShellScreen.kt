@@ -35,6 +35,7 @@ import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.ui.ArchivalBottomNavBar
 import org.dakbaksho.app.core.ui.ArchivalConfirmBottomSheet
+import org.dakbaksho.app.core.ui.ArchivalDateTimeBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalImageShareBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalMenuPopover
 import org.dakbaksho.app.core.ui.ArchivalNoticesPopover
@@ -69,6 +70,7 @@ fun DakbakshoShellContent(
     modifier: Modifier = Modifier,
     navBarBottom: Dp = 0.dp,
     onClaimHandle: () -> Unit = {},
+    onConfirmDateTimeSheet: (ActiveNativeSheet.DateTime, String) -> Unit = { _, _ -> },
     onSheetAction: (requestId: String, action: String) -> Unit = { _, _ -> },
     nativeContentSlot: (@Composable (topPadding: Dp, bottomPadding: Dp) -> Unit)? = null,
     webContent: @Composable () -> Unit,
@@ -241,6 +243,13 @@ fun DakbakshoShellContent(
                 ArchivalPickerBottomSheet(
                     request = sheet.request,
                     onSelect = { option -> onSelectPickerOption(sheet, option) },
+                    onDismiss = onDismissSheet,
+                )
+            }
+            is ActiveNativeSheet.DateTime -> {
+                ArchivalDateTimeBottomSheet(
+                    request = sheet.request,
+                    onConfirm = { value -> onConfirmDateTimeSheet(sheet, value) },
                     onDismiss = onDismissSheet,
                 )
             }

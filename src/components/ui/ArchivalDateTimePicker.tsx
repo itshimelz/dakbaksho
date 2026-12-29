@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -9,6 +9,11 @@ import {
 } from '@/components/icons/PostalIcons';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Button } from '@/components/ui/primitives';
+import {
+  getNativeBridge,
+  hasNativeBottomSheets,
+  openNativeDateTimeSheet,
+} from '@/lib/native-bridge';
 
 export interface ArchivalDateTimePickerProps {
   open: boolean;
@@ -272,6 +277,44 @@ export function ArchivalDateTimePicker({
     setViewMonth(target.getMonth());
   }
 
+  const useNativeSheet =
+    hasNativeBottomSheets() && Boolean(getNativeBridge()?.openDateTimeSheet);
+  const onConfirmRef = useRef(onConfirm);
+  const onCloseRef = useRef(onClose);
+  const valueRef = useRef(value);
+  const minRef = useRef(min);
+  const maxRef = useRef(max);
+
+  useEffect(() => {
+    onConfirmRef.current = onConfirm;
+    onCloseRef.current = onClose;
+    valueRef.current = value;
+    minRef.current = min;
+    maxRef.current = max;
+  }, [onConfirm, onClose, value, min, max]);
+
+  useEffect(() => {
+    if (!open || !useNativeSheet) return;
+    let cancelled = false;
+    void openNativeDateTimeSheet({
+      title: 'Hold Seal Until',
+      value: valueRef.current,
+      min: minRef.current,
+      max: maxRef.current,
+      confirmLabel: 'Set Time',
+      cancelLabel: 'Cancel',
+    }).then((result) => {
+      if (cancelled) return;
+      if (result !== null) {
+        onConfirmRef.current(result);
+      }
+      onCloseRef.current();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, useNativeSheet]);
+
   const monthKey = `${viewYear}-${viewMonth}`;
   const monthGridClass =
     monthDir === 'next'
@@ -279,6 +322,8 @@ export function ArchivalDateTimePicker({
       : monthDir === 'prev'
         ? 'archival-dtp-cal-body is-slide-prev'
         : 'archival-dtp-cal-body';
+
+  if (useNativeSheet) return null;
 
   return (
     <ModalSheet

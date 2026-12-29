@@ -18,6 +18,7 @@ import org.dakbaksho.app.core.model.DakbakshoJson
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
+import org.dakbaksho.app.core.model.NativeDateTimeSheetRequest
 import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticeItem
 import org.dakbaksho.app.core.model.NativeNoticesPayload
@@ -221,6 +222,7 @@ class ShellViewModel(
         val action = when (current) {
             is ActiveNativeSheet.Confirm -> "cancel"
             is ActiveNativeSheet.Picker -> "dismiss"
+            is ActiveNativeSheet.DateTime -> "dismiss"
             is ActiveNativeSheet.Postcard -> "dismiss"
             is ActiveNativeSheet.ImageShare -> "dismiss"
         }
@@ -234,6 +236,17 @@ class ShellViewModel(
                 requestId = sheet.requestId,
                 action = "select",
                 value = option.id,
+            ),
+        )
+    }
+
+    fun onConfirmDateTimeSheet(sheet: ActiveNativeSheet.DateTime, value: String) {
+        localState.update { it.copy(activeNativeSheet = null) }
+        emitEffect(
+            ShellEffect.DispatchSheetResult(
+                requestId = sheet.requestId,
+                action = "confirm",
+                value = value,
             ),
         )
     }
@@ -299,6 +312,13 @@ class ShellViewModel(
             DakbakshoJson.decodeFromString<NativePickerSheetRequest>(rawJson)
         }.getOrNull() ?: return
         openNativeSheet(ActiveNativeSheet.Picker(parsed))
+    }
+
+    fun onOpenDateTimeSheet(rawJson: String) {
+        val parsed = runCatching {
+            DakbakshoJson.decodeFromString<NativeDateTimeSheetRequest>(rawJson)
+        }.getOrNull() ?: return
+        openNativeSheet(ActiveNativeSheet.DateTime(parsed))
     }
 
     fun onOpenPostcardSheet(rawJson: String) {

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
+import org.dakbaksho.app.core.model.NativeDateTimeSheetRequest
 import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
@@ -18,6 +19,10 @@ sealed interface ActiveNativeSheet {
     }
 
     data class Picker(val request: NativePickerSheetRequest) : ActiveNativeSheet {
+        override val requestId: String get() = request.requestId
+    }
+
+    data class DateTime(val request: NativeDateTimeSheetRequest) : ActiveNativeSheet {
         override val requestId: String get() = request.requestId
     }
 

@@ -288,6 +288,7 @@ class MainActivity : ComponentActivity() {
                         onConfirmSheet = viewModel::onConfirmSheet,
                         onDismissSheet = viewModel::onDismissSheet,
                         onSelectPickerOption = viewModel::onSelectPickerOption,
+                        onConfirmDateTimeSheet = viewModel::onConfirmDateTimeSheet,
                         onShareImage = viewModel::onShareImage,
                         onSaveImage = viewModel::onSaveImage,
                         onSheetAction = viewModel::onSheetAction,

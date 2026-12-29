@@ -157,6 +157,46 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `onOpenDateTimeSheet confirm and dismiss emit DispatchSheetResult`() = runTest {
+        val vm = createViewModel()
+        vm.onOpenDateTimeSheet(
+            """{"requestId":"dt-1","title":"Hold Seal Until","value":"2026-12-30T04:21","min":"2026-12-30T03:35","max":"2027-12-30T03:35"}""",
+        )
+
+        val opened = vm.uiState.value.activeNativeSheet
+        assertTrue(opened is ActiveNativeSheet.DateTime)
+
+        vm.effects.test {
+            vm.onConfirmDateTimeSheet(opened as ActiveNativeSheet.DateTime, "2026-12-31T09:00")
+            assertEquals(
+                ShellEffect.DispatchSheetResult(
+                    requestId = "dt-1",
+                    action = "confirm",
+                    value = "2026-12-31T09:00",
+                ),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertNull(vm.uiState.value.activeNativeSheet)
+
+        vm.onOpenDateTimeSheet(
+            """{"requestId":"dt-2","title":"Hold Seal Until","value":"2026-12-30T04:21"}""",
+        )
+        assertTrue(vm.uiState.value.activeNativeSheet is ActiveNativeSheet.DateTime)
+
+        vm.effects.test {
+            vm.onDismissSheet()
+            assertEquals(
+                ShellEffect.DispatchSheetResult(requestId = "dt-2", action = "dismiss"),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertNull(vm.uiState.value.activeNativeSheet)
+    }
+
+    @Test
     fun `onOpenNotice forwards targetPath for sealed_link_opened`() = runTest {
         val vm = createViewModel()
         vm.effects.test {

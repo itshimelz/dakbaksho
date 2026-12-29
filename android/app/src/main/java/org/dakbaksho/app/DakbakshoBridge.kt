@@ -38,6 +38,7 @@ class DakbakshoBridge(
     private val onNoticesChange: (String) -> Unit = {},
     private val onOpenConfirmSheet: (String) -> Unit = {},
     private val onOpenPickerSheet: (String) -> Unit = {},
+    private val onOpenDateTimeSheet: (String) -> Unit = {},
     private val onOpenPostcardSheet: (String) -> Unit = {},
     private val onOpenImageShareSheet: (String) -> Unit = {},
     private val onWebModalOverlayChange: (Boolean) -> Unit = {},
@@ -210,6 +211,12 @@ class DakbakshoBridge(
     fun openPickerSheet(rawJson: String?) {
         if (rawJson.isNullOrBlank()) return
         onOpenPickerSheet(rawJson)
+    }
+
+    @JavascriptInterface
+    fun openDateTimeSheet(rawJson: String?) {
+        if (rawJson.isNullOrBlank()) return
+        onOpenDateTimeSheet(rawJson)
     }
 
     @JavascriptInterface

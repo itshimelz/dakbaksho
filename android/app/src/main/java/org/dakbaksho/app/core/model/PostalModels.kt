@@ -107,6 +107,17 @@ data class NativePickerSheetRequest(
 )
 
 @Serializable
+data class NativeDateTimeSheetRequest(
+    val requestId: String,
+    val title: String = "Hold Seal Until",
+    val value: String = "",
+    val min: String = "",
+    val max: String = "",
+    val confirmLabel: String = "Set Time",
+    val cancelLabel: String = "Cancel",
+)
+
+@Serializable
 data class NativePostcardSheetRequest(
     val requestId: String,
     val title: String = "Shareable Postcard",

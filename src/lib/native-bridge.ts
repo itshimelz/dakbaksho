@@ -7,6 +7,7 @@ export interface DakbakshoNativeBridge {
   syncGuestToken?: (token: string) => void;
   openConfirmSheet?: (json: string) => void;
   openPickerSheet?: (json: string) => void;
+  openDateTimeSheet?: (json: string) => void;
   openPostcardSheet?: (json: string) => void;
   openImageShareSheet?: (json: string) => void;
   setWebModalOverlay?: (active: boolean) => void;
@@ -240,6 +241,47 @@ export function openNativePickerSheet(options: {
             label: opt.label,
             subtitle: opt.subtitle ?? '',
           })),
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve(null);
+    }
+  });
+}
+
+export function openNativeDateTimeSheet(options: {
+  title?: string;
+  value?: string;
+  min?: string;
+  max?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+}): Promise<string | null> {
+  const bridge = getNativeBridge();
+  if (!bridge?.openDateTimeSheet || !hasNativeBottomSheets()) {
+    return Promise.resolve(null);
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('datetime');
+  return new Promise<string | null>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      resolve(
+        detail.action === 'confirm' && typeof detail.value === 'string'
+          ? detail.value
+          : null
+      );
+    });
+    try {
+      bridge.openDateTimeSheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title ?? 'Hold Seal Until',
+          value: options.value ?? '',
+          min: options.min ?? '',
+          max: options.max ?? '',
+          confirmLabel: options.confirmLabel ?? 'Set Time',
+          cancelLabel: options.cancelLabel ?? 'Cancel',
         })
       );
     } catch {

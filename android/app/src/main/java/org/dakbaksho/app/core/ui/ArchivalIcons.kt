@@ -471,6 +471,46 @@ object ArchivalIcons {
         }.build()
     }
 
+    val ArrowRight: ImageVector by lazy {
+        ImageVector.Builder("ArrowRight", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(5f, 12f)
+                horizontalLineTo(19f)
+                moveTo(13f, 6f)
+                lineTo(19f, 12f)
+                lineTo(13f, 18f)
+            }
+        }.build()
+    }
+
+    val Calendar: ImageVector by lazy {
+        ImageVector.Builder("Calendar", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 6f)
+                horizontalLineTo(20f)
+                verticalLineTo(20f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(4f, 10f)
+                horizontalLineTo(20f)
+                moveTo(8f, 3.5f)
+                verticalLineTo(6.5f)
+                moveTo(16f, 3.5f)
+                verticalLineTo(6.5f)
+            }
+        }.build()
+    }
+
     val Share: ImageVector by lazy {
         ImageVector.Builder("Share", 24.dp, 24.dp, 24f, 24f).apply {
             path(
