@@ -58,42 +58,14 @@ class DakbakshoMessagingService : FirebaseMessagingService() {
 
         val data = message.data
         val kind = data["kind"] ?: "arrival"
-        val title = data["title"] ?: message.notification?.title ?: "New letter in your Postbox"
-        val body = data["body"]
-            ?: message.notification?.body
-            ?: "A sealed letter has arrived and is waiting to be collected."
+        val spec = DakbakshoBridge.notificationPresentationFor(kind)
+        val title = data["title"] ?: message.notification?.title ?: spec.defaultTitle
+        val body = data["body"] ?: message.notification?.body ?: spec.defaultBody
         val tag = data["tag"] ?: "dakbaksho-$kind"
-        val rawUrl = data["url"] ?: "/"
+        val rawUrl = data["url"] ?: spec.defaultUrl
         val targetUrl = if (rawUrl.startsWith("http")) rawUrl else "${BuildConfig.APP_URL}$rawUrl"
         val timestamp = data["timestamp"]?.toLongOrNull() ?: System.currentTimeMillis()
-
-        val channelId = data["channelId"] ?: when (kind) {
-            "dispatch", "delivered" -> DakbakshoBridge.CHANNEL_TRANSIT
-            "contact" -> DakbakshoBridge.CHANNEL_CONTACTS
-            else -> DakbakshoBridge.CHANNEL_MAIL
-        }
-
-        val subText = when (kind) {
-            "dispatch" -> "In Transit"
-            "delivered" -> "Delivered"
-            "contact" -> "Contacts"
-            "test" -> "Postal Alerts"
-            else -> "Postbox"
-        }
-
-        val actionLabel = when (kind) {
-            "dispatch" -> "Track Letter"
-            "delivered" -> "View Atlas"
-            "contact" -> "View Contacts"
-            "test" -> "Open Settings"
-            else -> "Open Postbox"
-        }
-
-        val category = when (kind) {
-            "contact" -> NotificationCompat.CATEGORY_SOCIAL
-            "dispatch", "delivered", "test" -> NotificationCompat.CATEGORY_STATUS
-            else -> NotificationCompat.CATEGORY_MESSAGE
-        }
+        val channelId = data["channelId"] ?: spec.channelId
 
         val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -112,25 +84,25 @@ class DakbakshoMessagingService : FirebaseMessagingService() {
         }.getOrNull()
 
         val builder = NotificationCompat.Builder(applicationContext, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(applicationContext, R.color.wax_red))
-            .setSubText(subText)
+            .setSmallIcon(spec.smallIconRes)
+            .setColor(ContextCompat.getColor(applicationContext, spec.colorRes))
+            .setSubText(spec.subText)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .setBigContentTitle(title)
                     .bigText(body)
-                    .setSummaryText(subText),
+                    .setSummaryText(spec.subText),
             )
             .setWhen(timestamp)
             .setShowWhen(true)
-            .setCategory(category)
+            .setCategory(spec.category)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setGroup(tag)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .addAction(0, actionLabel, pendingIntent)
+            .addAction(0, spec.actionLabel, pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_VIBRATE or NotificationCompat.DEFAULT_SOUND)
 

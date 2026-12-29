@@ -45,9 +45,12 @@ export async function GET(request: NextRequest) {
         .select(selectColumns)
         .from(letters)
         .where(
-          or(
-            eq(letters.recipientUserId, session.user.id),
-            eq(letters.senderUserId, session.user.id)
+          and(
+            or(
+              eq(letters.recipientUserId, session.user.id),
+              eq(letters.senderUserId, session.user.id)
+            ),
+            sql`${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK')`
           )
         )
         .orderBy(desc(letters.sentAt))
@@ -104,7 +107,12 @@ export async function GET(request: NextRequest) {
       rows = await db
         .select(selectColumns)
         .from(letters)
-        .where(eq(letters.senderUserId, session.user.id))
+        .where(
+          and(
+            eq(letters.senderUserId, session.user.id),
+            sql`${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK')`
+          )
+        )
         .orderBy(desc(letters.sentAt))
         .limit(limit);
     }

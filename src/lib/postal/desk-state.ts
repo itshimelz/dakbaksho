@@ -114,9 +114,9 @@ export function loadPersistedState(): DeskPersistedState {
   }
   return {
     letters: Array.isArray(saved.letters)
-      ? pruneExpiredRecalled(saved.letters).map((l) =>
-          hasLetterContent(l) ? l : { ...l, bodyLoaded: false }
-        )
+      ? pruneExpiredRecalled(saved.letters)
+          .filter((l) => l.deliveryState !== 'SHARED_LINK')
+          .map((l) => (hasLetterContent(l) ? l : { ...l, bodyLoaded: false }))
       : [],
     almanacOffsetMs: saved.almanacOffsetMs || 0,
     currentUserId: saved.currentUserId ?? null,
@@ -199,7 +199,11 @@ export function hasLetterArrived(letter: LetterRecord, eraMs: number): boolean {
 
 export function letterBuckets(letters: LetterRecord[], eraMs: number) {
   const active = letters.filter(
-    (l) => !l.quarantined && l.deliveryState !== 'RECALLED' && l.deliveryState !== 'QUARANTINED'
+    (l) =>
+      !l.quarantined &&
+      l.deliveryState !== 'RECALLED' &&
+      l.deliveryState !== 'QUARANTINED' &&
+      l.deliveryState !== 'SHARED_LINK'
   );
   const recalled = letters
     .filter(

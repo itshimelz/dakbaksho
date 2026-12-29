@@ -15,6 +15,7 @@ import {
   CheckIcon,
   CopyIcon,
   QuillIcon,
+  SealLinkIcon,
   ShareIcon,
   ShieldLockIcon,
 } from '@/components/icons/PostalIcons';
@@ -58,6 +59,7 @@ export const ProfileView = React.memo(function ProfileView({
   onSaveProfile,
   openClaimSignal = 0,
   onEditProfile,
+  onOpenSharedLinks,
   onOpenContacts,
   onOpenSettings,
   onToast,
@@ -90,6 +92,7 @@ export const ProfileView = React.memo(function ProfileView({
   onSaveProfile: (patch: Partial<DeskUser>) => void;
   openClaimSignal?: number;
   onEditProfile: () => void;
+  onOpenSharedLinks?: () => void;
   onOpenContacts?: () => void;
   onOpenSettings: () => void;
   onToast: (msg: string) => void;
@@ -117,13 +120,18 @@ export const ProfileView = React.memo(function ProfileView({
     } catch {}
   }, [checklistStorageKey]);
 
-  const postmarkPassport = useMemo(() => buildPostmarkPassport(letters), [letters]);
+  const visibleLetters = useMemo(
+    () => letters.filter((l) => l.deliveryState !== 'SHARED_LINK'),
+    [letters]
+  );
+
+  const postmarkPassport = useMemo(() => buildPostmarkPassport(visibleLetters), [visibleLetters]);
 
   const stats = useMemo(() => {
-    const localSent = letters.filter((l) => l.direction === 'outgoing').length;
-    const localReceived = letters.filter((l) => l.direction === 'incoming').length;
-    const localKeepsakes = letters.filter((l) => l.direction === 'incoming' && l.archived).length;
-    const localKm = letters.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
+    const localSent = visibleLetters.filter((l) => l.direction === 'outgoing').length;
+    const localReceived = visibleLetters.filter((l) => l.direction === 'incoming').length;
+    const localKeepsakes = visibleLetters.filter((l) => l.direction === 'incoming' && l.archived).length;
+    const localKm = visibleLetters.reduce((sum, l) => sum + (l.distanceKm || 0), 0);
     return {
       sent: mailboxCounters ? Math.max(mailboxCounters.sentCount, localSent) : localSent,
       received: mailboxCounters ? Math.max(mailboxCounters.receivedCount, localReceived) : localReceived,
@@ -131,7 +139,7 @@ export const ProfileView = React.memo(function ProfileView({
       km: mailboxCounters ? Math.max(mailboxCounters.totalDistanceKm, localKm) : localKm,
       cities: postmarkPassport.length,
     };
-  }, [letters, mailboxCounters, postmarkPassport.length]);
+  }, [visibleLetters, mailboxCounters, postmarkPassport.length]);
 
   const postalRank = useMemo(
     () => getPostalRank(stats.sent + stats.received, stats.km),
@@ -460,6 +468,17 @@ export const ProfileView = React.memo(function ProfileView({
             >
               Calling Card
             </Button>
+            {onOpenSharedLinks && (
+              <Button
+                variant="secondary"
+                size="md"
+                className="social-action-btn"
+                leftIcon={<SealLinkIcon className="btn-svg-ico" />}
+                onClick={onOpenSharedLinks}
+              >
+                Sealed Links
+              </Button>
+            )}
             {onOpenContacts && (
               <Button
                 variant="secondary"

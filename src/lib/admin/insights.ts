@@ -139,7 +139,7 @@ async function computeAdminInsights(): Promise<AdminInsightsSnapshot> {
           FROM users u
           INNER JOIN letters l
             ON l.sender_user_id = u.id
-           AND l.delivery_state <> 'RECALLED'
+           AND l.delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
            AND l.sent_at >= u.created_at
           GROUP BY u.id, u.created_at
         )
@@ -177,7 +177,7 @@ async function computeAdminInsights(): Promise<AdminInsightsSnapshot> {
             UNION ALL
             SELECT sender_user_id AS uid, sent_at AS ts
             FROM letters
-            WHERE sender_user_id IS NOT NULL AND delivery_state <> 'RECALLED'
+            WHERE sender_user_id IS NOT NULL AND delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
           ) events
           GROUP BY uid
         )
@@ -229,7 +229,7 @@ async function computeAdminInsights(): Promise<AdminInsightsSnapshot> {
           UNION
           SELECT DISTINCT sender_user_id AS uid, DATE_TRUNC('week', sent_at AT TIME ZONE 'UTC') AS act_week
           FROM letters
-          WHERE sender_user_id IS NOT NULL AND delivery_state <> 'RECALLED'
+          WHERE sender_user_id IS NOT NULL AND delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
         )
         SELECT
           TO_CHAR(uc.cohort_week, 'YYYY-MM-DD') AS week_start,

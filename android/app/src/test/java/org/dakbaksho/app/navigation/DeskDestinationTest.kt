@@ -1,5 +1,7 @@
 package org.dakbaksho.app.navigation
 
+import org.dakbaksho.app.DakbakshoBridge
+import org.dakbaksho.app.R
 import org.dakbaksho.app.core.model.DeskTab
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +43,49 @@ class DeskDestinationTest {
         assertTrue(profileEdit is DeskDestination.WebRoute)
         assertTrue(profileEdit.isDeskShellRoute)
         assertTrue(DeskDestination.isDeskShellUrl("https://dakbaksho.org/profile/edit"))
+    }
+
+    @Test
+    fun `profile shared remains a desk shell WebRoute`() {
+        val profileShared = DeskDestination.fromUrl("https://dakbaksho.org/profile/shared", appUrl)
+        assertTrue(profileShared is DeskDestination.WebRoute)
+        assertTrue(profileShared.isDeskShellRoute)
+        assertTrue(DeskDestination.isDeskShellUrl("https://dakbaksho.org/profile/shared"))
+    }
+
+    @Test
+    fun `shared link route is outside desk shell`() {
+        val sharedLink = DeskDestination.fromUrl("https://dakbaksho.org/l/AbCdEf123456", appUrl)
+        assertEquals(DeskDestination.WebRoute("https://dakbaksho.org/l/AbCdEf123456"), sharedLink)
+        assertNull(sharedLink.activeTab)
+        assertFalse(sharedLink.isDeskShellRoute)
+        assertFalse(DeskDestination.isDeskShellUrl("https://dakbaksho.org/l/AbCdEf123456"))
+    }
+
+    @Test
+    fun `profile_shared route key maps to PROFILE tab`() {
+        assertEquals(DeskTab.PROFILE, DeskTab.fromRouteKey("profile_shared"))
+        assertEquals(DeskTab.PROFILE, DeskTab.fromRouteKey("PROFILE_SHARED"))
+        assertEquals(DeskTab.PROFILE, DeskDestination.highlightTabForPath("/profile/shared"))
+    }
+
+    @Test
+    fun `replyShare deep link preserves query as desk shell WebRoute`() {
+        val reply = DeskDestination.fromUrl("https://dakbaksho.org/?replyShare=AbCdEf123456", appUrl)
+        assertEquals(DeskDestination.WebRoute("https://dakbaksho.org/?replyShare=AbCdEf123456"), reply)
+        assertTrue(reply.isDeskShellRoute)
+        assertEquals(DeskTab.DESK, DeskDestination.highlightTabForPath("/"))
+    }
+
+    @Test
+    fun `sealed_link_opened notification spec uses dedicated channel, icon, and path`() {
+        val spec = DakbakshoBridge.notificationPresentationFor("sealed_link_opened")
+        assertEquals(DakbakshoBridge.CHANNEL_SEALED_LINKS, spec.channelId)
+        assertEquals("/profile/shared", spec.defaultUrl)
+        assertEquals("Seal Broken", spec.subText)
+        assertEquals("View Sealed Links", spec.actionLabel)
+        assertEquals(R.drawable.ic_notification_seal_broken, spec.smallIconRes)
+        assertEquals(R.color.seal_plum, spec.colorRes)
     }
 
     @Test

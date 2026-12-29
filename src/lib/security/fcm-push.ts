@@ -3,7 +3,7 @@ export interface FcmPushPayload {
   body: string;
   url?: string;
   tag?: string;
-  kind?: 'dispatch' | 'arrival' | 'delivered' | 'contact' | 'test';
+  kind?: 'dispatch' | 'arrival' | 'delivered' | 'contact' | 'sealed_link_opened' | 'test';
   count?: number;
   timestamp?: number;
 }

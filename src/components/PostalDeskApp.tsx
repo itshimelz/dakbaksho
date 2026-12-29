@@ -14,6 +14,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
+import { useReplyShareHandoff } from '@/components/desk/useReplyShareHandoff';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -108,6 +109,10 @@ const EditProfileView = dynamic(
   () => import('@/components/profile/EditProfileView').then((m) => m.EditProfileView),
   { ssr: false }
 );
+const SharedLinksView = dynamic(
+  () => import('@/components/profile/SharedLinksView').then((m) => m.SharedLinksView),
+  { ssr: false }
+);
 const ContactsView = dynamic(
   () => import('@/components/contacts/ContactsView').then((m) => m.ContactsView),
   { ssr: false }
@@ -139,6 +144,7 @@ const FoldDispatchRitual = dynamic(
 import {
   AnonymousMailIcon,
   ArrowDownLeftIcon,
+  ArrowUpRightIcon,
   AtlasIcon,
   CheckIcon,
   ClockIcon,
@@ -147,6 +153,7 @@ import {
   KeepsakeIcon,
   LetterboxIcon,
   QuillIcon,
+  SealBrokenIcon,
   SettingsIcon,
 } from '@/components/icons/PostalIcons';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
@@ -413,6 +420,8 @@ function PostalDeskAppInner({
     const tabParam = readTabFromUrl();
     if (toParam) {
       initialDraft.recipientIdentifier = toParam;
+      setActiveTab('desk');
+    } else if (params.get('replyShare')?.trim()) {
       setActiveTab('desk');
     } else if (tabParam) {
       setActiveTab(tabParam);
@@ -1265,6 +1274,7 @@ function PostalDeskAppInner({
         timeLabel: `${format1886ShortDate(n.createdAtMs)} · ${formatClockTime(n.createdAtMs)}`,
         read: n.read,
         targetTab: n.targetTab,
+        ...(n.targetPath ? { targetPath: n.targetPath } : {}),
         isAnonymous: n.isAnonymous,
         isExpress: n.isExpress,
         isServerNotification: n.isServerNotification,
@@ -1338,6 +1348,28 @@ function PostalDeskAppInner({
   }, []);
 
   const showToast = useCallback((msg: string) => setToast(msg), []);
+
+  const handleOpenDeskForReplyShare = useCallback(() => {
+    setActiveTab('desk');
+  }, []);
+
+  const handleApplyReplyShareDraft = useCallback(
+    (updater: (prev: DeskDraft) => DeskDraft) => {
+      setDraft((prev) => {
+        const next = updater(prev);
+        saveDraft(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  useReplyShareHandoff({
+    hydrated,
+    onOpenDesk: handleOpenDeskForReplyShare,
+    onApplyDraft: handleApplyReplyShareDraft,
+    onToast: showToast,
+  });
 
   const handleCopyPoBox = useCallback(() => {
     const code = user?.poBox?.trim();
@@ -1730,11 +1762,16 @@ function PostalDeskAppInner({
             return next;
           });
         }
-        const targetTab = typeof detail.targetTab === 'string' ? detail.targetTab : 'letterbox';
-        if (targetTab === 'atlas' && typeof detail.letterId === 'string' && detail.letterId) {
-          setAtlasLetterId(detail.letterId);
+        const targetPath = typeof detail.targetPath === 'string' ? detail.targetPath : '';
+        if (targetPath === '/profile/shared') {
+          setActiveTab('profile_shared');
+        } else {
+          const targetTab = typeof detail.targetTab === 'string' ? detail.targetTab : 'letterbox';
+          if (targetTab === 'atlas' && typeof detail.letterId === 'string' && detail.letterId) {
+            setAtlasLetterId(detail.letterId);
+          }
+          setActiveTab(targetTab as ActiveTab);
         }
-        setActiveTab(targetTab as ActiveTab);
         return;
       }
       if (
@@ -2430,31 +2467,36 @@ function PostalDeskAppInner({
                     )}
                     {resolvedNotifications.map((n) => {
                       const isContact = n.kind === 'contact_accepted';
+                      const isSealBroken = n.kind === 'sealed_link_opened';
                       const isDelivered = n.kind === 'mail_delivered';
                       const isArrived = n.kind === 'mail_arrived';
                       const isAnonymous = n.isAnonymous;
                       const isExpress = n.isExpress;
                       const avatarTone = isContact
                         ? 'tone-contact'
-                        : isDelivered
-                          ? 'tone-delivered'
-                          : isAnonymous
-                            ? 'tone-anonymous'
-                            : isExpress
-                              ? 'tone-express'
-                              : isArrived
-                                ? 'tone-arrived'
-                                : 'tone-transit';
-                      const badgeTone = isContact || isArrived || isDelivered
-                        ? 'badge-pine'
-                        : isExpress
-                          ? 'badge-crimson'
-                          : 'badge-brass';
+                        : isSealBroken
+                          ? 'tone-seal-broken'
+                          : isDelivered
+                            ? 'tone-delivered'
+                            : isAnonymous
+                              ? 'tone-anonymous'
+                              : isExpress
+                                ? 'tone-express'
+                                : isArrived
+                                  ? 'tone-arrived'
+                                  : 'tone-transit';
+                      const badgeTone = isSealBroken
+                        ? 'badge-plum'
+                        : isContact || isArrived || isDelivered
+                          ? 'badge-pine'
+                          : isExpress
+                            ? 'badge-crimson'
+                            : 'badge-brass';
                       return (
                         <button
                           key={n.id}
                           type="button"
-                          className={`notif-item${n.read ? '' : ' unread'}`}
+                          className={`notif-item${n.read ? '' : ' unread'}${isSealBroken ? ' is-seal-broken' : ''}`}
                           onClick={() => {
                             if (n.isServerNotification) {
                               setNotifications((prev) =>
@@ -2478,16 +2520,22 @@ function PostalDeskAppInner({
                                 return next;
                               });
                             }
-                            if (n.targetTab === 'atlas' && n.letterId) {
-                              setAtlasLetterId(n.letterId);
+                            if (n.targetPath === '/profile/shared') {
+                              setActiveTab('profile_shared');
+                            } else {
+                              if (n.targetTab === 'atlas' && n.letterId) {
+                                setAtlasLetterId(n.letterId);
+                              }
+                              setActiveTab(n.targetTab);
                             }
-                            setActiveTab(n.targetTab);
                             setNotifOpen(false);
                           }}
                         >
                           <span className={`notif-avatar ${avatarTone}`} aria-hidden="true">
                             {isContact ? (
                               <ContactCheckIcon className="notif-avatar-ico" />
+                            ) : isSealBroken ? (
+                              <SealBrokenIcon className="notif-avatar-ico" />
                             ) : isDelivered ? (
                               <LetterboxIcon className="notif-avatar-ico" />
                             ) : isAnonymous ? (
@@ -2502,6 +2550,8 @@ function PostalDeskAppInner({
                             <span className={`notif-avatar-badge ${badgeTone}`}>
                               {isContact || isDelivered ? (
                                 <CheckIcon className="notif-badge-ico" />
+                              ) : isSealBroken ? (
+                                <ArrowUpRightIcon className="notif-badge-ico" />
                               ) : isArrived ? (
                                 <ArrowDownLeftIcon className="notif-badge-ico" />
                               ) : isAnonymous || isExpress ? (
@@ -2557,7 +2607,7 @@ function PostalDeskAppInner({
                         type="button"
                         id="profileNavBtn"
                         role="menuitem"
-                        className={`desk-menu-item${activeTab === 'profile' || activeTab === 'profile_edit' ? ' active' : ''}`}
+                        className={`desk-menu-item${activeTab === 'profile' || activeTab === 'profile_edit' || activeTab === 'profile_shared' ? ' active' : ''}`}
                         onClick={() => {
                           setActiveTab('profile');
                           setMenuOpen(false);
@@ -2821,6 +2871,7 @@ function PostalDeskAppInner({
               onToggleFocusMode={handleToggleFocusMode}
               onPreviewAtlas={handlePreviewAtlas}
               onRequestDispatch={handleDispatched}
+              onOpenSharedLinks={() => setActiveTab('profile_shared')}
             />
           </div>
         )}
@@ -3068,8 +3119,20 @@ function PostalDeskAppInner({
                 showToast('Profile updated');
               }}
               onEditProfile={() => setActiveTab('profile_edit')}
+              onOpenSharedLinks={() => setActiveTab('profile_shared')}
               onOpenContacts={() => setActiveTab('contacts')}
               onOpenSettings={() => setActiveTab('settings')}
+              onToast={showToast}
+            />
+          </section>
+        )}
+
+        {activeTab === 'profile_shared' && (
+          <section id="view-profile-shared" className="view-panel active" aria-label="Sealed Share Links">
+            <SharedLinksView
+              user={user}
+              onBackToProfile={() => setActiveTab('profile')}
+              onOpenDesk={() => setActiveTab('desk')}
               onToast={showToast}
             />
           </section>

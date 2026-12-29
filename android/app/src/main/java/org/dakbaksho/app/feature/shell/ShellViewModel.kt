@@ -141,6 +141,9 @@ class ShellViewModel(
             put("id", notice.id)
             put("letterId", notice.letterId)
             put("targetTab", notice.targetTab)
+            if (notice.targetPath.isNotBlank()) {
+                put("targetPath", notice.targetPath)
+            }
             put("isServerNotification", notice.isServerNotification)
         }.toString()
         emitEffect(ShellEffect.DispatchNativeAction(payload))
@@ -424,7 +427,7 @@ class ShellViewModel(
         fun isDeskShellUrl(url: String?): Boolean = DeskDestination.isDeskShellUrl(url)
 
         private fun tabRouteKeyForPath(normalizedPath: String): String? =
-            DeskDestination.tabForPath(normalizedPath)?.routeKey
+            DeskDestination.highlightTabForPath(normalizedPath)?.routeKey
 
         fun factory(container: AppContainer): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

@@ -39,7 +39,7 @@ sealed interface DeskDestination : NavKey {
     companion object {
         const val MAX_BACK_STACK_DEPTH = 24
 
-        private val DESK_SHELL_PATHS: Set<String> = setOf(
+        val DESK_SHELL_PATHS: Set<String> = setOf(
             "/",
             "/transit",
             "/letterbox",
@@ -49,14 +49,17 @@ sealed interface DeskDestination : NavKey {
             "/contacts",
             "/profile",
             "/profile/edit",
+            "/profile/shared",
             "/settings",
         )
 
-        val savedStateConfiguration: SavedStateConfiguration = SavedStateConfiguration {
-            serializersModule = SerializersModule {
-                polymorphic(NavKey::class) {
-                    subclass(Tab::class, Tab.serializer())
-                    subclass(WebRoute::class, WebRoute.serializer())
+        val savedStateConfiguration: SavedStateConfiguration by lazy {
+            SavedStateConfiguration {
+                serializersModule = SerializersModule {
+                    polymorphic(NavKey::class) {
+                        subclass(Tab::class, Tab.serializer())
+                        subclass(WebRoute::class, WebRoute.serializer())
+                    }
                 }
             }
         }
@@ -91,15 +94,23 @@ sealed interface DeskDestination : NavKey {
             else -> null
         }
 
+        fun highlightTabForPath(normalizedPath: String): DeskTab? = when (normalizedPath) {
+            "/profile/shared", "/profile/edit" -> DeskTab.PROFILE
+            else -> tabForPath(normalizedPath)
+        }
+
         fun fromUrl(url: String?, appUrl: String): DeskDestination {
             if (url.isNullOrBlank()) return Tab(DeskTab.DESK)
             val path = extractUrlPath(url)
-            val matchedTab = tabForPath(path)
+            val preserveReplyShare = path == "/" && url.contains("replyShare=")
+            val matchedTab = if (preserveReplyShare) null else tabForPath(path)
             if (matchedTab != null) return Tab(matchedTab)
             val resolvedUrl = if (url.startsWith("http://") || url.startsWith("https://")) {
                 url
             } else {
-                "${appUrl.trimEnd('/')}$path"
+                val query = url.substringAfter('?', missingDelimiterValue = "").substringBefore('#')
+                val suffix = if (query.isNotEmpty()) "$path?$query" else path
+                "${appUrl.trimEnd('/')}$suffix"
             }
             return WebRoute(resolvedUrl)
         }

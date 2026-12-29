@@ -332,6 +332,46 @@ object ArchivalIcons {
         }.build()
     }
 
+    val ArrowUpRight: ImageVector by lazy {
+        ImageVector.Builder("ArrowUpRight", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(7f, 17f)
+                lineTo(17f, 7f)
+                moveTo(9f, 7f)
+                horizontalLineTo(17f)
+                verticalLineTo(15f)
+            }
+        }.build()
+    }
+
+    val SealBroken: ImageVector by lazy {
+        ImageVector.Builder("SealBroken", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(13.9f, 3.5f)
+                arcTo(8.8f, 8.8f, 0f, false, true, 20.7f, 12f)
+                arcTo(8.8f, 8.8f, 0f, false, true, 13.9f, 20.5f)
+                moveTo(10.1f, 20.5f)
+                arcTo(8.8f, 8.8f, 0f, false, true, 3.3f, 12f)
+                arcTo(8.8f, 8.8f, 0f, false, true, 10.1f, 3.5f)
+                moveTo(12.5f, 4.1f)
+                lineTo(10.3f, 9.7f)
+                lineTo(13.7f, 11.6f)
+                lineTo(11.2f, 16.1f)
+                lineTo(12.2f, 19.9f)
+            }
+        }.build()
+    }
+
     val ChevronDown: ImageVector by lazy {
         ImageVector.Builder("ChevronDown", 24.dp, 24.dp, 24f, 24f).apply {
             path(

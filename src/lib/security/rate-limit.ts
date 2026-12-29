@@ -66,6 +66,9 @@ export async function checkPersistentRateLimit(
 ): Promise<PersistentRateLimitResult> {
   const safeLimit = Math.max(1, Math.floor(limit));
   const safeWindowSec = Math.max(1, Math.floor(windowSec));
+  if (process.env.NODE_ENV === 'development' && !bucketKey.startsWith('nonce:')) {
+    return { allowed: true, remaining: safeLimit, retryAfterSec: 0 };
+  }
   try {
     const result = await db.execute(sql`
       INSERT INTO security_rate_buckets (bucket_key, hit_count, reset_at)
@@ -111,6 +114,9 @@ export async function checkRateLimit(
   refillPerSec: number,
   cost = 1
 ): Promise<RateLimitResult> {
+  if (process.env.NODE_ENV === 'development') {
+    return { allowed: true, remaining: capacity };
+  }
   const nowMs = Date.now();
   const redis = await getRedis();
 

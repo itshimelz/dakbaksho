@@ -38,8 +38,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
@@ -50,6 +52,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -443,9 +446,15 @@ fun ArchivalNoticesPopoverContent(
             key = { it.id },
         ) { notice ->
             val isContact = notice.kind == "contact_accepted"
+            val isSealBroken = notice.kind == "sealed_link_opened"
             val isDelivered = notice.kind == "mail_delivered"
             val isArrived = notice.kind == "mail_arrived"
-            val rowBg = if (notice.read) palette.parchment else unreadBg
+            val sealPlum = if (isDark) Color(0xFFE49CB2) else Color(0xFF6E233A)
+            val rowBg = when {
+                notice.read -> palette.parchment
+                isSealBroken -> if (isDark) Color(0xFF2D1D24) else Color(0xFFF3E7EB)
+                else -> unreadBg
+            }
 
             val icon: ImageVector
             val avatarBg: Color
@@ -462,6 +471,14 @@ fun ArchivalNoticesPopoverContent(
                     avatarTint = if (isDark) Color(0xFF7EC49B) else palette.waxPine
                     badgeBg = palette.waxPine
                     badgeIcon = ArchivalIcons.Check
+                }
+                isSealBroken -> {
+                    icon = ArchivalIcons.SealBroken
+                    avatarBg = if (isDark) Color(0xFF341F27) else Color(0xFFEFE1E6)
+                    avatarBorder = if (isDark) Color(0xFF6B394B) else Color(0xFFCFAAB7)
+                    avatarTint = sealPlum
+                    badgeBg = Color(0xFF6E233A)
+                    badgeIcon = ArchivalIcons.ArrowUpRight
                 }
                 isDelivered -> {
                     icon = ArchivalIcons.Envelope
@@ -505,10 +522,30 @@ fun ArchivalNoticesPopoverContent(
                 }
             }
 
+            val stripeModifier = if (isSealBroken && !notice.read) {
+                Modifier.drawBehind {
+                    val stripeWidth = 3.dp.toPx()
+                    val startX = if (layoutDirection == LayoutDirection.Rtl) {
+                        size.width - stripeWidth
+                    } else {
+                        0f
+                    }
+                    drawRect(
+                        color = sealPlum,
+                        topLeft = Offset(startX, 0f),
+                        size = Size(stripeWidth, size.height),
+                    )
+                }
+            } else {
+                Modifier
+            }
+            val accentColor = if (isSealBroken) sealPlum else palette.waxRed
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(rowBg)
+                    .then(stripeModifier)
                     .clickable { onOpenNotice(notice) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -549,7 +586,7 @@ fun ArchivalNoticesPopoverContent(
                                 fontSize = 9.5.sp,
                                 letterSpacing = 0.6.sp,
                             ),
-                            color = if (notice.read) palette.inkMuted else palette.waxRed,
+                            color = if (notice.read) palette.inkMuted else accentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -560,7 +597,7 @@ fun ArchivalNoticesPopoverContent(
                     Box(
                         modifier = Modifier
                             .size(7.dp)
-                            .background(palette.waxRed, shape = CircleShape),
+                            .background(accentColor, shape = CircleShape),
                     )
                 }
             }

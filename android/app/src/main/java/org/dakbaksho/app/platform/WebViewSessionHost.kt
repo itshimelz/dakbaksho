@@ -301,11 +301,14 @@ class WebViewSessionHost(
     private fun buildDocumentStartScript(statusBarDp: Int, navBarDp: Int): String {
         val topChrome = statusBarDp + 55
         val bottomChrome = navBarDp + 65
+        val deskPathsJson = DeskDestination.DESK_SHELL_PATHS.joinToString(",") {
+            "${JSONObject.quote(it)}:1"
+        }
         return "(function(){" +
             "var d=document.documentElement;if(!d)return;" +
             "d.classList.add('android-webview');" +
             "var p=(window.location&&window.location.pathname||'/').replace(/\\/+$/,'')||'/';" +
-            "var desk={'/':1,'/transit':1,'/letterbox':1,'/atlas':1,'/keepsakes':1,'/collection':1,'/contacts':1,'/profile':1,'/profile/edit':1,'/settings':1};" +
+            "var desk={$deskPathsJson};" +
             "if(desk[p]){d.classList.add('android-native-chrome');}" +
             "var s=d.style;" +
             "s.setProperty('--native-status-bar','${statusBarDp}px');" +

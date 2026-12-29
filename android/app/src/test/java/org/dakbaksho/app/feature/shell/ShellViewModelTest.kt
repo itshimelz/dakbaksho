@@ -13,6 +13,7 @@ import org.dakbaksho.app.core.local.AppPreferencesSnapshot
 import org.dakbaksho.app.core.local.DakbakshoPreferences
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
+import org.dakbaksho.app.core.model.NativeNoticeItem
 import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
@@ -126,6 +127,29 @@ class ShellViewModelTest {
         assertTrue(result is SyncResult.Success)
         assertEquals("\"etag-42\"", prefs.snapshot.value.lastSyncEtag)
         assertEquals(1_760_000_000_000L, prefs.snapshot.value.lastSyncAtMs)
+    }
+
+    @Test
+    fun `onOpenNotice forwards targetPath for sealed_link_opened`() = runTest {
+        val vm = createViewModel()
+        vm.effects.test {
+            vm.onOpenNotice(
+                NativeNoticeItem(
+                    id = "ntf-1",
+                    letterId = "ltr-1",
+                    kind = "sealed_link_opened",
+                    title = "Wax seal broken",
+                    message = "Your sealed letter to The Guest was just opened.",
+                    targetTab = "atlas",
+                    targetPath = "/profile/shared",
+                    isServerNotification = true,
+                ),
+            )
+            val effect = awaitItem() as ShellEffect.DispatchNativeAction
+            assertTrue(effect.json.contains(""""targetPath":"/profile/shared""""))
+            assertTrue(effect.json.contains(""""type":"open_notice""""))
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private fun createViewModel(

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
   FONT_MAP,
@@ -47,6 +47,7 @@ import {
   CopyIcon,
   CornerFiligreeSvg,
   QuillIcon,
+  SealLinkIcon,
   StampSealIcon,
   StationeryIcon,
 } from '@/components/icons/PostalIcons';
@@ -56,6 +57,10 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
+import { SealedLinkFormPanel } from '@/components/desk/sealed-link/SealedLinkFormPanel';
+import { SealedLinkPreviewCard } from '@/components/desk/sealed-link/SealedLinkPreviewCard';
+import { SealedLinkResultModal } from '@/components/desk/sealed-link/SealedLinkResultModal';
+import { useSealedLinkDispatch } from '@/components/desk/sealed-link/useSealedLinkDispatch';
 import { MusicPickerPopover } from '@/components/music/MusicPickerPopover';
 import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
 import { InfoTip } from '@/components/ui/InfoTip';
@@ -300,6 +305,7 @@ export const WritingDesk = React.memo(function WritingDesk({
   onToggleFocusMode,
   onPreviewAtlas,
   onRequestDispatch,
+  onOpenSharedLinks,
   senderE2eeEnabled = false,
 }: {
   draft: DeskDraft;
@@ -322,10 +328,24 @@ export const WritingDesk = React.memo(function WritingDesk({
   onToggleFocusMode?: () => void;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
+  onOpenSharedLinks?: () => void;
   senderE2eeEnabled?: boolean;
 }) {
   const [openPopover, setOpenPopover] = useState<'stationery' | 'stamp' | 'music' | 'address' | null>(null);
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
+  const [dispatchChannel, setDispatchChannel] = useState<'postal' | 'sealed_link'>('postal');
+  const postalTabRef = useRef<HTMLButtonElement | null>(null);
+  const sealedTabRef = useRef<HTMLButtonElement | null>(null);
+
+  const canCreateSealedLink = isSignedIn && !draft.replyToId;
+  const effectiveChannel: 'postal' | 'sealed_link' =
+    canCreateSealedLink ? dispatchChannel : 'postal';
+
+  useEffect(() => {
+    if (!canCreateSealedLink && dispatchChannel !== 'postal') {
+      setDispatchChannel('postal');
+    }
+  }, [canCreateSealedLink, dispatchChannel]);
   const deskRootRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -513,6 +533,44 @@ export const WritingDesk = React.memo(function WritingDesk({
     getDefaultPostcardNote(selectedFontLang)
   );
   const [activeRandomNote, setActiveRandomNote] = useState<RandomPostcardNote | null>(null);
+
+  const handleRequireWritePane = useCallback(() => {
+    setMobilePane('write');
+  }, []);
+
+  const handleResetBodyEditor = useCallback(() => {
+    if (bodyEditorRef.current) {
+      bodyEditorRef.current.innerHTML = '';
+    }
+    lastSyncedBodyRef.current = '';
+    lastValidBodyHtmlRef.current = '';
+    setActiveRandomNote(null);
+  }, []);
+
+  const getFormLoadedAtMs = useCallback(() => formLoadedAtRef.current, []);
+
+  const handleResetTurnstile = useCallback(() => {
+    if (!isSignedIn) {
+      setTurnstileToken(null);
+      setTurnstileResetKey((k) => k + 1);
+    }
+  }, [isSignedIn]);
+
+  const sealedLink = useSealedLinkDispatch({
+    canCreateSealedLink,
+    effectiveChannel,
+    draft,
+    wordCount,
+    userName,
+    soundEnabled,
+    honeypot,
+    getFormLoadedAtMs,
+    turnstileToken,
+    onDraftChange,
+    onRequireWritePane: handleRequireWritePane,
+    onResetBodyEditor: handleResetBodyEditor,
+    onResetTurnstile: handleResetTurnstile,
+  });
   const promptLang = selectedFontLang === 'bn' ? 'bn' : 'en';
   const { data: randomPromptsPool } = usePostalPrompts(promptLang);
 
@@ -1717,15 +1775,34 @@ export const WritingDesk = React.memo(function WritingDesk({
             )}
           </div>
 
-          <button
-            type="button"
-            id="mobileGoDispatchBtn"
-            className="mobile-next-dispatch-btn"
-            onClick={() => setMobilePane('dispatch')}
-          >
-            <span>Continue to dispatch</span>
-            <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
-          </button>
+          <div className="desk-step1-actions">
+            <button
+              type="button"
+              id="mobileGoDispatchBtn"
+              className="mobile-next-dispatch-btn"
+              onClick={() => {
+                setDispatchChannel('postal');
+                setMobilePane('dispatch');
+              }}
+            >
+              <span>Continue to dispatch</span>
+              <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
+            </button>
+            {canCreateSealedLink && (
+              <button
+                type="button"
+                id="mobileSealLinkBtn"
+                className="desk-seal-link-trigger"
+                onClick={() => {
+                  setDispatchChannel('sealed_link');
+                  setMobilePane('dispatch');
+                }}
+              >
+                <SealLinkIcon className="btn-svg-ico btn-ico-sm" />
+                <span>Seal link</span>
+              </button>
+            )}
+          </div>
         </section>
 
         <aside id="deskDispatchPane" className="side-panel" aria-label="Envelope Addressing and Postal Dispatch">
@@ -1781,6 +1858,104 @@ export const WritingDesk = React.memo(function WritingDesk({
                 } as React.CSSProperties
               }
             >
+              {canCreateSealedLink && (
+                <div
+                  className="dispatch-channel-tabs"
+                  data-active={effectiveChannel}
+                  role="tablist"
+                  aria-label="Dispatch method"
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== 'ArrowLeft' &&
+                      e.key !== 'ArrowRight' &&
+                      e.key !== 'Home' &&
+                      e.key !== 'End'
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    const nextChannel =
+                      e.key === 'Home'
+                        ? 'postal'
+                        : e.key === 'End'
+                          ? 'sealed_link'
+                          : effectiveChannel === 'postal'
+                            ? 'sealed_link'
+                            : 'postal';
+                    setDispatchChannel(nextChannel);
+                    setDispatchError(null);
+                    sealedLink.clearSealedError();
+                    if (nextChannel === 'postal') {
+                      postalTabRef.current?.focus();
+                    } else {
+                      sealedTabRef.current?.focus();
+                    }
+                  }}
+                >
+                  <button
+                    ref={postalTabRef}
+                    id="dispatch-tab-postal"
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveChannel === 'postal'}
+                    aria-controls="dispatch-panel-postal"
+                    tabIndex={effectiveChannel === 'postal' ? 0 : -1}
+                    className={`dispatch-channel-tab${effectiveChannel === 'postal' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setDispatchChannel('postal');
+                      setDispatchError(null);
+                      sealedLink.clearSealedError();
+                    }}
+                  >
+                    <StampSealIcon className="btn-svg-ico btn-ico-xs" />
+                    <span>Postal Mail</span>
+                  </button>
+                  <button
+                    ref={sealedTabRef}
+                    id="dispatch-tab-sealed-link"
+                    type="button"
+                    role="tab"
+                    aria-selected={effectiveChannel === 'sealed_link'}
+                    aria-controls="dispatch-panel-sealed-link"
+                    tabIndex={effectiveChannel === 'sealed_link' ? 0 : -1}
+                    className={`dispatch-channel-tab${effectiveChannel === 'sealed_link' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setDispatchChannel('sealed_link');
+                      setDispatchError(null);
+                      sealedLink.clearSealedError();
+                    }}
+                  >
+                    <SealLinkIcon className="btn-svg-ico btn-ico-xs" />
+                    <span>Sealed Link</span>
+                  </button>
+                </div>
+              )}
+
+              {effectiveChannel === 'sealed_link' ? (
+                <SealedLinkFormPanel
+                  id="dispatch-panel-sealed-link"
+                  labelledBy="dispatch-tab-sealed-link"
+                  quota={sealedLink.sealedQuota}
+                  quotaLoading={sealedLink.quotaLoading}
+                  quotaError={sealedLink.quotaError}
+                  onRetryQuota={sealedLink.retryQuota}
+                  recipientLabel={sealedLink.sealedRecipientLabel}
+                  onRecipientLabelChange={sealedLink.setSealedRecipientLabel}
+                  holdEnabled={sealedLink.sealedHoldEnabled}
+                  onHoldEnabledChange={sealedLink.setSealedHoldEnabled}
+                  unlockLocal={sealedLink.sealedUnlockLocal}
+                  onUnlockLocalChange={sealedLink.setSealedUnlockLocal}
+                  minUnlockLocal={sealedLink.minUnlockLocal}
+                  maxUnlockLocal={sealedLink.maxUnlockLocal}
+                  userPoBox={userPoBox}
+                />
+              ) : (
+                <div
+                  id="dispatch-panel-postal"
+                  className="dispatch-channel-panel-enter"
+                  role={canCreateSealedLink ? 'tabpanel' : undefined}
+                  aria-labelledby={canCreateSealedLink ? 'dispatch-tab-postal' : undefined}
+                >
               <div className="dispatch-section dispatch-section-recipient">
                 <div className="postcard-to-header">
                   <span className="route-party-badge to-badge">To · Recipient</span>
@@ -2356,12 +2531,26 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                 );
               })()}
+                </div>
+              )}
             </div>
           </div>
             </div>
 
             <div className="dispatch-preview-col">
-              <div className="dispatch-preview-wrap">
+              {effectiveChannel === 'sealed_link' ? (
+                <SealedLinkPreviewCard
+                  draft={draft}
+                  senderDisplayName={userName || draft.senderName || publicSenderAddress}
+                  senderPoBox={userPoBox}
+                  originCityName={origin.name}
+                  sealInitials={previewSealInitials}
+                  recipientLabel={sealedLink.sealedRecipientLabel}
+                  holdEnabled={sealedLink.sealedHoldEnabled}
+                  unlockLocal={sealedLink.sealedUnlockLocal}
+                />
+              ) : (
+              <div className="dispatch-preview-wrap dispatch-channel-panel-enter">
                 <div className="dispatch-preview-caption">
                   <span>Live envelope preview</span>
                   <span className={`dispatch-preview-badge${useExpress ? ' is-express' : ''}`}>
@@ -2506,13 +2695,14 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                 </article>
               </div>
+              )}
 
               <div className="dispatch-actions-stack">
-                {dispatchError ? (
+                {(effectiveChannel === 'sealed_link' ? sealedLink.sealedError : dispatchError) ? (
                   <div className="addr-resolve-pill tone-err dispatch-error-pill" role="alert">
-                    {dispatchError}
+                    {effectiveChannel === 'sealed_link' ? sealedLink.sealedError : dispatchError}
                   </div>
-                ) : (
+                ) : effectiveChannel === 'sealed_link' ? null : (
                   <div className="dispatch-ready-line">
                     {dest && transit
                       ? `${draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
@@ -2520,18 +2710,43 @@ export const WritingDesk = React.memo(function WritingDesk({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  id="dispatchBtn"
-                  className="primary-dispatch-btn"
-                  disabled={submitting}
-                  onClick={() => {
-                    void handleDispatch();
-                  }}
-                >
-                  <StampSealIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>{submitting ? 'Sealing & posting...' : 'Fold, seal & dispatch'}</span>
-                </button>
+                {effectiveChannel === 'sealed_link' ? (
+                  <button
+                    type="button"
+                    id="createSealedLinkBtn"
+                    className="primary-dispatch-btn"
+                    disabled={sealedLink.sealedSubmitting || !sealedLink.sealedQuota?.canCreate}
+                    onClick={() => {
+                      void sealedLink.handleCreateSealedLink();
+                    }}
+                  >
+                    <SealLinkIcon className="btn-svg-ico btn-ico-sm" />
+                    <span>
+                      {sealedLink.sealedSubmitting
+                        ? 'Sealing link...'
+                        : sealedLink.quotaError
+                          ? 'Quota unavailable'
+                          : !sealedLink.sealedQuota
+                            ? 'Checking quota...'
+                            : !sealedLink.sealedQuota.canCreate
+                              ? 'Sealed link limit reached'
+                              : 'Seal & create link'}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    id="dispatchBtn"
+                    className="primary-dispatch-btn"
+                    disabled={submitting}
+                    onClick={() => {
+                      void handleDispatch();
+                    }}
+                  >
+                    <StampSealIcon className="btn-svg-ico btn-ico-sm" />
+                    <span>{submitting ? 'Sealing & posting...' : 'Fold, seal & dispatch'}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="dispatch-back-btn"
@@ -2552,6 +2767,13 @@ export const WritingDesk = React.memo(function WritingDesk({
           </div>
         </aside>
       </div>
+
+      <SealedLinkResultModal
+        result={sealedLink.sealedResult}
+        recipientLabel={sealedLink.sealedResultRecipientLabel}
+        onClose={sealedLink.clearSealedResult}
+        onOpenSharedLinks={onOpenSharedLinks}
+      />
     </main>
   );
 });

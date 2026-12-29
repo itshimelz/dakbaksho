@@ -49,7 +49,90 @@ class DakbakshoBridge(
         const val CHANNEL_MAIL = "dakbaksho_mail"
         const val CHANNEL_TRANSIT = "dakbaksho_transit"
         const val CHANNEL_CONTACTS = "dakbaksho_contacts"
+        const val CHANNEL_SEALED_LINKS = "dakbaksho_sealed_links"
         private val ioExecutor = Executors.newSingleThreadExecutor()
+
+        internal data class NotificationPresentation(
+            val channelId: String,
+            val defaultTitle: String,
+            val defaultBody: String,
+            val defaultUrl: String,
+            val subText: String,
+            val actionLabel: String,
+            val category: String,
+            val smallIconRes: Int,
+            val colorRes: Int,
+        )
+
+        internal fun notificationPresentationFor(kind: String): NotificationPresentation =
+            when (kind) {
+                "dispatch" -> NotificationPresentation(
+                    channelId = CHANNEL_TRANSIT,
+                    defaultTitle = "Letter on the way",
+                    defaultBody = "A sealed letter is travelling along its postal route.",
+                    defaultUrl = "/transit",
+                    subText = "In Transit",
+                    actionLabel = "Track Letter",
+                    category = NotificationCompat.CATEGORY_STATUS,
+                    smallIconRes = R.drawable.ic_notification,
+                    colorRes = R.color.wax_red,
+                )
+                "delivered" -> NotificationPresentation(
+                    channelId = CHANNEL_TRANSIT,
+                    defaultTitle = "Letter delivered",
+                    defaultBody = "Your dispatched letter has reached its destination.",
+                    defaultUrl = "/atlas",
+                    subText = "Delivered",
+                    actionLabel = "View Atlas",
+                    category = NotificationCompat.CATEGORY_STATUS,
+                    smallIconRes = R.drawable.ic_notification,
+                    colorRes = R.color.wax_red,
+                )
+                "sealed_link_opened" -> NotificationPresentation(
+                    channelId = CHANNEL_SEALED_LINKS,
+                    defaultTitle = "Wax seal broken",
+                    defaultBody = "A recipient broke the wax seal on your shared letter.",
+                    defaultUrl = "/profile/shared",
+                    subText = "Seal Broken",
+                    actionLabel = "View Sealed Links",
+                    category = NotificationCompat.CATEGORY_STATUS,
+                    smallIconRes = R.drawable.ic_notification_seal_broken,
+                    colorRes = R.color.seal_plum,
+                )
+                "contact" -> NotificationPresentation(
+                    channelId = CHANNEL_CONTACTS,
+                    defaultTitle = "Postal contact update",
+                    defaultBody = "Open your Contacts directory to respond.",
+                    defaultUrl = "/contacts",
+                    subText = "Contacts",
+                    actionLabel = "View Contacts",
+                    category = NotificationCompat.CATEGORY_SOCIAL,
+                    smallIconRes = R.drawable.ic_notification,
+                    colorRes = R.color.wax_red,
+                )
+                "test" -> NotificationPresentation(
+                    channelId = CHANNEL_MAIL,
+                    defaultTitle = "Postal Alerts Ready",
+                    defaultBody = "Notifications are active on this device.",
+                    defaultUrl = "/settings",
+                    subText = "Postal Alerts",
+                    actionLabel = "Open Settings",
+                    category = NotificationCompat.CATEGORY_STATUS,
+                    smallIconRes = R.drawable.ic_notification,
+                    colorRes = R.color.wax_red,
+                )
+                else -> NotificationPresentation(
+                    channelId = CHANNEL_MAIL,
+                    defaultTitle = "New letter in your Postbox",
+                    defaultBody = "A sealed letter has arrived and is waiting to be collected.",
+                    defaultUrl = "/",
+                    subText = "Postbox",
+                    actionLabel = "Open Postbox",
+                    category = NotificationCompat.CATEGORY_MESSAGE,
+                    smallIconRes = R.drawable.ic_notification,
+                    colorRes = R.color.wax_red,
+                )
+            }
 
         fun ensureNotificationChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -60,6 +143,11 @@ class DakbakshoBridge(
                     "Postbox Arrivals",
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply { description = "Alerts when a sealed letter arrives in your Postbox." },
+                NotificationChannel(
+                    CHANNEL_SEALED_LINKS,
+                    "Sealed Links",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply { description = "Alerts when a recipient breaks the wax seal on your shared letter." },
                 NotificationChannel(
                     CHANNEL_TRANSIT,
                     "Letters In Transit",
@@ -332,38 +420,11 @@ class DakbakshoBridge(
         if (!isNotificationsEnabled()) return
         ensureNotificationChannels(appContext)
         val resolvedKind = kind?.ifBlank { "arrival" } ?: "arrival"
-        val channel = when (resolvedKind) {
-            "dispatch", "delivered" -> CHANNEL_TRANSIT
-            "contact" -> CHANNEL_CONTACTS
-            else -> CHANNEL_MAIL
-        }
-        val subText = when (resolvedKind) {
-            "dispatch" -> "In Transit"
-            "delivered" -> "Delivered"
-            "contact" -> "Contacts"
-            "test" -> "Postal Alerts"
-            else -> "Postbox"
-        }
-        val actionLabel = when (resolvedKind) {
-            "dispatch" -> "Track Letter"
-            "delivered" -> "View Atlas"
-            "contact" -> "View Contacts"
-            "test" -> "Open Settings"
-            else -> "Open Postbox"
-        }
-        val category = when (resolvedKind) {
-            "contact" -> NotificationCompat.CATEGORY_SOCIAL
-            "dispatch", "delivered", "test" -> NotificationCompat.CATEGORY_STATUS
-            else -> NotificationCompat.CATEGORY_MESSAGE
-        }
-        val resolvedTitle = title?.ifBlank { null } ?: "New letter in your Postbox"
-        val resolvedBody = body?.ifBlank { null }
-            ?: "A sealed letter has arrived and is waiting to be collected."
-        val targetUrl = when {
-            url.isNullOrBlank() -> BuildConfig.APP_URL
-            url.startsWith("http") -> url
-            else -> "${BuildConfig.APP_URL}$url"
-        }
+        val spec = notificationPresentationFor(resolvedKind)
+        val resolvedTitle = title?.ifBlank { null } ?: spec.defaultTitle
+        val resolvedBody = body?.ifBlank { null } ?: spec.defaultBody
+        val rawUrl = url?.ifBlank { null } ?: spec.defaultUrl
+        val targetUrl = if (rawUrl.startsWith("http")) rawUrl else "${BuildConfig.APP_URL}$rawUrl"
         val intent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("target_url", targetUrl)
@@ -378,24 +439,24 @@ class DakbakshoBridge(
             BitmapFactory.decodeResource(appContext.resources, R.drawable.ic_notification_large)
         }.getOrNull()
 
-        val builder = NotificationCompat.Builder(appContext, channel)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(appContext, R.color.wax_red))
-            .setSubText(subText)
+        val builder = NotificationCompat.Builder(appContext, spec.channelId)
+            .setSmallIcon(spec.smallIconRes)
+            .setColor(ContextCompat.getColor(appContext, spec.colorRes))
+            .setSubText(spec.subText)
             .setContentTitle(resolvedTitle)
             .setContentText(resolvedBody)
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .setBigContentTitle(resolvedTitle)
                     .bigText(resolvedBody)
-                    .setSummaryText(subText),
+                    .setSummaryText(spec.subText),
             )
             .setShowWhen(true)
-            .setCategory(category)
+            .setCategory(spec.category)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .addAction(0, actionLabel, pendingIntent)
+            .addAction(0, spec.actionLabel, pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
         if (largeIcon != null) {

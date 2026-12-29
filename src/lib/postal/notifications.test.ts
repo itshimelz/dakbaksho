@@ -311,3 +311,27 @@ test('resolveDeskNotifications preserves sender delivery, return, and contact no
   assert.equal(notices[3].message, 'Now in your Contacts — you can send Express mail.');
   assert.equal(notices[3].targetTab, 'contacts');
 });
+
+test('resolveDeskNotifications maps Wax seal broken to sealed_link_opened and /profile/shared', () => {
+  const notices = resolveDeskNotifications({
+    serverNotifications: [
+      {
+        id: 'ntf-sealed-open',
+        letterId: 'ltr-shared-1',
+        title: 'Wax seal broken',
+        message: 'Your sealed letter to The Guest was just opened.',
+        createdAtMs: 1_150_000,
+        read: false,
+      },
+    ],
+    letters: [],
+    nowMs: 1_200_000,
+    isSignedIn: true,
+    guestReadIds: new Set(),
+  });
+
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].kind, 'sealed_link_opened');
+  assert.equal(notices[0].targetPath, '/profile/shared');
+  assert.equal(notices[0].isServerNotification, true);
+});

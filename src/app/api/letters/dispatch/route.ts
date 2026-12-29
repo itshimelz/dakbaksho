@@ -7,6 +7,7 @@ import {
   notifications,
   outboxEvents,
   pushSubscriptions,
+  sharedLetterLinks,
   userBlockedSenders,
   userMailboxCounters,
   users,
@@ -31,6 +32,11 @@ import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { buildDispatchNotificationCopy } from '@/lib/postal/notifications';
 import { calculate1886Transit } from '@/lib/postal/transit';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
+import {
+  SEALED_CLAIM_COOKIE_NAME,
+  getClaimTokenForSlug,
+  verifyRecipientClaimToken,
+} from '@/lib/postal/shared-link-claim';
 import {
   constantTimePadding,
   hashAnonFingerprint,
@@ -207,6 +213,8 @@ export async function POST(request: NextRequest) {
     let couponTargetCitySlug: string | null = null;
     let hideReplyDestination = false;
     let deliveryState: string = 'PENDING_CLAIM';
+    let validatedReplyToLetterId: string | null = null;
+    let isReplyingToSharedLink = false;
 
     if (input.replyViaCoupon && input.replyToLetterId) {
       const actor = await resolvePostalActor(request);
@@ -284,6 +292,7 @@ export async function POST(request: NextRequest) {
         orig.senderCitySlug === UNDISCLOSED_ORIGIN_SLUG;
       couponTargetCitySlug = resolveSafeCitySlug(orig.senderCitySlug, input.senderCity);
       deliveryState = 'QUEUED';
+      validatedReplyToLetterId = orig.letterId;
     } else {
       if (!input.recipientIdentifier) {
         return NextResponse.json(
@@ -459,6 +468,66 @@ export async function POST(request: NextRequest) {
           }
         }
 
+        if (input.replyToLetterId) {
+          const [refLetter] = await db
+            .select({
+              letterId: letters.letterId,
+              deliveryState: letters.deliveryState,
+              senderUserId: letters.senderUserId,
+              recipientUserId: letters.recipientUserId,
+              recipientGuestDeskId: letters.recipientGuestDeskId,
+            })
+            .from(letters)
+            .where(eq(letters.letterId, input.replyToLetterId))
+            .limit(1);
+
+          if (refLetter && refLetter.deliveryState === 'SHARED_LINK') {
+            const [refLink] = await db
+              .select({
+                slug: sharedLetterLinks.slug,
+                unlockAt: sharedLetterLinks.unlockAt,
+                openedAt: sharedLetterLinks.openedAt,
+                claimedTokenHash: sharedLetterLinks.claimedTokenHash,
+                revokedAt: sharedLetterLinks.revokedAt,
+              })
+              .from(sharedLetterLinks)
+              .where(eq(sharedLetterLinks.letterId, refLetter.letterId))
+              .limit(1);
+            const unlocked = !refLink?.unlockAt || refLink.unlockAt.getTime() <= Date.now();
+            const claimToken = refLink
+              ? getClaimTokenForSlug(
+                  request.cookies.get(SEALED_CLAIM_COOKIE_NAME)?.value,
+                  refLink.slug
+                )
+              : null;
+            const claimAuthorized = Boolean(
+              refLink &&
+                (!refLink.claimedTokenHash ||
+                  verifyRecipientClaimToken(refLink.slug, claimToken, refLink.claimedTokenHash))
+            );
+            if (
+              refLink &&
+              !refLink.revokedAt &&
+              unlocked &&
+              Boolean(refLink.openedAt) &&
+              claimAuthorized &&
+              refLetter.senderUserId === recipientUser.id
+            ) {
+              validatedReplyToLetterId = refLetter.letterId;
+              isReplyingToSharedLink = true;
+            }
+          } else if (refLetter) {
+            const actor = await resolvePostalActor(request);
+            const matchesPair =
+              refLetter.senderUserId === recipientUser.id &&
+              ((actor.scope === 'ACCOUNT' && refLetter.recipientUserId === actor.userId) ||
+                (actor.scope === 'GUEST' && refLetter.recipientGuestDeskId === actor.guestDeskId));
+            if (matchesPair) {
+              validatedReplyToLetterId = refLetter.letterId;
+            }
+          }
+        }
+
         const decision = evaluateReceivingDecision({
           isAnon,
           isSelf,
@@ -481,6 +550,34 @@ export async function POST(request: NextRequest) {
         }
 
         if (decision.outcome === 'SILENT_DROP') {
+          if (isReplyingToSharedLink && !session?.user && decision.reason !== 'SENDER_BLOCKED') {
+            if (decision.reason === 'ANONYMOUS_DISALLOWED') {
+              return NextResponse.json(
+                {
+                  error:
+                    'This correspondent only accepts replies from signed-in Dakbaksho accounts. Please sign in to reply.',
+                  code: decision.reason,
+                },
+                { status: 403 }
+              );
+            }
+            if (decision.reason === 'MAILBOX_PAUSED') {
+              return NextResponse.json(
+                { error: 'This correspondent has paused incoming mail.', code: decision.reason },
+                { status: 403 }
+              );
+            }
+            if (decision.reason === 'ANON_CAP_EXCEEDED') {
+              return NextResponse.json(
+                {
+                  error:
+                    "This correspondent's inbox has reached today's guest reply limit. Please try again tomorrow or sign in.",
+                  code: decision.reason,
+                },
+                { status: 429 }
+              );
+            }
+          }
           await constantTimePadding(startedAt, 150);
           return NextResponse.json(
             {
@@ -605,7 +702,7 @@ export async function POST(request: NextRequest) {
           recipientWrappedKey: isEncrypted ? input.recipientWrappedKey : null,
           senderWrappedKey: isEncrypted ? (input.senderWrappedKey ?? null) : null,
           stationerySpec: input.stationery,
-          replyToLetterId: input.replyToLetterId ?? null,
+          replyToLetterId: validatedReplyToLetterId,
           deliveryState,
         })
         .onConflictDoNothing({ target: letters.clientDispatchId })

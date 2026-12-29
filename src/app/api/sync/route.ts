@@ -136,7 +136,7 @@ async function buildSyncPayload(
             .where(
               and(
                 eq(letters.recipientUserId, userId),
-                ne(letters.deliveryState, 'RECALLED'),
+                sql`${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK')`,
                 ...(beforeSentAt ? [lt(letters.sentAt, beforeSentAt)] : [])
               )
             )
@@ -154,6 +154,7 @@ async function buildSyncPayload(
             .where(
               and(
                 eq(letters.senderUserId, userId),
+                ne(letters.deliveryState, 'SHARED_LINK'),
                 or(
                   ne(letters.deliveryState, 'RECALLED'),
                   sql`${letters.sentAt} >= ${recalledCutoff}`
@@ -278,7 +279,7 @@ async function buildSyncPayload(
                 eq(letters.recipientUserId, userId),
                 eq(letters.senderType, 'USER'),
                 eq(letters.isAnonymous, false),
-                ne(letters.deliveryState, 'RECALLED'),
+                sql`${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK')`,
                 sql`${letters.senderUserId} IS NOT NULL`,
                 sql`${letters.senderUserId} <> ${userId}`
               )
@@ -296,7 +297,7 @@ async function buildSyncPayload(
             .where(
               and(
                 eq(letters.senderUserId, userId),
-                ne(letters.deliveryState, 'RECALLED'),
+                sql`${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK')`,
                 sql`${letters.recipientUserId} IS NOT NULL`,
                 sql`${letters.recipientUserId} <> ${userId}`
               )
@@ -567,7 +568,7 @@ async function buildGuestSyncPayload(
       .where(
         and(
           eq(letters.recipientGuestDeskId, guestDeskId),
-          sql`${letters.deliveryState} NOT IN ('RECALLED', 'QUARANTINED')`,
+          sql`${letters.deliveryState} NOT IN ('RECALLED', 'QUARANTINED', 'SHARED_LINK')`,
           ...(beforeSentAt ? [lt(letters.sentAt, beforeSentAt)] : [])
         )
       )
@@ -579,6 +580,7 @@ async function buildGuestSyncPayload(
       .where(
         and(
           eq(letters.senderGuestDeskId, guestDeskId),
+          ne(letters.deliveryState, 'SHARED_LINK'),
           or(
             ne(letters.deliveryState, 'RECALLED'),
             sql`${letters.sentAt} >= ${recalledCutoff}`

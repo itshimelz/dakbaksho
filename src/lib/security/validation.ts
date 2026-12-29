@@ -230,3 +230,49 @@ export const quarantineActionSchema = z.object({
   blockSender: z.boolean().optional().default(false),
   version: z.number().int().positive(),
 });
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+export const createSharedLetterSchema = z
+  .object({
+    clientDispatchId: z.string().uuid(),
+    senderName: z.string().trim().max(80).optional().default(''),
+    senderCity: cityIdSchema,
+    recipientLabel: z
+      .string()
+      .trim()
+      .max(80)
+      .refine((val) => !hasControlChars(val), 'Recipient label contains invalid control characters.')
+      .optional()
+      .default(''),
+    unlockAt: z.string().datetime({ offset: true }).nullable().optional(),
+    honeypot: z.string().max(120).optional(),
+    formLoadedAtMs: z.number().int().positive().optional(),
+    turnstileToken: z.string().trim().max(2048).optional(),
+    stationery: stationerySpecSchema,
+    salutation: z.string().trim().max(120).optional().default('Dear Friend,'),
+    body: z
+      .string()
+      .trim()
+      .min(1)
+      .max(4000)
+      .refine(
+        (val) => val.split(/\s+/).filter(Boolean).length <= MAX_LETTER_WORDS,
+        `Letters may not exceed ${MAX_LETTER_WORDS} words.`
+      ),
+    closing: z.string().trim().max(120).optional().default('Yours faithfully,'),
+    replyToLetterId: z
+      .unknown()
+      .optional()
+      .refine(
+        (val) => val === undefined || val === null,
+        'Replies cannot be sent as sealed share links.'
+      ),
+  })
+  .strict();

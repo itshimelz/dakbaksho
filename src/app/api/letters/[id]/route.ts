@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, ne, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { clientLetterColumns, letters, users } from '@/db/schema';
 import { resolvePostalActor } from '@/lib/security/actor';
@@ -50,7 +50,9 @@ export async function GET(
             : sql<boolean>`false`,
       })
       .from(letters)
-      .where(and(eq(letters.letterId, id), ownershipMatch))
+      .where(
+        and(eq(letters.letterId, id), ownershipMatch, ne(letters.deliveryState, 'SHARED_LINK'))
+      )
       .limit(1);
 
     if (!row) {

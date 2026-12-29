@@ -94,6 +94,7 @@ export function buildContactStatsMap(
   };
 
   for (const ltr of letters) {
+    if (ltr.deliveryState === 'SHARED_LINK') continue;
     if (ltr.direction === 'incoming') {
       if (ltr.senderType !== 'ANONYMOUS') {
         attach(ltr.senderPostalAddress, ltr);
@@ -142,6 +143,7 @@ export function lookupContactStats(
 export function buildStampCollectionMap(letters: LetterRecord[]): Map<string, StampProvenance> {
   const map = new Map<string, StampProvenance>();
   for (const ltr of letters) {
+    if (ltr.deliveryState === 'SHARED_LINK') continue;
     if (!ltr.stamp) continue;
     const ts = ltr.direction === 'incoming' ? ltr.arrivesAtMs : ltr.sentAtMs;
     const existing = map.get(ltr.stamp);
@@ -169,6 +171,7 @@ export function buildStampCollectionMap(letters: LetterRecord[]): Map<string, St
 export function buildPostmarkPassport(letters: LetterRecord[]): PostmarkPassportEntry[] {
   const map = new Map<string, PostmarkPassportEntry>();
   for (const ltr of letters) {
+    if (ltr.deliveryState === 'SHARED_LINK') continue;
     if (!ltr.senderCity) continue;
     const ts = ltr.direction === 'incoming' ? ltr.arrivesAtMs : ltr.sentAtMs;
     const year = new Date(ts).getFullYear();

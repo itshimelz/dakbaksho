@@ -33,19 +33,40 @@ function isPrivateNoStorePath(pathname: string): boolean {
     isProtectedPath(pathname) ||
     isGuestDeskNoStorePath(pathname) ||
     AUTH_ENTRY_PATHS.has(pathname) ||
+    pathname === '/l' ||
+    pathname.startsWith('/l/') ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/')
   );
 }
 
-function applySecurityHeaders(response: NextResponse, noStore = false): NextResponse {
+function isSealedSharePath(pathname: string): boolean {
+  return (
+    pathname === '/l' ||
+    pathname.startsWith('/l/') ||
+    pathname.startsWith('/api/share/')
+  );
+}
+
+function applySecurityHeaders(
+  response: NextResponse,
+  noStore = false,
+  corp: 'same-origin' | 'cross-origin' = 'same-origin',
+  sealedShare = false
+): NextResponse {
   const isProd = process.env.NODE_ENV === 'production';
 
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-Frame-Options', 'DENY');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set(
+    'Referrer-Policy',
+    sealedShare ? 'no-referrer' : 'strict-origin-when-cross-origin'
+  );
+  if (sealedShare) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+  }
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-  response.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  response.headers.set('Cross-Origin-Resource-Policy', corp);
   response.headers.set(
     'Permissions-Policy',
     'camera=(), microphone=(), geolocation=(self), interest-cohort=()'
@@ -169,7 +190,14 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return applySecurityHeaders(NextResponse.next(), noStore);
+  const isShareOgImage =
+    request.method === 'GET' && /^\/api\/share\/[^/]+\/og$/.test(pathname);
+  return applySecurityHeaders(
+    NextResponse.next(),
+    noStore,
+    isShareOgImage ? 'cross-origin' : 'same-origin',
+    isSealedSharePath(pathname)
+  );
 }
 
 export const config = {

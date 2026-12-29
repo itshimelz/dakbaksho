@@ -9,6 +9,7 @@ export type NotificationKind =
   | 'mail_arrived'
   | 'mail_delivered'
   | 'contact_accepted'
+  | 'sealed_link_opened'
   | 'general';
 
 export interface ResolvedDeskNotification {
@@ -22,6 +23,7 @@ export interface ResolvedDeskNotification {
   isAnonymous: boolean;
   isExpress: boolean;
   targetTab: 'transit' | 'letterbox' | 'contacts' | 'atlas';
+  targetPath?: string;
   isServerNotification: boolean;
 }
 
@@ -181,6 +183,24 @@ export function resolveDeskNotifications(input: {
         isAnonymous: false,
         isExpress: false,
         targetTab: 'contacts',
+        isServerNotification: true,
+      });
+      continue;
+    }
+
+    if (titleLower === 'wax seal broken') {
+      resolved.push({
+        id: n.id,
+        letterId: n.letterId,
+        kind: 'sealed_link_opened',
+        title: n.title,
+        message: n.message,
+        createdAtMs: n.createdAtMs,
+        read: n.read,
+        isAnonymous: false,
+        isExpress: false,
+        targetTab: 'atlas',
+        targetPath: '/profile/shared',
         isServerNotification: true,
       });
       continue;

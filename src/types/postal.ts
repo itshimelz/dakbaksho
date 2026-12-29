@@ -62,7 +62,8 @@ export type DeliveryState =
   | 'PENDING_CLAIM'
   | 'RECALLED'
   | 'RETURNED_TO_SENDER'
-  | 'UNDELIVERABLE';
+  | 'UNDELIVERABLE'
+  | 'SHARED_LINK';
 
 export type ActiveTab =
   | 'desk'
@@ -72,6 +73,7 @@ export type ActiveTab =
   | 'atlas'
   | 'profile'
   | 'profile_edit'
+  | 'profile_shared'
   | 'contacts'
   | 'collection'
   | 'settings';

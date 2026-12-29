@@ -56,8 +56,8 @@ LEFT JOIN (
 LEFT JOIN (
   SELECT
     "sender_user_id" AS "uid",
-    COUNT(*) FILTER (WHERE "delivery_state" <> 'RECALLED')::int AS "sent_count",
-    COALESCE(SUM("distance_km") FILTER (WHERE "delivery_state" <> 'RECALLED'), 0)::int AS "sent_km"
+    COUNT(*) FILTER (WHERE "delivery_state" NOT IN ('RECALLED', 'SHARED_LINK'))::int AS "sent_count",
+    COALESCE(SUM("distance_km") FILTER (WHERE "delivery_state" NOT IN ('RECALLED', 'SHARED_LINK')), 0)::int AS "sent_km"
   FROM "letters"
   WHERE "sender_user_id" IS NOT NULL
   GROUP BY "sender_user_id"

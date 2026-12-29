@@ -96,8 +96,9 @@ class ContactsViewModelTest {
         vm.onOpenAddContactSheet()
         vm.onAddContactAddressChange("   ")
         vm.onSubmitAddContact()
-        assertEquals(ManageContactUseCase.INVALID_ADDRESS_MESSAGE, vm.uiState.value.addContactError)
-        assertTrue(vm.uiState.value.addContactSheetOpen)
+        val invalidState = vm.uiState.first { it.addContactError != null }
+        assertEquals(ManageContactUseCase.INVALID_ADDRESS_MESSAGE, invalidState.addContactError)
+        assertTrue(invalidState.addContactSheetOpen)
 
         vm.effects.test {
             vm.onAddContactAddressChange("friend@dakbaksho.org")

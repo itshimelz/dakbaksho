@@ -92,7 +92,7 @@ export async function getAdminAtlasSnapshot(): Promise<AdminAtlasSnapshot> {
             SELECT COUNT(*)::int FROM users u WHERE u.home_city_slug = ci.slug
           ), 0)::int AS user_count,
           COALESCE((
-            SELECT COUNT(*)::int FROM letters l WHERE l.sender_city_slug = ci.slug AND l.delivery_state <> 'RECALLED'
+            SELECT COUNT(*)::int FROM letters l WHERE l.sender_city_slug = ci.slug AND l.delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
           ), 0)::int AS sent_letter_count
         FROM cities ci
         ORDER BY ci.is_major_hub DESC, ci.lod_tier ASC, ci.name ASC

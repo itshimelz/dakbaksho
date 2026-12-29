@@ -28,8 +28,10 @@ enum class DeskTab(
     companion object {
         val primaryTabs: List<DeskTab> = listOf(DESK, TRANSIT, LETTERBOX, ATLAS)
 
-        fun fromRouteKey(raw: String?): DeskTab =
-            entries.firstOrNull { it.routeKey.equals(raw, ignoreCase = true) } ?: DESK
+        fun fromRouteKey(raw: String?): DeskTab = when {
+            raw.equals("profile_shared", ignoreCase = true) -> PROFILE
+            else -> entries.firstOrNull { it.routeKey.equals(raw, ignoreCase = true) } ?: DESK
+        }
     }
 }
 
@@ -58,6 +60,7 @@ data class NativeNoticeItem(
     val timeLabel: String = "",
     val read: Boolean = false,
     val targetTab: String = "letterbox",
+    val targetPath: String = "",
     val isAnonymous: Boolean = false,
     val isExpress: Boolean = false,
     val isServerNotification: Boolean = false,

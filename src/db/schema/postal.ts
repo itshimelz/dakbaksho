@@ -415,3 +415,28 @@ export const contentModerationTerms = pgTable(
     index('idx_moderation_terms_category').on(t.category, t.isActive),
   ]
 );
+
+export const sharedLetterLinks = pgTable(
+  'shared_letter_links',
+  {
+    linkId: uuid('link_id').primaryKey().defaultRandom(),
+    letterId: uuid('letter_id')
+      .notNull()
+      .unique()
+      .references(() => letters.letterId, { onDelete: 'cascade' }),
+    senderUserId: text('sender_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull().unique(),
+    recipientLabel: text('recipient_label'),
+    unlockAt: timestamp('unlock_at', { withTimezone: true }),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    openCount: integer('open_count').notNull().default(0),
+    claimedTokenHash: text('claimed_token_hash'),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_shared_links_sender_created').on(t.senderUserId, t.createdAt.desc()),
+  ]
+);

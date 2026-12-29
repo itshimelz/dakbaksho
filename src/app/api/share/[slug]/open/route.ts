@@ -1,0 +1,200 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { eq, inArray, sql } from 'drizzle-orm';
+import { db, withDbSession } from '@/db';
+import { notifications, pushSubscriptions, userMailboxCounters } from '@/db/schema';
+import { auth } from '@/lib/auth';
+import {
+  SEALED_CLAIM_COOKIE_NAME,
+  getClaimTokenForSlug,
+  getSealedClaimCookieOptions,
+  serializeClaimCookie,
+} from '@/lib/postal/shared-link-claim';
+import { openSealedLinkAtomic } from '@/lib/postal/shared-links';
+import { isBlockedBotUserAgent } from '@/lib/security/bot-shield';
+import { hashAnonFingerprint } from '@/lib/security/crypto';
+import { getClientIp } from '@/lib/security/http';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
+import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
+  'Referrer-Policy': 'no-referrer',
+};
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ slug: string }> }
+) {
+  return withDbSession(async () => {
+    try {
+      if (isBlockedBotUserAgent(request.headers.get('user-agent'))) {
+        return NextResponse.json(
+          { error: 'Automated access is not permitted.' },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const { slug } = await context.params;
+      const ip = getClientIp(request);
+      const ipHash = hashAnonFingerprint(ip, 'share_open');
+
+      const [ipLimit, slugLimit, globalSlugLimit] = await Promise.all([
+        checkPersistentRateLimit(`rl:share_open_ip:${ipHash}`, 30, 60),
+        checkPersistentRateLimit(`rl:share_open_slug:${ipHash}:${slug.slice(0, 32)}`, 10, 60),
+        checkPersistentRateLimit(`rl:share_open_global:${slug.slice(0, 32)}`, 25, 3600),
+      ]);
+      if (!ipLimit.allowed || !slugLimit.allowed || !globalSlugLimit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many requests. Please pause a moment before opening again.' },
+          { status: 429, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const rawClaimCookie = request.cookies.get(SEALED_CLAIM_COOKIE_NAME)?.value;
+      const claimToken = getClaimTokenForSlug(rawClaimCookie, slug);
+      let viewerUserId: string | null = null;
+      try {
+        viewerUserId = (await auth.api.getSession({ headers: request.headers }))?.user?.id ?? null;
+      } catch {
+        viewerUserId = null;
+      }
+
+      const result = await openSealedLinkAtomic(slug, { claimToken, viewerUserId });
+
+      if (result.status === 'missing') {
+        return NextResponse.json(
+          { error: 'Sealed letter not found.' },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+      if (result.status === 'revoked') {
+        return NextResponse.json(
+          { error: 'This sealed letter has been withdrawn.', revoked: true },
+          { status: 410, headers: NO_STORE_HEADERS }
+        );
+      }
+      if (result.status === 'claimed') {
+        return NextResponse.json(
+          {
+            error: 'This private 1-to-1 letter has already been opened by its recipient.',
+            code: 'ALREADY_CLAIMED',
+            claimed: true,
+          },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+      if (result.status === 'locked') {
+        return NextResponse.json(
+          {
+            error: 'This wax seal is held until its scheduled unlock time.',
+            code: 'LOCKED',
+            locked: true,
+            unlockAtMs: result.unlockAtMs,
+            serverNowMs: result.serverNowMs,
+          },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      if (result.response.firstOpen && !result.senderPreview) {
+        const targetText = result.recipientLabel
+          ? `to ${result.recipientLabel}`
+          : 'via sealed link';
+        const title = 'Wax seal broken';
+        const message = `Your sealed letter ${targetText} was just opened.`;
+        const now = new Date(result.response.serverNowMs);
+
+        try {
+          await db.transaction(async (tx) => {
+            await tx.insert(notifications).values({
+              userId: result.senderUserId,
+              letterId: result.response.letterId,
+              title,
+              message,
+            });
+            await tx
+              .insert(userMailboxCounters)
+              .values({
+                userId: result.senderUserId,
+                unreadNotifCount: 1,
+                updatedAt: now,
+              })
+              .onConflictDoUpdate({
+                target: userMailboxCounters.userId,
+                set: {
+                  unreadNotifCount: sql`${userMailboxCounters.unreadNotifCount} + 1`,
+                  updatedAt: now,
+                },
+              });
+          });
+        } catch (err) {
+          console.error('Sealed link notice write failed:', err);
+        }
+
+        if (isWebPushConfigured()) {
+          try {
+            const subs = await db
+              .select({
+                id: pushSubscriptions.id,
+                endpoint: pushSubscriptions.endpoint,
+                p256dh: pushSubscriptions.p256dh,
+                auth: pushSubscriptions.auth,
+              })
+              .from(pushSubscriptions)
+              .where(eq(pushSubscriptions.userId, result.senderUserId));
+
+            const expiredIds: string[] = [];
+            await Promise.all(
+              subs.map(async (sub) => {
+                try {
+                  const pushResult = await sendWebPushNotification(
+                    {
+                      endpoint: sub.endpoint,
+                      p256dh: sub.p256dh,
+                      auth: sub.auth,
+                    },
+                    {
+                      title,
+                      body: message,
+                      url: '/profile/shared',
+                      tag: `shared-open-${result.linkId}`,
+                      kind: 'sealed_link_opened',
+                      timestamp: result.response.serverNowMs,
+                    }
+                  );
+                  if (pushResult.expired) {
+                    expiredIds.push(sub.id);
+                  }
+                } catch {}
+              })
+            );
+            if (expiredIds.length > 0) {
+              await db
+                .delete(pushSubscriptions)
+                .where(inArray(pushSubscriptions.id, expiredIds));
+            }
+          } catch (err) {
+            console.error('Sealed link push dispatch failed:', err);
+          }
+        }
+      }
+
+      const res = NextResponse.json(result.response, { headers: NO_STORE_HEADERS });
+      if (result.newClaimToken) {
+        res.cookies.set(
+          SEALED_CLAIM_COOKIE_NAME,
+          serializeClaimCookie(rawClaimCookie, slug, result.newClaimToken),
+          getSealedClaimCookieOptions()
+        );
+      }
+      return res;
+    } catch (err) {
+      console.error('Open sealed link error:', err);
+      return NextResponse.json(
+        { error: 'Unable to unseal this letter right now.' },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
+    }
+  });
+}

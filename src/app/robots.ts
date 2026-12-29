@@ -10,10 +10,11 @@ export default function robots(): MetadataRoute.Robots {
         allow: ['/', '/about', '/privacy', '/atlas', '/u/'],
         disallow: [
           '/api/',
+          '/l/',
           '/letterbox',
           '/transit',
           '/keepsakes',
-          '/profile', '/profile/edit',
+          '/profile', '/profile/edit', '/profile/shared',
           '/contacts',
           '/collection',
           '/settings',

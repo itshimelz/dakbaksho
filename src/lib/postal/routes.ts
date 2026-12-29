@@ -6,6 +6,7 @@ export type WorkspaceRouteTab =
   | 'atlas'
   | 'profile'
   | 'profile_edit'
+  | 'profile_shared'
   | 'contacts'
   | 'collection'
   | 'settings';
@@ -18,6 +19,7 @@ export const WORKSPACE_TAB_PATHS: Record<WorkspaceRouteTab, string> = {
   atlas: '/atlas',
   profile: '/profile',
   profile_edit: '/profile/edit',
+  profile_shared: '/profile/shared',
   contacts: '/contacts',
   collection: '/collection',
   settings: '/settings',
@@ -31,6 +33,7 @@ const PATH_TO_TAB: Record<string, WorkspaceRouteTab> = {
   '/atlas': 'atlas',
   '/profile': 'profile',
   '/profile/edit': 'profile_edit',
+  '/profile/shared': 'profile_shared',
   '/contacts': 'contacts',
   '/collection': 'collection',
   '/settings': 'settings',

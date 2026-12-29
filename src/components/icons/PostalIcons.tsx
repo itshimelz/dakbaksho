@@ -235,3 +235,35 @@ export const RefreshIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
     <path d="M16.5 3.4V7.6H12.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+
+export const SealLinkIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <circle cx="8" cy="10" r="4.6" stroke="currentColor" strokeWidth="1.5" />
+    <circle cx="8" cy="10" r="1.9" stroke="currentColor" strokeWidth="1.2" />
+    <path d="M12.2 10H14.6M13.6 7.4L15.4 7.4C16.8 7.4 17.8 8.5 17.8 10C17.8 11.5 16.8 12.6 15.4 12.6H13.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+export const SealBrokenIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M11.6 2.9A7.3 7.3 0 0 1 17.2 10a7.3 7.3 0 0 1-5.6 7.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M8.4 17.1A7.3 7.3 0 0 1 2.8 10 7.3 7.3 0 0 1 8.4 2.9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M10.4 3.4L8.6 8.1L11.4 9.7L9.3 13.4L10.2 16.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="10" cy="10" r="3.6" stroke="currentColor" strokeWidth="1" strokeDasharray="1.8 2" opacity="0.72" />
+  </svg>
+);
+
+export const VolumeOnIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M3.5 7.6H6.4L10.4 4.2V15.8L6.4 12.4H3.5V7.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M13.4 7.4C14.3 8.2 14.8 9 14.8 10C14.8 11 14.3 11.8 13.4 12.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M15.6 5.2C17 6.5 17.8 8.2 17.8 10C17.8 11.8 17 13.5 15.6 14.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+export const VolumeOffIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
+  <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path d="M3.5 7.6H6.4L10.4 4.2V15.8L6.4 12.4H3.5V7.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M13.3 7.7L17.3 12.3M17.3 7.7L13.3 12.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);

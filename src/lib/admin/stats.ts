@@ -195,22 +195,22 @@ async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
             SELECT COUNT(DISTINCT uid)::int FROM (
               SELECT user_id AS uid FROM sessions WHERE updated_at >= NOW() - INTERVAL '24 hours'
               UNION
-              SELECT sender_user_id AS uid FROM letters WHERE sender_user_id IS NOT NULL AND sent_at >= NOW() - INTERVAL '24 hours'
+              SELECT sender_user_id AS uid FROM letters WHERE sender_user_id IS NOT NULL AND delivery_state NOT IN ('RECALLED', 'SHARED_LINK') AND sent_at >= NOW() - INTERVAL '24 hours'
             ) a24
           ) AS active_24h,
           (
             SELECT COUNT(DISTINCT uid)::int FROM (
               SELECT user_id AS uid FROM sessions WHERE updated_at >= NOW() - INTERVAL '7 days'
               UNION
-              SELECT sender_user_id AS uid FROM letters WHERE sender_user_id IS NOT NULL AND sent_at >= NOW() - INTERVAL '7 days'
+              SELECT sender_user_id AS uid FROM letters WHERE sender_user_id IS NOT NULL AND delivery_state NOT IN ('RECALLED', 'SHARED_LINK') AND sent_at >= NOW() - INTERVAL '7 days'
             ) a7
           ) AS active_7d
       `),
       db
         .select({
-          totalLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} <> 'RECALLED')::int`,
-          sent24h: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} <> 'RECALLED' AND ${letters.sentAt} >= NOW() - INTERVAL '24 hours')::int`,
-          sent7d: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} <> 'RECALLED' AND ${letters.sentAt} >= NOW() - INTERVAL '7 days')::int`,
+          totalLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))::int`,
+          sent24h: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK') AND ${letters.sentAt} >= NOW() - INTERVAL '24 hours')::int`,
+          sent7d: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK') AND ${letters.sentAt} >= NOW() - INTERVAL '7 days')::int`,
           inTransit: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} IN ('QUEUED', 'IN_TRANSIT'))::int`,
           overdueInTransit: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} IN ('QUEUED', 'IN_TRANSIT') AND ${letters.arrivesAt} <= NOW())::int`,
           waitingPickup: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} = 'ARRIVED_AT_POSTBOX')::int`,
@@ -219,13 +219,13 @@ async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
           pendingClaim: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} = 'PENDING_CLAIM')::int`,
           quarantined: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} = 'QUARANTINED')::int`,
           recalled: sql<number>`COUNT(*) FILTER (WHERE ${letters.deliveryState} = 'RECALLED')::int`,
-          replyLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.replyToLetterId} IS NOT NULL AND ${letters.deliveryState} <> 'RECALLED')::int`,
-          anonymousLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.senderType} = 'ANONYMOUS' AND ${letters.deliveryState} <> 'RECALLED')::int`,
-          encryptedLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.encryptionVersion} > 0 AND ${letters.deliveryState} <> 'RECALLED')::int`,
-          totalDistanceKm: sql<number>`COALESCE(SUM(${letters.distanceKm}) FILTER (WHERE ${letters.deliveryState} <> 'RECALLED'), 0)::int`,
-          avgDistanceKm: sql<number>`COALESCE(ROUND(AVG(${letters.distanceKm}) FILTER (WHERE ${letters.deliveryState} <> 'RECALLED')), 0)::int`,
-          avgTransitHours: sql<number>`COALESCE(ROUND(AVG(${letters.totalHours}) FILTER (WHERE ${letters.deliveryState} <> 'RECALLED')), 0)::int`,
-          avgWordCount: sql<number>`COALESCE(ROUND(AVG(${letters.wordCount}) FILTER (WHERE ${letters.wordCount} > 0 AND ${letters.deliveryState} <> 'RECALLED')), 0)::int`,
+          replyLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.replyToLetterId} IS NOT NULL AND ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))::int`,
+          anonymousLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.senderType} = 'ANONYMOUS' AND ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))::int`,
+          encryptedLetters: sql<number>`COUNT(*) FILTER (WHERE ${letters.encryptionVersion} > 0 AND ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))::int`,
+          totalDistanceKm: sql<number>`COALESCE(SUM(${letters.distanceKm}) FILTER (WHERE ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK')), 0)::int`,
+          avgDistanceKm: sql<number>`COALESCE(ROUND(AVG(${letters.distanceKm}) FILTER (WHERE ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))), 0)::int`,
+          avgTransitHours: sql<number>`COALESCE(ROUND(AVG(${letters.totalHours}) FILTER (WHERE ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))), 0)::int`,
+          avgWordCount: sql<number>`COALESCE(ROUND(AVG(${letters.wordCount}) FILTER (WHERE ${letters.wordCount} > 0 AND ${letters.deliveryState} NOT IN ('RECALLED', 'SHARED_LINK'))), 0)::int`,
         })
         .from(letters),
       Promise.all([
@@ -256,7 +256,7 @@ async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
                COUNT(*) FILTER (WHERE sender_type = 'ANONYMOUS')::int AS anon_cnt,
                COUNT(*) FILTER (WHERE encryption_version > 0)::int AS e2ee_cnt
         FROM letters
-        WHERE delivery_state <> 'RECALLED'
+        WHERE delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
           AND sent_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '13 days'
         GROUP BY 1
         ORDER BY 1 ASC
@@ -273,7 +273,7 @@ async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
         SELECT TO_CHAR(DATE_TRUNC('hour', sent_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24') AS hr,
                COUNT(*)::int AS cnt
         FROM letters
-        WHERE delivery_state <> 'RECALLED'
+        WHERE delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
           AND sent_at >= DATE_TRUNC('hour', NOW() AT TIME ZONE 'UTC') - INTERVAL '23 hours'
         GROUP BY 1
         ORDER BY 1 ASC
@@ -298,7 +298,7 @@ async function computeAdminOverviewStats(): Promise<AdminOverviewStats> {
           COALESCE(ROUND(AVG(total_hours)), 0)::int AS avg_hours,
           COALESCE(ROUND(AVG(distance_km)), 0)::int AS avg_dist
         FROM letters
-        WHERE delivery_state <> 'RECALLED'
+        WHERE delivery_state NOT IN ('RECALLED', 'SHARED_LINK')
         GROUP BY carrier_mode
         ORDER BY cnt DESC
         LIMIT 6

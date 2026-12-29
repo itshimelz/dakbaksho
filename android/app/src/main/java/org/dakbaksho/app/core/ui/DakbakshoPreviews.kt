@@ -142,6 +142,16 @@ fun NoticesPopoverPreview() {
     val samplePayload = NativeNoticesPayload(
         notices = listOf(
             NativeNoticeItem(
+                id = "n0",
+                kind = "sealed_link_opened",
+                title = "Wax seal broken",
+                message = "Your sealed letter to The Guest was just opened.",
+                timeLabel = "30 DEC 2026 · 00:01",
+                read = false,
+                targetPath = "/profile/shared",
+                isServerNotification = true,
+            ),
+            NativeNoticeItem(
                 id = "n1",
                 kind = "mail_in_transit",
                 title = "Letter from শঙ্খনীল",
