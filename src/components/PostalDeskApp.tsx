@@ -1782,6 +1782,13 @@ function PostalDeskAppInner({
         void handleRespondContactRequest(detail.requestId, detail.action);
         return;
       }
+      if (detail.type === 'track_letter' && typeof detail.letterId === 'string' && detail.letterId) {
+        setAtlasLetterId(detail.letterId);
+        startTransition(() => {
+          setActiveTab('atlas');
+        });
+        return;
+      }
       if (detail.type === 'compose_to_contact' && typeof detail.poBox === 'string') {
         const contactName = typeof detail.name === 'string' ? detail.name.trim() : '';
         const contactCity = typeof detail.city === 'string' ? detail.city : '';

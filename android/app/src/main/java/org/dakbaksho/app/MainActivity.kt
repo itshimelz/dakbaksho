@@ -71,6 +71,9 @@ import org.dakbaksho.app.feature.sealedlinks.components.SealedLinkPreviewSheet
 import org.dakbaksho.app.feature.shell.DakbakshoShellContent
 import org.dakbaksho.app.feature.shell.ShellEffect
 import org.dakbaksho.app.feature.shell.ShellViewModel
+import org.dakbaksho.app.feature.transit.TransitContent
+import org.dakbaksho.app.feature.transit.TransitEffect
+import org.dakbaksho.app.feature.transit.TransitViewModel
 import org.dakbaksho.app.navigation.DeskDestination
 import org.dakbaksho.app.platform.DeskNavCoordinator
 import org.dakbaksho.app.platform.FcmSyncCoordinator
@@ -92,6 +95,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var appContainer: AppContainer
     private lateinit var viewModel: ShellViewModel
+    private lateinit var transitViewModel: TransitViewModel
     private lateinit var contactsViewModel: ContactsViewModel
     private lateinit var sealedLinksViewModel: SealedLinksViewModel
     private lateinit var appUpdater: AppUpdater
@@ -135,6 +139,10 @@ class MainActivity : ComponentActivity() {
             this,
             ShellViewModel.factory(appContainer),
         )[ShellViewModel::class.java]
+        transitViewModel = ViewModelProvider(
+            this,
+            TransitViewModel.factory(appContainer),
+        )[TransitViewModel::class.java]
         contactsViewModel = ViewModelProvider(
             this,
             ContactsViewModel.factory(appContainer),
@@ -184,6 +192,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.effects.collect(::handleShellEffect) }
+                launch { transitViewModel.effects.collect(::handleTransitEffect) }
                 launch { contactsViewModel.effects.collect(::handleContactsEffect) }
                 launch { sealedLinksViewModel.effects.collect(::handleSealedLinksEffect) }
             }
@@ -193,6 +202,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val transitUiState by transitViewModel.uiState.collectAsStateWithLifecycle()
             val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
             val sealedLinksUiState by sealedLinksViewModel.uiState.collectAsStateWithLifecycle()
             val pendingRemoveContact by pendingRemoveContactFlow.collectAsStateWithLifecycle()
@@ -234,6 +244,7 @@ class MainActivity : ComponentActivity() {
 
             val overlayBackEnabled = updateUiState != null ||
                 pendingRemoveContact != null ||
+                transitUiState.pendingRecallLetter != null ||
                 contactsUiState.addContactSheetOpen ||
                 sealedLinksUiState.pendingRevokeItem != null ||
                 sealedLinksUiState.previewItem != null ||
@@ -249,6 +260,15 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(uiState.chromeState.isGaslamp, uiState.showChrome) {
                 updateSystemBars(dark = uiState.chromeState.isGaslamp || !uiState.showChrome)
+            }
+
+            LaunchedEffect(uiState.showNativeTransit, uiState.chromeState.isSignedIn) {
+                transitViewModel.onAuthStateChanged(uiState.chromeState.isSignedIn)
+                if (uiState.showNativeTransit) {
+                    transitViewModel.onScreenVisible()
+                } else {
+                    transitViewModel.onScreenHidden()
+                }
             }
 
             LaunchedEffect(uiState.activeTab, uiState.chromeState.isSignedIn) {
@@ -321,6 +341,27 @@ class MainActivity : ComponentActivity() {
                                 entryProvider = entryProvider {
                                     entry<DeskDestination.Tab> { destination ->
                                         when (destination.tab) {
+                                            DeskTab.TRANSIT -> {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .background(DakbakshoColors.current.deskBg),
+                                                ) {
+                                                    TransitContent(
+                                                        state = transitUiState,
+                                                        topPadding = topPadding,
+                                                        bottomPadding = bottomPadding,
+                                                        onSelectFilter = transitViewModel::onSelectFilter,
+                                                        onTrack = transitViewModel::onTrack,
+                                                        onRecall = transitViewModel::onRequestRecall,
+                                                        onJumpDesk = transitViewModel::onJumpDesk,
+                                                        onCopyPoBox = transitViewModel::onCopyPoBox,
+                                                        onCopyGuestPass = transitViewModel::onCopyGuestPass,
+                                                        onResetGuestDesk = transitViewModel::onResetGuestDesk,
+                                                        onRetry = { transitViewModel.refresh(force = true) },
+                                                    )
+                                                }
+                                            }
                                             DeskTab.CONTACTS -> {
                                                 Box(
                                                     modifier = Modifier
@@ -355,7 +396,6 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             DeskTab.DESK,
-                                            DeskTab.TRANSIT,
                                             DeskTab.LETTERBOX,
                                             DeskTab.ATLAS,
                                             DeskTab.PROFILE,
@@ -446,6 +486,21 @@ class MainActivity : ComponentActivity() {
                             ),
                             onConfirm = sealedLinksViewModel::onConfirmRevoke,
                             onDismiss = sealedLinksViewModel::onDismissRevoke,
+                        )
+                    }
+
+                    transitUiState.pendingRecallLetter?.let { letter ->
+                        ArchivalConfirmBottomSheet(
+                            request = NativeConfirmSheetRequest(
+                                requestId = "native-recall-letter-${letter.id}",
+                                title = "Recall this letter?",
+                                message = "Stop your letter to ${letter.recipientName} before it leaves the post office? Recalled letters remain in your Transit log for 7 days.",
+                                confirmLabel = "Recall letter",
+                                cancelLabel = "Keep in transit",
+                                tone = "danger",
+                            ),
+                            onConfirm = transitViewModel::onConfirmRecall,
+                            onDismiss = transitViewModel::onDismissRecall,
                         )
                     }
 
@@ -577,6 +632,11 @@ class MainActivity : ComponentActivity() {
             pendingRemoveContactFlow.value = null
             return
         }
+        if (transitViewModel.uiState.value.pendingRecallLetter != null &&
+            transitViewModel.onBackPressed()
+        ) {
+            return
+        }
         if ((sealedLinksViewModel.uiState.value.pendingRevokeItem != null ||
                 sealedLinksViewModel.uiState.value.previewItem != null) &&
             sealedLinksViewModel.onBackPressed()
@@ -593,6 +653,47 @@ class MainActivity : ComponentActivity() {
         }
         webViewHost.handleWebBack {
             popBackStackAndSync(backStack)
+        }
+    }
+
+    private fun handleTransitEffect(effect: TransitEffect) {
+        when (effect) {
+            is TransitEffect.TrackOnAtlas -> {
+                viewModel.onSelectTab(DeskTab.ATLAS)
+                val payload = JSONObject()
+                    .put("type", "track_letter")
+                    .put("letterId", effect.letterId)
+                    .toString()
+                webViewHost.dispatchNativeAction(payload)
+            }
+            TransitEffect.JumpToDesk -> {
+                viewModel.onSelectTab(DeskTab.DESK)
+            }
+            TransitEffect.CopyPoBox -> {
+                val code = viewModel.uiState.value.chromeState.poBoxCode?.trim().orEmpty()
+                if (code.isNotEmpty()) {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Dakbaksho PO Box", code))
+                    Toast.makeText(this, "Copied PO Box $code", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "No PO Box assigned yet", Toast.LENGTH_SHORT).show()
+                }
+            }
+            is TransitEffect.CopyGuestPass -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Private Desk Link", effect.url))
+                Toast.makeText(this, "Private desk link copied", Toast.LENGTH_SHORT).show()
+            }
+            TransitEffect.ResetGuestDesk -> {
+                val payload = JSONObject()
+                    .put("type", "reset_guest_desk")
+                    .toString()
+                webViewHost.dispatchNativeAction(payload)
+            }
+            is TransitEffect.ConfirmRecall -> Unit
+            is TransitEffect.ShowToast -> {
+                Toast.makeText(this, effect.message, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

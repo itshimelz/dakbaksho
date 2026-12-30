@@ -48,6 +48,10 @@ import org.dakbaksho.app.core.ui.ArchivalSectionHeader
 import org.dakbaksho.app.core.ui.ArchivalSegmentOption
 import org.dakbaksho.app.core.ui.ArchivalSegmentedControl
 import org.dakbaksho.app.core.ui.ArchivalTextInput
+import org.dakbaksho.app.core.ui.SheetBodyFrame
+import org.dakbaksho.app.core.ui.SheetListItemFrame
+import org.dakbaksho.app.core.ui.sheetSideAndBottomBorder
+import org.dakbaksho.app.core.ui.sheetSideAndTopBorder
 import org.dakbaksho.app.domain.model.DeskContactItem
 import org.dakbaksho.app.domain.model.IncomingContactRequestItem
 import org.dakbaksho.app.domain.model.OutgoingContactRequestItem
@@ -56,10 +60,6 @@ import org.dakbaksho.app.feature.contacts.components.ContactsErrorBanner
 import org.dakbaksho.app.feature.contacts.components.ContactsLoadingState
 import org.dakbaksho.app.feature.contacts.components.IncomingRequestRow
 import org.dakbaksho.app.feature.contacts.components.OutgoingRequestRow
-import org.dakbaksho.app.feature.contacts.components.SheetBodyFrame
-import org.dakbaksho.app.feature.contacts.components.SheetListItemFrame
-import org.dakbaksho.app.feature.contacts.components.sheetSideAndBottomBorder
-import org.dakbaksho.app.feature.contacts.components.sheetSideAndTopBorder
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -50,14 +50,14 @@ import org.dakbaksho.app.core.ui.ArchivalIconButton
 import org.dakbaksho.app.core.ui.ArchivalIcons
 import org.dakbaksho.app.core.ui.ArchivalSegmentOption
 import org.dakbaksho.app.core.ui.ArchivalSegmentedControl
+import org.dakbaksho.app.core.ui.SheetBodyFrame
+import org.dakbaksho.app.core.ui.SheetListItemFrame
+import org.dakbaksho.app.core.ui.sheetSideAndBottomBorder
+import org.dakbaksho.app.core.ui.sheetSideAndTopBorder
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkQuota
 import org.dakbaksho.app.domain.model.SharedLinkStationery
 import org.dakbaksho.app.domain.model.SharedLinkStatus
-import org.dakbaksho.app.feature.contacts.components.SheetBodyFrame
-import org.dakbaksho.app.feature.contacts.components.SheetListItemFrame
-import org.dakbaksho.app.feature.contacts.components.sheetSideAndBottomBorder
-import org.dakbaksho.app.feature.contacts.components.sheetSideAndTopBorder
 import org.dakbaksho.app.feature.sealedlinks.components.SealedLinkRowCard
 
 @OptIn(ExperimentalMaterial3Api::class)

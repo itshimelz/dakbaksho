@@ -62,6 +62,9 @@ data class ShellUiState(
     val activeTab: DeskTab
         get() = DeskTab.fromRouteKey(chromeState.activeTab)
 
+    val showNativeTransit: Boolean
+        get() = isDeskShellRoute && !isSealedLinksRoute && activeTab == DeskTab.TRANSIT && !hasLoadError
+
     val showNativeContacts: Boolean
         get() = isDeskShellRoute && !isSealedLinksRoute && activeTab == DeskTab.CONTACTS && !hasLoadError
 

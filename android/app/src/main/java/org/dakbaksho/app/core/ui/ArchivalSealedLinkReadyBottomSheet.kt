@@ -40,7 +40,6 @@ import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
-import org.dakbaksho.app.feature.contacts.components.DashedHorizontalRule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

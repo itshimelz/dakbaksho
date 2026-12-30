@@ -45,6 +45,7 @@ import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalIconButton
 import org.dakbaksho.app.core.ui.ArchivalIcons
 import org.dakbaksho.app.core.ui.ArchivalTextInput
+import org.dakbaksho.app.core.ui.DashedHorizontalRule
 import org.dakbaksho.app.domain.model.ContactLocalMeta
 import org.dakbaksho.app.feature.contacts.ContactRowUi
 

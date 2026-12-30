@@ -16,18 +16,23 @@ import org.dakbaksho.app.core.local.db.DraftDao
 import org.dakbaksho.app.core.local.db.LetterDao
 import org.dakbaksho.app.core.network.DakbakshoApiClient
 import org.dakbaksho.app.data.remote.ContactsApi
+import org.dakbaksho.app.data.remote.LettersApi
 import org.dakbaksho.app.data.remote.SharedLinksApi
 import org.dakbaksho.app.data.remote.SyncApi
 import org.dakbaksho.app.data.repository.ContactsRepositoryImpl
+import org.dakbaksho.app.data.repository.LettersRepositoryImpl
 import org.dakbaksho.app.data.repository.SharedLinksRepositoryImpl
 import org.dakbaksho.app.data.repository.ShellStateRepositoryImpl
 import org.dakbaksho.app.data.repository.SyncRepositoryImpl
 import org.dakbaksho.app.domain.repository.ContactsRepository
+import org.dakbaksho.app.domain.repository.LettersRepository
 import org.dakbaksho.app.domain.repository.SharedLinksRepository
 import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
 import org.dakbaksho.app.domain.usecase.LoadContactsUseCase
 import org.dakbaksho.app.domain.usecase.ManageContactUseCase
+import org.dakbaksho.app.domain.usecase.ObserveTransitLettersUseCase
+import org.dakbaksho.app.domain.usecase.RecallLetterUseCase
 import org.dakbaksho.app.domain.usecase.SyncMailboxUseCase
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -77,6 +82,18 @@ class AppContainer(context: Context) {
         syncRepository = syncRepository,
         preferences = preferences,
     )
+    val lettersApi: LettersApi = LettersApi(apiClient)
+    val lettersRepository: LettersRepository = LettersRepositoryImpl(
+        letterDao = letterDao,
+        syncMailboxUseCase = syncMailboxUseCase,
+        lettersApi = lettersApi,
+        preferences = preferences,
+        shellCachePrefs = shellCachePrefs,
+    )
+    val observeTransitLettersUseCase: ObserveTransitLettersUseCase =
+        ObserveTransitLettersUseCase(lettersRepository)
+    val recallLetterUseCase: RecallLetterUseCase =
+        RecallLetterUseCase(lettersRepository)
     val loadContactsUseCase: LoadContactsUseCase = LoadContactsUseCase(contactsRepository)
     val manageContactUseCase: ManageContactUseCase = ManageContactUseCase(contactsRepository)
 

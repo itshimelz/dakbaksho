@@ -49,6 +49,7 @@ import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import org.dakbaksho.app.core.theme.letterFontSpec
 import org.dakbaksho.app.core.ui.ArchivalBadge
 import org.dakbaksho.app.core.ui.ArchivalIcons
+import org.dakbaksho.app.core.ui.DashedHorizontalRule
 import org.dakbaksho.app.core.ui.PostageStampGraphic
 import org.dakbaksho.app.core.ui.StampRegistry
 import org.dakbaksho.app.core.ui.WaxSealGraphic
@@ -57,7 +58,6 @@ import org.dakbaksho.app.core.ui.stationeryInkColor
 import org.dakbaksho.app.core.ui.stationeryPaperColor
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkStatus
-import org.dakbaksho.app.feature.contacts.components.DashedHorizontalRule
 
 private enum class ActivityState {
     DONE,

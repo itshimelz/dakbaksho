@@ -39,6 +39,7 @@ import org.dakbaksho.app.core.ui.ArchivalBadge
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalIcons
+import org.dakbaksho.app.core.ui.DashedHorizontalRule
 import org.dakbaksho.app.core.ui.PostageStampGraphic
 import org.dakbaksho.app.core.ui.WaxSealGraphic
 import org.dakbaksho.app.core.ui.archivalInitials
@@ -46,7 +47,6 @@ import org.dakbaksho.app.core.ui.drawAirmailBorder
 import org.dakbaksho.app.core.ui.stationeryPaperColor
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkStatus
-import org.dakbaksho.app.feature.contacts.components.DashedHorizontalRule
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
