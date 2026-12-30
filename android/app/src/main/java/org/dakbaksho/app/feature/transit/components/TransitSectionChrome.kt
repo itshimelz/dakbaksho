@@ -13,21 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +37,9 @@ import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalIcons
+import org.dakbaksho.app.core.ui.ArchivalTabBar
+import org.dakbaksho.app.core.ui.ArchivalTabItem
+import org.dakbaksho.app.core.ui.ArchivalTabLayout
 import org.dakbaksho.app.domain.model.TransitFilter
 import org.dakbaksho.app.feature.transit.TransitCounts
 import java.util.Locale
@@ -100,111 +98,47 @@ fun TransitFilterToolbar(
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.parchmentAlt, RectangleShape)
-            .border(1.dp, palette.ruleDark, RectangleShape)
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TransitFilterTab(
-            icon = ArchivalIcons.Clock,
-            label = "All",
-            count = counts.all,
-            active = selected == TransitFilter.ALL,
-            activeColor = if (palette.isDark) palette.brass else palette.waxRed,
-            onClick = { onSelect(TransitFilter.ALL) },
-            modifier = Modifier.weight(1f),
-        )
-        TransitFilterTab(
-            icon = ArchivalIcons.ArrowDownLeft,
-            label = "Receiving",
-            count = counts.incoming,
-            active = selected == TransitFilter.INCOMING,
-            activeColor = if (palette.isDark) palette.pineText else palette.waxPine,
-            onClick = { onSelect(TransitFilter.INCOMING) },
-            modifier = Modifier.weight(1f),
-        )
-        TransitFilterTab(
-            icon = ArchivalIcons.ArrowUpRight,
-            label = "Sending",
-            count = counts.outgoing,
-            active = selected == TransitFilter.OUTGOING,
-            activeColor = if (palette.isDark) palette.dangerText else palette.waxRed,
-            onClick = { onSelect(TransitFilter.OUTGOING) },
-            modifier = Modifier.weight(1f),
-        )
-        TransitFilterTab(
-            icon = ArchivalIcons.ArrowLeft,
-            label = "Recalled",
-            count = counts.recalled,
-            active = selected == TransitFilter.RECALLED,
-            activeColor = if (palette.isDark) GaslampOutgoingHead else DaylightRecalledTab,
-            onClick = { onSelect(TransitFilter.RECALLED) },
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
+    val allAccent = if (palette.isDark) palette.brass else palette.waxRed
+    val incomingAccent = if (palette.isDark) palette.pineText else palette.waxPine
+    val outgoingAccent = if (palette.isDark) palette.dangerText else palette.waxRed
+    val recalledAccent = if (palette.isDark) GaslampOutgoingHead else DaylightRecalledTab
 
-@Composable
-private fun TransitFilterTab(
-    icon: ImageVector,
-    label: String,
-    count: Int,
-    active: Boolean,
-    activeColor: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = DakbakshoColors.current
-    val fgColor = if (active) activeColor else palette.inkMuted
-
-    Row(
-        modifier = modifier
-            .defaultMinSize(minHeight = 42.dp)
-            .drawBehind {
-                if (active) {
-                    val stroke = 2.dp.toPx()
-                    drawRect(
-                        color = activeColor,
-                        topLeft = Offset(0f, size.height - stroke),
-                        size = Size(size.width, stroke),
-                    )
-                }
-            }
-            .selectable(
-                selected = active,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = "$label ($count)" }
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = fgColor,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = count.toString(),
-            style = TextStyle(
-                fontFamily = SpecialEliteFontFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = 11.sp,
-                lineHeight = 12.sp,
-                fontFeatureSettings = "tnum",
-                color = fgColor,
-                platformStyle = TransitStampPlatformStyle,
+    val items = remember(counts, allAccent, incomingAccent, outgoingAccent, recalledAccent) {
+        listOf(
+            ArchivalTabItem(
+                value = TransitFilter.ALL,
+                label = "All",
+                count = counts.all,
+                accentColor = allAccent,
             ),
-            maxLines = 1,
+            ArchivalTabItem(
+                value = TransitFilter.INCOMING,
+                label = "Receiving",
+                count = counts.incoming,
+                accentColor = incomingAccent,
+            ),
+            ArchivalTabItem(
+                value = TransitFilter.OUTGOING,
+                label = "Sending",
+                count = counts.outgoing,
+                accentColor = outgoingAccent,
+            ),
+            ArchivalTabItem(
+                value = TransitFilter.RECALLED,
+                label = "Recalled",
+                count = counts.recalled,
+                accentColor = recalledAccent,
+            ),
         )
     }
+
+    ArchivalTabBar(
+        items = items,
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier,
+        layout = ArchivalTabLayout.ADAPTIVE,
+    )
 }
 
 @Composable
@@ -216,6 +150,7 @@ fun TransitSectionHeader(
     infoExpanded: Boolean,
     onToggleInfo: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    isFirst: Boolean = false,
 ) {
     val palette = DakbakshoColors.current
     val accentColor = when (kind) {
@@ -228,7 +163,7 @@ fun TransitSectionHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 10.dp),
+            .padding(top = if (isFirst) 2.dp else 10.dp, bottom = 7.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
@@ -294,22 +229,29 @@ fun TransitSectionHeader(
             if (infoText != null && onToggleInfo != null) {
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
-                        .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape)
                         .clickable(role = Role.Button, onClick = onToggleInfo)
                         .semantics { contentDescription = "About $label" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "i",
-                        style = TextStyle(
-                            fontFamily = ArchivalSerifFontFamily,
-                            fontSize = 11.sp,
-                            color = accentColor,
-                            platformStyle = TransitStampPlatformStyle,
-                        ),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, accentColor.copy(alpha = 0.65f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "i",
+                            style = TextStyle(
+                                fontFamily = ArchivalSerifFontFamily,
+                                fontSize = 11.sp,
+                                color = accentColor,
+                                platformStyle = TransitStampPlatformStyle,
+                            ),
+                        )
+                    }
                 }
             }
 

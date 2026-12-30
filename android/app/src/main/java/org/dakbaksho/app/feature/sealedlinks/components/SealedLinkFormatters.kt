@@ -17,6 +17,18 @@ internal fun statusBadgeTone(status: SharedLinkStatus): ArchivalBadgeTone = when
     SharedLinkStatus.REVOKED -> ArchivalBadgeTone.NEUTRAL
 }
 
+private val monthYearFormatter = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat = SimpleDateFormat("MMMM, yyyy", Locale.ENGLISH)
+}
+
+private val fullDateTimeFormatter = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat = SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault())
+}
+
+private val shortDateTimeFormatter = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
+}
+
 internal fun format1886Date(ms: Long): String {
     if (ms <= 0L) return ""
     return runCatching {
@@ -29,7 +41,7 @@ internal fun format1886Date(ms: Long): String {
             day % 10 == 3 -> "rd"
             else -> "th"
         }
-        val monthYear = SimpleDateFormat("MMMM, yyyy", Locale.ENGLISH).format(Date(ms))
+        val monthYear = monthYearFormatter.get()!!.format(Date(ms))
         "$day$suffix $monthYear"
     }.getOrDefault("")
 }
@@ -37,14 +49,14 @@ internal fun format1886Date(ms: Long): String {
 internal fun formatSealedDateTime(ms: Long): String {
     if (ms <= 0L) return ""
     return runCatching {
-        SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(ms))
+        fullDateTimeFormatter.get()!!.format(Date(ms))
     }.getOrDefault("")
 }
 
 internal fun formatSealedShortDate(ms: Long): String {
     if (ms <= 0L) return ""
     return runCatching {
-        SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(ms))
+        shortDateTimeFormatter.get()!!.format(Date(ms))
     }.getOrDefault("")
 }
 

@@ -20,9 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
@@ -94,15 +91,8 @@ fun TransitGuestStrip(
         modifier = modifier
             .fillMaxWidth()
             .background(palette.deskSurface, RectangleShape)
-            .border(1.dp, palette.deskBorder, RectangleShape)
-            .drawBehind {
-                drawRect(
-                    color = palette.brass,
-                    topLeft = Offset.Zero,
-                    size = Size(3.dp.toPx(), size.height),
-                )
-            }
-            .padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+            .border(1.dp, palette.brass.copy(alpha = 0.52f), RectangleShape)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
             .semantics { contentDescription = "Private Desk" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -143,7 +133,7 @@ fun TransitGuestStrip(
 
             Row(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 32.dp)
+                    .defaultMinSize(minHeight = 34.dp)
                     .background(copyBg, RectangleShape)
                     .border(1.dp, copyBorder, RectangleShape)
                     .clickable(role = Role.Button) {
@@ -151,7 +141,7 @@ fun TransitGuestStrip(
                         copied = true
                     }
                     .semantics { contentDescription = "Copy your Private Desk link" }
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -178,11 +168,11 @@ fun TransitGuestStrip(
             if (onResetGuestDesk != null) {
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 32.dp)
+                        .defaultMinSize(minHeight = 34.dp)
                         .border(1.dp, palette.deskBorder, RectangleShape)
                         .clickable(role = Role.Button, onClick = onResetGuestDesk)
                         .semantics { contentDescription = "Start a new Private Desk" }
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

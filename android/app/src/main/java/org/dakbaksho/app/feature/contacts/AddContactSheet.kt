@@ -51,7 +51,7 @@ fun AddContactSheet(
 
     ArchivalBottomSheet(
         title = "Send contact request",
-        subtitle = "Enter a PO Box or @dakbaksho.org handle. They will receive a notice and must accept before you are added to each other's Contacts.",
+        subtitle = "Enter a PO Box or @dakbaksho.org handle to send a request.",
         dismissible = !busy,
         onDismiss = {
             if (!busy) {
@@ -91,7 +91,7 @@ fun AddContactSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

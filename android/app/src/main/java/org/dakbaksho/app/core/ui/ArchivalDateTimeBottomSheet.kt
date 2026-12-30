@@ -327,16 +327,19 @@ fun ArchivalDateTimeBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            val sectionBorder = palette.ruleLight.copy(alpha = if (palette.isDark) 0.72f else 0.85f)
+            val controlBorder = palette.ruleDark.copy(alpha = if (palette.isDark) 0.50f else 0.45f)
+
             // Release summary strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, palette.ruleLight, RectangleShape)
-                    .padding(horizontal = 11.dp, vertical = 9.dp),
+                    .background(palette.parchmentAlt, RectangleShape)
+                    .border(1.dp, sectionBorder, RectangleShape)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -361,10 +364,13 @@ fun ArchivalDateTimeBottomSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = formatSummaryDate(draftMs),
-                    fontFamily = SpecialEliteFontFamily,
-                    fontSize = 10.5.sp,
-                    letterSpacing = 0.3.sp,
-                    color = palette.inkPrimary,
+                    style = TextStyle(
+                        fontFamily = SpecialEliteFontFamily,
+                        fontSize = 10.5.sp,
+                        letterSpacing = 0.3.sp,
+                        fontFeatureSettings = "tnum",
+                        color = palette.inkPrimary,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -395,7 +401,7 @@ fun ArchivalDateTimeBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, palette.ruleLight, RectangleShape)
+                    .border(1.dp, sectionBorder, RectangleShape)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -498,14 +504,18 @@ fun ArchivalDateTimeBottomSheet(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .height(38.dp)
-                                                .alpha(if (disabled) 0.30f else 1f)
+                                                .alpha(if (disabled) 0.44f else 1f)
                                                 .background(
-                                                    if (selected) palette.waxRed else palette.surfaceElevated,
+                                                    when {
+                                                        selected -> palette.waxRed
+                                                        disabled -> palette.surfaceElevated.copy(alpha = 0f)
+                                                        else -> palette.surfaceElevated
+                                                    },
                                                     RectangleShape,
                                                 )
                                                 .then(
                                                     if (!selected && isToday) {
-                                                        Modifier.border(1.dp, palette.ruleDark, RectangleShape)
+                                                        Modifier.border(1.dp, controlBorder, RectangleShape)
                                                     } else {
                                                         Modifier
                                                     },
@@ -528,10 +538,17 @@ fun ArchivalDateTimeBottomSheet(
                                         ) {
                                             Text(
                                                 text = dayNumber,
-                                                fontFamily = SpecialEliteFontFamily,
-                                                fontSize = 12.sp,
-                                                color = if (selected) palette.onWax else palette.inkPrimary,
-                                                textAlign = TextAlign.Center,
+                                                style = TextStyle(
+                                                    fontFamily = SpecialEliteFontFamily,
+                                                    fontSize = 12.sp,
+                                                    fontFeatureSettings = "tnum",
+                                                    color = when {
+                                                        selected -> palette.onWax
+                                                        disabled -> palette.inkMuted
+                                                        else -> palette.inkPrimary
+                                                    },
+                                                    textAlign = TextAlign.Center,
+                                                ),
                                             )
                                         }
                                     }
@@ -547,7 +564,7 @@ fun ArchivalDateTimeBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, palette.ruleLight, RectangleShape)
+                    .border(1.dp, sectionBorder, RectangleShape)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -577,6 +594,7 @@ fun ArchivalDateTimeBottomSheet(
                 ) {
                     TimeStepperBox(
                         valueText = hour12.toString().padStart(2, '0'),
+                        borderColor = controlBorder,
                         decreaseLabel = "Decrease hour",
                         increaseLabel = "Increase hour",
                         onDecrease = { stepHour(-1) },
@@ -591,6 +609,7 @@ fun ArchivalDateTimeBottomSheet(
                     )
                     TimeStepperBox(
                         valueText = minute.toString().padStart(2, '0'),
+                        borderColor = controlBorder,
                         decreaseLabel = "Decrease minute",
                         increaseLabel = "Increase minute",
                         onDecrease = { stepMinute(-1) },
@@ -600,7 +619,7 @@ fun ArchivalDateTimeBottomSheet(
                     Row(
                         modifier = Modifier
                             .height(40.dp)
-                            .border(1.dp, palette.ruleDark, RectangleShape),
+                            .border(1.dp, controlBorder, RectangleShape),
                     ) {
                         PeriodToggleButton(
                             label = "AM",
@@ -611,7 +630,7 @@ fun ArchivalDateTimeBottomSheet(
                             modifier = Modifier
                                 .width(1.dp)
                                 .fillMaxHeight()
-                                .background(palette.ruleDark),
+                                .background(controlBorder),
                         )
                         PeriodToggleButton(
                             label = "PM",
@@ -645,7 +664,7 @@ private fun CalendarNavButton(
     val palette = DakbakshoColors.current
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(36.dp)
             .alpha(if (enabled) 1f else 0.35f)
             .background(palette.parchmentAlt, RectangleShape)
             .border(1.dp, palette.ruleLight, RectangleShape)
@@ -664,6 +683,7 @@ private fun CalendarNavButton(
 @Composable
 private fun TimeStepperBox(
     valueText: String,
+    borderColor: androidx.compose.ui.graphics.Color,
     decreaseLabel: String,
     increaseLabel: String,
     onDecrease: () -> Unit,
@@ -675,7 +695,7 @@ private fun TimeStepperBox(
         modifier = modifier
             .height(40.dp)
             .background(palette.parchment, RectangleShape)
-            .border(1.dp, palette.ruleLight, RectangleShape),
+            .border(1.dp, borderColor, RectangleShape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -698,6 +718,7 @@ private fun TimeStepperBox(
                 fontFamily = SpecialEliteFontFamily,
                 fontSize = 13.sp,
                 letterSpacing = 0.6.sp,
+                fontFeatureSettings = "tnum",
                 color = palette.inkPrimary,
                 textAlign = TextAlign.Center,
             ),

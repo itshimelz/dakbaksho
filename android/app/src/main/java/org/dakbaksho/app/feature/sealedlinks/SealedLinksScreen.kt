@@ -48,8 +48,9 @@ import org.dakbaksho.app.core.ui.ArchivalCard
 import org.dakbaksho.app.core.ui.ArchivalEmptyState
 import org.dakbaksho.app.core.ui.ArchivalIconButton
 import org.dakbaksho.app.core.ui.ArchivalIcons
-import org.dakbaksho.app.core.ui.ArchivalSegmentOption
-import org.dakbaksho.app.core.ui.ArchivalSegmentedControl
+import org.dakbaksho.app.core.ui.ArchivalTabBar
+import org.dakbaksho.app.core.ui.ArchivalTabItem
+import org.dakbaksho.app.core.ui.ArchivalTabLayout
 import org.dakbaksho.app.core.ui.SheetBodyFrame
 import org.dakbaksho.app.core.ui.SheetListItemFrame
 import org.dakbaksho.app.core.ui.sheetSideAndBottomBorder
@@ -112,12 +113,22 @@ fun SealedLinksContent(
     }
 
     val counts = state.counts
-    val filterOptions = remember(counts) {
+    val filterItems = remember(counts, palette.isDark) {
+        val allAccent = if (palette.isDark) palette.brass else palette.waxRed
+        val openedAccent = if (palette.isDark) palette.pineText else palette.waxPine
         SealedLinkFilter.entries.map { filter ->
-            ArchivalSegmentOption(
+            val accent = when (filter) {
+                SealedLinkFilter.ALL -> allAccent
+                SealedLinkFilter.SEALED -> palette.warningAccent
+                SealedLinkFilter.OPENED -> openedAccent
+                SealedLinkFilter.REPLIED -> palette.infoBlue
+                SealedLinkFilter.REVOKED -> palette.dangerText
+            }
+            ArchivalTabItem(
                 value = filter,
                 label = filter.label,
                 count = counts.countFor(filter),
+                accentColor = accent,
             )
         }
     }
@@ -152,7 +163,7 @@ fun SealedLinksContent(
                 bottom = bottomPadding + 20.dp,
             ),
         ) {
-            item(key = "sealed_links_header") {
+            item(key = "sealed_links_header", contentType = "header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -209,12 +220,11 @@ fun SealedLinksContent(
                     }
 
                     if (state.items.isNotEmpty()) {
-                        ArchivalSegmentedControl(
-                            options = filterOptions,
+                        ArchivalTabBar(
+                            items = filterItems,
                             selected = state.filter,
                             onSelect = onSelectFilter,
-                            fullWidth = true,
-                            compact = true,
+                            layout = ArchivalTabLayout.ADAPTIVE,
                         )
                     }
 
@@ -257,7 +267,7 @@ fun SealedLinksContent(
 
             when {
                 state.isLoading && state.items.isEmpty() -> {
-                    item(key = "sealed_links_loading") {
+                    item(key = "sealed_links_loading", contentType = "loading") {
                         SheetBodyFrame {
                             Row(
                                 modifier = Modifier
@@ -286,7 +296,7 @@ fun SealedLinksContent(
                 }
 
                 state.items.isEmpty() -> {
-                    item(key = "sealed_links_empty") {
+                    item(key = "sealed_links_empty", contentType = "empty") {
                         SheetBodyFrame {
                             ArchivalEmptyState(
                                 title = "No sealed links yet",
@@ -304,7 +314,7 @@ fun SealedLinksContent(
                 }
 
                 filteredItems.isEmpty() -> {
-                    item(key = "sealed_links_filtered_empty") {
+                    item(key = "sealed_links_filtered_empty", contentType = "empty") {
                         SheetBodyFrame {
                             ArchivalEmptyState(
                                 title = "No links in this view",
@@ -348,7 +358,7 @@ fun SealedLinksContent(
             }
 
             if (state.nextCursor != null) {
-                item(key = "sealed_links_load_more") {
+                item(key = "sealed_links_load_more", contentType = "load_more") {
                     SheetBodyFrame {
                         Box(
                             modifier = Modifier
@@ -367,7 +377,7 @@ fun SealedLinksContent(
                 }
             }
 
-            item(key = "sealed_links_footer_cap") {
+            item(key = "sealed_links_footer_cap", contentType = "footer_cap") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

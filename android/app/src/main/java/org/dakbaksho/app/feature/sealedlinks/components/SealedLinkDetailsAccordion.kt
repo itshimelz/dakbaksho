@@ -82,6 +82,12 @@ internal fun SealedLinkDetailsAccordion(
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val waitingDashEffect = remember(density) {
+        with(density) {
+            PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 1.8.dp.toPx()), 0f)
+        }
+    }
     var expanded by remember(item.slug, initialExpanded) { mutableStateOf(initialExpanded) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -416,10 +422,7 @@ internal fun SealedLinkDetailsAccordion(
                                                     radius = radius - 0.75.dp.toPx(),
                                                     style = Stroke(
                                                         width = 1.4.dp.toPx(),
-                                                        pathEffect = PathEffect.dashPathEffect(
-                                                            floatArrayOf(2.dp.toPx(), 1.8.dp.toPx()),
-                                                            0f,
-                                                        ),
+                                                        pathEffect = waitingDashEffect,
                                                     ),
                                                 )
                                             } else {

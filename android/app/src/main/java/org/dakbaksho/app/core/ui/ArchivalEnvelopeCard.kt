@@ -1,6 +1,5 @@
 package org.dakbaksho.app.core.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,14 +14,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -121,14 +116,7 @@ fun ArchivalEnvelopeCard(
     val texAlpha = remember(model.paperId) { envelopePaperTextureAlpha(model.paperId) }
 
     val textureBrush = remember(context, texRes) {
-        runCatching {
-            val bmp = BitmapFactory.decodeResource(context.resources, texRes)
-            if (bmp != null) {
-                ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
-            } else {
-                null
-            }
-        }.getOrNull()
+        PaperTextureBrushCache.get(context, texRes)
     }
 
     val flapDash = remember(density) {
@@ -151,16 +139,24 @@ fun ArchivalEnvelopeCard(
         .fillMaxWidth()
         .defaultMinSize(minHeight = minHeight)
         .background(paperBg, RectangleShape)
-        .drawBehind {
-            if (textureBrush != null) {
-                drawRect(brush = textureBrush, alpha = texAlpha)
+        .drawWithCache {
+            val foldGeometry = buildEnvelopeFoldGeometry(size)
+            val agedBrushes = if (model.paperId == "stock-aged") buildAgedVignetteBrushes(size) else null
+            onDrawBehind {
+                if (textureBrush != null) {
+                    drawRect(brush = textureBrush, alpha = texAlpha)
+                }
+                if (agedBrushes != null) {
+                    drawAgedVignette(agedBrushes)
+                } else if (model.paperId == "stock-lined") {
+                    drawLinedPaperRules()
+                }
+                drawEnvelopeFolds(
+                    geometry = foldGeometry,
+                    isOpenOrRecalled = showDashedFlap,
+                    flapDash = flapDash,
+                )
             }
-            if (model.paperId == "stock-aged") {
-                drawAgedVignette()
-            } else if (model.paperId == "stock-lined") {
-                drawLinedPaperRules()
-            }
-            drawEnvelopeFolds(isOpenOrRecalled = showDashedFlap, flapDash = flapDash)
         }
         .drawWithContent {
             drawContent()

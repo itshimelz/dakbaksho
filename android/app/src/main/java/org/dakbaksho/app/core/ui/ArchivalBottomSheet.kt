@@ -58,7 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -124,7 +124,7 @@ fun ArchivalBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    kicker: String? = null,
+    subtitleMaxLines: Int = 3,
     accentTopBorder: Boolean = false,
     dismissible: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
@@ -199,10 +199,12 @@ fun ArchivalBottomSheet(
     ) {
         val sheetShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
         val topBorderColor = when {
-            accentTopBorder -> palette.waxRed
-            palette.isDark -> palette.inkPrimary.copy(alpha = 0.24f)
-            else -> palette.inkPrimary
+            accentTopBorder -> palette.waxRed.copy(alpha = if (palette.isDark) 0.80f else 0.88f)
+            palette.isDark -> palette.inkPrimary.copy(alpha = 0.22f)
+            else -> palette.ruleDark.copy(alpha = 0.50f)
         }
+        val topBorderWidth = if (accentTopBorder) 1.5.dp else 1.dp
+        val dividerColor = palette.ruleLight.copy(alpha = if (palette.isDark) 0.72f else 0.85f)
 
         Column(
             modifier = Modifier
@@ -231,11 +233,10 @@ fun ArchivalBottomSheet(
                 )
                 .clip(sheetShape)
                 .background(palette.parchment, shape = sheetShape)
-                .drawWithContent {
-                    drawContent()
-                    val strokePx = 1.5.dp.toPx()
+                .drawWithCache {
+                    val strokePx = topBorderWidth.toPx()
                     val half = strokePx / 2f
-                    val radiusPx = 18.dp.toPx() - half
+                    val radiusPx = (18.dp.toPx() - half).coerceAtLeast(1f)
                     val diameter = radiusPx * 2f
                     val topPath = Path().apply {
                         arcTo(
@@ -257,11 +258,15 @@ fun ArchivalBottomSheet(
                             forceMoveTo = false,
                         )
                     }
-                    drawPath(
-                        path = topPath,
-                        color = topBorderColor,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                    )
+                    val borderStroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    onDrawWithContent {
+                        drawContent()
+                        drawPath(
+                            path = topPath,
+                            color = topBorderColor,
+                            style = borderStroke,
+                        )
+                    }
                 }
                 .navigationBarsPadding()
                 .imePadding(),
@@ -334,17 +339,17 @@ fun ArchivalBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 10.dp)
-                        .padding(top = 6.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.Top,
+                        .padding(start = 18.dp, end = 10.dp)
+                        .padding(top = 6.dp, bottom = 12.dp),
+                    verticalAlignment = if (subtitle.isNullOrBlank()) Alignment.CenterVertically else Alignment.Top,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 19.5.sp,
-                                lineHeight = 24.sp,
+                                fontSize = 19.sp,
+                                lineHeight = 23.sp,
                                 letterSpacing = (-0.2).sp,
                                 fontWeight = FontWeight.Bold,
                             ),
@@ -362,13 +367,13 @@ fun ArchivalBottomSheet(
                                     fontWeight = FontWeight.Normal,
                                 ),
                                 color = palette.inkSecondary,
-                                maxLines = 2,
+                                maxLines = subtitleMaxLines,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                     if (dismissible) {
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
@@ -380,14 +385,14 @@ fun ArchivalBottomSheet(
                                 imageVector = ArchivalIcons.Close,
                                 contentDescription = "Close",
                                 tint = palette.inkSecondary,
-                                modifier = Modifier.size(17.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
                 }
             }
 
-            HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
+            HorizontalDivider(thickness = 1.dp, color = dividerColor)
 
             Column(
                 modifier = Modifier
@@ -398,12 +403,12 @@ fun ArchivalBottomSheet(
             }
 
             if (footer != null) {
-                HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
+                HorizontalDivider(thickness = 1.dp, color = dividerColor)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.parchment)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                 ) {
                     footer()
                 }
@@ -424,7 +429,7 @@ fun ArchivalUpdateBottomSheet(
         is AppUpdateUiState.Available -> {
             ArchivalBottomSheet(
                 title = "Update Available",
-                kicker = "Dakbaksho · Version ${state.info.latestVersionName}",
+                subtitle = "Version ${state.info.latestVersionName} is ready to install.",
                 accentTopBorder = state.mandatory,
                 dismissible = !state.mandatory,
                 onDismiss = onDismiss,
@@ -453,17 +458,18 @@ fun ArchivalUpdateBottomSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = "Version ${state.info.latestVersionName} is ready to install.",
-                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                        color = palette.inkPrimary,
-                    )
                     if (state.info.releaseNotes.isNotBlank()) {
                         Text(
                             text = state.info.releaseNotes,
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                            color = palette.inkSecondary,
+                        )
+                    } else {
+                        Text(
+                            text = "Install the latest build to receive recent improvements and fixes.",
                             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
                             color = palette.inkSecondary,
                         )
@@ -479,14 +485,13 @@ fun ArchivalUpdateBottomSheet(
             }
             ArchivalBottomSheet(
                 title = "Updating Dakbaksho",
-                kicker = "Dakbaksho · Package Download",
                 dismissible = false,
                 onDismiss = {},
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 22.dp),
+                        .padding(horizontal = 18.dp, vertical = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
@@ -518,7 +523,6 @@ fun ArchivalUpdateBottomSheet(
         is AppUpdateUiState.PermissionRequired -> {
             ArchivalBottomSheet(
                 title = "Allow App Updates",
-                kicker = "Dakbaksho · Installer Permission",
                 dismissible = true,
                 onDismiss = onDismiss,
                 footer = {
@@ -547,7 +551,7 @@ fun ArchivalUpdateBottomSheet(
                     color = palette.inkSecondary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                        .padding(horizontal = 18.dp, vertical = 18.dp),
                 )
             }
         }
@@ -594,7 +598,7 @@ fun ArchivalConfirmBottomSheet(
             color = palette.inkSecondary,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(horizontal = 18.dp, vertical = 18.dp),
         )
     }
 }
@@ -633,13 +637,24 @@ fun ArchivalPickerBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .border(1.dp, palette.ruleDark, shape = RectangleShape)
-                        .background(palette.parchmentAlt, shape = RectangleShape)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                        .border(1.dp, palette.ruleDark.copy(alpha = 0.55f), shape = RectangleShape)
+                        .background(palette.surfaceElevated, shape = RectangleShape)
+                        .padding(start = 12.dp, end = if (query.isNotEmpty()) 4.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.weight(1f)) {
+                    Icon(
+                        imageVector = ArchivalIcons.Search,
+                        contentDescription = null,
+                        tint = palette.inkMuted,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(vertical = 11.dp),
+                    ) {
                         if (query.isEmpty()) {
                             Text(
                                 text = request.searchPlaceholder,
@@ -659,18 +674,22 @@ fun ArchivalPickerBottomSheet(
                         )
                     }
                     if (query.isNotEmpty()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = ArchivalIcons.Close,
-                            contentDescription = "Clear search",
-                            tint = palette.inkSecondary,
+                        Box(
                             modifier = Modifier
-                                .size(16.dp)
-                                .clickable { query = "" },
-                        )
+                                .size(36.dp)
+                                .clickable(role = Role.Button) { query = "" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = ArchivalIcons.Close,
+                                contentDescription = "Clear search",
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
                     }
                 }
-                HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
+                HorizontalDivider(thickness = 1.dp, color = palette.ruleLight.copy(alpha = if (palette.isDark) 0.72f else 0.85f))
             }
 
             if (filtered.isEmpty()) {
@@ -697,17 +716,25 @@ fun ArchivalPickerBottomSheet(
                         key = { it.id },
                     ) { option ->
                         val selected = option.id == request.selectedId
+                        val rowBg = if (selected) {
+                            if (palette.isDark) {
+                                palette.brass.copy(alpha = 0.14f)
+                            } else {
+                                palette.inkPrimary.copy(alpha = 0.07f)
+                            }
+                        } else {
+                            palette.parchment
+                        }
+                        val checkColor = if (palette.isDark) palette.brass else palette.waxRed
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    if (selected) palette.inkPrimary else palette.parchment,
-                                )
+                                .background(rowBg)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelect(option)
                                 }
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                                .padding(horizontal = 18.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -715,9 +742,9 @@ fun ArchivalPickerBottomSheet(
                                 Text(
                                     text = option.label,
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                                     ),
-                                    color = if (selected) palette.parchment else palette.inkPrimary,
+                                    color = palette.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -726,11 +753,7 @@ fun ArchivalPickerBottomSheet(
                                     Text(
                                         text = option.subtitle,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) {
-                                            palette.parchment.copy(alpha = 0.78f)
-                                        } else {
-                                            palette.inkMuted
-                                        },
+                                        color = if (selected) palette.inkSecondary else palette.inkMuted,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -741,12 +764,12 @@ fun ArchivalPickerBottomSheet(
                                 Icon(
                                     imageVector = ArchivalIcons.Check,
                                     contentDescription = "Selected",
-                                    tint = palette.parchment,
+                                    tint = checkColor,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
                         }
-                        HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
+                        HorizontalDivider(thickness = 1.dp, color = palette.ruleLight.copy(alpha = if (palette.isDark) 0.65f else 0.78f))
                     }
                 }
             }
@@ -847,7 +870,7 @@ fun ArchivalPostcardBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -865,15 +888,16 @@ fun ArchivalPostcardBottomSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         flipped = !flipped
                     }
-                    .border(1.dp, palette.ruleDark, shape = RectangleShape)
-                    .background(palette.parchmentAlt, shape = RectangleShape)
-                    .padding(6.dp),
+                    .border(1.dp, palette.ruleLight, shape = RectangleShape)
+                    .background(palette.surfaceElevated, shape = RectangleShape)
+                    .padding(8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val bitmap = if (showBack) backBitmap else frontBitmap
-                if (bitmap != null) {
+                val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
+                if (imageBitmap != null) {
                     Image(
-                        bitmap = bitmap.asImageBitmap(),
+                        bitmap = imageBitmap,
                         contentDescription = if (showBack) "Postcard QR side" else "Postcard front side",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
@@ -948,20 +972,6 @@ fun ArchivalImageShareBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ArchivalButton(
-                    text = "Share Image",
-                    enabled = actionReady,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (request.deferredExport) {
-                            onSheetAction(request.requestId, "share")
-                        } else {
-                            onShareImage(request.imageDataUrl, request.filename, request.shareTitle)
-                        }
-                    },
-                    variant = ArchivalButtonVariant.PRIMARY,
-                    modifier = Modifier.weight(1.2f),
-                )
-                ArchivalButton(
                     text = "Save",
                     enabled = actionReady,
                     onClick = {
@@ -973,7 +983,21 @@ fun ArchivalImageShareBottomSheet(
                         }
                     },
                     variant = ArchivalButtonVariant.SECONDARY,
-                    modifier = Modifier.weight(0.8f),
+                    modifier = Modifier.weight(1f),
+                )
+                ArchivalButton(
+                    text = "Share",
+                    enabled = actionReady,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (request.deferredExport) {
+                            onSheetAction(request.requestId, "share")
+                        } else {
+                            onShareImage(request.imageDataUrl, request.filename, request.shareTitle)
+                        }
+                    },
+                    variant = ArchivalButtonVariant.PRIMARY,
+                    modifier = Modifier.weight(1f),
                 )
             }
         },
@@ -982,16 +1006,17 @@ fun ArchivalImageShareBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 420.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .border(1.dp, palette.ruleDark, shape = RectangleShape)
-                .background(palette.parchmentAlt, shape = RectangleShape)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .border(1.dp, palette.ruleLight, shape = RectangleShape)
+                .background(palette.surfaceElevated, shape = RectangleShape)
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {
             val loaded = bitmap
-            if (loaded != null) {
+            val loadedImageBitmap = remember(loaded) { loaded?.asImageBitmap() }
+            if (loadedImageBitmap != null) {
                 Image(
-                    bitmap = loaded.asImageBitmap(),
+                    bitmap = loadedImageBitmap,
                     contentDescription = request.title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier

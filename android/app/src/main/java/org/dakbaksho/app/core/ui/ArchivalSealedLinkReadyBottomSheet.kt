@@ -7,8 +7,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +48,6 @@ private fun formatUnlockNotice(unlockAtMs: Long): String =
         "Unlocks ${fmt.format(Date(unlockAtMs))}"
     }.getOrDefault("Timed wax seal active")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArchivalSealedLinkReadyBottomSheet(
     request: NativeSealedLinkReadySheetRequest,
@@ -90,27 +87,38 @@ fun ArchivalSealedLinkReadyBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
+            val fieldBorder = palette.ruleLight.copy(alpha = if (palette.isDark) 0.75f else 0.90f)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, palette.ruleDark.copy(alpha = 0.45f), RectangleShape)
+                    .border(1.dp, fieldBorder, RectangleShape)
                     .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SelectionContainer {
-                    Text(
-                        text = shareUrl,
-                        fontFamily = SpecialEliteFontFamily,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.35.sp,
-                        color = palette.inkPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Icon(
+                    imageVector = ArchivalIcons.Link,
+                    contentDescription = null,
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    SelectionContainer {
+                        Text(
+                            text = shareUrl,
+                            fontFamily = SpecialEliteFontFamily,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.25.sp,
+                            color = palette.inkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
@@ -118,8 +126,8 @@ fun ArchivalSealedLinkReadyBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(palette.inkPrimary.copy(alpha = 0.05f), RectangleShape)
-                        .border(1.dp, palette.inkPrimary.copy(alpha = 0.16f), RectangleShape)
+                        .background(palette.parchmentAlt, RectangleShape)
+                        .border(1.dp, fieldBorder, RectangleShape)
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -144,7 +152,7 @@ fun ArchivalSealedLinkReadyBottomSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ArchivalButton(
                     text = if (copied) "Copied" else "Copy",
@@ -178,17 +186,16 @@ fun ArchivalSealedLinkReadyBottomSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onShareWhatsApp(shareMessage, shareUrl)
                     },
-                    modifier = Modifier.weight(1.15f),
+                    modifier = Modifier.weight(1.12f),
                 )
             }
 
-            DashedHorizontalRule(color = palette.ruleLight)
+            DashedHorizontalRule(color = fieldBorder)
 
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ArchivalButton(
                     text = "Preview Envelope",
@@ -202,7 +209,8 @@ fun ArchivalSealedLinkReadyBottomSheet(
                 )
                 if (request.showManageLinks) {
                     ArchivalButton(
-                        text = "Manage Sealed Links",
+                        text = "Manage Links",
+                        leadingIcon = ArchivalIcons.ArrowRight,
                         variant = ArchivalButtonVariant.GHOST,
                         compact = true,
                         onClick = {
@@ -213,7 +221,7 @@ fun ArchivalSealedLinkReadyBottomSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
         }
     }
 }

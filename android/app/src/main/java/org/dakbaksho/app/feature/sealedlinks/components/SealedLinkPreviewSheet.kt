@@ -79,15 +79,15 @@ fun SealedLinkPreviewSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // URL bar card matching web preview modal
+            val cardBorder = palette.ruleLight.copy(alpha = if (palette.isDark) 0.72f else 0.90f)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, palette.ruleLight, RectangleShape)
+                    .border(1.dp, cardBorder, RectangleShape)
                     .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -107,18 +107,20 @@ fun SealedLinkPreviewSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ArchivalButton(
-                        text = "Open Link",
+                        text = "Open",
                         onClick = onOpenLink,
                         leadingIcon = ArchivalIcons.ArrowUpRight,
                         variant = ArchivalButtonVariant.SECONDARY,
                         compact = true,
+                        modifier = Modifier.weight(1f),
                     )
                     ArchivalButton(
-                        text = if (copied) "Copied" else "Copy Link",
+                        text = if (copied) "Copied" else "Copy",
                         onClick = onCopy,
                         leadingIcon = if (copied) ArchivalIcons.Check else ArchivalIcons.Copy,
                         variant = ArchivalButtonVariant.SECONDARY,
                         compact = true,
+                        modifier = Modifier.weight(1f),
                     )
                     if (effectiveStatus != SharedLinkStatus.REVOKED) {
                         ArchivalButton(
@@ -127,6 +129,7 @@ fun SealedLinkPreviewSheet(
                             leadingIcon = ArchivalIcons.Share,
                             variant = ArchivalButtonVariant.SECONDARY,
                             compact = true,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }

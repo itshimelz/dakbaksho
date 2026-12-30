@@ -18,8 +18,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.dakbaksho.app.di.AppContainer
+import org.dakbaksho.app.domain.model.DeliveryState
+import org.dakbaksho.app.domain.model.LetterDirection
 import org.dakbaksho.app.domain.model.LetterItem
 import org.dakbaksho.app.domain.model.LettersSyncResult
+import org.dakbaksho.app.domain.model.RECALL_WINDOW_MS
 import org.dakbaksho.app.domain.model.RecallResult
 import org.dakbaksho.app.domain.model.TransitFilter
 import org.dakbaksho.app.domain.model.TransitSnapshot
@@ -352,7 +355,12 @@ class TransitViewModel(
         if (tickerJob?.isActive == true) return
         tickerJob = viewModelScope.launch {
             while (isActive) {
-                delay(tickerIntervalMs)
+                val delayMs = computeNextTickDelayMs(
+                    nowMs = currentNowMs(),
+                    inTransit = snapshotFlow.value.inTransit,
+                    fastIntervalMs = tickerIntervalMs,
+                )
+                delay(delayMs)
                 nowMsFlow.value = currentNowMs()
             }
         }
@@ -370,6 +378,33 @@ class TransitViewModel(
     companion object {
         private const val STALE_WINDOW_MS = 30_000L
         private const val DEFAULT_TICK_INTERVAL_MS = 1000L
+        private const val FAST_WINDOW_THRESHOLD_MS = 10_000L
+        private const val MAX_IDLE_TICK_MS = 60_000L
+
+        internal fun computeNextTickDelayMs(
+            nowMs: Long,
+            inTransit: List<LetterItem>,
+            fastIntervalMs: Long = DEFAULT_TICK_INTERVAL_MS,
+        ): Long {
+            var nearestBoundaryMs = MAX_IDLE_TICK_MS
+            for (letter in inTransit) {
+                val arrivalDelta = letter.arrivesAtMs - nowMs
+                if (arrivalDelta in 1L until nearestBoundaryMs) {
+                    nearestBoundaryMs = arrivalDelta
+                }
+                if (letter.direction == LetterDirection.OUTGOING && letter.deliveryState == DeliveryState.QUEUED) {
+                    val recallExpiryDelta = (letter.sentAtMs + RECALL_WINDOW_MS) - nowMs
+                    if (recallExpiryDelta in 1L until nearestBoundaryMs) {
+                        nearestBoundaryMs = recallExpiryDelta
+                    }
+                }
+            }
+            if (nearestBoundaryMs <= FAST_WINDOW_THRESHOLD_MS) {
+                return fastIntervalMs
+            }
+            val nextMinuteMs = 60_000L - (nowMs % 60_000L).let { if (it < 0L) it + 60_000L else it }
+            return minOf(nearestBoundaryMs, nextMinuteMs).coerceIn(fastIntervalMs, MAX_IDLE_TICK_MS)
+        }
 
         internal fun buildGuestDeskUrl(token: String?, appUrl: String): String? {
             val trimmed = token?.trim().orEmpty()

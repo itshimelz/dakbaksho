@@ -105,19 +105,24 @@ fun TransitContent(
                 bottom = bottomPadding + 20.dp,
             ),
         ) {
-            item(key = "transit_header") {
+            item(key = "transit_header", contentType = "header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.parchment, RectangleShape)
                         .sheetSideAndTopBorder(palette.ruleDark, 1.5.dp)
                         .padding(horizontal = 12.dp)
-                        .padding(top = 14.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(top = 12.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    val headerMeta = when {
+                        !state.hasAny -> null
+                        state.inTransit.isNotEmpty() -> "${state.inTransit.size} active"
+                        else -> "${state.recalled.size} recalled"
+                    }
                     ArchivalSectionHeader(
                         title = "In Transit",
-                        meta = if (state.hasAny) state.toolbarSummaryText else null,
+                        meta = headerMeta,
                     )
 
                     if (!state.errorMessage.isNullOrBlank()) {
@@ -157,7 +162,7 @@ fun TransitContent(
 
             when {
                 state.isLoading && !state.hasAny -> {
-                    item(key = "transit_loading") {
+                    item(key = "transit_loading", contentType = "loading") {
                         SheetBodyFrame {
                             Box(modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) {
                                 ArchivalEnvelopeSkeletonList(count = 4)
@@ -167,7 +172,7 @@ fun TransitContent(
                 }
 
                 !state.hasAny -> {
-                    item(key = "transit_empty") {
+                    item(key = "transit_empty", contentType = "empty") {
                         SheetBodyFrame {
                             ArchivalEmptyState(
                                 title = "No dispatches in transit",
@@ -198,6 +203,7 @@ fun TransitContent(
                 else -> {
                     when (state.selectedFilter) {
                         TransitFilter.ALL -> {
+                            var firstSectionRendered = false
                             if (state.incoming.isNotEmpty()) {
                                 transitSectionItems(
                                     keyPrefix = "all_in",
@@ -206,9 +212,11 @@ fun TransitContent(
                                     letters = state.incoming,
                                     nowMs = state.nowMs,
                                     isRecalledMode = false,
+                                    isFirstSection = true,
                                     onTrack = onTrack,
                                     onRecall = onRecall,
                                 )
+                                firstSectionRendered = true
                             }
                             if (state.outgoing.isNotEmpty()) {
                                 transitSectionItems(
@@ -218,12 +226,14 @@ fun TransitContent(
                                     letters = state.outgoing,
                                     nowMs = state.nowMs,
                                     isRecalledMode = false,
+                                    isFirstSection = !firstSectionRendered,
                                     infoText = outgoingInfoText,
                                     infoExpanded = showOutgoingInfo,
                                     onToggleInfo = { showOutgoingInfo = !showOutgoingInfo },
                                     onTrack = onTrack,
                                     onRecall = onRecall,
                                 )
+                                firstSectionRendered = true
                             }
                             if (state.recalled.isNotEmpty()) {
                                 transitSectionItems(
@@ -233,6 +243,7 @@ fun TransitContent(
                                     letters = state.recalled,
                                     nowMs = state.nowMs,
                                     isRecalledMode = true,
+                                    isFirstSection = !firstSectionRendered,
                                     infoText = recalledInfoText,
                                     infoExpanded = showRecalledInfo,
                                     onToggleInfo = { showRecalledInfo = !showRecalledInfo },
@@ -244,7 +255,7 @@ fun TransitContent(
 
                         TransitFilter.INCOMING -> {
                             if (state.incoming.isEmpty()) {
-                                item(key = "incoming_empty") {
+                                item(key = "incoming_empty", contentType = "empty") {
                                     SheetBodyFrame {
                                         ArchivalEmptyState(
                                             title = "No incoming mail on the way",
@@ -266,7 +277,7 @@ fun TransitContent(
 
                         TransitFilter.OUTGOING -> {
                             if (state.outgoing.isEmpty()) {
-                                item(key = "outgoing_empty") {
+                                item(key = "outgoing_empty", contentType = "empty") {
                                     SheetBodyFrame {
                                         ArchivalEmptyState(
                                             title = "No outgoing dispatches",
@@ -288,7 +299,7 @@ fun TransitContent(
 
                         TransitFilter.RECALLED -> {
                             if (state.recalled.isEmpty()) {
-                                item(key = "recalled_empty") {
+                                item(key = "recalled_empty", contentType = "empty") {
                                     SheetBodyFrame {
                                         ArchivalEmptyState(
                                             title = "No recalled letters",
@@ -304,6 +315,7 @@ fun TransitContent(
                                     letters = state.recalled,
                                     nowMs = state.nowMs,
                                     isRecalledMode = true,
+                                    isFirstSection = true,
                                     infoText = recalledInfoText,
                                     infoExpanded = showRecalledInfo,
                                     onToggleInfo = { showRecalledInfo = !showRecalledInfo },
@@ -316,11 +328,11 @@ fun TransitContent(
                 }
             }
 
-            item(key = "transit_footer_cap") {
+            item(key = "transit_footer_cap", contentType = "footer_cap") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(14.dp)
+                        .height(4.dp)
                         .background(palette.parchment, RectangleShape)
                         .sheetSideAndBottomBorder(palette.ruleDark, 1.5.dp),
                 )
@@ -336,18 +348,20 @@ private fun LazyListScope.transitSectionItems(
     letters: List<LetterItem>,
     nowMs: Long,
     isRecalledMode: Boolean,
+    isFirstSection: Boolean = false,
     infoText: String? = null,
     infoExpanded: Boolean = false,
     onToggleInfo: (() -> Unit)? = null,
     onTrack: (String) -> Unit,
     onRecall: (LetterItem) -> Unit,
 ) {
-    item(key = "${keyPrefix}_header") {
+    item(key = "${keyPrefix}_header", contentType = "section_header") {
         SheetBodyFrame {
             TransitSectionHeader(
                 kind = kind,
                 label = label,
                 count = letters.size,
+                isFirst = isFirstSection,
                 infoText = infoText,
                 infoExpanded = infoExpanded,
                 onToggleInfo = onToggleInfo,
@@ -375,6 +389,7 @@ private fun LazyListScope.transitCardItems(
     items(
         items = letters,
         key = { letter -> "${keyPrefix}_${letter.id}" },
+        contentType = { if (isRecalledMode) "envelope_recalled" else "envelope_transit" },
     ) { letter ->
         SheetBodyFrame {
             val model = remember(letter, nowMs, isRecalledMode) {

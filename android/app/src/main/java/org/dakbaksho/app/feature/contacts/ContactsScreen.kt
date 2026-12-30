@@ -47,6 +47,9 @@ import org.dakbaksho.app.core.ui.ArchivalIcons
 import org.dakbaksho.app.core.ui.ArchivalSectionHeader
 import org.dakbaksho.app.core.ui.ArchivalSegmentOption
 import org.dakbaksho.app.core.ui.ArchivalSegmentedControl
+import org.dakbaksho.app.core.ui.ArchivalTabBar
+import org.dakbaksho.app.core.ui.ArchivalTabItem
+import org.dakbaksho.app.core.ui.ArchivalTabLayout
 import org.dakbaksho.app.core.ui.ArchivalTextInput
 import org.dakbaksho.app.core.ui.SheetBodyFrame
 import org.dakbaksho.app.core.ui.SheetListItemFrame
@@ -121,26 +124,31 @@ fun ContactsContent(
         return
     }
 
-    val tabOptions = remember(
+    val tabItems = remember(
         state.contacts.size,
         state.incomingRequests.size,
         state.outgoingRequests.size,
+        palette.isDark,
     ) {
+        val defaultAccent = if (palette.isDark) palette.brass else palette.waxRed
         listOf(
-            ArchivalSegmentOption(
+            ArchivalTabItem(
                 value = ContactsTab.CONTACTS,
                 label = ContactsTab.CONTACTS.label,
                 count = state.contacts.size,
+                accentColor = defaultAccent,
             ),
-            ArchivalSegmentOption(
+            ArchivalTabItem(
                 value = ContactsTab.REQUESTS,
                 label = ContactsTab.REQUESTS.label,
                 count = state.incomingRequests.size,
+                accentColor = defaultAccent,
             ),
-            ArchivalSegmentOption(
+            ArchivalTabItem(
                 value = ContactsTab.SENT,
                 label = ContactsTab.SENT.label,
                 count = state.outgoingRequests.size,
+                accentColor = defaultAccent,
             ),
         )
     }
@@ -187,7 +195,7 @@ fun ContactsContent(
                 bottom = bottomPadding + 20.dp,
             ),
         ) {
-            item(key = "contacts_sheet_header") {
+            item(key = "contacts_sheet_header", contentType = "header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -209,12 +217,11 @@ fun ContactsContent(
                         },
                     )
 
-                    ArchivalSegmentedControl(
-                        options = tabOptions,
+                    ArchivalTabBar(
+                        items = tabItems,
                         selected = state.activeTab,
                         onSelect = onSelectTab,
-                        fullWidth = true,
-                        compact = false,
+                        layout = ArchivalTabLayout.EQUAL_WIDTH,
                     )
 
                     if (state.isRefreshing && state.hasLoadedOnce) {
@@ -273,7 +280,7 @@ fun ContactsContent(
                 ContactsTab.CONTACTS -> {
                     when {
                         state.isLoading && state.contacts.isEmpty() -> {
-                            item(key = "contacts_loading") {
+                            item(key = "contacts_loading", contentType = "loading") {
                                 SheetBodyFrame {
                                     ContactsLoadingState()
                                 }
@@ -281,7 +288,7 @@ fun ContactsContent(
                         }
 
                         state.contacts.isEmpty() -> {
-                            item(key = "contacts_empty") {
+                            item(key = "contacts_empty", contentType = "empty") {
                                 SheetBodyFrame {
                                     ArchivalEmptyState(
                                         title = "No contacts yet",
@@ -299,7 +306,7 @@ fun ContactsContent(
                         }
 
                         state.filteredContacts.isEmpty() -> {
-                            item(key = "contacts_search_empty") {
+                            item(key = "contacts_search_empty", contentType = "empty") {
                                 SheetBodyFrame {
                                     ArchivalEmptyState(
                                         title = "No matching contacts",
@@ -359,7 +366,7 @@ fun ContactsContent(
 
                 ContactsTab.REQUESTS -> {
                     if (state.incomingRequests.isEmpty()) {
-                        item(key = "requests_empty") {
+                        item(key = "requests_empty", contentType = "empty") {
                             SheetBodyFrame {
                                 ArchivalEmptyState(
                                     title = "No incoming requests",
@@ -389,7 +396,7 @@ fun ContactsContent(
 
                 ContactsTab.SENT -> {
                     if (state.outgoingRequests.isEmpty()) {
-                        item(key = "sent_empty") {
+                        item(key = "sent_empty", contentType = "empty") {
                             SheetBodyFrame {
                                 ArchivalEmptyState(
                                     title = "No sent requests",
@@ -424,7 +431,7 @@ fun ContactsContent(
                 }
             }
 
-            item(key = "contacts_sheet_footer_cap") {
+            item(key = "contacts_sheet_footer_cap", contentType = "footer_cap") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

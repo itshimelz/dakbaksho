@@ -22,13 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import org.dakbaksho.app.AppUpdateInfo
+import org.dakbaksho.app.AppUpdateUiState
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
+import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticeItem
 import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.model.NativePickerOption
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
+import org.dakbaksho.app.core.model.NativePostcardSheetRequest
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 
@@ -429,5 +433,100 @@ fun PickerBottomSheetPreview() {
 fun OfflineScreenPreview() {
     DakbakshoTheme(darkTheme = isSystemInDarkTheme()) {
         ArchivalOfflineScreen(onRetry = {})
+    }
+}
+
+@Preview(name = "Update · Daylight", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "Update · Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun UpdateBottomSheetPreview() {
+    DakbakshoTheme(darkTheme = isSystemInDarkTheme()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DakbakshoColors.current.deskBg),
+        ) {
+            ArchivalUpdateBottomSheet(
+                state = AppUpdateUiState.Available(
+                    info = AppUpdateInfo(
+                        latestVersionCode = 9,
+                        latestVersionName = "0.0.9",
+                        minSupportedVersionCode = 1,
+                        downloadUrl = "https://dakbaksho.org/downloads/dakbaksho.apk",
+                        releaseNotes = "Native Transit screen, polished bottom sheets, and improved Bengali OG link previews.",
+                    ),
+                    mandatory = false,
+                ),
+                onConfirmUpdate = {},
+                onOpenSettings = {},
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Postcard · Daylight", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "Postcard · Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun PostcardBottomSheetPreview() {
+    DakbakshoTheme(darkTheme = isSystemInDarkTheme()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DakbakshoColors.current.deskBg),
+        ) {
+            ArchivalPostcardBottomSheet(
+                request = NativePostcardSheetRequest(
+                    requestId = "preview-postcard",
+                    title = "Shareable Postcard",
+                    deferredExport = true,
+                ),
+                onShareImage = { _, _, _ -> },
+                onDownloadImage = { _, _ -> },
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "ImageShare · Daylight", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "ImageShare · Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun ImageShareBottomSheetPreview() {
+    DakbakshoTheme(darkTheme = isSystemInDarkTheme()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DakbakshoColors.current.deskBg),
+        ) {
+            ArchivalImageShareBottomSheet(
+                request = NativeImageShareSheetRequest(
+                    requestId = "preview-image-share",
+                    title = "Share Letter Image",
+                    deferredExport = true,
+                ),
+                onShareImage = { _, _, _ -> },
+                onSaveImage = { _, _ -> },
+                onDismiss = {},
+            )
+        }
     }
 }

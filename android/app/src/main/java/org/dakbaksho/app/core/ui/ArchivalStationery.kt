@@ -591,6 +591,8 @@ fun DrawScope.drawAirmailBorder(bandWidthPx: Float) {
     }
 }
 
+private val ParagraphSplitRegex = Regex("\\n{2,}")
+
 @Composable
 fun ArchivalLetterSheet(
     cityLabel: String,
@@ -613,14 +615,7 @@ fun ArchivalLetterSheet(
     val texAlpha = remember(stationery.paper) { paperTextureAlpha(stationery.paper) }
 
     val textureBrush = remember(context, texRes) {
-        runCatching {
-            val bmp = BitmapFactory.decodeResource(context.resources, texRes)
-            if (bmp != null) {
-                ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
-            } else {
-                null
-            }
-        }.getOrNull()
+        PaperTextureBrushCache.get(context, texRes)
     }
 
     val datelineLeft = remember(cityLabel, senderPoBoxCode) {
@@ -635,7 +630,7 @@ fun ArchivalLetterSheet(
 
     val paragraphs = remember(bodyText) {
         bodyText.replace("\r\n", "\n")
-            .split(Regex("\\n{2,}"))
+            .split(ParagraphSplitRegex)
             .filter { it.isNotBlank() }
     }
 
