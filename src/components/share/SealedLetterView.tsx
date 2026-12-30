@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   ReplyIcon,
   ShareIcon,
@@ -8,8 +9,6 @@ import {
   VolumeOnIcon,
 } from '@/components/icons/PostalIcons';
 import { LetterFlipBook, type LetterFlipBookHandle } from '@/components/letterbox/LetterFlipBook';
-import { LetterShareModal } from '@/components/letterbox/LetterShareModal';
-import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
@@ -19,7 +18,6 @@ import {
   registerNativeBackHandler,
   setNativeReaderEdgeGestures,
 } from '@/lib/native-bridge';
-import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
 import { measureLetterLayout } from '@/lib/postal/measure-pages';
 import type { PublicSealedLinkPayload } from '@/lib/postal/shared-link-types';
 import {
@@ -28,6 +26,16 @@ import {
   paginateLetterText,
 } from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
+
+const LetterShareModal = dynamic(
+  () => import('@/components/letterbox/LetterShareModal').then((mod) => mod.LetterShareModal),
+  { ssr: false }
+);
+
+const LetterGramophoneBar = dynamic(
+  () => import('@/components/music/LetterGramophoneBar').then((mod) => mod.LetterGramophoneBar),
+  { ssr: false }
+);
 
 interface SealedLetterViewProps {
   payload: PublicSealedLinkPayload;
@@ -262,6 +270,7 @@ export function SealedLetterView({
     setExportingPng(true);
     setActionNotice(null);
     try {
+      const { exportLetterAsPng } = await import('@/lib/postal/export-letter-png');
       const res = await exportLetterAsPng(exportRecord, sheetRef.current);
       setActionNotice(res.ok ? 'Saved PNG keepsake.' : 'Could not export image.');
     } catch {
@@ -522,12 +531,14 @@ export function SealedLetterView({
         </div>
       ) : null}
 
-      <LetterShareModal
-        open={shareOpen}
-        letter={exportRecord}
-        sheetRef={sheetRef}
-        onClose={() => setShareOpen(false)}
-      />
+      {shareOpen ? (
+        <LetterShareModal
+          open
+          letter={exportRecord}
+          sheetRef={sheetRef}
+          onClose={() => setShareOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

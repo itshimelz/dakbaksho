@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { VolumeOffIcon, VolumeOnIcon } from '@/components/icons/PostalIcons';
 import { UnsealRitual } from '@/components/rituals/UnsealRitual';
 import { SealedCountdown } from '@/components/share/SealedCountdown';
 import { SealedErrorView } from '@/components/share/SealedErrorView';
 import { SealedLedgerBackdrop } from '@/components/share/SealedLedgerBackdrop';
-import { SealedLetterView } from '@/components/share/SealedLetterView';
 import {
   useSealedLinkState,
   type SealedLinkViewStatus,
@@ -15,6 +15,14 @@ import { getCityById } from '@/lib/constants/cities';
 import type { PublicSealedLinkPayload } from '@/lib/postal/shared-link-types';
 import { format1886Date } from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
+
+const loadSealedLetterView = () =>
+  import('@/components/share/SealedLetterView').then((mod) => mod.SealedLetterView);
+
+const SealedLetterView = dynamic(loadSealedLetterView, {
+  ssr: false,
+  loading: () => null,
+});
 
 interface SealedLinkViewerProps {
   initialState: SealedLinkViewStatus;
@@ -123,6 +131,7 @@ export function SealedLinkViewer({
   );
 
   const handleBeforeUnseal = useCallback(async () => {
+    void loadSealedLetterView();
     const hydrated = await requestOpen();
     if (!hydrated) return null;
     return toEnvelopeRecord(hydrated);
@@ -158,6 +167,28 @@ export function SealedLinkViewer({
 
   const isOpened = stage === 'OPENED';
   const isLocked = stage === 'LOCKED_COUNTDOWN';
+
+  useEffect(() => {
+    if (linkStatus !== 'ok' || isOpened || isLocked) return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(() => {
+        void loadSealedLetterView();
+      }, { timeout: 2500 });
+      return () => {
+        if (typeof win.cancelIdleCallback === 'function') {
+          win.cancelIdleCallback(idleId);
+        }
+      };
+    }
+    const timerId = window.setTimeout(() => {
+      void loadSealedLetterView();
+    }, 1500);
+    return () => window.clearTimeout(timerId);
+  }, [linkStatus, isOpened, isLocked]);
   const metaLine = [senderAddressBadge, senderCityLabel, displayDate]
     .filter(Boolean)
     .join(' · ');
