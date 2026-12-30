@@ -1,7 +1,11 @@
 package org.dakbaksho.app.core.ui
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Matrix
+import android.graphics.Shader as AndroidShader
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -26,20 +30,37 @@ import org.dakbaksho.app.R
 import java.util.concurrent.ConcurrentHashMap
 
 internal object PaperTextureBrushCache {
-    private val cache = ConcurrentHashMap<Int, ShaderBrush>()
+    private data class BrushKey(
+        @param:DrawableRes val resId: Int,
+        val tileSizePx: Int,
+    )
 
-    fun get(context: Context, @DrawableRes resId: Int): ShaderBrush? {
-        cache[resId]?.let { return it }
-        val appResources = context.applicationContext.resources
-        val decoded = runCatching {
-            val bmp = BitmapFactory.decodeResource(appResources, resId)
-            if (bmp != null) {
-                ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
-            } else {
-                null
+    private val bitmapCache = ConcurrentHashMap<Int, Bitmap>()
+    private val brushCache = ConcurrentHashMap<BrushKey, ShaderBrush>()
+
+    fun get(context: Context, @DrawableRes resId: Int, tileSizePx: Int = 0): ShaderBrush? {
+        val key = BrushKey(resId = resId, tileSizePx = tileSizePx.coerceAtLeast(0))
+        brushCache[key]?.let { return it }
+        val bmp = bitmapCache[resId] ?: run {
+            val appResources = context.applicationContext.resources
+            val decoded = runCatching { BitmapFactory.decodeResource(appResources, resId) }.getOrNull()
+                ?: return null
+            bitmapCache.putIfAbsent(resId, decoded) ?: decoded
+        }
+        val brush = if (key.tileSizePx > 0 && bmp.width > 0 && bmp.height > 0) {
+            val shader = BitmapShader(bmp, AndroidShader.TileMode.REPEAT, AndroidShader.TileMode.REPEAT)
+            val matrix = Matrix().apply {
+                setScale(
+                    key.tileSizePx.toFloat() / bmp.width.toFloat(),
+                    key.tileSizePx.toFloat() / bmp.height.toFloat(),
+                )
             }
-        }.getOrNull() ?: return null
-        return cache.putIfAbsent(resId, decoded) ?: decoded
+            shader.setLocalMatrix(matrix)
+            ShaderBrush(shader)
+        } else {
+            ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+        }
+        return brushCache.putIfAbsent(key, brush) ?: brush
     }
 }
 
@@ -66,45 +87,56 @@ internal class AgedVignetteBrushes(
     val overallBrush: Brush,
 )
 
-internal fun buildEnvelopeFoldGeometry(size: Size): EnvelopeFoldGeometry {
+internal fun buildEnvelopeFoldGeometry(
+    size: Size,
+    sealCenterY: Float? = null,
+): EnvelopeFoldGeometry {
     val sx = size.width / 440f
     val sy = size.height / 280f
+    val cy = (sealCenterY?.takeIf { it > 0f } ?: (104f * sy))
+        .coerceIn(24f, (size.height - 24f).coerceAtLeast(24f))
+    val wingY = cy + 1f * sx
+    val pocketTipY = cy - 5f * sx
+    val pocketCtrlY = cy - 16f * sx
+    val flapTipY = cy - 3f * sx
+    val flapCtrlY = cy + 8f * sx
+
     val leftWing = Path().apply {
         moveTo(0f, 0f)
-        lineTo(214f * sx, 110f * sy)
+        lineTo(214f * sx, wingY)
         lineTo(0f, 280f * sy)
         close()
     }
     val rightWing = Path().apply {
         moveTo(440f * sx, 0f)
-        lineTo(226f * sx, 110f * sy)
+        lineTo(226f * sx, wingY)
         lineTo(440f * sx, 280f * sy)
         close()
     }
     val pocketPath = Path().apply {
         moveTo(0f, 280f * sy)
-        lineTo(194f * sx, 102f * sy)
-        quadraticTo(220f * sx, 90f * sy, 246f * sx, 102f * sy)
+        lineTo(194f * sx, pocketTipY)
+        quadraticTo(220f * sx, pocketCtrlY, 246f * sx, pocketTipY)
         lineTo(440f * sx, 280f * sy)
         close()
     }
     val flapPath = Path().apply {
         moveTo(0f, 0f)
         lineTo(440f * sx, 0f)
-        lineTo(238f * sx, 104f * sy)
-        quadraticTo(220f * sx, 116f * sy, 202f * sx, 104f * sy)
+        lineTo(238f * sx, flapTipY)
+        quadraticTo(220f * sx, flapCtrlY, 202f * sx, flapTipY)
         close()
     }
     val pocketSeam = Path().apply {
         moveTo(0f, 280f * sy)
-        lineTo(194f * sx, 102f * sy)
-        quadraticTo(220f * sx, 90f * sy, 246f * sx, 102f * sy)
+        lineTo(194f * sx, pocketTipY)
+        quadraticTo(220f * sx, pocketCtrlY, 246f * sx, pocketTipY)
         lineTo(440f * sx, 280f * sy)
     }
     val flapSeam = Path().apply {
         moveTo(0f, 0f)
-        lineTo(202f * sx, 104f * sy)
-        quadraticTo(220f * sx, 116f * sy, 238f * sx, 104f * sy)
+        lineTo(202f * sx, flapTipY)
+        quadraticTo(220f * sx, flapCtrlY, 238f * sx, flapTipY)
         lineTo(440f * sx, 0f)
     }
     return EnvelopeFoldGeometry(
@@ -115,9 +147,9 @@ internal fun buildEnvelopeFoldGeometry(size: Size): EnvelopeFoldGeometry {
         pocketSeam = pocketSeam,
         flapSeam = flapSeam,
         topLeftStart = Offset(0f, 0f),
-        topLeftEnd = Offset(214f * sx, 110f * sy),
+        topLeftEnd = Offset(214f * sx, wingY),
         topRightStart = Offset(440f * sx, 0f),
-        topRightEnd = Offset(226f * sx, 110f * sy),
+        topRightEnd = Offset(226f * sx, wingY),
     )
 }
 
@@ -211,15 +243,6 @@ internal fun envelopePaperTextureRes(paperId: String): Int = when (paperId) {
     else -> R.drawable.paper_laid
 }
 
-internal fun envelopePaperTextureAlpha(paperId: String): Float = when (paperId) {
-    "stock-aged" -> 0.42f
-    "stock-parchment" -> 0.34f
-    "stock-botanical" -> 0.30f
-    "stock-foreign" -> 0.25f
-    "stock-lined" -> 0.28f
-    else -> 0.30f
-}
-
 internal fun DrawScope.drawAgedVignette(brushes: AgedVignetteBrushes) {
     drawCircle(
         brush = brushes.topLeftBrush,
@@ -235,10 +258,10 @@ internal fun DrawScope.drawAgedVignette(brushes: AgedVignetteBrushes) {
 }
 
 internal fun DrawScope.drawLinedPaperRules() {
-    val step = 23.dp.toPx()
+    val step = 24.dp.toPx()
     val stroke = 1.dp.toPx()
     val color = EnvelopeLinedRule.copy(alpha = 0.15f)
-    var y = step
+    var y = 23.dp.toPx() + stroke / 2f
     while (y < size.height) {
         drawLine(color = color, start = Offset(0f, y), end = Offset(size.width, y), strokeWidth = stroke)
         y += step

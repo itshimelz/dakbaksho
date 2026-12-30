@@ -6,6 +6,7 @@ import React, {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -112,6 +113,9 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     const frontShadeRef = useRef<HTMLDivElement | null>(null);
     const animRafRef = useRef<number | null>(null);
     const startRafRef = useRef<number | null>(null);
+    const dragRafRef = useRef<number | null>(null);
+    const pendingDragRef = useRef<{ dir: 'next' | 'prev'; progress: number } | null>(null);
+    const lastBackVisibleRef = useRef<boolean | null>(null);
     const sessionRef = useRef<PointerSession | null>(null);
     const progressRef = useRef(0);
     const activeTurnRef = useRef<ActiveTurn | null>(null);
@@ -147,6 +151,11 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         window.cancelAnimationFrame(animRafRef.current);
         animRafRef.current = null;
       }
+      if (dragRafRef.current !== null) {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
+      }
+      pendingDragRef.current = null;
     }, []);
 
     const applyFoldStyles = useCallback((dir: 'next' | 'prev', progress: number) => {
@@ -166,7 +175,8 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       if (leafRef.current) {
         leafRef.current.style.transform = `translate3d(0, 0, 1px) rotateY(${angle.toFixed(2)}deg)`;
       }
-      if (frontFaceRef.current) {
+      if (frontFaceRef.current && lastBackVisibleRef.current !== isBackVisible) {
+        lastBackVisibleRef.current = isBackVisible;
         frontFaceRef.current.style.opacity = isBackVisible ? '0' : '1';
       }
       if (backFaceRef.current) {
@@ -232,6 +242,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     }, []);
 
     useLayoutEffect(() => {
+      lastBackVisibleRef.current = null;
       if (!activeTurn) return;
       applyFoldStyles(activeTurn.dir, progressRef.current);
     }, [activeTurn, applyFoldStyles]);
@@ -428,7 +439,18 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
 
       const span = Math.max(170, folioSize.width * 0.7);
       const p = clamp01((s.dir === 'next' ? -dx : dx) / span);
-      applyFoldStyles(s.dir, p);
+      progressRef.current = p;
+      pendingDragRef.current = { dir: s.dir, progress: p };
+      if (dragRafRef.current === null) {
+        dragRafRef.current = window.requestAnimationFrame(() => {
+          dragRafRef.current = null;
+          const pending = pendingDragRef.current;
+          pendingDragRef.current = null;
+          if (pending && activeTurnRef.current) {
+            applyFoldStyles(pending.dir, pending.progress);
+          }
+        });
+      }
     };
 
     const finishPointer = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
@@ -476,6 +498,16 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         return;
       }
 
+      if (dragRafRef.current !== null) {
+        window.cancelAnimationFrame(dragRafRef.current);
+        dragRafRef.current = null;
+      }
+      const flushed = pendingDragRef.current;
+      pendingDragRef.current = null;
+      if (flushed) {
+        progressRef.current = flushed.progress;
+      }
+
       const p = progressRef.current;
       const directionalVelocity = s.dir === 'next' ? -s.vx : s.vx;
       const shouldCommit = !cancelled && (p > 0.24 || (directionalVelocity > 0.32 && p > 0.05));
@@ -493,6 +525,19 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         ? activeTurn.fromIdx
         : activeTurn.toIdx
       : null;
+
+    const totalPages = pages.length;
+    const underPageText = pages[underIdx] ?? '';
+    const leafPageText = leafIdx !== null ? (pages[leafIdx] ?? '') : '';
+
+    const underSheetNode = useMemo(
+      () => renderSheet(underPageText, underIdx, totalPages),
+      [renderSheet, underPageText, underIdx, totalPages]
+    );
+    const leafSheetNode = useMemo(
+      () => (leafIdx !== null ? renderSheet(leafPageText, leafIdx, totalPages) : null),
+      [renderSheet, leafPageText, leafIdx, totalPages]
+    );
 
     const displayHeight =
       preferredHeight && preferredHeight > 0
@@ -524,7 +569,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
               }}
               className="reader-folio-layer is-base"
             >
-              {renderSheet(pages[underIdx] ?? '', underIdx, pages.length)}
+              {underSheetNode}
               {activeTurn && (
                 <div
                   ref={underShadowRef}
@@ -537,7 +582,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
             {activeTurn && leafIdx !== null && (
               <div ref={leafRef} className="reader-folio-leaf" aria-hidden="true">
                 <div ref={frontFaceRef} className="reader-folio-leaf-front">
-                  {renderSheet(pages[leafIdx] ?? '', leafIdx, pages.length)}
+                  {leafSheetNode}
                   <div ref={frontShadeRef} className="reader-folio-front-shade" />
                 </div>
                 <div ref={backFaceRef} className="reader-folio-leaf-back" />

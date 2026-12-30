@@ -11,14 +11,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -113,10 +117,10 @@ fun ArchivalEnvelopeCard(
     val fontSpec = remember(model.fontId) { letterFontSpec(model.fontId) }
     val postmarkTilt = remember(model.id) { getPostmarkTiltDeg(model.id) }
     val texRes = remember(model.paperId) { envelopePaperTextureRes(model.paperId) }
-    val texAlpha = remember(model.paperId) { envelopePaperTextureAlpha(model.paperId) }
+    val tileSizePx = remember(density) { with(density) { 280.dp.roundToPx() } }
 
-    val textureBrush = remember(context, texRes) {
-        PaperTextureBrushCache.get(context, texRes)
+    val textureBrush = remember(context, texRes, tileSizePx) {
+        PaperTextureBrushCache.get(context, texRes, tileSizePx)
     }
 
     val flapDash = remember(density) {
@@ -135,21 +139,28 @@ fun ArchivalEnvelopeCard(
     val bodyHorizontalPad = if (compact) 9.dp else 16.dp
     val footerHorizontalPad = if (compact) 10.dp else if (isTransit) 12.dp else 15.dp
 
+    val sealCenterYState = remember { mutableFloatStateOf(0f) }
+    val sealTopPadPx = with(density) { 2.dp.toPx() }
+    val sealBottomPadPx = with(density) { (if (compact) 4.dp else 6.dp).toPx() }
+
     val surfaceModifier = Modifier
         .fillMaxWidth()
         .defaultMinSize(minHeight = minHeight)
         .background(paperBg, RectangleShape)
         .drawWithCache {
-            val foldGeometry = buildEnvelopeFoldGeometry(size)
+            val foldGeometry = buildEnvelopeFoldGeometry(
+                size = size,
+                sealCenterY = sealCenterYState.floatValue.takeIf { it > 0f },
+            )
             val agedBrushes = if (model.paperId == "stock-aged") buildAgedVignetteBrushes(size) else null
             onDrawBehind {
-                if (textureBrush != null) {
-                    drawRect(brush = textureBrush, alpha = texAlpha)
-                }
                 if (agedBrushes != null) {
                     drawAgedVignette(agedBrushes)
                 } else if (model.paperId == "stock-lined") {
                     drawLinedPaperRules()
+                }
+                if (textureBrush != null) {
+                    drawRect(brush = textureBrush, blendMode = BlendMode.Multiply)
                 }
                 drawEnvelopeFolds(
                     geometry = foldGeometry,
@@ -210,6 +221,13 @@ fun ArchivalEnvelopeCard(
                 isRecalled = isRecalled,
                 isTransit = isTransit,
                 compact = compact,
+                modifier = Modifier.onPlaced { coords ->
+                    val contentHeight = (coords.size.height - sealTopPadPx - sealBottomPadPx).coerceAtLeast(0f)
+                    val nextCenterY = coords.positionInParent().y + sealTopPadPx + contentHeight / 2f
+                    if (kotlin.math.abs(sealCenterYState.floatValue - nextCenterY) > 0.5f) {
+                        sealCenterYState.floatValue = nextCenterY
+                    }
+                },
             )
 
             EnvelopePocketBody(

@@ -165,9 +165,10 @@ internal fun EnvelopeSealBand(
     isRecalled: Boolean,
     isTransit: Boolean,
     compact: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = 2.dp, bottom = if (compact) 4.dp else 6.dp),
         contentAlignment = Alignment.Center,
@@ -345,19 +346,21 @@ internal fun EnvelopePocketBody(
             overflow = TextOverflow.Ellipsis,
         )
 
-        Text(
-            text = model.routeText,
-            style = TextStyle(
-                fontFamily = fontFamily,
-                fontWeight = FontWeight.Normal,
-                fontSize = if (compact) 10.3.sp else 12.2.sp,
-                lineHeight = if (compact) 13.sp else 16.sp,
-                color = inkColor.copy(alpha = 0.74f),
-                textAlign = TextAlign.Center,
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (mode != EnvelopeCardMode.TRANSIT) {
+            Text(
+                text = model.routeText,
+                style = TextStyle(
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = if (compact) 10.3.sp else 12.2.sp,
+                    lineHeight = if (compact) 13.sp else 16.sp,
+                    color = inkColor.copy(alpha = 0.74f),
+                    textAlign = TextAlign.Center,
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -420,9 +423,35 @@ internal fun EnvelopeTransitProgressBox(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("${model.progressPercent.coerceIn(0, 100)}%", style = envelopeStampStyle(11.5f, inkColor, 0.25f, tabular = true))
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = "${model.progressPercent.coerceIn(0, 100)}%",
+                    style = envelopeStampStyle(11.5f, inkColor, 0.25f, tabular = true),
+                    maxLines = 1,
+                )
+                if (model.routeText.isNotBlank()) {
+                    Text(
+                        text = "·",
+                        style = envelopeStampStyle(10f, inkColor.copy(alpha = 0.55f)),
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = model.routeText,
+                        style = envelopeStampStyle(8.6f, inkColor.copy(alpha = 0.74f), 0.1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
             Text(
                 text = model.remainingText,
                 style = envelopeStampStyle(10.2f, inkColor.copy(alpha = 0.78f), tabular = true),

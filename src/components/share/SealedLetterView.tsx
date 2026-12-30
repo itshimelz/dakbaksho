@@ -2,8 +2,6 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
   ReplyIcon,
   ShareIcon,
   VolumeOffIcon,
@@ -274,6 +272,71 @@ export function SealedLetterView({
     }
   }, [exportRecord, exportingPng]);
 
+  const renderLetterSheet = useCallback(
+    (pageText: string, idx: number, total: number) => {
+      const sheetIsFirst = idx === 0;
+      const sheetIsLast = idx === total - 1;
+      return (
+        <div className="letter-sheet-frame reader-sheet-frame">
+          <div
+            className={`letter-sheet reader-clean-sheet ${exportRecord.paper} ${exportRecord.frame} ${exportRecord.ink} ${exportRecord.font}`}
+          >
+            <div className="reader-clean-dateline">
+              <span>{datelineOrigin}</span>
+              <span>{datelineDate}</span>
+            </div>
+
+            {sheetIsFirst ? (
+              exportRecord.salutation ? (
+                <div className="reader-salutation reader-clean-salutation">
+                  <FormattedLetterText text={exportRecord.salutation} />
+                </div>
+              ) : null
+            ) : (
+              <div className="reader-running-head">
+                <span>{exportRecord.senderName}</span>
+              </div>
+            )}
+
+            <div className="reader-body-text reader-clean-body">
+              <FormattedLetterText text={pageText} />
+            </div>
+
+            {sheetIsLast ? (
+              <div className="reader-clean-signoff">
+                <div className="reader-clean-seal" aria-hidden="true">
+                  <WaxSealSvg
+                    sealId={exportRecord.seal}
+                    initials={senderInitials}
+                    size={30}
+                    color={exportRecord.waxColor}
+                  />
+                </div>
+                <div className="reader-clean-signature">
+                  {exportRecord.closing ? (
+                    <div className="reader-closing">
+                      <FormattedLetterText text={exportRecord.closing} />
+                    </div>
+                  ) : null}
+                  <div className="signature-preview">{exportRecord.senderName}</div>
+                </div>
+              </div>
+            ) : null}
+
+            {total > 1 ? (
+              <div
+                className={`reader-sheet-page-num${sheetIsLast ? ' is-after-signoff' : ''}`}
+              >
+                {idx + 1} / {total}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      );
+    },
+    [exportRecord, datelineOrigin, datelineDate, senderInitials]
+  );
+
   return (
     <div id="readerModal" className="sealed-opened-wrap sealed-reader-host">
       <header className="sealed-letter-details-bar">
@@ -367,95 +430,15 @@ export function SealedLetterView({
         onFolioSizeChange={handleFolioSizeChange}
         preferredHeight={preferredFolioHeight}
         activeSheetRef={sheetRef}
-        renderSheet={(pageText, idx, total) => {
-          const sheetIsFirst = idx === 0;
-          const sheetIsLast = idx === total - 1;
-          return (
-            <div className="letter-sheet-frame reader-sheet-frame">
-              <div
-                className={`letter-sheet reader-clean-sheet ${exportRecord.paper} ${exportRecord.frame} ${exportRecord.ink} ${exportRecord.font}`}
-              >
-                <div className="reader-clean-dateline">
-                  <span>{datelineOrigin}</span>
-                  <span>{datelineDate}</span>
-                </div>
-
-                {sheetIsFirst ? (
-                  exportRecord.salutation ? (
-                    <div className="reader-salutation reader-clean-salutation">
-                      <FormattedLetterText text={exportRecord.salutation} />
-                    </div>
-                  ) : null
-                ) : (
-                  <div className="reader-running-head">
-                    <span>{exportRecord.senderName}</span>
-                  </div>
-                )}
-
-                <div className="reader-body-text reader-clean-body">
-                  <FormattedLetterText text={pageText} />
-                </div>
-
-                {sheetIsLast ? (
-                  <div className="reader-clean-signoff">
-                    <div className="reader-clean-seal" aria-hidden="true">
-                      <WaxSealSvg
-                        sealId={exportRecord.seal}
-                        initials={senderInitials}
-                        size={30}
-                        color={exportRecord.waxColor}
-                      />
-                    </div>
-                    <div className="reader-clean-signature">
-                      {exportRecord.closing ? (
-                        <div className="reader-closing">
-                          <FormattedLetterText text={exportRecord.closing} />
-                        </div>
-                      ) : null}
-                      <div className="signature-preview">{exportRecord.senderName}</div>
-                    </div>
-                  </div>
-                ) : null}
-
-                {total > 1 ? (
-                  <div
-                    className={`reader-sheet-page-num${sheetIsLast ? ' is-after-signoff' : ''}`}
-                  >
-                    {idx + 1} / {total}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-          );
-        }}
+        renderSheet={renderLetterSheet}
       />
 
       {pages.length > 1 ? (
-        <nav className="sealed-folio-pager" aria-label="Letter pages">
-          <button
-            type="button"
-            className="sealed-folio-nav-btn"
-            aria-label="Previous page"
-            disabled={pageIdx <= 0}
-            onClick={() => flipBookRef.current?.flipPrev()}
-          >
-            <ArrowLeftIcon className="btn-svg-ico btn-ico-xs" />
-            <span>Prev</span>
-          </button>
+        <div className="sealed-folio-pager" role="status" aria-live="polite">
           <span className="sealed-folio-page-label">
             Page {pageIdx + 1} of {pages.length}
           </span>
-          <button
-            type="button"
-            className="sealed-folio-nav-btn"
-            aria-label="Next page"
-            disabled={pageIdx >= pages.length - 1}
-            onClick={() => flipBookRef.current?.flipNext()}
-          >
-            <span>Next</span>
-            <ArrowRightIcon className="btn-svg-ico btn-ico-xs" />
-          </button>
-        </nav>
+        </div>
       ) : null}
 
       <div className="sealed-actions-bar">
