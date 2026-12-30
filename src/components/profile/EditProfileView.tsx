@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import '@/app/styles/profile-craft.css';
 import { getCityById } from '@/lib/constants/cities';
 import { SEALS, SEAL_MAP, WAX_COLORS } from '@/lib/constants/stationery';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';

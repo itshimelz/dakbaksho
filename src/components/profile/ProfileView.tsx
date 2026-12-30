@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import '@/app/styles/profile-craft.css';
 import { getCityById } from '@/lib/constants/cities';
 import type { StationeryTheme } from '@/lib/constants/stationery';
 import { format1886Date, getInitials } from '@/lib/postal/transit';

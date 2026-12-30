@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import '@/app/styles/fold-ritual.css';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';

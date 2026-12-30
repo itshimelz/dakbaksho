@@ -1,6 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import '@/app/styles/profile-craft.css';
+import '@/app/styles/desk-clarity.css';
+import '@/app/styles/guest-coupon.css';
+import '@/app/styles/shared-links.css';
+import {
+  DeskWalkthrough,
+  hasSeenDeskWalkthrough,
+} from '@/components/desk/DeskWalkthrough';
 import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
   FONT_MAP,
@@ -356,8 +364,33 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [openPopover, setOpenPopover] = useState<'stationery' | 'stamp' | 'music' | 'address' | null>(null);
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
   const [dispatchChannel, setDispatchChannel] = useState<'postal' | 'sealed_link'>('postal');
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const postalTabRef = useRef<HTMLButtonElement | null>(null);
   const sealedTabRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (hasSeenDeskWalkthrough()) return;
+    let cancelled = false;
+    let attempts = 0;
+    let timerId = 0;
+
+    const tryStart = () => {
+      if (cancelled) return;
+      if (document.documentElement.hasAttribute('data-intro-pending') && attempts < 14) {
+        attempts += 1;
+        timerId = window.setTimeout(tryStart, 250);
+        return;
+      }
+      if (document.querySelector('[aria-modal="true"]')) return;
+      setWalkthroughOpen(true);
+    };
+
+    timerId = window.setTimeout(tryStart, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, []);
 
   const canCreateSealedLink = isSignedIn && !draft.replyToId;
   const effectiveChannel: 'postal' | 'sealed_link' =
@@ -1537,19 +1570,34 @@ export const WritingDesk = React.memo(function WritingDesk({
                 onSelectTrack={(track) => onDraftChange({ attachedTrack: track })}
               />
             </div>
-            {onToggleFocusMode && (
+            <div className="desk-toolbar-end">
+              {onToggleFocusMode && (
+                <button
+                  type="button"
+                  id="deskFocusToggleBtn"
+                  className={`desk-focus-toggle${focusMode ? ' active' : ''}`}
+                  aria-pressed={focusMode}
+                  title={focusMode ? 'Exit focus writing mode (Esc)' : 'Distraction-free focus writing mode'}
+                  onClick={onToggleFocusMode}
+                >
+                  <span className="desk-focus-dot" aria-hidden="true" />
+                  <span>{focusMode ? 'Exit focus' : 'Focus'}</span>
+                </button>
+              )}
               <button
                 type="button"
-                id="deskFocusToggleBtn"
-                className={`desk-focus-toggle${focusMode ? ' active' : ''}`}
-                aria-pressed={focusMode}
-                title={focusMode ? 'Exit focus writing mode (Esc)' : 'Distraction-free focus writing mode'}
-                onClick={onToggleFocusMode}
+                id="deskGuideTriggerBtn"
+                className="desk-guide-trigger"
+                aria-label="Open writing walkthrough"
+                title="Writing guide"
+                onClick={() => {
+                  setOpenPopover(null);
+                  setWalkthroughOpen(true);
+                }}
               >
-                <span className="desk-focus-dot" aria-hidden="true" />
-                <span>{focusMode ? 'Exit focus' : 'Focus'}</span>
+                ?
               </button>
-            )}
+            </div>
           </div>
 
           {draft.attachedTrack && (
@@ -2830,6 +2878,13 @@ export const WritingDesk = React.memo(function WritingDesk({
         recipientLabel={sealedLink.sealedResultRecipientLabel}
         onClose={sealedLink.clearSealedResult}
         onOpenSharedLinks={onOpenSharedLinks}
+      />
+
+      <DeskWalkthrough
+        open={walkthroughOpen}
+        canCreateSealedLink={canCreateSealedLink}
+        onPaneChange={setMobilePane}
+        onClose={() => setWalkthroughOpen(false)}
       />
     </main>
   );

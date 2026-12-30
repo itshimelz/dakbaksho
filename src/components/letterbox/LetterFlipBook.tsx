@@ -10,6 +10,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import '@/app/styles/reader-flipbook.css';
 import { triggerNativeHaptic } from '@/lib/native-bridge';
 
 export interface LetterFlipBookHandle {

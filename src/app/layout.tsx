@@ -19,18 +19,10 @@ import { PwaBootstrap } from '@/components/pwa/PwaBootstrap';
 import { QueryProvider } from '@/components/providers/QueryProvider';
 import './globals.css';
 import './styles/web-craft.css';
-import './styles/profile-craft.css';
 import './styles/primitives.css';
 import './styles/stamps.css';
 import './styles/popover-scroll.css';
-import './styles/desk-clarity.css';
-import './styles/reader-flipbook.css';
-import './styles/fold-ritual.css';
-import './styles/pull-to-refresh.css';
-import './styles/guest-coupon.css';
 import './styles/archival-craft.css';
-import './styles/sealed-link.css';
-import './styles/letterbox-envelope.css';
 
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],

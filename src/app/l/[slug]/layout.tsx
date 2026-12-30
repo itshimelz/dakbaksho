@@ -1,4 +1,5 @@
 import React from 'react';
+import '@/app/styles/sealed-viewer.css';
 
 export default function SealedLinkLayout({
   children,

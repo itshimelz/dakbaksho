@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import '@/app/styles/profile-craft.css';
 import { createPortal } from 'react-dom';
 import {
   exportLetterAsPng,

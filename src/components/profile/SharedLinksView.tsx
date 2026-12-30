@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import '@/app/styles/shared-links.css';
 import { ArrowLeftIcon, SealLinkIcon } from '@/components/icons/PostalIcons';
 import { Button } from '@/components/ui/primitives';
 import type { SharedLinkListItem } from '@/lib/postal/shared-link-types';

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import '@/app/styles/profile-craft.css';
 import { getCityById } from '@/lib/constants/cities';
 import { getInitials } from '@/lib/postal/transit';
 import {

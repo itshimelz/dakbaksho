@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
+import '@/app/styles/pull-to-refresh.css';
 import { PILLAR_POSTBOX_SRC } from '@/lib/constants/assets';
 import { triggerNativeHaptic } from '@/lib/native-bridge';
 

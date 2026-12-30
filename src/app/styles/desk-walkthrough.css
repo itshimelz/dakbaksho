@@ -1,0 +1,303 @@
+.desk-toolbar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.desk-guide-trigger {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(58, 42, 28, 0.28);
+  background: rgba(250, 244, 232, 0.85);
+  color: var(--ink-primary, #241c18);
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.desk-guide-trigger:hover {
+  border-color: var(--ink-primary, #241c18);
+  background: var(--parchment-alt, #efe5cf);
+}
+
+.desk-guide-trigger:focus-visible {
+  outline: 2px solid var(--wax-red, #8c2320);
+  outline-offset: 2px;
+}
+
+body.gaslamp-mode .desk-guide-trigger {
+  background: rgba(34, 26, 21, 0.9);
+  border-color: rgba(212, 174, 98, 0.34);
+  color: #efe2c8;
+}
+
+body.gaslamp-mode .desk-guide-trigger:hover {
+  border-color: rgba(232, 194, 114, 0.72);
+  background: rgba(48, 37, 29, 0.96);
+}
+
+.desk-tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  pointer-events: auto;
+}
+
+.desk-tour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 12, 8, 0.48);
+  pointer-events: auto;
+}
+
+.desk-tour-spotlight {
+  position: fixed;
+  border-radius: 3px;
+  border: 1.5px solid rgba(232, 194, 114, 0.94);
+  box-shadow:
+    0 0 0 9999px rgba(16, 11, 7, 0.56),
+    0 0 0 4px rgba(140, 35, 32, 0.24),
+    0 12px 28px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+
+.desk-tour-spotlight.is-animated {
+  transition:
+    top 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.desk-tour-card {
+  position: fixed;
+  width: min(316px, calc(100vw - 24px));
+  padding: 15px 16px 14px;
+  background: #faf4e6;
+  color: #21170e;
+  border: 1.25px solid rgba(58, 42, 28, 0.62);
+  outline: 1px solid rgba(58, 42, 28, 0.18);
+  outline-offset: -4px;
+  box-shadow:
+    0 18px 36px rgba(16, 10, 6, 0.4),
+    0 4px 10px rgba(16, 10, 6, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 421;
+  opacity: 1;
+}
+
+body.gaslamp-mode .desk-tour-card {
+  background: #231b15;
+  color: #f4ead6;
+  border-color: rgba(218, 178, 102, 0.48);
+  outline-color: rgba(218, 178, 102, 0.16);
+}
+
+.desk-tour-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.desk-tour-step {
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wax-red, #8c2320);
+}
+
+body.gaslamp-mode .desk-tour-step {
+  color: #e8be6c;
+}
+
+.desk-tour-skip {
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  color: var(--ink-muted, #62503e);
+  font-family: var(--font-stamp);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.desk-tour-skip:hover {
+  color: var(--ink-primary, #21170e);
+  text-decoration: underline;
+}
+
+body.gaslamp-mode .desk-tour-skip {
+  color: rgba(232, 214, 182, 0.7);
+}
+
+body.gaslamp-mode .desk-tour-skip:hover {
+  color: #faf2e1;
+}
+
+.desk-tour-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.desk-tour-body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: rgba(42, 31, 22, 0.88);
+}
+
+body.gaslamp-mode .desk-tour-body {
+  color: rgba(242, 230, 206, 0.86);
+}
+
+.desk-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.desk-tour-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.desk-tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(74, 54, 34, 0.24);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.desk-tour-dot.is-active {
+  background: var(--wax-red, #8c2320);
+  transform: scale(1.22);
+}
+
+body.gaslamp-mode .desk-tour-dot {
+  background: rgba(218, 178, 102, 0.28);
+}
+
+body.gaslamp-mode .desk-tour-dot.is-active {
+  background: #e8be6c;
+}
+
+.desk-tour-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desk-tour-btn {
+  min-height: 30px;
+  padding: 5px 11px;
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid rgba(58, 42, 28, 0.42);
+  background: transparent;
+  color: var(--ink-primary, #21170e);
+  cursor: pointer;
+}
+
+.desk-tour-btn:hover {
+  background: rgba(74, 54, 34, 0.08);
+}
+
+.desk-tour-btn.primary {
+  background: var(--wax-red, #8c2320);
+  border-color: #5b1513;
+  color: #faf4e6;
+}
+
+.desk-tour-btn.primary:hover {
+  background: var(--wax-red-dark, #701a18);
+}
+
+body.gaslamp-mode .desk-tour-btn {
+  border-color: rgba(218, 178, 102, 0.4);
+  color: #f4ead6;
+}
+
+body.gaslamp-mode .desk-tour-btn.primary {
+  background: #8c2320;
+  border-color: rgba(232, 194, 114, 0.55);
+  color: #faf4e6;
+}
+
+.desk-tour-btn:focus-visible,
+.desk-tour-skip:focus-visible {
+  outline: 2px solid var(--wax-red, #8c2320);
+  outline-offset: 2px;
+}
+
+@keyframes deskTourCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 960px) {
+  #view-desk .desk-toolbar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #view-desk .desk-toolbar .popover-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+
+  .desk-guide-trigger {
+    width: 34px;
+    height: 36px;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .desk-tour-card {
+    width: calc(100vw - 24px);
+    left: 12px !important;
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-tour-spotlight {
+    transition: none;
+  }
+
+  .desk-tour-card {
+    animation: none;
+  }
+}

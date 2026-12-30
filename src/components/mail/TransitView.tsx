@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import '@/app/styles/letterbox-envelope.css';
 import type { LetterRecord } from '@/types/postal';
 import { isRecalledWithinRetention } from '@/lib/postal/addressing';
 import { hasLetterArrived } from '@/lib/postal/desk-state';

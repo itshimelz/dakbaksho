@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import '@/app/styles/desk-clarity.css';
 import dynamic from 'next/dynamic';
 import {
   ReplyIcon,

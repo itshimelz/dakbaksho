@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import '@/app/styles/profile-craft.css';
 import Link from 'next/link';
 import {
   POSTCARD_H,

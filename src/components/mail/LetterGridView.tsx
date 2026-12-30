@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import '@/app/styles/letterbox-envelope.css';
 import { getCityById } from '@/lib/constants/cities';
 import { hasLetterArrived } from '@/lib/postal/desk-state';
 import type { LetterRecord } from '@/types/postal';

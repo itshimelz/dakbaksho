@@ -1,6 +1,9 @@
 'use client';
 
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import '@/app/styles/profile-craft.css';
+import '@/app/styles/desk-clarity.css';
+import '@/app/styles/guest-coupon.css';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   clearDeskSyncEtags,

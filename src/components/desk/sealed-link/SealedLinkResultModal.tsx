@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import '@/app/styles/sealed-viewer.css';
 import {
   ArrowUpRightIcon,
   CheckIcon,

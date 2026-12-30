@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import '@/app/styles/letterbox-envelope.css';
+import '@/app/styles/pull-to-refresh.css';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
