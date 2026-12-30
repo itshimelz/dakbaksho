@@ -555,4 +555,37 @@ object ArchivalIcons {
             }
         }.build()
     }
+
+    val Sliders: ImageVector by lazy {
+        ImageVector.Builder("Sliders", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 6.5f)
+                horizontalLineTo(7.5f)
+                moveTo(11.5f, 6.5f)
+                horizontalLineTo(20f)
+                moveTo(9.5f, 4.5f)
+                arcTo(2f, 2f, 0f, true, true, 9.49f, 4.5f)
+                close()
+                moveTo(4f, 12f)
+                horizontalLineTo(13.5f)
+                moveTo(17.5f, 12f)
+                horizontalLineTo(20f)
+                moveTo(15.5f, 10f)
+                arcTo(2f, 2f, 0f, true, true, 15.49f, 10f)
+                close()
+                moveTo(4f, 17.5f)
+                horizontalLineTo(6f)
+                moveTo(10f, 17.5f)
+                horizontalLineTo(20f)
+                moveTo(8f, 15.5f)
+                arcTo(2f, 2f, 0f, true, true, 7.99f, 15.5f)
+                close()
+            }
+        }.build()
+    }
 }

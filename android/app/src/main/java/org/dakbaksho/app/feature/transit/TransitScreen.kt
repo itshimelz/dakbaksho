@@ -37,8 +37,6 @@ import org.dakbaksho.app.core.ui.ArchivalEnvelopeSkeletonList
 import org.dakbaksho.app.core.ui.ArchivalSectionHeader
 import org.dakbaksho.app.core.ui.EnvelopeCardMode
 import org.dakbaksho.app.core.ui.SheetBodyFrame
-import org.dakbaksho.app.core.ui.sheetSideAndBottomBorder
-import org.dakbaksho.app.core.ui.sheetSideAndTopBorder
 import org.dakbaksho.app.domain.model.LetterItem
 import org.dakbaksho.app.domain.model.TransitFilter
 import org.dakbaksho.app.feature.transit.components.TransitErrorBanner
@@ -94,15 +92,15 @@ fun TransitContent(
         },
         modifier = modifier
             .fillMaxSize()
-            .background(palette.deskBg),
+            .background(palette.parchment),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = topPadding + 12.dp,
-                bottom = bottomPadding + 20.dp,
+                start = 0.dp,
+                end = 0.dp,
+                top = topPadding,
+                bottom = bottomPadding + 12.dp,
             ),
         ) {
             item(key = "transit_header", contentType = "header") {
@@ -110,9 +108,8 @@ fun TransitContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.parchment, RectangleShape)
-                        .sheetSideAndTopBorder(palette.ruleDark, 1.5.dp)
-                        .padding(horizontal = 12.dp)
-                        .padding(top = 12.dp, bottom = 10.dp),
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 14.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val headerMeta = when {
@@ -333,8 +330,7 @@ fun TransitContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(palette.parchment, RectangleShape)
-                        .sheetSideAndBottomBorder(palette.ruleDark, 1.5.dp),
+                        .background(palette.parchment, RectangleShape),
                 )
             }
         }

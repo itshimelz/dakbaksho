@@ -53,8 +53,6 @@ import org.dakbaksho.app.core.ui.ArchivalTabItem
 import org.dakbaksho.app.core.ui.ArchivalTabLayout
 import org.dakbaksho.app.core.ui.SheetBodyFrame
 import org.dakbaksho.app.core.ui.SheetListItemFrame
-import org.dakbaksho.app.core.ui.sheetSideAndBottomBorder
-import org.dakbaksho.app.core.ui.sheetSideAndTopBorder
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkQuota
 import org.dakbaksho.app.domain.model.SharedLinkStationery
@@ -86,28 +84,26 @@ fun SealedLinksContent(
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(palette.deskBg)
+                .background(palette.parchment)
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = topPadding + 12.dp,
-                    bottom = bottomPadding + 20.dp,
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = topPadding + 16.dp,
+                    bottom = bottomPadding + 16.dp,
                 ),
         ) {
-            ArchivalCard(sheet = false) {
-                ArchivalEmptyState(
-                    title = "Sign in to view Sealed Links",
-                    description = "Track every 1-to-1 wax-sealed link you create, see when the seal breaks, or revoke a link at any time.",
-                    action = {
-                        ArchivalButton(
-                            text = "Sign in or register",
-                            onClick = onOpenSignIn,
-                            variant = ArchivalButtonVariant.PRIMARY,
-                        )
-                    },
-                )
-            }
+            ArchivalEmptyState(
+                title = "Sign in to view Sealed Links",
+                description = "Track every 1-to-1 wax-sealed link you create, see when the seal breaks, or revoke a link at any time.",
+                action = {
+                    ArchivalButton(
+                        text = "Sign in or register",
+                        onClick = onOpenSignIn,
+                        variant = ArchivalButtonVariant.PRIMARY,
+                    )
+                },
+            )
         }
         return
     }
@@ -152,15 +148,15 @@ fun SealedLinksContent(
         },
         modifier = modifier
             .fillMaxSize()
-            .background(palette.deskBg),
+            .background(palette.parchment),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = topPadding + 12.dp,
-                bottom = bottomPadding + 20.dp,
+                start = 0.dp,
+                end = 0.dp,
+                top = topPadding,
+                bottom = bottomPadding + 12.dp,
             ),
         ) {
             item(key = "sealed_links_header", contentType = "header") {
@@ -168,8 +164,7 @@ fun SealedLinksContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.parchment, RectangleShape)
-                        .sheetSideAndTopBorder(palette.ruleDark, 1.5.dp)
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 14.dp)
                         .padding(top = 12.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -381,9 +376,8 @@ fun SealedLinksContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(14.dp)
-                        .background(palette.parchment, RectangleShape)
-                        .sheetSideAndBottomBorder(palette.ruleDark, 1.5.dp),
+                        .height(12.dp)
+                        .background(palette.parchment, RectangleShape),
                 )
             }
         }

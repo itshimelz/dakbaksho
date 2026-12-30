@@ -1,14 +1,14 @@
 package org.dakbaksho.app.feature.contacts
 
 import android.content.res.Configuration
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,45 +16,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
-import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
-import org.dakbaksho.app.core.ui.ArchivalCard
 import org.dakbaksho.app.core.ui.ArchivalEmptyState
-import org.dakbaksho.app.core.ui.ArchivalIconButton
-import org.dakbaksho.app.core.ui.ArchivalIcons
+import org.dakbaksho.app.core.ui.ArchivalFilterOption
+import org.dakbaksho.app.core.ui.ArchivalSearchFilterBar
 import org.dakbaksho.app.core.ui.ArchivalSectionHeader
-import org.dakbaksho.app.core.ui.ArchivalSegmentOption
-import org.dakbaksho.app.core.ui.ArchivalSegmentedControl
 import org.dakbaksho.app.core.ui.ArchivalTabBar
 import org.dakbaksho.app.core.ui.ArchivalTabItem
 import org.dakbaksho.app.core.ui.ArchivalTabLayout
-import org.dakbaksho.app.core.ui.ArchivalTextInput
 import org.dakbaksho.app.core.ui.SheetBodyFrame
 import org.dakbaksho.app.core.ui.SheetListItemFrame
-import org.dakbaksho.app.core.ui.sheetSideAndBottomBorder
-import org.dakbaksho.app.core.ui.sheetSideAndTopBorder
 import org.dakbaksho.app.domain.model.DeskContactItem
 import org.dakbaksho.app.domain.model.IncomingContactRequestItem
 import org.dakbaksho.app.domain.model.OutgoingContactRequestItem
@@ -91,35 +83,35 @@ fun ContactsContent(
     onRemoveContactClick: (DeskContactItem) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    initialFilterExpanded: Boolean = false,
 ) {
     val palette = DakbakshoColors.current
+    var filterExpanded by rememberSaveable { mutableStateOf(initialFilterExpanded) }
 
     if (!state.isSignedIn) {
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(palette.deskBg)
+                .background(palette.parchment)
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = topPadding + 12.dp,
-                    bottom = bottomPadding + 20.dp,
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = topPadding + 16.dp,
+                    bottom = bottomPadding + 16.dp,
                 ),
         ) {
-            ArchivalCard(sheet = false) {
-                ArchivalEmptyState(
-                    title = "Sign in to view your Contacts",
-                    description = "Keep a private list of mutual correspondents, manage incoming requests, and pin your favorite pen pals.",
-                    action = {
-                        ArchivalButton(
-                            text = "Sign in or register",
-                            onClick = onOpenSignIn,
-                            variant = ArchivalButtonVariant.PRIMARY,
-                        )
-                    },
-                )
-            }
+            ArchivalEmptyState(
+                title = "Sign in to view your Contacts",
+                description = "Keep a private list of mutual correspondents, manage incoming requests, and pin your favorite pen pals.",
+                action = {
+                    ArchivalButton(
+                        text = "Sign in or register",
+                        onClick = onOpenSignIn,
+                        variant = ArchivalButtonVariant.PRIMARY,
+                    )
+                },
+            )
         }
         return
     }
@@ -155,7 +147,23 @@ fun ContactsContent(
 
     val sortOptions = remember {
         ContactSortMode.entries.map { mode ->
-            ArchivalSegmentOption(value = mode, label = mode.label)
+            ArchivalFilterOption(value = mode, label = mode.label)
+        }
+    }
+
+    val filterSummary = remember(
+        state.searchQuery,
+        state.sortMode,
+        state.filteredContacts.size,
+        state.contacts.size,
+    ) {
+        val hasQuery = state.searchQuery.isNotBlank()
+        val hasSort = state.sortMode != ContactSortMode.RECENT
+        when {
+            hasQuery && hasSort -> "${state.filteredContacts.size} of ${state.contacts.size} contacts · ${state.sortMode.label}"
+            hasQuery -> "${state.filteredContacts.size} of ${state.contacts.size} contacts"
+            hasSort -> "${state.contacts.size} contacts · Sorted by ${state.sortMode.label}"
+            else -> null
         }
     }
 
@@ -184,15 +192,15 @@ fun ContactsContent(
         },
         modifier = modifier
             .fillMaxSize()
-            .background(palette.deskBg),
+            .background(palette.parchment),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = topPadding + 12.dp,
-                bottom = bottomPadding + 20.dp,
+                start = 0.dp,
+                end = 0.dp,
+                top = topPadding,
+                bottom = bottomPadding + 12.dp,
             ),
         ) {
             item(key = "contacts_sheet_header", contentType = "header") {
@@ -200,8 +208,7 @@ fun ContactsContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(palette.parchment, RectangleShape)
-                        .sheetSideAndTopBorder(palette.ruleDark, 1.5.dp)
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 14.dp)
                         .padding(top = 14.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -242,36 +249,27 @@ fun ContactsContent(
                     }
 
                     if (state.activeTab == ContactsTab.CONTACTS && state.contacts.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ArchivalTextInput(
-                                value = state.searchQuery,
-                                onValueChange = onSearchQueryChange,
-                                placeholder = "Search name, city, address, or note...",
-                                singleLine = true,
-                                leadingIcon = ArchivalIcons.Search,
-                                trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                                    {
-                                        ArchivalIconButton(
-                                            icon = ArchivalIcons.Close,
-                                            contentDescription = "Clear search",
-                                            onClick = onClearSearch,
-                                            iconTint = palette.inkMuted,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            )
-
-                            ArchivalSegmentedControl(
-                                options = sortOptions,
-                                selected = state.sortMode,
-                                onSelect = onSelectSortMode,
-                                fullWidth = true,
-                                compact = true,
-                            )
-                        }
+                        ArchivalSearchFilterBar(
+                            query = state.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            onClearQuery = onClearSearch,
+                            options = sortOptions,
+                            selected = state.sortMode,
+                            defaultOption = ContactSortMode.RECENT,
+                            onSelect = onSelectSortMode,
+                            expanded = filterExpanded,
+                            onExpandedChange = { filterExpanded = it },
+                            searchPlaceholder = "Search contacts...",
+                            searchContentDescription = "Search contacts by name, city, address, or note",
+                            clearContentDescription = "Clear contact search",
+                            filterSectionLabel = "Sort",
+                            filterTogglePrefix = "Sort contacts by",
+                            resultSummary = filterSummary,
+                            onReset = {
+                                onClearSearch()
+                                onSelectSortMode(ContactSortMode.RECENT)
+                            },
+                        )
                     }
                 }
             }
@@ -339,6 +337,11 @@ fun ContactsContent(
                                 SheetListItemFrame(
                                     isFirst = isFirst,
                                     isLast = isLast,
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = tween(durationMillis = 180, easing = ContactsRowEase),
+                                        placementSpec = tween(durationMillis = 220, easing = ContactsRowEase),
+                                        fadeOutSpec = tween(durationMillis = 140),
+                                    ),
                                 ) {
                                     ContactRowCard(
                                         row = row,
@@ -435,15 +438,16 @@ fun ContactsContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(14.dp)
-                        .background(palette.parchment, RectangleShape)
-                        .sheetSideAndBottomBorder(palette.ruleDark, 1.5.dp),
+                        .height(12.dp)
+                        .background(palette.parchment, RectangleShape),
                 )
             }
         }
     }
 }
 
+
+private val ContactsRowEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 private fun sampleContactsState(): ContactsUiState {
     val pinned = ContactRowUi(
@@ -542,6 +546,51 @@ private fun ContactsContentPreview() {
             state = sampleContactsState(),
             topPadding = 56.dp,
             bottomPadding = 68.dp,
+            onSelectTab = {},
+            onSearchQueryChange = {},
+            onClearSearch = {},
+            onSelectSortMode = {},
+            onToggleExpandContact = {},
+            onStartEditNote = {},
+            onNoteDraftChange = {},
+            onCancelEditNote = {},
+            onSaveNote = {},
+            onTogglePin = {},
+            onCopyAddress = {},
+            onComposeToContact = {},
+            onViewContactLetters = {},
+            onOpenSignIn = {},
+            onOpenAddContactSheet = {},
+            onAcceptRequest = {},
+            onDeclineRequest = {},
+            onCancelRequest = {},
+            onRemoveContactClick = {},
+            onRetry = {},
+        )
+    }
+}
+
+@Preview(name = "Contacts Filter Open · Daylight", showBackground = true, widthDp = 390, heightDp = 844)
+@Preview(
+    name = "Contacts Filter Open · Gaslamp",
+    showBackground = true,
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+private fun ContactsFilterExpandedPreview() {
+    DakbakshoTheme(darkTheme = isSystemInDarkTheme()) {
+        val base = sampleContactsState()
+        ContactsContent(
+            state = base.copy(
+                searchQuery = "a",
+                sortMode = ContactSortMode.MOST_MAIL,
+                filteredContacts = base.contacts.take(2),
+            ),
+            topPadding = 56.dp,
+            bottomPadding = 68.dp,
+            initialFilterExpanded = true,
             onSelectTab = {},
             onSearchQueryChange = {},
             onClearSearch = {},

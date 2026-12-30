@@ -20,14 +20,16 @@ import androidx.compose.ui.unit.dp
 import org.dakbaksho.app.core.theme.DakbakshoColors
 
 @Composable
-fun SheetBodyFrame(content: @Composable () -> Unit) {
+fun SheetBodyFrame(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val palette = DakbakshoColors.current
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(palette.parchment, RectangleShape)
-            .sheetSideBorder(palette.ruleDark, 1.5.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp),
     ) {
         content()
     }
@@ -37,15 +39,15 @@ fun SheetBodyFrame(content: @Composable () -> Unit) {
 fun SheetListItemFrame(
     isFirst: Boolean,
     isLast: Boolean,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val palette = DakbakshoColors.current
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(palette.parchment, RectangleShape)
-            .sheetSideBorder(palette.ruleDark, 1.5.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp),
     ) {
         Column(
             modifier = Modifier

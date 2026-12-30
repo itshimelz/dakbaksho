@@ -498,7 +498,7 @@ internal fun EnvelopeFooterRow(
             .drawBehind {
                 drawLine(EnvelopeFoldDark.copy(alpha = 0.14f), Offset(0f, 0.5.dp.toPx()), Offset(size.width, 0.5.dp.toPx()), 1.dp.toPx(), pathEffect = dashEffect)
             }
-            .padding(start = horizontalPad, end = horizontalPad, top = if (compact) 5.dp else 7.dp, bottom = if (compact) 8.dp else 10.dp),
+            .padding(start = horizontalPad, end = horizontalPad, top = if (compact) 5.dp else 6.dp, bottom = if (compact) 7.dp else 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -547,7 +547,7 @@ private fun EnvelopeActionChip(
 ) {
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = 34.dp)
+            .defaultMinSize(minHeight = 26.dp)
             .border(1.dp, borderColor, RectangleShape)
             .semantics {
                 if (!contentDescription.isNullOrBlank()) {
@@ -555,12 +555,12 @@ private fun EnvelopeActionChip(
                 }
             }
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 6.dp),
+            .padding(horizontal = 9.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text.uppercase(Locale.ROOT),
-            style = envelopeStampStyle(9.2f, textColor, 0.72f),
+            style = envelopeStampStyle(8.8f, textColor, 0.7f),
             maxLines = 1,
         )
     }
