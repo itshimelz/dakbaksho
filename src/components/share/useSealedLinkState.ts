@@ -41,6 +41,7 @@ export function useSealedLinkState(
     return initialPayload.locked ? 'LOCKED_COUNTDOWN' : 'SEALED';
   });
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isSenderPreview, setIsSenderPreview] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [remainingMs, setRemainingMs] = useState<number>(() => {
     if (!initialPayload?.unlockAtMs || !initialPayload.locked) return 0;
@@ -275,6 +276,7 @@ export function useSealedLinkState(
       }
 
       serverSkewMsRef.current = Date.now() - openData.serverNowMs;
+      setIsSenderPreview(Boolean(openData.senderPreview));
       const hydrated: PublicSealedLinkPayload = {
         ...payload,
         locked: false,
@@ -315,6 +317,7 @@ export function useSealedLinkState(
     payload,
     stage,
     errorMsg,
+    isSenderPreview,
     soundEnabled,
     remainingMs,
     toggleSound,

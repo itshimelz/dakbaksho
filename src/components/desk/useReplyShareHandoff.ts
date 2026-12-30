@@ -74,6 +74,11 @@ export function useReplyShareHandoff({
           onToastRef.current('This sealed link has been revoked and cannot be replied to.');
           return;
         }
+        if (res.status === 423) {
+          pendingSlugRef.current = null;
+          onToastRef.current('This sealed link is temporarily paused due to unusual traffic.');
+          return;
+        }
         if (!res.ok) {
           pendingSlugRef.current = null;
           onToastRef.current('Could not load this sealed link for reply. Please try again.');

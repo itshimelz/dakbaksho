@@ -104,6 +104,7 @@ export function SealedLinkViewer({
     payload,
     stage,
     errorMsg,
+    isSenderPreview,
     soundEnabled,
     remainingMs,
     toggleSound,
@@ -268,6 +269,7 @@ export function SealedLinkViewer({
             senderAddressBadge={senderAddressBadge}
             senderInitials={senderInitials}
             displayDate={displayDate}
+            isSenderPreview={isSenderPreview}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}
           />

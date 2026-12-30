@@ -2965,7 +2965,11 @@ function PostalDeskAppInner({
               onRequestContactByAddress={handleSendContactRequestByAddress}
               outgoingPendingAddresses={outgoingContactRequests.map((r) => r.targetAddress)}
               soundEnabled={prefs.soundEnabled}
-              replyLabel={draft.replyToId ? `Replying to ${draft.recipientName}` : null}
+              replyLabel={
+                draft.replyToId
+                  ? `Replying to ${draft.recipientName.trim() || draft.recipientIdentifier.trim() || 'correspondent'}`
+                  : null
+              }
               onClearReply={handleClearReply}
               isSignedIn={Boolean(user)}
               userPostalEmail={user?.handle ? formatPostalEmail(user.handle) : null}

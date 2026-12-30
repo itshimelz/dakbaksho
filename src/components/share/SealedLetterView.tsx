@@ -44,6 +44,7 @@ interface SealedLetterViewProps {
   senderAddressBadge: string | null;
   senderInitials: string;
   displayDate: string;
+  isSenderPreview?: boolean;
   soundEnabled: boolean;
   onToggleSound: () => void;
 }
@@ -53,6 +54,7 @@ export function SealedLetterView({
   senderCityLabel,
   senderAddressBadge,
   senderInitials,
+  isSenderPreview = false,
   soundEnabled,
   onToggleSound,
 }: SealedLetterViewProps) {
@@ -460,15 +462,17 @@ export function SealedLetterView({
       ) : null}
 
       <div className="sealed-actions-bar">
-        <a href={replyHref} className="sealed-action-btn primary">
-          <ReplyIcon className="btn-svg-ico btn-ico-sm" />
-          <span>
-            Reply<span className="sealed-btn-reply-tail"> to Sender</span>
-          </span>
-        </a>
+        {!isSenderPreview ? (
+          <a href={replyHref} className="sealed-action-btn primary">
+            <ReplyIcon className="btn-svg-ico btn-ico-sm" />
+            <span>
+              Reply<span className="sealed-btn-reply-tail"> to Sender</span>
+            </span>
+          </a>
+        ) : null}
         <button
           type="button"
-          className="sealed-action-btn secondary"
+          className={`sealed-action-btn ${isSenderPreview ? 'primary' : 'secondary'}`}
           aria-label="Share or save letter image"
           onClick={() => {
             setMoreOpen(false);
