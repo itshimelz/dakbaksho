@@ -397,6 +397,7 @@ class WebViewSessionHost(
                 onOpenConfirmSheet = viewModel::onOpenConfirmSheet,
                 onOpenPickerSheet = viewModel::onOpenPickerSheet,
                 onOpenDateTimeSheet = viewModel::onOpenDateTimeSheet,
+                onOpenSealedLinkReadySheet = viewModel::onOpenSealedLinkReadySheet,
                 onOpenPostcardSheet = viewModel::onOpenPostcardSheet,
                 onOpenImageShareSheet = viewModel::onOpenImageShareSheet,
                 onWebModalOverlayChange = viewModel::onWebModalOverlayChange,

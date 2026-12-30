@@ -118,6 +118,19 @@ data class NativeDateTimeSheetRequest(
 )
 
 @Serializable
+data class NativeSealedLinkReadySheetRequest(
+    val requestId: String,
+    val title: String = "Sealed Link Ready",
+    val recipientLabel: String? = null,
+    val shareUrl: String = "",
+    val sharePath: String = "",
+    val shareTitle: String = "A wax-sealed letter for you",
+    val shareMessage: String = "",
+    val unlockAtMs: Long? = null,
+    val showManageLinks: Boolean = true,
+)
+
+@Serializable
 data class NativePostcardSheetRequest(
     val requestId: String,
     val title: String = "Shareable Postcard",

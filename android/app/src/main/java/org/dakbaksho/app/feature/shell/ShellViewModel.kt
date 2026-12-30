@@ -25,6 +25,7 @@ import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.model.NativePickerOption
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.model.NativePostcardSheetRequest
+import org.dakbaksho.app.core.model.NativeSealedLinkReadySheetRequest
 import org.dakbaksho.app.di.AppContainer
 import org.dakbaksho.app.domain.repository.ShellStateRepository
 import org.dakbaksho.app.domain.repository.SyncRepository
@@ -223,6 +224,7 @@ class ShellViewModel(
             is ActiveNativeSheet.Confirm -> "cancel"
             is ActiveNativeSheet.Picker -> "dismiss"
             is ActiveNativeSheet.DateTime -> "dismiss"
+            is ActiveNativeSheet.SealedLinkReady -> "dismiss"
             is ActiveNativeSheet.Postcard -> "dismiss"
             is ActiveNativeSheet.ImageShare -> "dismiss"
         }
@@ -249,6 +251,44 @@ class ShellViewModel(
                 value = value,
             ),
         )
+    }
+
+    fun onCopyLink(url: String) {
+        if (url.isBlank()) return
+        emitEffect(
+            ShellEffect.CopyText(
+                label = "Sealed Letter Link",
+                text = url,
+                toastMessage = "Sealed link copied",
+            ),
+        )
+    }
+
+    fun onShareText(title: String, message: String, url: String) {
+        emitEffect(ShellEffect.ShareText(title = title, message = message, url = url))
+    }
+
+    fun onShareWhatsApp(message: String, url: String) {
+        emitEffect(ShellEffect.ShareWhatsApp(message = message, url = url))
+    }
+
+    fun onPreviewSealedLinkReady(sheet: ActiveNativeSheet.SealedLinkReady) {
+        localState.update { it.copy(activeNativeSheet = null) }
+        emitEffect(ShellEffect.DispatchSheetResult(requestId = sheet.requestId, action = "dismiss"))
+        val rawUrl = sheet.request.shareUrl.ifBlank {
+            "${appUrl.trimEnd('/')}${sheet.request.sharePath}"
+        }
+        val destination = DeskDestination.WebRoute(rawUrl)
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+    }
+
+    fun onManageSealedLinks(sheet: ActiveNativeSheet.SealedLinkReady) {
+        localState.update { it.copy(activeNativeSheet = null) }
+        emitEffect(ShellEffect.DispatchSheetResult(requestId = sheet.requestId, action = "dismiss"))
+        val destination = DeskDestination.SealedLinks
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
     }
 
     fun onShareImage(dataUrl: String, filename: String, title: String) {
@@ -319,6 +359,13 @@ class ShellViewModel(
             DakbakshoJson.decodeFromString<NativeDateTimeSheetRequest>(rawJson)
         }.getOrNull() ?: return
         openNativeSheet(ActiveNativeSheet.DateTime(parsed))
+    }
+
+    fun onOpenSealedLinkReadySheet(rawJson: String) {
+        val parsed = runCatching {
+            DakbakshoJson.decodeFromString<NativeSealedLinkReadySheetRequest>(rawJson)
+        }.getOrNull() ?: return
+        openNativeSheet(ActiveNativeSheet.SealedLinkReady(parsed))
     }
 
     fun onOpenPostcardSheet(rawJson: String) {

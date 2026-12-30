@@ -197,6 +197,50 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun `onOpenSealedLinkReadySheet preview and manage dismiss and navigate`() = runTest {
+        val vm = createViewModel()
+        vm.onOpenSealedLinkReadySheet(
+            """{"requestId":"slr-1","recipientLabel":"Nadia","shareUrl":"https://dakbaksho.org/l/eHaEZwv2kqAK","sharePath":"/l/eHaEZwv2kqAK"}""",
+        )
+        val first = vm.uiState.value.activeNativeSheet
+        assertTrue(first is ActiveNativeSheet.SealedLinkReady)
+
+        vm.effects.test {
+            vm.onPreviewSealedLinkReady(first as ActiveNativeSheet.SealedLinkReady)
+            assertEquals(
+                ShellEffect.DispatchSheetResult(requestId = "slr-1", action = "dismiss"),
+                awaitItem(),
+            )
+            assertEquals(
+                ShellEffect.NavigateTo(DeskDestination.WebRoute("https://dakbaksho.org/l/eHaEZwv2kqAK")),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertNull(vm.uiState.value.activeNativeSheet)
+        assertFalse(vm.uiState.value.isDeskShellRoute)
+
+        vm.onOpenSealedLinkReadySheet(
+            """{"requestId":"slr-2","shareUrl":"https://dakbaksho.org/l/AbCdEf123456","sharePath":"/l/AbCdEf123456"}""",
+        )
+        val second = vm.uiState.value.activeNativeSheet as ActiveNativeSheet.SealedLinkReady
+        vm.effects.test {
+            vm.onManageSealedLinks(second)
+            assertEquals(
+                ShellEffect.DispatchSheetResult(requestId = "slr-2", action = "dismiss"),
+                awaitItem(),
+            )
+            assertEquals(
+                ShellEffect.NavigateTo(DeskDestination.SealedLinks),
+                awaitItem(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertNull(vm.uiState.value.activeNativeSheet)
+        assertTrue(vm.uiState.value.showNativeSealedLinks)
+    }
+
+    @Test
     fun `onOpenNotice forwards targetPath for sealed_link_opened`() = runTest {
         val vm = createViewModel()
         vm.effects.test {

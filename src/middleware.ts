@@ -63,7 +63,7 @@ function applySecurityHeaders(
     sealedShare ? 'no-referrer' : 'strict-origin-when-cross-origin'
   );
   if (sealedShare) {
-    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
   response.headers.set('Cross-Origin-Resource-Policy', corp);

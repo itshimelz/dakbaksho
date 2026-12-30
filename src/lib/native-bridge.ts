@@ -8,6 +8,7 @@ export interface DakbakshoNativeBridge {
   openConfirmSheet?: (json: string) => void;
   openPickerSheet?: (json: string) => void;
   openDateTimeSheet?: (json: string) => void;
+  openSealedLinkReadySheet?: (json: string) => void;
   openPostcardSheet?: (json: string) => void;
   openImageShareSheet?: (json: string) => void;
   setWebModalOverlay?: (active: boolean) => void;
@@ -282,6 +283,51 @@ export function openNativeDateTimeSheet(options: {
           max: options.max ?? '',
           confirmLabel: options.confirmLabel ?? 'Set Time',
           cancelLabel: options.cancelLabel ?? 'Cancel',
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve(null);
+    }
+  });
+}
+
+export function openNativeSealedLinkReadySheet(options: {
+  title?: string;
+  recipientLabel?: string | null;
+  shareUrl: string;
+  sharePath: string;
+  shareTitle: string;
+  shareMessage: string;
+  unlockAtMs?: number | null;
+  showManageLinks?: boolean;
+}): Promise<'preview' | 'manage' | 'dismiss' | null> {
+  const bridge = getNativeBridge();
+  if (!bridge?.openSealedLinkReadySheet || !hasNativeBottomSheets()) {
+    return Promise.resolve(null);
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('sealedready');
+  return new Promise<'preview' | 'manage' | 'dismiss' | null>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      if (detail.action === 'preview' || detail.action === 'manage') {
+        resolve(detail.action);
+      } else {
+        resolve('dismiss');
+      }
+    });
+    try {
+      bridge.openSealedLinkReadySheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title ?? 'Sealed Link Ready',
+          recipientLabel: options.recipientLabel ?? null,
+          shareUrl: options.shareUrl,
+          sharePath: options.sharePath,
+          shareTitle: options.shareTitle,
+          shareMessage: options.shareMessage,
+          unlockAtMs: options.unlockAtMs ?? null,
+          showManageLinks: options.showManageLinks ?? true,
         })
       );
     } catch {

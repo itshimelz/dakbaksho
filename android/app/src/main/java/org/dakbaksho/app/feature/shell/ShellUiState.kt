@@ -9,6 +9,7 @@ import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.model.NativePostcardSheetRequest
+import org.dakbaksho.app.core.model.NativeSealedLinkReadySheetRequest
 import org.dakbaksho.app.navigation.DeskDestination
 
 sealed interface ActiveNativeSheet {
@@ -23,6 +24,10 @@ sealed interface ActiveNativeSheet {
     }
 
     data class DateTime(val request: NativeDateTimeSheetRequest) : ActiveNativeSheet {
+        override val requestId: String get() = request.requestId
+    }
+
+    data class SealedLinkReady(val request: NativeSealedLinkReadySheetRequest) : ActiveNativeSheet {
         override val requestId: String get() = request.requestId
     }
 
@@ -88,6 +93,23 @@ sealed interface ShellEffect {
     data class SaveImage(
         val dataUrl: String,
         val filename: String,
+    ) : ShellEffect
+
+    data class CopyText(
+        val label: String,
+        val text: String,
+        val toastMessage: String? = null,
+    ) : ShellEffect
+
+    data class ShareText(
+        val title: String,
+        val message: String,
+        val url: String,
+    ) : ShellEffect
+
+    data class ShareWhatsApp(
+        val message: String,
+        val url: String,
     ) : ShellEffect
 
     data object RetryLoad : ShellEffect

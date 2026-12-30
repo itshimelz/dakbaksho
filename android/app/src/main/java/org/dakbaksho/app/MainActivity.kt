@@ -289,6 +289,11 @@ class MainActivity : ComponentActivity() {
                         onDismissSheet = viewModel::onDismissSheet,
                         onSelectPickerOption = viewModel::onSelectPickerOption,
                         onConfirmDateTimeSheet = viewModel::onConfirmDateTimeSheet,
+                        onCopyLink = viewModel::onCopyLink,
+                        onShareText = viewModel::onShareText,
+                        onShareWhatsApp = viewModel::onShareWhatsApp,
+                        onPreviewSealedLinkReady = viewModel::onPreviewSealedLinkReady,
+                        onManageSealedLinks = viewModel::onManageSealedLinks,
                         onShareImage = viewModel::onShareImage,
                         onSaveImage = viewModel::onSaveImage,
                         onSheetAction = viewModel::onSheetAction,
@@ -683,6 +688,54 @@ class MainActivity : ComponentActivity() {
                 effect.filename,
                 "image/png",
             )
+            is ShellEffect.CopyText -> {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText(effect.label, effect.text))
+                if (!effect.toastMessage.isNullOrBlank()) {
+                    Toast.makeText(this, effect.toastMessage, Toast.LENGTH_SHORT).show()
+                }
+            }
+            is ShellEffect.ShareText -> {
+                val shareBody = buildString {
+                    if (effect.message.isNotBlank()) append(effect.message)
+                    if (effect.url.isNotBlank()) {
+                        if (isNotEmpty()) append("\n")
+                        append(effect.url)
+                    }
+                }
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, effect.title)
+                    putExtra(Intent.EXTRA_TEXT, shareBody.ifBlank { BuildConfig.APP_URL })
+                }
+                launchActivitySafely(Intent.createChooser(sendIntent, effect.title))
+            }
+            is ShellEffect.ShareWhatsApp -> {
+                val fullText = buildString {
+                    if (effect.message.isNotBlank()) append(effect.message)
+                    if (effect.url.isNotBlank()) {
+                        if (isNotEmpty()) append(" ")
+                        append(effect.url)
+                    }
+                }
+                val waIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    setPackage("com.whatsapp")
+                    putExtra(Intent.EXTRA_TEXT, fullText)
+                }
+                val openedDirectly = runCatching {
+                    startActivity(waIntent)
+                    true
+                }.getOrDefault(false)
+                if (!openedDirectly) {
+                    val encoded = android.net.Uri.encode(fullText)
+                    val fallback = Intent(
+                        Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://wa.me/?text=$encoded"),
+                    )
+                    launchActivitySafely(fallback)
+                }
+            }
             ShellEffect.RetryLoad -> webViewHost.retryLoad()
             is ShellEffect.RequestSystemBarsUpdate -> {
                 updateSystemBars(dark = effect.dark || !viewModel.uiState.value.showChrome)

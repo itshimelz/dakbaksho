@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRightIcon,
   CheckIcon,
@@ -8,7 +8,11 @@ import {
   ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { ModalSheet } from '@/components/ui/ModalSheet';
-import { getNativeBridge } from '@/lib/native-bridge';
+import {
+  getNativeBridge,
+  hasNativeBottomSheets,
+  openNativeSealedLinkReadySheet,
+} from '@/lib/native-bridge';
 import type { CreateSharedLetterResponse } from '@/lib/postal/shared-link-types';
 import { buildShareUrl } from '@/lib/postal/shared-link-utils';
 
@@ -39,13 +43,56 @@ export function SealedLinkResultModal({
 }: SealedLinkResultModalProps) {
   const [copied, setCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  const onOpenSharedLinksRef = useRef(onOpenSharedLinks);
+  const useNativeSheet =
+    hasNativeBottomSheets() && Boolean(getNativeBridge()?.openSealedLinkReadySheet);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    onOpenSharedLinksRef.current = onOpenSharedLinks;
+  }, [onClose, onOpenSharedLinks]);
 
   useEffect(() => {
     setCopied(false);
     setActionError(null);
   }, [result?.slug]);
 
-  if (!result) return null;
+  useEffect(() => {
+    if (!result || !useNativeSheet) return;
+    let cancelled = false;
+    const shareUrl = result.shareUrl || buildShareUrl(result.slug);
+    const sharePath = result.sharePath || `/l/${result.slug}`;
+    const shareTitle = 'A wax-sealed letter for you';
+    const shareMessage = recipientLabel
+      ? `A wax-sealed letter addressed to ${recipientLabel} is waiting on Dakbaksho:`
+      : 'I sealed a letter for you on Dakbaksho. Tap the wax seal to open it:';
+
+    void openNativeSealedLinkReadySheet({
+      title: 'Sealed Link Ready',
+      recipientLabel,
+      shareUrl,
+      sharePath,
+      shareTitle,
+      shareMessage,
+      unlockAtMs: result.unlockAtMs ?? null,
+      showManageLinks: Boolean(onOpenSharedLinksRef.current),
+    }).then((action) => {
+      if (cancelled) return;
+      onCloseRef.current();
+      if (action === 'preview') {
+        window.location.assign(sharePath);
+      } else if (action === 'manage') {
+        onOpenSharedLinksRef.current?.();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [result, recipientLabel, useNativeSheet]);
+
+  if (!result || useNativeSheet) return null;
 
   const shareUrl = result.shareUrl || buildShareUrl(result.slug);
   const previewPath = result.sharePath || `/l/${result.slug}`;

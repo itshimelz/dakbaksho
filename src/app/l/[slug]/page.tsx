@@ -8,6 +8,7 @@ import {
   SEALED_CLAIM_COOKIE_NAME,
   getClaimTokenForSlug,
 } from '@/lib/postal/shared-link-claim';
+import { buildShareUrl } from '@/lib/postal/shared-link-utils';
 import { getCachedPublicSealedLink } from '@/lib/postal/shared-links';
 import { SealedLinkViewer } from '@/components/share/SealedLinkViewer';
 
@@ -44,10 +45,29 @@ export async function generateMetadata({
   const { claimToken, viewerUserId } = await resolveViewerContext(slug);
   const result = await loadSealedLink(slug, claimToken, viewerUserId);
 
+  const shareUrl = buildShareUrl(slug);
+
   if (result.status === 'claimed' || result.status === 'frozen') {
+    const title = 'Private Sealed Letter · Dakbaksho';
+    const description = 'A personal wax-sealed letter on Dakbaksho.';
     return {
-      title: 'Private Sealed Letter · Dakbaksho',
+      title,
+      description,
       robots: { index: false, follow: false },
+      openGraph: {
+        title,
+        description,
+        url: shareUrl,
+        siteName: 'Dakbaksho',
+        type: 'website',
+        images: [{ url: '/og-image.jpg', width: 1024, height: 1024, alt: 'Dakbaksho' }],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title,
+        description,
+        images: ['/og-image.jpg'],
+      },
     };
   }
 
@@ -59,10 +79,26 @@ export async function generateMetadata({
   }
 
   if (result.payload.alreadyOpened) {
+    const title = 'Sealed Letter · Dakbaksho';
+    const description = 'A personal wax-sealed letter on Dakbaksho.';
     return {
-      title: 'Sealed Letter · Dakbaksho',
-      description: 'A personal wax-sealed letter on Dakbaksho.',
+      title,
+      description,
       robots: { index: false, follow: false },
+      openGraph: {
+        title,
+        description,
+        url: shareUrl,
+        siteName: 'Dakbaksho',
+        type: 'website',
+        images: [{ url: '/og-image.jpg', width: 1024, height: 1024, alt: 'Dakbaksho' }],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title,
+        description,
+        images: ['/og-image.jpg'],
+      },
     };
   }
 
@@ -83,12 +119,16 @@ export async function generateMetadata({
     openGraph: {
       title,
       description,
+      url: shareUrl,
+      siteName: 'Dakbaksho',
+      locale: 'en_US',
       type: 'website',
       images: [
         {
           url: ogImageUrl,
           width: 1200,
           height: 630,
+          type: 'image/png',
           alt: title,
         },
       ],

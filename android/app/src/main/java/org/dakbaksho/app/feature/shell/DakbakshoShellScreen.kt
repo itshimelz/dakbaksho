@@ -42,6 +42,7 @@ import org.dakbaksho.app.core.ui.ArchivalNoticesPopover
 import org.dakbaksho.app.core.ui.ArchivalOfflineScreen
 import org.dakbaksho.app.core.ui.ArchivalPickerBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalPostcardBottomSheet
+import org.dakbaksho.app.core.ui.ArchivalSealedLinkReadyBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalTopBar
 
 @Composable
@@ -71,6 +72,11 @@ fun DakbakshoShellContent(
     navBarBottom: Dp = 0.dp,
     onClaimHandle: () -> Unit = {},
     onConfirmDateTimeSheet: (ActiveNativeSheet.DateTime, String) -> Unit = { _, _ -> },
+    onCopyLink: (String) -> Unit = {},
+    onShareText: (title: String, message: String, url: String) -> Unit = { _, _, _ -> },
+    onShareWhatsApp: (message: String, url: String) -> Unit = { _, _ -> },
+    onPreviewSealedLinkReady: (ActiveNativeSheet.SealedLinkReady) -> Unit = {},
+    onManageSealedLinks: (ActiveNativeSheet.SealedLinkReady) -> Unit = {},
     onSheetAction: (requestId: String, action: String) -> Unit = { _, _ -> },
     nativeContentSlot: (@Composable (topPadding: Dp, bottomPadding: Dp) -> Unit)? = null,
     webContent: @Composable () -> Unit,
@@ -250,6 +256,17 @@ fun DakbakshoShellContent(
                 ArchivalDateTimeBottomSheet(
                     request = sheet.request,
                     onConfirm = { value -> onConfirmDateTimeSheet(sheet, value) },
+                    onDismiss = onDismissSheet,
+                )
+            }
+            is ActiveNativeSheet.SealedLinkReady -> {
+                ArchivalSealedLinkReadyBottomSheet(
+                    request = sheet.request,
+                    onCopyLink = onCopyLink,
+                    onShareLink = onShareText,
+                    onShareWhatsApp = onShareWhatsApp,
+                    onPreviewEnvelope = { onPreviewSealedLinkReady(sheet) },
+                    onManageSealedLinks = { onManageSealedLinks(sheet) },
                     onDismiss = onDismissSheet,
                 )
             }

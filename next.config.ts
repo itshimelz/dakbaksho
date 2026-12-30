@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   reactStrictMode: true,
+  htmlLimitedBots: /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|Messenger|TelegramBot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|Pinterest|Iframely|Embedly|SkypeUriPreview|Yeti|googleweblight/i,
   images: {
     formats: ['image/avif', 'image/webp'],
     unoptimized: false,
