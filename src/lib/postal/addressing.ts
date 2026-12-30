@@ -337,17 +337,20 @@ const SENSITIVE_LETTER_FIELDS = new Set([
 ]);
 
 export function sanitizeLetterForClient<T extends Record<string, unknown>>(
-  row: T
+  row: T,
+  options?: { viewerRole?: 'sender' | 'recipient' }
 ): Omit<
   T,
   'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'
 > {
+  const viewerRole = options?.viewerRole ?? 'sender';
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
     if (!SENSITIVE_LETTER_FIELDS.has(key)) {
       clean[key] = value;
     }
   }
+  let originHiddenForViewer = false;
   if (clean.isAnonymous === true || clean.senderType === 'ANONYMOUS') {
     const hadAccountSender = Boolean(row.senderUserId);
     const citySlug = typeof clean.senderCitySlug === 'string' ? clean.senderCitySlug.trim() : '';
@@ -358,6 +361,7 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
       citySlug === UNDISCLOSED_ORIGIN_SLUG;
     clean.senderUserId = null;
     if (hideCity) {
+      originHiddenForViewer = true;
       clean.senderGuestDeskId = null;
       clean.senderCitySlug = UNDISCLOSED_ORIGIN_SLUG;
       clean.originGpoId = null;
@@ -371,10 +375,24 @@ export function sanitizeLetterForClient<T extends Record<string, unknown>>(
       : rawName || 'A Guest Correspondent';
   }
   if (clean.hideDestination === true || clean.recipientCitySlug === UNDISCLOSED_ORIGIN_SLUG) {
-    clean.recipientCitySlug = UNDISCLOSED_ORIGIN_SLUG;
-    clean.destinationGpoId = null;
-    clean.distanceKm = 0;
-    clean.leagues = 0;
+    const recipientCitySlug =
+      typeof clean.recipientCitySlug === 'string' ? clean.recipientCitySlug.trim() : '';
+    const canRevealOwnDestination =
+      viewerRole === 'recipient' &&
+      recipientCitySlug.length > 0 &&
+      recipientCitySlug !== UNDISCLOSED_ORIGIN_SLUG;
+    if (canRevealOwnDestination) {
+      clean.hideDestination = false;
+      if (originHiddenForViewer) {
+        clean.distanceKm = 0;
+        clean.leagues = 0;
+      }
+    } else {
+      clean.recipientCitySlug = UNDISCLOSED_ORIGIN_SLUG;
+      clean.destinationGpoId = null;
+      clean.distanceKm = 0;
+      clean.leagues = 0;
+    }
   }
   return clean as Omit<T, 'senderAnonFpHash' | 'senderGuestSessionHash' | 'anonReplyTokenHash' | 'recipientEmailHash'>;
 }

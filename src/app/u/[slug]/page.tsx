@@ -146,7 +146,6 @@ export default async function PublicCallingCardPage({
         spec={spec}
         composeHref={composeHref}
         isPaused={row.receivingPolicy === 'PAUSED'}
-        hasE2ee={hasE2ee}
       />
     </main>
   );

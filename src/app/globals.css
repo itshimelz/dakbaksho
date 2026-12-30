@@ -5417,9 +5417,8 @@
 
     .postcard-sheet {
       background-color: var(--parchment);
-      border: 2px solid var(--ink-primary);
-      outline: 1px solid var(--rule-dark);
-      outline-offset: -5px;
+      border: 1.5px solid var(--ink-primary);
+      outline: none;
       padding: 16px 18px;
       display: flex;
       flex-direction: column;
@@ -11186,12 +11185,18 @@
       }
     }
     .coupon-voucher-box {
-      padding: 12px 14px;
-      background-color: var(--parchment-alt);
-      border: 1.5px dashed var(--rule-dark);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0;
+      background-color: transparent;
+      border: none;
     }
 
     .coupon-url-text {
+      padding: 11px 12px;
+      background-color: var(--parchment-alt);
+      border: 1px solid rgba(36, 28, 24, 0.22);
       font-family: var(--font-stamp);
       font-size: 0.72rem;
       line-height: 1.5;

@@ -41,6 +41,8 @@
                 <data android:scheme="https" android:host="www.dakbaksho.org" />
                 <data android:path="/" />
                 <data android:pathPrefix="/l/" />
+                <data android:pathPrefix="/u/" />
+                <data android:pathPrefix="/reply/" />
                 <data android:pathPrefix="/transit" />
                 <data android:pathPrefix="/letterbox" />
                 <data android:pathPrefix="/atlas" />

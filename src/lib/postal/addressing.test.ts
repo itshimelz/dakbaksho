@@ -397,6 +397,50 @@ test('sanitizeLetterForClient masks real cities and distances when isAnonymous o
   assert.equal(blindReplyToChittagong.distanceKm, 0);
   assert.equal(blindReplyToChittagong.leagues, 0);
   assert.equal(isDestinationHidden({ hideDestination: true, recipientCity: 'chittagong' }), true);
+
+  const recipientOwnView = sanitizeLetterForClient(
+    {
+      letterId: 'real-reply-ctg-rec',
+      senderType: 'USER',
+      isAnonymous: false,
+      hideDestination: true,
+      senderCitySlug: 'dhaka',
+      recipientCitySlug: 'chittagong',
+      destinationGpoId: 'gpo-ctg',
+      distanceKm: 215,
+      leagues: 45,
+      senderDisplayName: 'Dhaka Friend',
+    },
+    { viewerRole: 'recipient' }
+  );
+  assert.equal(recipientOwnView.senderCitySlug, 'dhaka');
+  assert.equal(recipientOwnView.recipientCitySlug, 'chittagong');
+  assert.equal(recipientOwnView.destinationGpoId, 'gpo-ctg');
+  assert.equal(recipientOwnView.hideDestination, false);
+  assert.equal(recipientOwnView.distanceKm, 215);
+  assert.equal(recipientOwnView.leagues, 45);
+
+  const recipientAnonView = sanitizeLetterForClient(
+    {
+      letterId: 'real-anon-reply-ctg-rec',
+      senderType: 'ANONYMOUS',
+      isAnonymous: true,
+      hideDestination: true,
+      senderCitySlug: 'dhaka',
+      recipientCitySlug: 'chittagong',
+      destinationGpoId: 'gpo-ctg',
+      distanceKm: 215,
+      leagues: 45,
+      senderDisplayName: 'Secret Sender',
+    },
+    { viewerRole: 'recipient' }
+  );
+  assert.equal(recipientAnonView.senderCitySlug, UNDISCLOSED_ORIGIN_SLUG);
+  assert.equal(recipientAnonView.recipientCitySlug, 'chittagong');
+  assert.equal(recipientAnonView.destinationGpoId, 'gpo-ctg');
+  assert.equal(recipientAnonView.hideDestination, false);
+  assert.equal(recipientAnonView.distanceKm, 0);
+  assert.equal(recipientAnonView.leagues, 0);
 });
 
 test('dispatchLetterSchema allows undisclosed or omitted recipientCity only for coupon replies', () => {

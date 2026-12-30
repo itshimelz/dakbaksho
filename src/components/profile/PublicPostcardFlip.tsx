@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import '@/app/styles/profile-craft.css';
 import Link from 'next/link';
+import { QuillIcon } from '@/components/icons/PostalIcons';
 import {
   POSTCARD_H,
   POSTCARD_W,
@@ -16,12 +17,10 @@ export function PublicPostcardFlip({
   spec,
   composeHref,
   isPaused,
-  hasE2ee,
 }: {
   spec: PostcardRenderSpec;
   composeHref: string;
   isPaused: boolean;
-  hasE2ee: boolean;
 }) {
   const frontCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const backCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -76,26 +75,17 @@ export function PublicPostcardFlip({
       </div>
 
       <div className="public-flip-footer">
-        <div className="public-card-meta-row is-centered">
-          {hasE2ee && (
-            <span className="profile-e2ee-pill">End-to-end encrypted</span>
-          )}
-          <span className="public-card-domain-note">Tap card to flip · Slow mail 1886</span>
-        </div>
-
         <div className="public-card-actions is-centered">
           {!isPaused ? (
-            <Link href={composeHref} className="icon-btn btn-crimson public-card-cta">
-              Write a letter
+            <Link href={composeHref} className="public-card-cta">
+              <QuillIcon className="btn-svg-ico btn-ico-sm" />
+              <span>Write a letter</span>
             </Link>
           ) : (
-            <span className="public-card-paused-note">
+            <p className="public-card-paused-note">
               This correspondent has temporarily paused incoming dispatches.
-            </span>
+            </p>
           )}
-          <Link href="/" className="icon-btn">
-            Open Dakbaksho
-          </Link>
         </div>
       </div>
     </div>

@@ -107,12 +107,15 @@ export async function POST(
       updated.senderUserId !== session.user.id;
 
     return NextResponse.json({
-      letter: sanitizeLetterForClient({
-        ...updated,
-        hasReplyCoupon,
-        canRequestContact,
-        senderContactStatus,
-      }),
+      letter: sanitizeLetterForClient(
+        {
+          ...updated,
+          hasReplyCoupon,
+          canRequestContact,
+          senderContactStatus,
+        },
+        { viewerRole: 'recipient' }
+      ),
     });
   });
 }

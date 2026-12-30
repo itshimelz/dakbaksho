@@ -90,71 +90,72 @@
 
 .dispatch-channel-tabs {
   position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  padding: 3px;
-  border: 1.5px solid color-mix(in srgb, var(--ink-primary, #2a211b) 32%, transparent);
-  background: color-mix(in srgb, var(--parchment-alt, #efe6d4) 72%, rgba(36, 28, 24, 0.08));
-  isolation: isolate;
-}
-
-.dispatch-channel-tabs::before {
-  content: '';
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc(50% - 3px);
-  background: var(--wax-red, #7a1f1f);
-  border: 1px solid #4a1110;
-  outline: 1px solid rgba(250, 244, 230, 0.24);
-  outline-offset: -3px;
-  transform: translateX(0);
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
-  z-index: 0;
-  pointer-events: none;
-}
-
-.dispatch-channel-tabs[data-active='sealed_link']::before {
-  transform: translateX(100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 24px;
+  width: 100%;
+  border-bottom: none;
 }
 
 .dispatch-channel-tab {
   position: relative;
-  z-index: 1;
   appearance: none;
-  border: 1px solid transparent;
+  border: none;
   background: transparent;
   min-height: 36px;
-  padding: 8px 12px;
+  padding-block: 6px 9px;
+  padding-inline: 2px;
   font-family: var(--font-stamp);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 400;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-secondary, rgba(42, 33, 27, 0.78));
+  color: rgba(42, 33, 27, 0.58);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
-  transition: color 200ms ease, transform 120ms ease;
+  transition: color 180ms ease;
+}
+
+.dispatch-channel-tab::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--wax-red, #8c2320);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+[dir='rtl'] .dispatch-channel-tab::after {
+  transform-origin: right center;
 }
 
 .dispatch-channel-tab:hover:not(.is-active) {
-  color: var(--ink-primary, #2a211b);
-}
-
-.dispatch-channel-tab:active:not(.is-active) {
-  transform: translateY(1px);
+  color: var(--ink-primary, #21170e);
 }
 
 .dispatch-channel-tab.is-active {
-  color: #faf4e6;
+  color: var(--ink-primary, #21170e);
   font-weight: 400;
+}
+
+.dispatch-channel-tab.is-active .btn-svg-ico {
+  color: var(--wax-red, #8c2320);
+}
+
+.dispatch-channel-tab.is-active::after {
+  transform: scaleX(1);
 }
 
 #createSealedLinkBtn.primary-dispatch-btn,
@@ -225,9 +226,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  padding-top: 9px;
+  padding-top: 10px;
   margin-top: 2px;
-  border-top: 1px dashed color-mix(in srgb, var(--ink-primary, #2a211b) 18%, transparent);
+  border-top: none;
 }
 
 .sealed-hold-lead {
@@ -1171,26 +1172,27 @@ body.gaslamp-mode .desk-seal-link-trigger:hover:not(:disabled) {
 }
 
 body.gaslamp-mode .dispatch-channel-tabs {
-  background: var(--surface-panel, #dec79f);
-  border-color: rgba(44, 30, 20, 0.36);
-}
-
-body.gaslamp-mode .dispatch-channel-tabs::before {
-  background: var(--wax-red, #8a231e);
-  border-color: #4a1110;
-  outline-color: rgba(250, 244, 230, 0.28);
+  border-bottom: none;
 }
 
 body.gaslamp-mode .dispatch-channel-tab {
-  color: var(--ink-secondary, #4d3b2c);
+  color: rgba(58, 42, 28, 0.62);
 }
 
 body.gaslamp-mode .dispatch-channel-tab:hover:not(.is-active) {
-  color: var(--ink-primary, #2c1e14);
+  color: #21170e;
 }
 
 body.gaslamp-mode .dispatch-channel-tab.is-active {
-  color: #faf4e6;
+  color: #21170e;
+}
+
+body.gaslamp-mode .dispatch-channel-tab::after {
+  background: var(--wax-red, #8a231e);
+}
+
+body.gaslamp-mode .dispatch-channel-tab.is-active .btn-svg-ico {
+  color: var(--wax-red, #8a231e);
 }
 
 body.gaslamp-mode .sealed-quota-inline {
@@ -2026,8 +2028,8 @@ body.gaslamp-mode .shared-spec-paper-chip {
   }
 
   .desk-seal-link-trigger,
-  .dispatch-channel-tabs::before,
   .dispatch-channel-tab,
+  .dispatch-channel-tab::after,
   .sealed-hold-date-btn,
   .shared-links-filter-tab,
   .shared-link-ledger-row,

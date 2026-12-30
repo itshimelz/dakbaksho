@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePathname } from 'next/navigation';
+import {
+  DESK_WALKTHROUGH_EVENT,
+  DESK_WALKTHROUGH_STORAGE_KEY,
+} from '@/lib/constants/walkthrough';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
@@ -10,6 +14,32 @@ import { registerNativeBackHandler } from '@/lib/native-bridge';
 
 const INSTALL_MODAL_STORAGE_KEY = 'dakbaksho_install_modal_seen_v1';
 const SHOW_DELAY_MS = 2400;
+const AFTER_WALKTHROUGH_DELAY_MS = 450;
+
+function isInstallModalBlocked(pathname: string | null): boolean {
+  if (typeof document === 'undefined') return true;
+  const docEl = document.documentElement;
+  if (
+    docEl.hasAttribute('data-walkthrough-active') ||
+    docEl.hasAttribute('data-walkthrough-pending') ||
+    docEl.hasAttribute('data-intro-pending')
+  ) {
+    return true;
+  }
+  if (document.querySelector('[aria-modal="true"]')) {
+    return true;
+  }
+  if (pathname === '/') {
+    try {
+      if (window.localStorage.getItem(DESK_WALKTHROUGH_STORAGE_KEY) !== '1') {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
 
 function isSuppressedPath(pathname: string | null): boolean {
   if (!pathname) return false;
@@ -17,7 +47,8 @@ function isSuppressedPath(pathname: string | null): boolean {
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname === '/admin' ||
-    pathname.startsWith('/admin/')
+    pathname.startsWith('/admin/') ||
+    pathname.startsWith('/u/')
   );
 }
 
@@ -48,24 +79,59 @@ export function InstallAppModal() {
       return;
     }
 
-    try {
-      if (window.localStorage.getItem(INSTALL_MODAL_STORAGE_KEY) === '1') {
-        return;
+    let timer: number | null = null;
+    let disposed = false;
+
+    const alreadySeen = () => {
+      try {
+        return window.localStorage.getItem(INSTALL_MODAL_STORAGE_KEY) === '1';
+      } catch {
+        return true;
       }
-    } catch {
+    };
+
+    if (alreadySeen()) {
       return;
     }
 
-    const timer = window.setTimeout(() => {
-      try {
-        if (window.localStorage.getItem(INSTALL_MODAL_STORAGE_KEY) === '1') return;
-      } catch {
+    const scheduleOpen = (delayMs: number) => {
+      if (disposed || alreadySeen()) return;
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (disposed || alreadySeen()) return;
+        if (isInstallModalBlocked(pathname)) {
+          return;
+        }
+        setOpen(true);
+      }, delayMs);
+    };
+
+    const handleWalkthroughChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ active?: boolean }>).detail;
+      if (detail?.active) {
+        if (timer !== null) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
+        setOpen(false);
         return;
       }
-      setOpen(true);
-    }, SHOW_DELAY_MS);
+      scheduleOpen(AFTER_WALKTHROUGH_DELAY_MS);
+    };
 
-    return () => window.clearTimeout(timer);
+    window.addEventListener(DESK_WALKTHROUGH_EVENT, handleWalkthroughChange);
+    scheduleOpen(SHOW_DELAY_MS);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener(DESK_WALKTHROUGH_EVENT, handleWalkthroughChange);
+      if (timer !== null) {
+        window.clearTimeout(timer);
+      }
+    };
   }, [canPrompt, isInstalled, isIos, pathname]);
 
   const markSeen = useCallback(() => {

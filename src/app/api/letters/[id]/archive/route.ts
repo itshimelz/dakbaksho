@@ -134,12 +134,15 @@ export async function PATCH(
       row.senderUserId !== actor.userId;
 
     return NextResponse.json({
-      letter: sanitizeLetterForClient({
-        ...row,
-        hasReplyCoupon,
-        canRequestContact,
-        senderContactStatus,
-      }),
+      letter: sanitizeLetterForClient(
+        {
+          ...row,
+          hasReplyCoupon,
+          canRequestContact,
+          senderContactStatus,
+        },
+        { viewerRole: 'recipient' }
+      ),
     });
   });
 }

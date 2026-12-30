@@ -131,10 +131,13 @@ export async function GET(
 
     return NextResponse.json(
       {
-        letter: sanitizeLetterForClient({
-          ...payloadRow,
-          senderContactStatus,
-        }),
+        letter: sanitizeLetterForClient(
+          {
+            ...payloadRow,
+            senderContactStatus,
+          },
+          { viewerRole: isIncoming && !isSender ? 'recipient' : 'sender' }
+        ),
       },
       {
         headers: {

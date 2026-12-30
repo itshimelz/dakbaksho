@@ -1,15 +1,34 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import '@/app/styles/desk-walkthrough.css';
+import {
+  DESK_WALKTHROUGH_EVENT,
+  DESK_WALKTHROUGH_STORAGE_KEY,
+} from '@/lib/constants/walkthrough';
 
-export const DESK_WALKTHROUGH_STORAGE_KEY = 'dakbaksho_desk_walkthrough_seen_v1';
+export { DESK_WALKTHROUGH_EVENT, DESK_WALKTHROUGH_STORAGE_KEY };
+
+function notifyWalkthroughState(active: boolean): void {
+  if (typeof document !== 'undefined') {
+    if (active) {
+      document.documentElement.setAttribute('data-walkthrough-active', '1');
+      document.documentElement.removeAttribute('data-walkthrough-pending');
+    } else {
+      document.documentElement.removeAttribute('data-walkthrough-active');
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DESK_WALKTHROUGH_EVENT, { detail: { active } }));
+  }
+}
 
 interface WalkthroughStep {
   id: string;
   pane: 'write' | 'dispatch';
   selectors: readonly string[];
+  preferredPlacement: 'top' | 'bottom';
   title: string;
   body: string;
 }
@@ -26,6 +45,14 @@ interface DeskWalkthroughProps {
   canCreateSealedLink: boolean;
   onPaneChange: (pane: 'write' | 'dispatch') => void;
   onClose: () => void;
+}
+
+interface CardPlacement {
+  top?: number;
+  bottom?: number;
+  left: number;
+  arrowX: number;
+  placement: 'top' | 'bottom' | 'center' | 'dock';
 }
 
 function findTargetElement(selectors: readonly string[]): HTMLElement | null {
@@ -55,35 +82,60 @@ function measureSpotlight(el: HTMLElement): SpotlightRect {
   };
 }
 
-function computeCardPosition(rect: SpotlightRect | null, cardHeight: number): React.CSSProperties {
+function computeCardPlacement(
+  rect: SpotlightRect | null,
+  cardHeight: number,
+  preferred: 'top' | 'bottom'
+): CardPlacement {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const cardWidth = Math.min(316, vw - 24);
-  const estHeight = Math.max(150, cardHeight || 170);
-  const gap = 14;
+  const isMobile = vw <= 640;
+  const cardWidth = isMobile ? vw - 24 : Math.min(318, vw - 24);
+  const estHeight = Math.max(138, cardHeight || 156);
+  const gap = 16;
 
   if (!rect) {
     return {
       top: Math.max(16, (vh - estHeight) / 2),
       left: Math.max(12, (vw - cardWidth) / 2),
+      arrowX: cardWidth / 2,
+      placement: 'center',
     };
   }
 
-  const spaceBelow = vh - (rect.top + rect.height);
   const spaceAbove = rect.top;
+  const spaceBelow = vh - (rect.top + rect.height);
+  const fitsAbove = spaceAbove >= estHeight + gap + 12;
+  const fitsBelow = spaceBelow >= estHeight + gap + 12;
 
-  let top: number;
-  if (spaceBelow >= estHeight + gap + 12) {
-    top = rect.top + rect.height + gap;
-  } else if (spaceAbove >= estHeight + gap + 12) {
-    top = rect.top - estHeight - gap;
-  } else {
-    top = Math.max(16, Math.min(vh - estHeight - 16, rect.top + rect.height / 2 - estHeight / 2));
+  if (isMobile && !fitsAbove && !fitsBelow) {
+    return {
+      bottom: 12,
+      left: 12,
+      arrowX: cardWidth / 2,
+      placement: 'dock',
+    };
   }
 
-  const preferredLeft = rect.left + rect.width / 2 - cardWidth / 2;
-  const left = Math.max(12, Math.min(vw - cardWidth - 12, preferredLeft));
-  return { top, left };
+  let placement: 'top' | 'bottom';
+  if (preferred === 'bottom' || (isMobile && fitsBelow && !fitsAbove)) {
+    placement = fitsBelow ? 'bottom' : fitsAbove ? 'top' : spaceBelow >= spaceAbove ? 'bottom' : 'top';
+  } else {
+    placement = fitsAbove ? 'top' : fitsBelow ? 'bottom' : spaceAbove >= spaceBelow ? 'top' : 'bottom';
+  }
+
+  let top: number;
+  if (placement === 'bottom') {
+    top = Math.min(vh - estHeight - 12, rect.top + rect.height + gap);
+  } else {
+    top = Math.max(12, rect.top - estHeight - gap);
+  }
+
+  const targetCenterX = rect.left + rect.width / 2;
+  const left = isMobile ? 12 : Math.max(12, Math.min(vw - cardWidth - 12, targetCenterX - cardWidth / 2));
+  const arrowX = Math.max(24, Math.min(cardWidth - 24, targetCenterX - left));
+
+  return { top, left, arrowX, placement };
 }
 
 export function markDeskWalkthroughSeen(): void {
@@ -109,10 +161,11 @@ export function DeskWalkthrough({
   const [mounted, setMounted] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [spotlight, setSpotlight] = useState<SpotlightRect | null>(null);
-  const [animateSpotlight, setAnimateSpotlight] = useState(false);
-  const [cardHeight, setCardHeight] = useState(172);
+  const [animateMove, setAnimateMove] = useState(false);
+  const [cardHeight, setCardHeight] = useState(156);
   const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const maskId = `desk-tour-mask-${useId().replace(/:/g, '')}`;
 
   const steps = useMemo<readonly WalkthroughStep[]>(
     () => [
@@ -120,6 +173,7 @@ export function DeskWalkthrough({
         id: 'compose',
         pane: 'write',
         selectors: ['#letterSheet'],
+        preferredPlacement: 'top',
         title: 'Write your letter',
         body: 'Add your salutation, message, and closing on archival paper.',
       },
@@ -127,6 +181,7 @@ export function DeskWalkthrough({
         id: 'stationery',
         pane: 'write',
         selectors: ['.desk-toolbar'],
+        preferredPlacement: 'bottom',
         title: 'Style your stationery',
         body: 'Choose paper stock, ink, script, stamp, wax seal, or attach a song.',
       },
@@ -136,15 +191,17 @@ export function DeskWalkthrough({
         selectors: canCreateSealedLink
           ? ['.dispatch-channel-tabs', '.postcard-sheet']
           : ['.postcard-sheet'],
+        preferredPlacement: 'bottom',
         title: canCreateSealedLink ? 'Choose how to send' : 'Address your envelope',
         body: canCreateSealedLink
-          ? 'Pick Postal Dispatch for real travel time, or Seal & Share for a private 1-to-1 link.'
+          ? 'Pick Postal Mail for real travel time, or Sealed Link for a private 1-to-1 link.'
           : 'Enter a PO Box, handle, or postal route to calculate real transit time.',
       },
       {
         id: 'send',
         pane: 'dispatch',
         selectors: ['#dispatchBtn', '#createSealedLinkBtn'],
+        preferredPlacement: 'top',
         title: 'Seal & dispatch',
         body: 'Fold, stamp with wax, and post your letter when you are ready.',
       },
@@ -161,21 +218,23 @@ export function DeskWalkthrough({
 
   useEffect(() => {
     if (!open) {
-      setAnimateSpotlight(false);
+      setAnimateMove(false);
       setSpotlight(null);
       return;
     }
+    notifyWalkthroughState(true);
     setStepIdx(0);
-    setAnimateSpotlight(false);
+    setAnimateMove(false);
     primaryBtnRef.current?.focus();
+    return () => {
+      notifyWalkthroughState(false);
+    };
   }, [open]);
 
   useLayoutEffect(() => {
-    if (!open) return;
-    if (cardRef.current) {
-      const h = cardRef.current.getBoundingClientRect().height;
-      if (h > 0) setCardHeight(h);
-    }
+    if (!open || !cardRef.current) return;
+    const h = cardRef.current.getBoundingClientRect().height;
+    if (h > 0) setCardHeight(h);
   }, [open, stepIdx]);
 
   const dismiss = useCallback(() => {
@@ -200,7 +259,7 @@ export function DeskWalkthrough({
     const target = findTargetElement(currentStep.selectors);
     if (target) {
       const rect = target.getBoundingClientRect();
-      const outOfView = rect.top < 16 || rect.bottom > window.innerHeight - 16;
+      const outOfView = rect.top < 24 || rect.bottom > window.innerHeight - 24;
       if (outOfView) {
         target.scrollIntoView({
           behavior: 'auto',
@@ -212,12 +271,12 @@ export function DeskWalkthrough({
       setSpotlight(null);
     }
 
-    const enableAnimId = window.requestAnimationFrame(() => {
+    const rafId = window.requestAnimationFrame(() => {
       syncSpotlight();
-      setAnimateSpotlight(true);
+      setAnimateMove(true);
     });
-    const settleId = window.setTimeout(syncSpotlight, 260);
-    const lateSettleId = window.setTimeout(syncSpotlight, 520);
+    const settleId = window.setTimeout(syncSpotlight, 240);
+    const lateSettleId = window.setTimeout(syncSpotlight, 480);
 
     let observer: ResizeObserver | null = null;
     if (target && typeof ResizeObserver !== 'undefined') {
@@ -229,7 +288,7 @@ export function DeskWalkthrough({
     window.addEventListener('scroll', syncSpotlight, true);
 
     return () => {
-      window.cancelAnimationFrame(enableAnimId);
+      window.cancelAnimationFrame(rafId);
       window.clearTimeout(settleId);
       window.clearTimeout(lateSettleId);
       observer?.disconnect();
@@ -262,7 +321,7 @@ export function DeskWalkthrough({
 
   if (!mounted || !open) return null;
 
-  const cardStyle = computeCardPosition(spotlight, cardHeight);
+  const placement = computeCardPlacement(spotlight, cardHeight, currentStep.preferredPlacement);
 
   return createPortal(
     <div
@@ -271,15 +330,43 @@ export function DeskWalkthrough({
       aria-modal="true"
       aria-labelledby="deskTourTitle"
       aria-describedby="deskTourBody"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          dismiss();
-        }
-      }}
     >
+      <svg
+        className={`desk-tour-scrim-svg${animateMove ? ' is-animated' : ''}`}
+        width="100%"
+        height="100%"
+        onClick={dismiss}
+        aria-hidden="true"
+      >
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="100%" height="100%" fill="#ffffff" />
+            {spotlight ? (
+              <rect
+                className="desk-tour-scrim-cutout"
+                x={spotlight.left}
+                y={spotlight.top}
+                width={spotlight.width}
+                height={spotlight.height}
+                rx="4"
+                fill="#000000"
+              />
+            ) : null}
+          </mask>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          className="desk-tour-scrim-fill"
+          mask={`url(#${maskId})`}
+        />
+      </svg>
+
       {spotlight ? (
         <div
-          className={`desk-tour-spotlight${animateSpotlight ? ' is-animated' : ''}`}
+          className={`desk-tour-ring${animateMove ? ' is-animated' : ''}`}
           style={{
             top: spotlight.top,
             left: spotlight.left,
@@ -288,34 +375,39 @@ export function DeskWalkthrough({
           }}
           aria-hidden="true"
         />
-      ) : (
-        <div className="desk-tour-backdrop" onClick={dismiss} aria-hidden="true" />
-      )}
+      ) : null}
 
-      <div ref={cardRef} className="desk-tour-card" style={cardStyle}>
-        <div className="desk-tour-meta">
-          <span className="desk-tour-step">
-            Step {stepIdx + 1} of {steps.length}
+      <div
+        ref={cardRef}
+        className={`desk-tour-card${animateMove ? ' is-animated' : ''}`}
+        data-placement={placement.placement}
+        style={
+          {
+            top: placement.top,
+            bottom:
+              placement.bottom !== undefined
+                ? `max(${placement.bottom}px, env(safe-area-inset-bottom))`
+                : undefined,
+            left: placement.left,
+            '--tour-arrow-x': `${placement.arrowX}px`,
+          } as React.CSSProperties
+        }
+      >
+        <div className="desk-tour-head">
+          <h3 id="deskTourTitle" className="desk-tour-title">
+            {currentStep.title}
+          </h3>
+          <span className="desk-tour-count">
+            {stepIdx + 1} / {steps.length}
           </span>
-          <button type="button" className="desk-tour-skip" onClick={dismiss}>
-            Skip
-          </button>
         </div>
-        <h3 id="deskTourTitle" className="desk-tour-title">
-          {currentStep.title}
-        </h3>
         <p id="deskTourBody" className="desk-tour-body">
           {currentStep.body}
         </p>
         <div className="desk-tour-footer">
-          <div className="desk-tour-dots" aria-hidden="true">
-            {steps.map((s, idx) => (
-              <span
-                key={s.id}
-                className={`desk-tour-dot${idx === stepIdx ? ' is-active' : ''}`}
-              />
-            ))}
-          </div>
+          <button type="button" className="desk-tour-skip" onClick={dismiss}>
+            Skip
+          </button>
           <div className="desk-tour-actions">
             {stepIdx > 0 ? (
               <button

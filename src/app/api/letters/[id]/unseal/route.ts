@@ -132,12 +132,15 @@ export async function POST(
       updated.senderUserId !== actor.userId;
 
     return NextResponse.json({
-      letter: sanitizeLetterForClient({
-        ...updated,
-        hasReplyCoupon,
-        canRequestContact,
-        senderContactStatus,
-      }),
+      letter: sanitizeLetterForClient(
+        {
+          ...updated,
+          hasReplyCoupon,
+          canRequestContact,
+          senderContactStatus,
+        },
+        { viewerRole: 'recipient' }
+      ),
     });
   });
 }

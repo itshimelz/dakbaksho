@@ -115,8 +115,10 @@ export function resolveDeskNotifications(input: {
       ) {
         continue;
       }
-      const id = `guest_ntf_${letter.id}`;
       const arrived = hasLetterArrived(letter, nowMs);
+      const id = arrived
+        ? `guest_ntf_arrived_${letter.id}`
+        : `guest_ntf_transit_${letter.id}`;
       const originHidden = isOriginHidden(letter);
       const isExpress = letter.postage.toLowerCase().includes('express');
       const read = guestReadIds.has(id) || letter.opened;

@@ -127,24 +127,94 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   flex-direction: column;
   gap: 10px;
   width: 100%;
-  padding: 13px 14px;
-  border: 1px dashed rgba(36, 28, 24, 0.24);
-  border-color: color-mix(in srgb, var(--dispatch-stamp-tint, var(--wax-red)) 28%, rgba(36, 28, 24, 0.14));
-  background-color: rgba(36, 28, 24, 0.025);
-  background-color: color-mix(in srgb, var(--dispatch-stamp-tint, var(--wax-red)) 4.5%, transparent);
-  transition: border-color 180ms ease, background-color 180ms ease;
+  padding: 12px 0 4px;
+  border: none;
+  background-color: transparent;
 }
 
-.dispatch-section-recipient {
-  background-color: color-mix(in srgb, var(--dispatch-stamp-tint, var(--wax-red)) 5.5%, transparent);
-}
-
-.dispatch-section-route {
-  background-color: color-mix(in srgb, var(--dispatch-stamp-tint, var(--wax-red)) 4%, transparent);
-}
-
+.dispatch-section-recipient,
+.dispatch-section-route,
 .dispatch-section-sender {
-  background-color: color-mix(in srgb, var(--dispatch-stamp-tint, var(--wax-red)) 3%, transparent);
+  background-color: transparent;
+}
+
+.postcard-to-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.postcard-to-actions .compact-chip-btn,
+.postcard-to-actions .contacts-popover-trigger {
+  height: 28px;
+  min-height: 28px;
+  padding-block: 0;
+  padding-inline: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+  box-sizing: border-box;
+}
+
+.dispatch-sender-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.dispatch-anon-inline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.dispatch-anon-inline-toggle .vintage-checkbox {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.dispatch-disclosure-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 28px;
+  padding-block: 0;
+  padding-inline: 8px;
+  font-family: var(--font-stamp);
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.dispatch-section-recipient .route-party-badge,
+.dispatch-section-sender .route-party-badge {
+  min-width: 44px;
+  text-align: center;
 }
 
 .dispatch-section .compact-chip-btn,

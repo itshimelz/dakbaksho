@@ -629,7 +629,16 @@ body.gaslamp-mode .lbe-envelope .lbe-surface {
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  line-height: 1;
+  line-height: 1.25;
+  flex-wrap: wrap;
+}
+
+.lbe-progress-pct-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .lbe-progress-pct {
@@ -639,6 +648,24 @@ body.gaslamp-mode .lbe-envelope .lbe-surface {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   color: var(--lbe-ink-color, #2b1f17);
+  flex-shrink: 0;
+}
+
+.lbe-progress-route-sep {
+  color: color-mix(in srgb, var(--lbe-ink-color, #2b1f17) 48%, transparent);
+  font-size: 0.68rem;
+  flex-shrink: 0;
+}
+
+.lbe-progress-route {
+  font-family: var(--letter-font, var(--font-body));
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: color-mix(in srgb, var(--lbe-ink-color, #2b1f17) 84%, transparent);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lbe-progress-rem {
@@ -647,6 +674,8 @@ body.gaslamp-mode .lbe-envelope .lbe-surface {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--lbe-ink-color, #2b1f17) 78%, transparent);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .lbe-route-strip .env-bar-track {

@@ -85,7 +85,10 @@ export async function POST(
         return NextResponse.json({ error: 'Quarantined letter not found or version conflict.' }, { status: 409 });
       }
 
-      return NextResponse.json({ status: 'accepted', letter: sanitizeLetterForClient(accepted) });
+      return NextResponse.json({
+        status: 'accepted',
+        letter: sanitizeLetterForClient(accepted, { viewerRole: 'recipient' }),
+      });
     }
 
     const rejected = await db.transaction(async (tx) => {

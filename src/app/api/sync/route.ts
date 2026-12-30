@@ -527,10 +527,18 @@ async function buildSyncPayload(
     };
 
     payload.letters = letterRows.map((row) =>
-      sanitizeLetterForClient({
-        ...row,
-        senderContactStatus: resolveSenderContactStatus(row),
-      })
+      sanitizeLetterForClient(
+        {
+          ...row,
+          senderContactStatus: resolveSenderContactStatus(row),
+        },
+        {
+          viewerRole:
+            row.recipientUserId === userId && row.senderUserId !== userId
+              ? 'recipient'
+              : 'sender',
+        }
+      )
     );
     payload.hasMoreLetters = hasMoreLetters;
     payload.nextBeforeSentAt = nextBeforeSentAt;
@@ -648,11 +656,14 @@ async function buildGuestSyncPayload(
         isIncoming && !row.isAnonymous && row.senderUserId
           ? (senderAddressById.get(row.senderUserId) ?? row.senderPostalAddress)
           : row.senderPostalAddress;
-      return sanitizeLetterForClient({
-        ...row,
-        senderPostalAddress: resolvedAddr,
-        senderContactStatus: 'none' as ContactStatus,
-      });
+      return sanitizeLetterForClient(
+        {
+          ...row,
+          senderPostalAddress: resolvedAddr,
+          senderContactStatus: 'none' as ContactStatus,
+        },
+        { viewerRole: isIncoming ? 'recipient' : 'sender' }
+      );
     }),
   };
 }

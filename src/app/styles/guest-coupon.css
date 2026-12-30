@@ -1,3 +1,12 @@
+.coupon-saved-note {
+  margin: 0;
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted, #62503e);
+}
+
 .coupon-saved-badge {
   display: inline-flex;
   align-items: center;

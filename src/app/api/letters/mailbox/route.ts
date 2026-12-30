@@ -134,7 +134,12 @@ export async function GET(request: NextRequest) {
               closing: null,
             }
           : row;
-        return sanitizeLetterForClient(maskedRow);
+        return sanitizeLetterForClient(maskedRow, {
+          viewerRole:
+            row.recipientUserId === session.user.id && row.senderUserId !== session.user.id
+              ? 'recipient'
+              : 'sender',
+        });
       }),
     });
   });

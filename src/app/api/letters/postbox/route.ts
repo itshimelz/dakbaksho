@@ -34,7 +34,9 @@ export async function GET(request: NextRequest) {
       .limit(50);
 
     return NextResponse.json({
-      letters: waiting.map((row) => sanitizeLetterForClient(row)),
+      letters: waiting.map((row) =>
+        sanitizeLetterForClient(row, { viewerRole: 'recipient' })
+      ),
     });
   });
 }

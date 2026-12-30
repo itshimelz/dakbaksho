@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import '@/app/styles/letterbox-envelope.css';
 import '@/app/styles/pull-to-refresh.css';
 import { getCityById } from '@/lib/constants/cities';
@@ -85,6 +85,42 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
   const inkHex = INK_MAP[letter.ink]?.hex ?? '#2B1F17';
   const letterFont = (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily;
   const frameClass = letter.frame || 'frame-plain';
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const sealBandRef = useRef<HTMLDivElement | null>(null);
+  const [flapApexY, setFlapApexY] = useState(92);
+
+  useLayoutEffect(() => {
+    const surface = surfaceRef.current;
+    const sealBand = sealBandRef.current;
+    if (!surface || !sealBand) return;
+
+    const measure = () => {
+      const sRect = surface.getBoundingClientRect();
+      const bRect = sealBand.getBoundingClientRect();
+      if (sRect.height <= 0 || bRect.height <= 0) return;
+      const sealCenterY = bRect.top - sRect.top + bRect.height / 2;
+      const scaled = (sealCenterY / sRect.height) * 280;
+      const clamped = Math.max(56, Math.min(180, Math.round(scaled * 10) / 10));
+      setFlapApexY((prev) => (Math.abs(prev - clamped) < 0.5 ? prev : clamped));
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(surface);
+    observer.observe(sealBand);
+    return () => observer.disconnect();
+  }, [mode, letter.id]);
+
+  const routeLabel =
+    originHidden && destHidden
+      ? 'Origin hidden → Private destination'
+      : originHidden
+        ? `Origin hidden → ${destShort}`
+        : destHidden
+          ? `${originShort} → Private destination`
+          : `${originShort} → ${destShort} · ${letter.distanceKm.toLocaleString()} km`;
+
   const statusDotColor =
     mode === 'recalled'
       ? 'rgba(43, 31, 23, 0.44)'
@@ -110,21 +146,33 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
       data-opened="false"
       data-pc-theme={theme.id}
     >
-      <div className="lbe-surface">
+      <div className="lbe-surface" ref={surfaceRef}>
         <svg
           className="lbe-folds"
           viewBox="0 0 440 280"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          <polygon points="0,0 214,110 0,280" className="lbe-wing" />
-          <polygon points="440,0 226,110 440,280" className="lbe-wing" />
-          <path d="M 0,280 L 194,102 Q 220,90 246,102 L 440,280 Z" className="lbe-pocket" />
-          <path d="M 0,0 L 440,0 L 238,104 Q 220,116 202,104 Z" className="lbe-flap" />
-          <line x1="0" y1="0" x2="214" y2="110" className="lbe-seam" />
-          <line x1="440" y1="0" x2="226" y2="110" className="lbe-seam" />
-          <path d="M 0,280 L 194,102 Q 220,90 246,102 L 440,280" className="lbe-seam" />
-          <path d="M 0,0 L 202,104 Q 220,116 238,104 L 440,0" className="lbe-flap-seam" />
+          <polygon points={`0,0 214,${flapApexY} 0,280`} className="lbe-wing" />
+          <polygon points={`440,0 226,${flapApexY} 440,280`} className="lbe-wing" />
+          <path
+            d={`M 0,280 L 194,${flapApexY - 8} Q 220,${flapApexY - 20} 246,${flapApexY - 8} L 440,280 Z`}
+            className="lbe-pocket"
+          />
+          <path
+            d={`M 0,0 L 440,0 L 238,${flapApexY - 6} Q 220,${flapApexY + 6} 202,${flapApexY - 6} Z`}
+            className="lbe-flap"
+          />
+          <line x1="0" y1="0" x2="214" y2={flapApexY} className="lbe-seam" />
+          <line x1="440" y1="0" x2="226" y2={flapApexY} className="lbe-seam" />
+          <path
+            d={`M 0,280 L 194,${flapApexY - 8} Q 220,${flapApexY - 20} 246,${flapApexY - 8} L 440,280`}
+            className="lbe-seam"
+          />
+          <path
+            d={`M 0,0 L 202,${flapApexY - 6} Q 220,${flapApexY + 6} 238,${flapApexY - 6} L 440,0`}
+            className="lbe-flap-seam"
+          />
         </svg>
 
         <div className="lbe-flap-header">
@@ -152,7 +200,7 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
           </div>
         </div>
 
-        <div className="lbe-seal-band" aria-hidden="true">
+        <div className="lbe-seal-band" ref={sealBandRef} aria-hidden="true">
           <div className="lbe-wax-intact">
             <WaxSealSvg sealId={letter.seal} initials={initials} size={42} color={waxCol} />
           </div>
@@ -189,21 +237,17 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
 
           <h3 className="lbe-primary-name">{primaryName}</h3>
 
-          <div className="lbe-route">
-            {originHidden && destHidden
-              ? 'Origin hidden → Private destination'
-              : originHidden
-                ? `Origin hidden → ${destShort}`
-                : destHidden
-                  ? `${originShort} → Private destination`
-                  : `${originShort} → ${destShort} · ${letter.distanceKm.toLocaleString()} km`}
-          </div>
+          {mode === 'recalled' ? <div className="lbe-route">{routeLabel}</div> : null}
         </div>
 
         {mode === 'transit' ? (
           <div className="lbe-progress-box">
             <div className="lbe-progress-top">
-              <span className="lbe-progress-pct">{pct}%</span>
+              <span className="lbe-progress-pct-group">
+                <span className="lbe-progress-pct">{pct}%</span>
+                <span className="lbe-progress-route-sep" aria-hidden="true">·</span>
+                <span className="lbe-progress-route">{routeLabel}</span>
+              </span>
               <span className="lbe-progress-rem">{formatRemainingMs(remMs)}</span>
             </div>
             <div className="env-route-strip lbe-route-strip">

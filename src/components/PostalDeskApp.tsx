@@ -383,6 +383,7 @@ function PostalDeskAppInner({
   const [guestToken, setGuestTokenState] = useState<string | null>(null);
   const [guestDeskId, setGuestDeskId] = useState<string | null>(null);
   const pendingCouponImportRef = useRef<string | null>(null);
+  const pendingToPrefillRef = useRef<string | null>(null);
   const letterBodyInFlightRef = useRef<Map<string, Promise<LetterRecord | null>>>(new Map());
 
   useEffect(() => {
@@ -421,9 +422,17 @@ function PostalDeskAppInner({
     const toParam = params.get('to')?.trim();
     const couponParam = params.get('coupon')?.trim();
     const tabParam = readTabFromUrl();
-    if (toParam) {
-      initialDraft.recipientIdentifier = toParam;
+    const resolvedTo = toParam || pendingToPrefillRef.current;
+    if (resolvedTo) {
+      pendingToPrefillRef.current = resolvedTo;
+      initialDraft.recipientIdentifier = resolvedTo;
+      saveDraft(initialDraft);
       setActiveTab('desk');
+      if (toParam) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('to');
+        window.history.replaceState(null, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+      }
     } else if (params.get('replyShare')?.trim()) {
       setActiveTab('desk');
     } else if (tabParam) {
@@ -2931,7 +2940,6 @@ function PostalDeskAppInner({
           >
             <AtlasIcon className="nav-tab-ico" />
             <span className="nav-tab-label" data-short="Atlas">Route Atlas</span>
-            <span className="tab-badge nav-atlas-badge">2D/3D</span>
           </button>
         </nav>
 
@@ -3733,41 +3741,36 @@ function PostalDeskAppInner({
       <ModalSheet
         open={Boolean(issuedCoupon)}
         onClose={() => setIssuedCoupon(null)}
-        title="Your Private Desk Link"
-        subtitle="One private link for all letters you send and every reply you receive on this desk—no account needed."
+        title="Private Desk Link"
+        subtitle="Keep this link to read replies. Don't share it."
         size="sm"
         footer={
           <>
             <button
               type="button"
               className="icon-btn"
+              onClick={() => setIssuedCoupon(null)}
+            >
+              Done
+            </button>
+            <button
+              type="button"
+              className="icon-btn btn-crimson"
               onClick={async () => {
                 if (!issuedCoupon) return;
                 const copied = await copyGuestDeskUrl(issuedCoupon.url);
                 if (copied) showToast('Private desk link copied');
               }}
             >
-              Copy desk link
-            </button>
-            <button
-              type="button"
-              className="icon-btn btn-crimson"
-              onClick={() => setIssuedCoupon(null)}
-            >
-              Done
+              Copy link
             </button>
           </>
         }
       >
         {issuedCoupon && (
           <div className="coupon-voucher-box">
-            <span className="field-caption coupon-voucher-caption">
-              Private desk link · Keep private
-            </span>
             <div className="coupon-url-text">{issuedCoupon.url}</div>
-            <div className="coupon-saved-badge">
-              Saved on this device · Future letters automatically reuse this link
-            </div>
+            <p className="coupon-saved-note">Saved on this device.</p>
           </div>
         )}
       </ModalSheet>

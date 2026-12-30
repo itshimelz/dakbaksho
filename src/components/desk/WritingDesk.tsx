@@ -369,7 +369,11 @@ export const WritingDesk = React.memo(function WritingDesk({
   const sealedTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (hasSeenDeskWalkthrough()) return;
+    if (hasSeenDeskWalkthrough()) {
+      document.documentElement.removeAttribute('data-walkthrough-pending');
+      return;
+    }
+    document.documentElement.setAttribute('data-walkthrough-pending', '1');
     let cancelled = false;
     let attempts = 0;
     let timerId = 0;
@@ -381,7 +385,10 @@ export const WritingDesk = React.memo(function WritingDesk({
         timerId = window.setTimeout(tryStart, 250);
         return;
       }
-      if (document.querySelector('[aria-modal="true"]')) return;
+      if (document.querySelector('[aria-modal="true"]')) {
+        document.documentElement.removeAttribute('data-walkthrough-pending');
+        return;
+      }
       setWalkthroughOpen(true);
     };
 
@@ -389,6 +396,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     return () => {
       cancelled = true;
       window.clearTimeout(timerId);
+      document.documentElement.removeAttribute('data-walkthrough-pending');
     };
   }, []);
 
@@ -1317,15 +1325,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 {mobilePane === 'dispatch' ? '✓' : '1'}
               </span>
               <span className="desk-step-copy">
-                <span className="desk-step-title">
-                  Write letter
-                  <kbd className="desk-keycap" aria-hidden="true">
-                    <ArrowLeftIcon className="desk-keycap-ico" />
-                  </kbd>
-                </span>
-                <span className="desk-step-meta">
-                  {mobilePane === 'dispatch' ? 'Done · Edit draft' : 'Draft & stationery'}
-                </span>
+                <span className="desk-step-title">Write letter</span>
               </span>
             </button>
           </li>
@@ -1349,13 +1349,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 2
               </span>
               <span className="desk-step-copy">
-                <span className="desk-step-title">
-                  Address &amp; dispatch
-                  <kbd className="desk-keycap" aria-hidden="true">
-                    <ArrowRightIcon className="desk-keycap-ico" />
-                  </kbd>
-                </span>
-                <span className="desk-step-meta">Recipient &amp; post</span>
+                <span className="desk-step-title">Address &amp; dispatch</span>
               </span>
             </button>
           </li>
@@ -1570,34 +1564,19 @@ export const WritingDesk = React.memo(function WritingDesk({
                 onSelectTrack={(track) => onDraftChange({ attachedTrack: track })}
               />
             </div>
-            <div className="desk-toolbar-end">
-              {onToggleFocusMode && (
-                <button
-                  type="button"
-                  id="deskFocusToggleBtn"
-                  className={`desk-focus-toggle${focusMode ? ' active' : ''}`}
-                  aria-pressed={focusMode}
-                  title={focusMode ? 'Exit focus writing mode (Esc)' : 'Distraction-free focus writing mode'}
-                  onClick={onToggleFocusMode}
-                >
-                  <span className="desk-focus-dot" aria-hidden="true" />
-                  <span>{focusMode ? 'Exit focus' : 'Focus'}</span>
-                </button>
-              )}
+            {onToggleFocusMode && (
               <button
                 type="button"
-                id="deskGuideTriggerBtn"
-                className="desk-guide-trigger"
-                aria-label="Open writing walkthrough"
-                title="Writing guide"
-                onClick={() => {
-                  setOpenPopover(null);
-                  setWalkthroughOpen(true);
-                }}
+                id="deskFocusToggleBtn"
+                className={`desk-focus-toggle${focusMode ? ' active' : ''}`}
+                aria-pressed={focusMode}
+                title={focusMode ? 'Exit focus writing mode (Esc)' : 'Distraction-free focus writing mode'}
+                onClick={onToggleFocusMode}
               >
-                ?
+                <span className="desk-focus-dot" aria-hidden="true" />
+                <span>{focusMode ? 'Exit focus' : 'Focus'}</span>
               </button>
-            </div>
+            )}
           </div>
 
           {draft.attachedTrack && (
@@ -1655,7 +1634,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
 
               <div>
-                <label htmlFor="letterSalutation" className="field-caption">
+                <label htmlFor="letterSalutation" className="sr-only">
                   Salutation
                 </label>
                 <input
@@ -1672,8 +1651,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                 <div className="letter-body-head">
                   <label
                     htmlFor="letterBody"
-                    className="field-caption letter-body-caption"
-                    onClick={() => bodyEditorRef.current?.focus()}
+                    className="sr-only"
                   >
                     Correspondence
                   </label>
@@ -1778,7 +1756,7 @@ export const WritingDesk = React.memo(function WritingDesk({
 
               <div className="letter-signoff-block">
                 <div className="signoff-right">
-                  <label htmlFor="letterClosing" className="field-caption closing-caption">
+                  <label htmlFor="letterClosing" className="sr-only">
                     Closing
                   </label>
                   <input
@@ -1880,11 +1858,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                 >
                   {isUsingDefaultTheme ? 'Default style' : 'Use default'}
                 </button>
-                <InfoTip
-                  align="right"
-                  label="About stationery styles"
-                  text="Each new letter starts with a random stationery style. Select Use default to apply your saved style from Settings → Stationery."
-                />
               </div>
             )}
           </div>
@@ -1925,7 +1898,6 @@ export const WritingDesk = React.memo(function WritingDesk({
               <div className="postcard-sheet">
             <div className="postcard-header">
               <div className="postcard-title-group">
-                <span className="postcard-kicker">Universal Postal Union · 1886</span>
                 <h2 className="postcard-heading">Envelope &amp; dispatch</h2>
               </div>
               <svg className="desk-env-postmark postcard-cancel-art" viewBox="0 0 74 46" fill="none" aria-hidden="true">
@@ -2073,8 +2045,25 @@ export const WritingDesk = React.memo(function WritingDesk({
                 >
               <div className="dispatch-section dispatch-section-recipient">
                 <div className="postcard-to-header">
-                  <span className="route-party-badge to-badge">To · Recipient</span>
-                  <div className="popover-anchor">
+                  <span className="route-party-badge to-badge">To</span>
+                  <div className="postcard-to-actions">
+                    {!isCouponReply && (
+                      <button
+                        type="button"
+                        className="icon-btn compact-chip-btn"
+                        onClick={async () => {
+                          try {
+                            const clip = (await navigator.clipboard.readText()).trim();
+                            if (clip) onDraftChange({ recipientIdentifier: clip });
+                          } catch {}
+                        }}
+                      >
+                        <CopyIcon className="btn-svg-ico btn-ico-xs" />
+                        <span>Paste</span>
+                      </button>
+                    )}
+                    {isSignedIn && (
+                    <div className="popover-anchor">
                     <button
                       ref={addressTriggerRef}
                       type="button"
@@ -2209,6 +2198,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                         </div>
                       </div>
                     </Popover>
+                    </div>
+                    )}
                   </div>
                 </div>
 
@@ -2220,31 +2211,9 @@ export const WritingDesk = React.memo(function WritingDesk({
                       </div>
                     ) : (
                       <>
-                        <div className="field-caption-row">
-                          <span className="field-caption-inline">
-                            <label htmlFor="recipientIdentifier" className="field-caption caption-flush">
-                              Recipient Address
-                            </label>
-                            <InfoTip
-                              align="right"
-                              label="About recipient address"
-                              text={`Enter a verified PO Box code (e.g. BD-1000-8842A) or @${POSTAL_EMAIL_DOMAIN} handle. Identities stay private unless disclosed in Settings.`}
-                            />
-                          </span>
-                          <button
-                            type="button"
-                            className="icon-btn compact-chip-btn"
-                            onClick={async () => {
-                              try {
-                                const clip = (await navigator.clipboard.readText()).trim();
-                                if (clip) onDraftChange({ recipientIdentifier: clip });
-                              } catch {}
-                            }}
-                          >
-                            <CopyIcon className="btn-svg-ico btn-ico-xs" />
-                            <span>Paste</span>
-                          </button>
-                        </div>
+                        <label htmlFor="recipientIdentifier" className="sr-only">
+                          Recipient Address
+                        </label>
                         <input
                           id="recipientIdentifier"
                           type="text"
@@ -2657,10 +2626,12 @@ export const WritingDesk = React.memo(function WritingDesk({
               ) : (
               <div className="dispatch-preview-wrap dispatch-channel-panel-enter">
                 <div className="dispatch-preview-caption">
-                  <span>Live envelope preview</span>
-                  <span className={`dispatch-preview-badge${useExpress ? ' is-express' : ''}`}>
-                    {useExpress ? 'Express' : draft.anonymous ? 'Anonymous · Origin hidden' : previewTheme.headerLabel}
-                  </span>
+                  <span>Preview</span>
+                  {(useExpress || draft.anonymous) && (
+                    <span className={`dispatch-preview-badge${useExpress ? ' is-express' : ''}`}>
+                      {useExpress ? 'Express' : 'Anonymous'}
+                    </span>
+                  )}
                 </div>
 
                 <article

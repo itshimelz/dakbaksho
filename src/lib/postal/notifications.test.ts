@@ -189,23 +189,36 @@ test('resolveDeskNotifications derives live reply notices for guest private desk
     letters,
     nowMs: 1_120_000,
     isSignedIn: false,
-    guestReadIds: new Set(['guest_ntf_reply-transit']),
+    guestReadIds: new Set(['guest_ntf_transit_reply-transit']),
   });
 
   assert.equal(notices.length, 3);
-  assert.equal(notices[0].id, 'guest_ntf_reply-arrived-unread');
+  assert.equal(notices[0].id, 'guest_ntf_arrived_reply-arrived-unread');
   assert.equal(notices[0].kind, 'mail_arrived');
   assert.equal(notices[0].read, false);
   assert.equal(notices[0].title, 'Reply arrived');
 
-  assert.equal(notices[1].id, 'guest_ntf_reply-arrived-opened');
+  assert.equal(notices[1].id, 'guest_ntf_arrived_reply-arrived-opened');
   assert.equal(notices[1].read, true);
 
-  assert.equal(notices[2].id, 'guest_ntf_reply-transit');
+  assert.equal(notices[2].id, 'guest_ntf_transit_reply-transit');
   assert.equal(notices[2].kind, 'mail_in_transit');
   assert.equal(notices[2].isAnonymous, true);
   assert.equal(notices[2].read, true);
   assert.equal(notices[2].title, 'Anonymous reply on the way');
+
+  const afterArrival = resolveDeskNotifications({
+    serverNotifications: [],
+    letters,
+    nowMs: 1_190_000,
+    isSignedIn: false,
+    guestReadIds: new Set(['guest_ntf_transit_reply-transit']),
+  });
+  const arrivedReply = afterArrival.find((n) => n.letterId === 'reply-transit');
+  assert.ok(arrivedReply);
+  assert.equal(arrivedReply.id, 'guest_ntf_arrived_reply-transit');
+  assert.equal(arrivedReply.kind, 'mail_arrived');
+  assert.equal(arrivedReply.read, false);
 });
 
 test('resolveDeskNotifications preserves sender delivery, return, and contact notices referencing letters', () => {
