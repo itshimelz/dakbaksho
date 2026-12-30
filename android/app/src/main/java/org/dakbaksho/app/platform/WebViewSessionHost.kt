@@ -33,6 +33,7 @@ import org.dakbaksho.app.AppUpdater
 import org.dakbaksho.app.BuildConfig
 import org.dakbaksho.app.DakbakshoBridge
 import org.dakbaksho.app.feature.shell.ShellViewModel
+import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.navigation.DeskDestination
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -173,6 +174,11 @@ class WebViewSessionHost(
         val state = viewModel.uiState.value
         when (destination) {
             is DeskDestination.Tab -> {
+                // Native-owned tabs render in Compose; avoid mounting duplicate React views
+                // and firing duplicate /api/sync or /api/contacts fetches in the hidden WebView.
+                if (destination.tab == DeskTab.TRANSIT || destination.tab == DeskTab.CONTACTS) {
+                    return
+                }
                 if (state.pageLoadedOnce && !state.hasLoadError && state.webBridgeSynced) {
                     val payload = JSONObject()
                         .put("type", "navigate_tab")

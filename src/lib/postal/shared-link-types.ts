@@ -1,7 +1,7 @@
 import type { AttachedMusicTrack, StationerySpec } from '@/types/postal';
 
-export const SHARED_LINK_DAILY_LIMIT = 3;
-export const SHARED_LINK_MONTHLY_LIMIT = 15;
+export const SHARED_LINK_DAILY_LIMIT = 30;
+export const SHARED_LINK_MONTHLY_LIMIT = 200;
 export const SHARED_LINK_MIN_HOLD_MS = 5 * 60 * 1000;
 export const SHARED_LINK_MAX_HOLD_MS = 366 * 24 * 60 * 60 * 1000;
 
@@ -15,6 +15,20 @@ export interface SharedLinkQuota {
   monthlyLimit: number;
   remainingThisMonth: number;
   canCreate: boolean;
+  isExempt?: boolean;
+  dailyResetsAtMs?: number;
+  monthlyResetsAtMs?: number;
+  lastAdminResetAtMs?: number | null;
+}
+
+export type SharedLinkOpenDeviceType = 'mobile' | 'tablet' | 'desktop' | 'unknown';
+
+export interface SharedLinkOpenInsightEvent {
+  openedAtMs: number;
+  deviceType: SharedLinkOpenDeviceType;
+  countryCode: string | null;
+  city: string | null;
+  isFirstOpen: boolean;
 }
 
 export interface PublicSealedLinkPayload {
@@ -71,6 +85,9 @@ export interface SharedLinkListItem {
   unlockAtMs: number | null;
   openedAtMs: number | null;
   openCount: number;
+  uniqueOpenCount?: number;
+  lastOpenedAtMs?: number | null;
+  recentOpens?: SharedLinkOpenInsightEvent[];
   frozenAtMs?: number | null;
   revokedAtMs: number | null;
   createdAtMs: number;

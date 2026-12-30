@@ -44,7 +44,6 @@ export function SealedLetterView({
   senderCityLabel,
   senderAddressBadge,
   senderInitials,
-  displayDate,
   soundEnabled,
   onToggleSound,
 }: SealedLetterViewProps) {
@@ -338,21 +337,30 @@ export function SealedLetterView({
   );
 
   return (
-    <div id="readerModal" className="sealed-opened-wrap sealed-reader-host">
+    <div
+      id="readerModal"
+      className="sealed-opened-wrap sealed-reader-host"
+      style={
+        folioSize
+          ? ({ '--sealed-folio-w': `${folioSize.width}px` } as React.CSSProperties)
+          : undefined
+      }
+    >
       <header className="sealed-letter-details-bar">
         <div className="sealed-letter-details-sender">
-          <span className="sealed-envelope-label">From</span>
           <div className="sealed-letter-details-name">{payload.senderDisplayName}</div>
           <div className="sealed-letter-details-sub">
+            <span className="sealed-envelope-label">From</span>
             {senderAddressBadge ? (
               <span className="sealed-letter-details-pobox">{senderAddressBadge}</span>
             ) : null}
-            <span>{senderAddressBadge ? `· ${senderCityLabel}` : senderCityLabel}</span>
-            <span>· {displayDate}</span>
+            <span className="sealed-letter-details-city">{senderCityLabel}</span>
           </div>
         </div>
         <div className="sealed-letter-details-right">
-          <StampSvg stampId={payload.stationery.stamp} size={34} />
+          <span className="sealed-header-stamp" aria-hidden="true">
+            <StampSvg stampId={payload.stationery.stamp} size={26} />
+          </span>
           <button
             type="button"
             className="sealed-sound-toggle sealed-sound-toggle-compact"
@@ -365,7 +373,7 @@ export function SealedLetterView({
             ) : (
               <VolumeOffIcon className="btn-svg-ico btn-ico-xs" />
             )}
-            <span className="sealed-sound-label">{soundEnabled ? 'Sound On' : 'Muted'}</span>
+            <span className="sealed-sound-label">{soundEnabled ? 'Sound' : 'Muted'}</span>
           </button>
         </div>
       </header>

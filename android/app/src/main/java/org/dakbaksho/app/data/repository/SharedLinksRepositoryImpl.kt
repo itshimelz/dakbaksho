@@ -7,6 +7,7 @@ import org.dakbaksho.app.core.network.ApiResponse
 import org.dakbaksho.app.data.remote.SharedLinksApi
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkMutationResult
+import org.dakbaksho.app.domain.model.SharedLinkOpenInsightEvent
 import org.dakbaksho.app.domain.model.SharedLinkQuota
 import org.dakbaksho.app.domain.model.SharedLinkStationery
 import org.dakbaksho.app.domain.model.SharedLinkStatus
@@ -97,6 +98,10 @@ class SharedLinksRepositoryImpl(
                 monthlyLimit = q.monthlyLimit,
                 remainingThisMonth = q.remainingThisMonth,
                 canCreate = q.canCreate,
+                isExempt = q.isExempt,
+                dailyResetsAtMs = q.dailyResetsAtMs,
+                monthlyResetsAtMs = q.monthlyResetsAtMs,
+                lastAdminResetAtMs = q.lastAdminResetAtMs,
             )
         }
         val page = SharedLinksPage(
@@ -131,12 +136,25 @@ class SharedLinksRepositoryImpl(
     @Serializable
     private data class SharedLinkQuotaDto(
         val usedToday: Int = 0,
-        val dailyLimit: Int = 3,
+        val dailyLimit: Int = 30,
         val remainingToday: Int = 0,
         val usedThisMonth: Int = 0,
-        val monthlyLimit: Int = 15,
+        val monthlyLimit: Int = 200,
         val remainingThisMonth: Int = 0,
         val canCreate: Boolean = false,
+        val isExempt: Boolean = false,
+        val dailyResetsAtMs: Long? = null,
+        val monthlyResetsAtMs: Long? = null,
+        val lastAdminResetAtMs: Long? = null,
+    )
+
+    @Serializable
+    private data class SharedLinkOpenInsightEventDto(
+        val openedAtMs: Long = 0L,
+        val deviceType: String = "unknown",
+        val countryCode: String? = null,
+        val city: String? = null,
+        val isFirstOpen: Boolean = false,
     )
 
     @Serializable
@@ -168,6 +186,9 @@ class SharedLinksRepositoryImpl(
         val unlockAtMs: Long? = null,
         val openedAtMs: Long? = null,
         val openCount: Int = 0,
+        val uniqueOpenCount: Int = 0,
+        val lastOpenedAtMs: Long? = null,
+        val recentOpens: List<SharedLinkOpenInsightEventDto> = emptyList(),
         val frozenAtMs: Long? = null,
         val revokedAtMs: Long? = null,
         val createdAtMs: Long = 0L,
@@ -194,6 +215,17 @@ class SharedLinksRepositoryImpl(
             unlockAtMs = unlockAtMs,
             openedAtMs = openedAtMs,
             openCount = openCount,
+            uniqueOpenCount = uniqueOpenCount,
+            lastOpenedAtMs = lastOpenedAtMs,
+            recentOpens = recentOpens.map { ev ->
+                SharedLinkOpenInsightEvent(
+                    openedAtMs = ev.openedAtMs,
+                    deviceType = ev.deviceType,
+                    countryCode = ev.countryCode?.takeIf { it.isNotBlank() },
+                    city = ev.city?.takeIf { it.isNotBlank() },
+                    isFirstOpen = ev.isFirstOpen,
+                )
+            },
             frozenAtMs = frozenAtMs,
             revokedAtMs = revokedAtMs,
             createdAtMs = createdAtMs,

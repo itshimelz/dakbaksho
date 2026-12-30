@@ -35,12 +35,20 @@ export const LetterboxEnvelopeCard = React.memo(function LetterboxEnvelopeCard({
   contactState,
   onOpen,
   isNew = false,
+  rubberTextOverride,
+  statusTextOverride,
+  interactive = true,
+  showStackEdge = true,
 }: {
   letter: LetterRecord;
   mode: 'letterbox' | 'keepsakes';
   contactState?: EnvelopeContactState;
   onOpen?: (id: string) => void;
   isNew?: boolean;
+  rubberTextOverride?: string;
+  statusTextOverride?: string;
+  interactive?: boolean;
+  showStackEdge?: boolean;
 }) {
   const originHidden = isOriginHidden(letter);
   const destHidden = isDestinationHidden(letter);
@@ -58,13 +66,14 @@ export const LetterboxEnvelopeCard = React.memo(function LetterboxEnvelopeCard({
   const theme = pickPostcardVariant(letter, mode);
   const isExpressLetter = letter.postage.toLowerCase().includes('express');
   const rubberText =
-    mode === 'keepsakes'
+    rubberTextOverride ??
+    (mode === 'keepsakes'
       ? 'KEEPSAKE'
       : isExpressLetter
         ? 'EXPRESS'
         : isOpened
           ? theme.rubberStamp
-          : 'SEALED';
+          : 'SEALED');
 
   const primaryName = isIncoming ? letter.senderName : letter.recipientName;
   const directionLabel = isIncoming ? 'From' : 'To';
@@ -82,12 +91,12 @@ export const LetterboxEnvelopeCard = React.memo(function LetterboxEnvelopeCard({
   const frameClass = letter.frame || 'frame-plain';
 
   const handleActivate = () => {
-    if (onOpen) onOpen(letter.id);
+    if (interactive && onOpen) onOpen(letter.id);
   };
 
   return (
     <article
-      className={`lbe-envelope ${letter.paper} ${frameClass} ${isOpened ? 'is-opened' : 'is-sealed'} ${mode === 'keepsakes' ? 'is-keepsake' : 'is-letterbox'}${isNew ? ' dakbaksho-card-enter' : ''}`}
+      className={`lbe-envelope ${letter.paper} ${frameClass} ${isOpened ? 'is-opened' : 'is-sealed'} ${mode === 'keepsakes' ? 'is-keepsake' : 'is-letterbox'}${showStackEdge ? '' : ' is-stack-flat'}${isNew ? ' dakbaksho-card-enter' : ''}`}
       style={
         {
           '--letter-font': letterFont,
@@ -98,15 +107,19 @@ export const LetterboxEnvelopeCard = React.memo(function LetterboxEnvelopeCard({
           '--pc-postmark-tilt': `${postmarkTiltDeg}deg`,
         } as React.CSSProperties
       }
-      tabIndex={0}
-      role="button"
-      onClick={handleActivate}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleActivate();
-        }
-      }}
+      tabIndex={interactive ? 0 : undefined}
+      role={interactive ? 'button' : undefined}
+      onClick={interactive ? handleActivate : undefined}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleActivate();
+              }
+            }
+          : undefined
+      }
       data-opened={isOpened ? 'true' : 'false'}
       data-pc-theme={theme.id}
     >
@@ -223,11 +236,12 @@ export const LetterboxEnvelopeCard = React.memo(function LetterboxEnvelopeCard({
                 aria-hidden="true"
               />
             ) : null}
-            {mode === 'keepsakes'
-              ? 'In Keepsakes'
-              : isOpened
-                ? 'Opened · Read again'
-                : 'Break seal & open'}
+            {statusTextOverride ??
+              (mode === 'keepsakes'
+                ? 'In Keepsakes'
+                : isOpened
+                  ? 'Opened · Read again'
+                  : 'Break seal & open')}
           </span>
           <span className="lbe-duration">
             {mode === 'keepsakes'

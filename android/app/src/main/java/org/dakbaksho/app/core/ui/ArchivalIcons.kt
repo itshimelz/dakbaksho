@@ -588,4 +588,88 @@ object ArchivalIcons {
             }
         }.build()
     }
+
+    val Volume: ImageVector by lazy {
+        ImageVector.Builder("Volume", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 9f)
+                horizontalLineTo(8.2f)
+                lineTo(14f, 4.5f)
+                verticalLineTo(19.5f)
+                lineTo(8.2f, 15f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(17.2f, 8.3f)
+                curveTo(19.2f, 10.3f, 19.2f, 13.7f, 17.2f, 15.7f)
+            }
+        }.build()
+    }
+
+    val Collection: ImageVector by lazy {
+        ImageVector.Builder("Collection", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(4f, 4f)
+                horizontalLineTo(20f)
+                verticalLineTo(20f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(7.5f, 7.5f)
+                horizontalLineTo(16.5f)
+                verticalLineTo(16.5f)
+                horizontalLineTo(7.5f)
+                close()
+            }
+        }.build()
+    }
+
+    val Shield: ImageVector by lazy {
+        ImageVector.Builder("Shield", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3.2f)
+                lineTo(19.4f, 6.3f)
+                verticalLineTo(11.8f)
+                curveTo(19.4f, 16.3f, 16.3f, 19.8f, 12f, 21.1f)
+                curveTo(7.7f, 19.8f, 4.6f, 16.3f, 4.6f, 11.8f)
+                verticalLineTo(6.3f)
+                close()
+                moveTo(9.1f, 12.2f)
+                lineTo(11.1f, 14.2f)
+                lineTo(15.1f, 10.1f)
+            }
+        }.build()
+    }
+
+    val Info: ImageVector by lazy {
+        ImageVector.Builder("Info", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.7f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 3.5f)
+                arcTo(8.5f, 8.5f, 0f, true, true, 11.99f, 3.5f)
+                close()
+                moveTo(12f, 11f)
+                verticalLineTo(16.5f)
+                moveTo(12f, 7.6f)
+                verticalLineTo(7.7f)
+            }
+        }.build()
+    }
 }

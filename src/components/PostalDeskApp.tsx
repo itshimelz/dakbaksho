@@ -1242,18 +1242,31 @@ function PostalDeskAppInner({
       poBoxCode: user?.poBox ?? null,
       postalHandle: user?.handle ? formatPostalEmail(user.handle) : null,
       hideChrome: hasModalOverlay,
+      soundEnabled: Boolean(prefs.soundEnabled),
+      isAdmin: Boolean(user?.isAdmin),
+      contactsCount: contacts.length,
+      incomingContactRequestCount: incomingContactRequests.length,
+      collectedStampCount,
+      totalStampCount: STAMPS.length,
+      keepsakesCount: buckets.keepsakes.length,
     });
   }, [
     hydrated,
     activeTab,
     authSession?.user,
     prefs.gaslampEnabled,
+    prefs.soundEnabled,
     buckets.inTransit.length,
+    buckets.keepsakes.length,
     sealedLetterboxCount,
     unreadNotifs,
     user?.name,
     user?.poBox,
     user?.handle,
+    user?.isAdmin,
+    contacts.length,
+    incomingContactRequests.length,
+    collectedStampCount,
     hasModalOverlay,
   ]);
 
@@ -1706,6 +1719,14 @@ function PostalDeskAppInner({
       }
       if (detail.type === 'toggle_gaslamp') {
         setPrefs((p) => ({ ...p, gaslampEnabled: !p.gaslampEnabled }));
+        return;
+      }
+      if (detail.type === 'toggle_sound') {
+        setPrefs((p) => {
+          const next = { ...p, soundEnabled: !p.soundEnabled };
+          if (next.soundEnabled) playVintageSound('chime', true);
+          return next;
+        });
         return;
       }
       if (detail.type === 'mark_all_notices_read') {
@@ -2702,6 +2723,21 @@ function PostalDeskAppInner({
                         </button>
                         <button
                           type="button"
+                          id="sealedLinksNavBtn"
+                          role="menuitem"
+                          className={`desk-menu-item${activeTab === 'profile_shared' ? ' active' : ''}`}
+                          onClick={() => {
+                            setActiveTab('profile_shared');
+                            setMenuOpen(false);
+                          }}
+                        >
+                          <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <path d="M8.5 11.5L11.5 8.5M7.2 13.8L5.6 15.4C4.5 16.5 2.7 16.5 1.6 15.4C0.5 14.3 0.5 12.5 1.6 11.4L4.2 8.8C5.3 7.7 7.1 7.7 8.2 8.8M12.8 6.2L14.4 4.6C15.5 3.5 17.3 3.5 18.4 4.6C19.5 5.7 19.5 7.5 18.4 8.6L15.8 11.2C14.7 12.3 12.9 12.3 11.8 11.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          <span>Sealed Links</span>
+                        </button>
+                        <button
+                          type="button"
                           id="collectionNavBtn"
                           role="menuitem"
                           className={`desk-menu-item${activeTab === 'collection' ? ' active' : ''}`}
@@ -2824,6 +2860,35 @@ function PostalDeskAppInner({
                       </svg>
                       <span id="gaslampToggleLabel">Gaslamp: {prefs.gaslampEnabled ? 'On' : 'Off'}</span>
                     </button>
+                    <div className="desk-menu-divider" />
+                    <span className="desk-menu-group-label" role="presentation">Information</span>
+                    <Link
+                      href="/about"
+                      id="aboutNavBtn"
+                      role="menuitem"
+                      className="desk-menu-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M10 9.2V13.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                        <circle cx="10" cy="6.6" r="0.85" fill="currentColor" />
+                      </svg>
+                      <span>About Dakbaksho</span>
+                    </Link>
+                    <Link
+                      href="/privacy"
+                      id="privacyNavBtn"
+                      role="menuitem"
+                      className="desk-menu-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M10 2.6L16.2 5.2V9.8C16.2 13.6 13.6 16.5 10 17.6C6.4 16.5 3.8 13.6 3.8 9.8V5.2L10 2.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        <path d="M7.6 10.2L9.3 11.9L12.6 8.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span>Privacy Policy</span>
+                    </Link>
                   </div>
                 </Popover>
               </div>

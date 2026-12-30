@@ -27,6 +27,18 @@ data class SharedLinkQuota(
     val monthlyLimit: Int,
     val remainingThisMonth: Int,
     val canCreate: Boolean,
+    val isExempt: Boolean = false,
+    val dailyResetsAtMs: Long? = null,
+    val monthlyResetsAtMs: Long? = null,
+    val lastAdminResetAtMs: Long? = null,
+)
+
+data class SharedLinkOpenInsightEvent(
+    val openedAtMs: Long,
+    val deviceType: String = "unknown",
+    val countryCode: String? = null,
+    val city: String? = null,
+    val isFirstOpen: Boolean = false,
 )
 
 data class SharedLinkStationery(
@@ -51,6 +63,9 @@ data class SharedLinkItem(
     val unlockAtMs: Long?,
     val openedAtMs: Long?,
     val openCount: Int,
+    val uniqueOpenCount: Int = 0,
+    val lastOpenedAtMs: Long? = null,
+    val recentOpens: List<SharedLinkOpenInsightEvent> = emptyList(),
     val frozenAtMs: Long?,
     val revokedAtMs: Long?,
     val createdAtMs: Long,

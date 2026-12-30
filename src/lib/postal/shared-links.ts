@@ -1,7 +1,14 @@
 import { cache } from 'react';
 import { and, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { letters, sharedLetterLinks, users } from '@/db/schema';
+import {
+  letters,
+  sharedLetterLinkOpens,
+  sharedLetterLinks,
+  sharedLinkQuotaResets,
+  users,
+} from '@/db/schema';
+import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 import { formatPostalEmail } from '@/lib/postal/handles';
 import {
   generateRecipientClaimToken,
@@ -16,6 +23,8 @@ import {
   type ProfileSharedLinksResponse,
   type PublicSealedLinkPayload,
   type SharedLinkListItem,
+  type SharedLinkOpenDeviceType,
+  type SharedLinkOpenInsightEvent,
   type SharedLinkQuota,
 } from '@/lib/postal/shared-link-types';
 import {
@@ -24,6 +33,7 @@ import {
   computeQuotaSummary,
   computeSharedLinkStatus,
   generateShareSlug,
+  getUtcQuotaWindows,
   isValidShareSlug,
 } from '@/lib/postal/shared-link-utils';
 import type { StationerySpec } from '@/types/postal';
@@ -36,6 +46,8 @@ const MAX_PROFILE_PAGE_LIMIT = 100;
 const MAX_SLUG_ATTEMPTS = 6;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IS_LOCAL_DEV = process.env.NODE_ENV === 'development';
+const OPEN_EVENT_COOLDOWN_MS = 60 * 1000;
+const MAX_RECENT_OPENS_PER_LINK = 8;
 
 function encodeCursor(createdAt: Date, linkId: string): string {
   return `${createdAt.getTime()}_${linkId}`;
@@ -57,24 +69,65 @@ export async function getSharedLinkQuota(
   executor: DbExecutor = db
 ): Promise<SharedLinkQuota> {
   const nowMs = Date.now();
-  const dayAgo = new Date(nowMs - 24 * 60 * 60 * 1000);
-  const monthAgo = new Date(nowMs - 30 * 24 * 60 * 60 * 1000);
+  const windows = getUtcQuotaWindows(nowMs);
+
+  const [[userRow], [latestReset]] = await Promise.all([
+    executor
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1),
+    executor
+      .select({ resetAt: sharedLinkQuotaResets.resetAt })
+      .from(sharedLinkQuotaResets)
+      .where(
+        or(
+          eq(sharedLinkQuotaResets.scope, 'ALL'),
+          and(
+            eq(sharedLinkQuotaResets.scope, 'USER'),
+            eq(sharedLinkQuotaResets.targetUserId, userId)
+          )
+        )
+      )
+      .orderBy(desc(sharedLinkQuotaResets.resetAt))
+      .limit(1),
+  ]);
+
+  const isAdminExempt = Boolean(userRow?.email && resolveAdminRoleForEmail(userRow.email));
+  const lastAdminResetAtMs = latestReset?.resetAt ? latestReset.resetAt.getTime() : null;
+
+  const effectiveDailyStart =
+    lastAdminResetAtMs !== null && lastAdminResetAtMs > windows.dailyStart.getTime()
+      ? new Date(lastAdminResetAtMs)
+      : windows.dailyStart;
+  const effectiveMonthlyStart =
+    lastAdminResetAtMs !== null && lastAdminResetAtMs > windows.monthlyStart.getTime()
+      ? new Date(lastAdminResetAtMs)
+      : windows.monthlyStart;
 
   const [row] = await executor
     .select({
-      usedToday: sql<number>`count(*) filter (where ${sharedLetterLinks.createdAt} >= ${dayAgo})::int`,
+      usedToday: sql<number>`count(*) filter (where ${sharedLetterLinks.createdAt} >= ${effectiveDailyStart})::int`,
       usedThisMonth: sql<number>`count(*)::int`,
     })
     .from(sharedLetterLinks)
     .where(
       and(
         eq(sharedLetterLinks.senderUserId, userId),
-        gte(sharedLetterLinks.createdAt, monthAgo)
+        gte(sharedLetterLinks.createdAt, effectiveMonthlyStart)
       )
     );
 
-  const summary = computeQuotaSummary(Number(row?.usedToday ?? 0), Number(row?.usedThisMonth ?? 0));
-  if (IS_LOCAL_DEV) {
+  const summary = computeQuotaSummary(
+    Number(row?.usedToday ?? 0),
+    Number(row?.usedThisMonth ?? 0),
+    {
+      nowMs,
+      isExempt: isAdminExempt,
+      lastAdminResetAtMs,
+    }
+  );
+  if (IS_LOCAL_DEV && !isAdminExempt) {
     return {
       ...summary,
       remainingToday: Math.max(summary.remainingToday, SHARED_LINK_DAILY_LIMIT),
@@ -83,6 +136,31 @@ export async function getSharedLinkQuota(
     };
   }
   return summary;
+}
+
+export async function resetSharedLinkQuotas(input: {
+  scope: 'ALL' | 'USER';
+  targetUserId?: string | null;
+  resetByUserId: string;
+  reason?: string | null;
+}): Promise<{ resetId: string; resetAtMs: number }> {
+  const [inserted] = await db
+    .insert(sharedLinkQuotaResets)
+    .values({
+      scope: input.scope,
+      targetUserId: input.scope === 'USER' ? (input.targetUserId ?? null) : null,
+      resetByUserId: input.resetByUserId,
+      reason: input.reason?.trim() || null,
+    })
+    .returning({
+      resetId: sharedLinkQuotaResets.resetId,
+      resetAt: sharedLinkQuotaResets.resetAt,
+    });
+
+  return {
+    resetId: inserted.resetId,
+    resetAtMs: inserted.resetAt.getTime(),
+  };
 }
 
 export interface CreateSharedLetterInput {
@@ -161,19 +239,19 @@ export async function createSharedLetterLink(
     }
 
     const quotaBefore = await getSharedLinkQuota(input.userId, tx);
-    if (!IS_LOCAL_DEV && quotaBefore.remainingToday <= 0) {
+    if (!IS_LOCAL_DEV && !quotaBefore.isExempt && quotaBefore.remainingToday <= 0) {
       return {
         ok: false,
         status: 429,
-        error: `Daily sealed link limit reached (${SHARED_LINK_DAILY_LIMIT} per 24 hours). Send regular postal mail or try again tomorrow.`,
+        error: `Daily sealed link limit reached (${SHARED_LINK_DAILY_LIMIT} per day). Resets at 00:00 UTC.`,
         quota: quotaBefore,
       };
     }
-    if (!IS_LOCAL_DEV && quotaBefore.remainingThisMonth <= 0) {
+    if (!IS_LOCAL_DEV && !quotaBefore.isExempt && quotaBefore.remainingThisMonth <= 0) {
       return {
         ok: false,
         status: 429,
-        error: `Monthly sealed link limit reached (${SHARED_LINK_MONTHLY_LIMIT} per 30 days).`,
+        error: `Monthly sealed link limit reached (${SHARED_LINK_MONTHLY_LIMIT} per month). Resets on the 1st at 00:00 UTC.`,
         quota: quotaBefore,
       };
     }
@@ -391,9 +469,20 @@ export type OpenSealedLinkAtomicResult =
   | { status: 'revoked' }
   | { status: 'missing' };
 
+export interface OpenSealedLinkInsightInput {
+  visitorHash: string;
+  deviceType: SharedLinkOpenDeviceType;
+  countryCode: string | null;
+  city: string | null;
+}
+
 export async function openSealedLinkAtomic(
   slug: string,
-  viewer?: { claimToken?: string | null; viewerUserId?: string | null }
+  viewer?: {
+    claimToken?: string | null;
+    viewerUserId?: string | null;
+    openInsight?: OpenSealedLinkInsightInput | null;
+  }
 ): Promise<OpenSealedLinkAtomicResult> {
   if (!isValidShareSlug(slug)) {
     return { status: 'missing' };
@@ -493,17 +582,52 @@ export async function openSealedLinkAtomic(
       nextClaimHash = hashRecipientClaimToken(slug, newClaimToken);
     }
 
+    const insight = viewer?.openInsight ?? null;
+    let recordOpenEvent = true;
+
+    if (!firstOpen && insight?.visitorHash) {
+      const cooldownFloor = new Date(serverNowMs - OPEN_EVENT_COOLDOWN_MS);
+      const [recentOpen] = await tx
+        .select({ openId: sharedLetterLinkOpens.openId })
+        .from(sharedLetterLinkOpens)
+        .where(
+          and(
+            eq(sharedLetterLinkOpens.linkId, link.linkId),
+            eq(sharedLetterLinkOpens.visitorHash, insight.visitorHash),
+            gte(sharedLetterLinkOpens.openedAt, cooldownFloor)
+          )
+        )
+        .limit(1);
+      if (recentOpen) {
+        recordOpenEvent = false;
+      }
+    }
+
     const [updated] = await tx
       .update(sharedLetterLinks)
       .set({
         openedAt: sql`COALESCE(${sharedLetterLinks.openedAt}, ${now})`,
-        openCount: sql`${sharedLetterLinks.openCount} + 1`,
+        openCount: recordOpenEvent
+          ? sql`${sharedLetterLinks.openCount} + 1`
+          : sharedLetterLinks.openCount,
         claimedTokenHash: nextClaimHash,
       })
       .where(eq(sharedLetterLinks.linkId, link.linkId))
       .returning({
         openedAt: sharedLetterLinks.openedAt,
       });
+
+    if (recordOpenEvent && insight?.visitorHash) {
+      await tx.insert(sharedLetterLinkOpens).values({
+        linkId: link.linkId,
+        visitorHash: insight.visitorHash,
+        deviceType: insight.deviceType,
+        countryCode: insight.countryCode,
+        city: insight.city,
+        isFirstOpen: firstOpen,
+        openedAt: now,
+      });
+    }
 
     return {
       status: 'ok',
@@ -617,24 +741,51 @@ export async function listProfileSharedLinks(
   const hasMore = rows.length > pageSize;
   const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
   const letterIds = pageRows.map((r) => r.letterId);
+  const linkIds = pageRows.map((r) => r.linkId);
   const replyMap = new Map<string, { count: number; latestAtMs: number | null }>();
+  const openSummaryMap = new Map<string, { uniqueCount: number; lastOpenedAtMs: number | null }>();
+  const recentOpensMap = new Map<string, SharedLinkOpenInsightEvent[]>();
 
   if (letterIds.length > 0) {
-    const replyRows = await db
-      .select({
-        replyToLetterId: letters.replyToLetterId,
-        cnt: sql<number>`count(*)::int`,
-        latestAt: sql<Date | string | null>`max(${letters.sentAt})`,
-      })
-      .from(letters)
-      .where(
-        and(
-          inArray(letters.replyToLetterId, letterIds),
-          eq(letters.recipientUserId, userId),
-          sql`${letters.deliveryState} NOT IN ('RECALLED', 'QUARANTINED', 'SHARED_LINK')`
+    const [replyRows, openSummaryRows, openEventRows] = await Promise.all([
+      db
+        .select({
+          replyToLetterId: letters.replyToLetterId,
+          cnt: sql<number>`count(*)::int`,
+          latestAt: sql<Date | string | null>`max(${letters.sentAt})`,
+        })
+        .from(letters)
+        .where(
+          and(
+            inArray(letters.replyToLetterId, letterIds),
+            eq(letters.recipientUserId, userId),
+            sql`${letters.deliveryState} NOT IN ('RECALLED', 'QUARANTINED', 'SHARED_LINK')`
+          )
         )
-      )
-      .groupBy(letters.replyToLetterId);
+        .groupBy(letters.replyToLetterId),
+      db
+        .select({
+          linkId: sharedLetterLinkOpens.linkId,
+          uniqueCount: sql<number>`count(distinct ${sharedLetterLinkOpens.visitorHash})::int`,
+          lastOpenedAt: sql<Date | string | null>`max(${sharedLetterLinkOpens.openedAt})`,
+        })
+        .from(sharedLetterLinkOpens)
+        .where(inArray(sharedLetterLinkOpens.linkId, linkIds))
+        .groupBy(sharedLetterLinkOpens.linkId),
+      db
+        .select({
+          linkId: sharedLetterLinkOpens.linkId,
+          openedAt: sharedLetterLinkOpens.openedAt,
+          deviceType: sharedLetterLinkOpens.deviceType,
+          countryCode: sharedLetterLinkOpens.countryCode,
+          city: sharedLetterLinkOpens.city,
+          isFirstOpen: sharedLetterLinkOpens.isFirstOpen,
+        })
+        .from(sharedLetterLinkOpens)
+        .where(inArray(sharedLetterLinkOpens.linkId, linkIds))
+        .orderBy(desc(sharedLetterLinkOpens.openedAt))
+        .limit(Math.min(linkIds.length * MAX_RECENT_OPENS_PER_LINK, 400)),
+    ]);
 
     for (const rr of replyRows) {
       if (!rr.replyToLetterId) continue;
@@ -643,10 +794,38 @@ export async function listProfileSharedLinks(
         latestAtMs: rr.latestAt ? new Date(rr.latestAt).getTime() : null,
       });
     }
+
+    for (const os of openSummaryRows) {
+      openSummaryMap.set(os.linkId, {
+        uniqueCount: Number(os.uniqueCount ?? 0),
+        lastOpenedAtMs: os.lastOpenedAt ? new Date(os.lastOpenedAt).getTime() : null,
+      });
+    }
+
+    for (const ev of openEventRows) {
+      const bucket = recentOpensMap.get(ev.linkId) ?? [];
+      if (bucket.length >= MAX_RECENT_OPENS_PER_LINK) continue;
+      const deviceType =
+        ev.deviceType === 'mobile' ||
+        ev.deviceType === 'tablet' ||
+        ev.deviceType === 'desktop'
+          ? ev.deviceType
+          : 'unknown';
+      bucket.push({
+        openedAtMs: ev.openedAt.getTime(),
+        deviceType,
+        countryCode: ev.countryCode ?? null,
+        city: ev.city ?? null,
+        isFirstOpen: Boolean(ev.isFirstOpen),
+      });
+      recentOpensMap.set(ev.linkId, bucket);
+    }
   }
 
   const items: SharedLinkListItem[] = pageRows.map((row) => {
     const replyInfo = replyMap.get(row.letterId) ?? { count: 0, latestAtMs: null };
+    const openSummary = openSummaryMap.get(row.linkId);
+    const recentOpens = recentOpensMap.get(row.linkId) ?? [];
     const unlockAtMs = row.unlockAt ? row.unlockAt.getTime() : null;
     const openedAtMs = row.openedAt ? row.openedAt.getTime() : null;
     const frozenAtMs = row.frozenAt ? row.frozenAt.getTime() : null;
@@ -670,6 +849,9 @@ export async function listProfileSharedLinks(
       unlockAtMs,
       openedAtMs,
       openCount: row.openCount,
+      uniqueOpenCount: openSummary?.uniqueCount ?? (row.openCount > 0 ? 1 : 0),
+      lastOpenedAtMs: openSummary?.lastOpenedAtMs ?? openedAtMs,
+      recentOpens,
       frozenAtMs,
       revokedAtMs,
       createdAtMs: row.createdAt.getTime(),

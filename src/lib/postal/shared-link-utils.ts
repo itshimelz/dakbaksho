@@ -5,6 +5,7 @@ import {
   SHARED_LINK_MIN_HOLD_MS,
   SHARED_LINK_MONTHLY_LIMIT,
   type PublicSealedLinkPayload,
+  type SharedLinkOpenDeviceType,
   type SharedLinkQuota,
   type SharedLinkStatus,
 } from '@/lib/postal/shared-link-types';
@@ -55,11 +56,45 @@ export function buildShareUrl(slug: string, baseUrl?: string): string {
   return `${origin}/l/${encodeURIComponent(slug)}`;
 }
 
-export function computeQuotaSummary(usedToday: number, usedThisMonth: number): SharedLinkQuota {
+export interface UtcQuotaWindows {
+  dailyStart: Date;
+  dailyResetsAt: Date;
+  monthlyStart: Date;
+  monthlyResetsAt: Date;
+}
+
+export function getUtcQuotaWindows(nowMs = Date.now()): UtcQuotaWindows {
+  const now = new Date(nowMs);
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const day = now.getUTCDate();
+  return {
+    dailyStart: new Date(Date.UTC(year, month, day, 0, 0, 0, 0)),
+    dailyResetsAt: new Date(Date.UTC(year, month, day + 1, 0, 0, 0, 0)),
+    monthlyStart: new Date(Date.UTC(year, month, 1, 0, 0, 0, 0)),
+    monthlyResetsAt: new Date(Date.UTC(year, month + 1, 1, 0, 0, 0, 0)),
+  };
+}
+
+export function computeQuotaSummary(
+  usedToday: number,
+  usedThisMonth: number,
+  options?: {
+    nowMs?: number;
+    isExempt?: boolean;
+    lastAdminResetAtMs?: number | null;
+  }
+): SharedLinkQuota {
+  const windows = getUtcQuotaWindows(options?.nowMs ?? Date.now());
+  const isExempt = Boolean(options?.isExempt);
   const safeToday = Math.max(0, Math.floor(usedToday));
   const safeMonth = Math.max(0, Math.floor(usedThisMonth));
-  const remainingToday = Math.max(0, SHARED_LINK_DAILY_LIMIT - safeToday);
-  const remainingThisMonth = Math.max(0, SHARED_LINK_MONTHLY_LIMIT - safeMonth);
+  const remainingToday = isExempt
+    ? SHARED_LINK_DAILY_LIMIT
+    : Math.max(0, SHARED_LINK_DAILY_LIMIT - safeToday);
+  const remainingThisMonth = isExempt
+    ? SHARED_LINK_MONTHLY_LIMIT
+    : Math.max(0, SHARED_LINK_MONTHLY_LIMIT - safeMonth);
 
   return {
     usedToday: safeToday,
@@ -68,8 +103,42 @@ export function computeQuotaSummary(usedToday: number, usedThisMonth: number): S
     usedThisMonth: safeMonth,
     monthlyLimit: SHARED_LINK_MONTHLY_LIMIT,
     remainingThisMonth,
-    canCreate: remainingToday > 0 && remainingThisMonth > 0,
+    canCreate: isExempt || (remainingToday > 0 && remainingThisMonth > 0),
+    isExempt,
+    dailyResetsAtMs: windows.dailyResetsAt.getTime(),
+    monthlyResetsAtMs: windows.monthlyResetsAt.getTime(),
+    lastAdminResetAtMs: options?.lastAdminResetAtMs ?? null,
   };
+}
+
+export function classifyDeviceType(userAgent: string | null | undefined): SharedLinkOpenDeviceType {
+  if (!userAgent) return 'unknown';
+  const ua = userAgent.toLowerCase();
+  if (/ipad|tablet|playbook|silk|(android(?!.*mobile))/i.test(ua)) return 'tablet';
+  if (/mobile|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(ua)) return 'mobile';
+  if (/mozilla|chrome|safari|firefox|edg|macintosh|windows|linux/i.test(ua)) return 'desktop';
+  return 'unknown';
+}
+
+export function sanitizeTrustedGeoHeader(
+  raw: string | null | undefined,
+  kind: 'country' | 'city'
+): string | null {
+  if (!raw) return null;
+  let value = raw.trim();
+  if (!value) return null;
+  if (kind === 'country') {
+    const upper = value.toUpperCase();
+    return /^[A-Z]{2}$/.test(upper) && upper !== 'XX' && upper !== 'T1' ? upper : null;
+  }
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    value = raw.trim();
+  }
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  if (!normalized || !/^[\p{L}\p{N}\s.,'-]+$/u.test(normalized)) return null;
+  return normalized.length > 64 ? normalized.slice(0, 64) : normalized;
 }
 
 function toEpochMs(value: Date | string | number | null | undefined): number | null {

@@ -71,6 +71,12 @@ fun DakbakshoShellContent(
     modifier: Modifier = Modifier,
     navBarBottom: Dp = 0.dp,
     onClaimHandle: () -> Unit = {},
+    onOpenSealedLinks: () -> Unit = {},
+    onOpenCollection: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {},
+    onToggleSound: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
     onConfirmDateTimeSheet: (ActiveNativeSheet.DateTime, String) -> Unit = { _, _ -> },
     onCopyLink: (String) -> Unit = {},
     onShareText: (title: String, message: String, url: String) -> Unit = { _, _, _ -> },
@@ -224,12 +230,20 @@ fun DakbakshoShellContent(
                         } else if (state.menuOpen) {
                             ArchivalMenuPopover(
                                 state = state.chromeState,
+                                activeTab = state.activeTab,
+                                isSealedLinksActive = state.showNativeSealedLinks,
                                 onDismiss = onDismissMenu,
                                 onNavigate = onSelectTab,
+                                onOpenSealedLinks = onOpenSealedLinks,
+                                onOpenCollection = onOpenCollection,
+                                onOpenAdmin = onOpenAdmin,
+                                onToggleSound = onToggleSound,
                                 onToggleGaslamp = onToggleGaslamp,
                                 onCheckUpdates = onCheckUpdates,
                                 onAuthAction = onAuthAction,
                                 onClaimHandle = onClaimHandle,
+                                onOpenAbout = onOpenAbout,
+                                onOpenPrivacy = onOpenPrivacy,
                             )
                         }
                     }

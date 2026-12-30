@@ -141,8 +141,8 @@ class TransitViewModel(
         }
 
         val isStale = clockMs() - lastSyncedAtMs > STALE_WINDOW_MS
-        if (!hasLoadedOnce || isStale) {
-            refresh(force = !hasLoadedOnce)
+        if (refreshJob?.isActive != true && (!hasLoadedOnce || isStale)) {
+            refresh(force = !hasLoadedOnce, silent = hasLoadedOnce || uiState.value.hasAny)
         }
     }
 
@@ -173,7 +173,7 @@ class TransitViewModel(
         }
     }
 
-    fun refresh(force: Boolean = true) {
+    fun refresh(force: Boolean = true, silent: Boolean = false) {
         if (!canSyncMailbox()) {
             localState.update {
                 it.copy(
@@ -190,8 +190,8 @@ class TransitViewModel(
         val initialLoad = !hasLoadedOnce && !uiState.value.hasAny
         localState.update {
             it.copy(
-                isLoading = initialLoad,
-                isRefreshing = !initialLoad,
+                isLoading = initialLoad && !silent,
+                isRefreshing = !initialLoad && !silent,
                 errorMessage = null,
             )
         }
@@ -376,7 +376,7 @@ class TransitViewModel(
     }
 
     companion object {
-        private const val STALE_WINDOW_MS = 30_000L
+        private const val STALE_WINDOW_MS = 120_000L
         private const val DEFAULT_TICK_INTERVAL_MS = 1000L
         private const val FAST_WINDOW_THRESHOLD_MS = 10_000L
         private const val MAX_IDLE_TICK_MS = 60_000L

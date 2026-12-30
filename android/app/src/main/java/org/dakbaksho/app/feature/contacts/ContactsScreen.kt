@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -230,16 +229,6 @@ fun ContactsContent(
                         onSelect = onSelectTab,
                         layout = ArchivalTabLayout.EQUAL_WIDTH,
                     )
-
-                    if (state.isRefreshing && state.hasLoadedOnce) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.dp),
-                            color = palette.waxRed,
-                            trackColor = palette.ruleLight,
-                        )
-                    }
 
                     if (!state.errorMessage.isNullOrBlank()) {
                         ContactsErrorBanner(

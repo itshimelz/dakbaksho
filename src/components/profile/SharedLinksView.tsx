@@ -96,10 +96,26 @@ export function SharedLinksView({ user, onBackToProfile, onOpenDesk, onToast }: 
         <div className="shared-links-heading-group">
           <h1 className="shared-links-title">Sealed Links</h1>
           {s.quota ? (
-            <div className="shared-links-quota-inline" aria-label="Sealed link quota">
-              <span>{s.quota.remainingToday}/{s.quota.dailyLimit} today</span>
-              <span className="shared-links-dot" aria-hidden="true">·</span>
-              <span>{s.quota.remainingThisMonth}/{s.quota.monthlyLimit} month</span>
+            <div
+              className="shared-links-quota-inline"
+              aria-label="Sealed link quota"
+              title={
+                s.quota.isExempt
+                  ? 'Admin accounts are exempt from sealed link limits'
+                  : 'Resets daily at 00:00 UTC · monthly on the 1st at 00:00 UTC'
+              }
+            >
+              {s.quota.isExempt ? (
+                <span>Unlimited (Admin)</span>
+              ) : (
+                <>
+                  <span>{s.quota.remainingToday}/{s.quota.dailyLimit} today</span>
+                  <span className="shared-links-dot" aria-hidden="true">·</span>
+                  <span>{s.quota.remainingThisMonth}/{s.quota.monthlyLimit} month</span>
+                  <span className="shared-links-dot" aria-hidden="true">·</span>
+                  <span>Resets 00:00 UTC</span>
+                </>
+              )}
             </div>
           ) : null}
         </div>

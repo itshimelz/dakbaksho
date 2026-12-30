@@ -174,6 +174,48 @@ class ShellViewModel(
         emitEffect(ShellEffect.DispatchNativeAction(payload))
     }
 
+    fun onOpenSealedLinks() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        val destination = DeskDestination.SealedLinks
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+    }
+
+    fun onOpenCollection() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        val destination = DeskDestination.WebRoute("${appUrl.trimEnd('/')}/collection")
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+    }
+
+    fun onOpenAdmin() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        val destination = DeskDestination.WebRoute("${appUrl.trimEnd('/')}/admin")
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+    }
+
+    fun onOpenAbout() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        val destination = DeskDestination.WebRoute("${appUrl.trimEnd('/')}/about")
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+    }
+
+    fun onOpenPrivacy() {
+        localState.update { it.copy(noticesOpen = false, menuOpen = false) }
+        val destination = DeskDestination.WebRoute("${appUrl.trimEnd('/')}/privacy")
+        onDestinationActive(destination)
+        emitEffect(ShellEffect.NavigateTo(destination))
+    }
+
+    fun onToggleSound() {
+        val payload = buildJsonObject {
+            put("type", "toggle_sound")
+        }.toString()
+        emitEffect(ShellEffect.DispatchNativeAction(payload))
+    }
+
     fun onToggleGaslamp() {
         val payload = buildJsonObject {
             put("type", "toggle_gaslamp")

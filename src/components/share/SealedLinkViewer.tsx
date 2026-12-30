@@ -34,6 +34,15 @@ function formatUtcDateLabel(ms: number): string {
   }
 }
 
+function resolveNewYearEdition(serverNowMs: number): number | null {
+  const now = new Date(serverNowMs);
+  const month = now.getUTCMonth();
+  const day = now.getUTCDate();
+  if (month === 11 && day >= 28) return now.getUTCFullYear() + 1;
+  if (month === 0 && day <= 7) return now.getUTCFullYear();
+  return null;
+}
+
 function toEnvelopeRecord(data: PublicSealedLinkPayload): LetterRecord {
   return {
     id: data.slug,
@@ -163,10 +172,11 @@ export function SealedLinkViewer({
     : payload.alreadyOpened
       ? 'Tap to view again'
       : 'Tap to open';
+  const newYearEdition = resolveNewYearEdition(payload.serverNowMs);
 
   return (
-    <main className={`sealed-stage${isOpened ? ' is-opened' : ''}`}>
-      <SealedLedgerBackdrop />
+    <main className={`sealed-stage${isOpened ? ' is-opened' : ''}${newYearEdition ? ' is-new-year' : ''}`}>
+      <SealedLedgerBackdrop newYearEdition={newYearEdition} calm={isOpened} />
 
       {!isOpened ? (
         <button

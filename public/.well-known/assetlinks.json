@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.dakbaksho.app",
+      "sha256_cert_fingerprints": [
+        "6D:90:C0:6B:45:D3:FD:99:6D:24:12:E1:2E:96:76:C6:35:5E:3D:9C:E5:1E:17:AC:A2:4B:14:C7:7E:23:79:89"
+      ]
+    }
+  }
+]

@@ -102,7 +102,7 @@ class SealedLinksViewModel(
         val state = localState.value
         val stale = clockMs() - lastLoadedAtMs > STALE_WINDOW_MS
         if (!state.hasLoadedOnce || stale) {
-            refresh(force = !state.hasLoadedOnce)
+            refresh(force = !state.hasLoadedOnce, silent = state.hasLoadedOnce)
         } else {
             syncCountdownTicker()
         }
@@ -113,7 +113,7 @@ class SealedLinksViewModel(
         stopCountdownTicker()
     }
 
-    fun refresh(force: Boolean = false) {
+    fun refresh(force: Boolean = false, silent: Boolean = false) {
         if (!shellStateRepository.chromeState.value.isSignedIn) return
         if (refreshJob?.isActive == true && !force) return
         refreshJob?.cancel()
@@ -122,8 +122,8 @@ class SealedLinksViewModel(
         val initialLoad = !localState.value.hasLoadedOnce
         localState.update {
             it.copy(
-                isLoading = initialLoad,
-                isRefreshing = !initialLoad,
+                isLoading = initialLoad && !silent,
+                isRefreshing = !initialLoad && !silent,
                 errorMessage = null,
             )
         }
@@ -409,7 +409,7 @@ class SealedLinksViewModel(
 
     companion object {
         private const val PAGE_LIMIT = 30
-        private const val STALE_WINDOW_MS = 30_000L
+        private const val STALE_WINDOW_MS = 120_000L
         private const val COPY_RESET_DELAY_MS = 1800L
         private const val TICK_INTERVAL_MS = 1000L
 

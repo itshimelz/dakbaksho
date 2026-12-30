@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         DraftLetterEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class DakbakshoDatabase : RoomDatabase() {
     abstract fun letterDao(): LetterDao
@@ -28,7 +28,8 @@ abstract class DakbakshoDatabase : RoomDatabase() {
                 DakbakshoDatabase::class.java,
                 DATABASE_NAME,
             )
-                .fallbackToDestructiveMigration(dropAllTables = true)
+                // Only wipe on downgrade; upgrades must provide explicit Migration objects to preserve DraftLetterEntity.
+                .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                 .build()
     }
 }

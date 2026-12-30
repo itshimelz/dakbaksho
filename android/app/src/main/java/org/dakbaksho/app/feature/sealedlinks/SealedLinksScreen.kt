@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -196,7 +195,11 @@ fun SealedLinksContent(
                             )
                             state.quota?.let { quota ->
                                 Text(
-                                    text = "${quota.remainingToday}/${quota.dailyLimit} today · ${quota.remainingThisMonth}/${quota.monthlyLimit} month",
+                                    text = if (quota.isExempt) {
+                                        "Unlimited (Admin)"
+                                    } else {
+                                        "${quota.remainingToday}/${quota.dailyLimit} today · ${quota.remainingThisMonth}/${quota.monthlyLimit} month · Resets 00:00 UTC"
+                                    },
                                     fontFamily = SpecialEliteFontFamily,
                                     fontSize = 10.5.sp,
                                     letterSpacing = 0.4.sp,
@@ -220,16 +223,6 @@ fun SealedLinksContent(
                             selected = state.filter,
                             onSelect = onSelectFilter,
                             layout = ArchivalTabLayout.ADAPTIVE,
-                        )
-                    }
-
-                    if (state.isRefreshing && state.hasLoadedOnce) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(2.dp),
-                            color = palette.waxRed,
-                            trackColor = palette.ruleLight,
                         )
                     }
 
@@ -391,11 +384,11 @@ private fun sampleSealedLinksState(): SealedLinksUiState {
         nowMs = now,
         quota = SharedLinkQuota(
             usedToday = 1,
-            dailyLimit = 3,
-            remainingToday = 2,
+            dailyLimit = 30,
+            remainingToday = 29,
             usedThisMonth = 4,
-            monthlyLimit = 15,
-            remainingThisMonth = 11,
+            monthlyLimit = 200,
+            remainingThisMonth = 196,
             canCreate = true,
         ),
         hasLoadedOnce = true,

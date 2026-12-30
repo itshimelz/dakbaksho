@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,6 +52,9 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
@@ -202,9 +206,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            val transitUiState by transitViewModel.uiState.collectAsStateWithLifecycle()
-            val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
-            val sealedLinksUiState by sealedLinksViewModel.uiState.collectAsStateWithLifecycle()
             val pendingRemoveContact by pendingRemoveContactFlow.collectAsStateWithLifecycle()
             val updateUiState by appUpdater.uiState.collectAsStateWithLifecycle()
             val density = LocalDensity.current
@@ -242,13 +243,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val featureOverlayBackFlow = remember(transitViewModel, contactsViewModel, sealedLinksViewModel, viewModel) {
+                combine(
+                    transitViewModel.uiState.map { it.pendingRecallLetter != null }.distinctUntilChanged(),
+                    contactsViewModel.uiState.map {
+                        it.addContactSheetOpen || it.editingNoteKey != null || it.expandedContactKey != null
+                    }.distinctUntilChanged(),
+                    contactsViewModel.uiState.map { it.addContactSheetOpen }.distinctUntilChanged(),
+                    sealedLinksViewModel.uiState.map {
+                        it.pendingRevokeItem != null || it.previewItem != null
+                    }.distinctUntilChanged(),
+                    viewModel.uiState.map { it.showNativeContacts }.distinctUntilChanged(),
+                ) { hasRecall, hasAnyContactOverlay, hasAddContact, hasSealedOverlay, showNativeContacts ->
+                    hasRecall ||
+                        hasAddContact ||
+                        hasSealedOverlay ||
+                        (showNativeContacts && hasAnyContactOverlay)
+                }.distinctUntilChanged()
+            }
+            val featureOverlayBackEnabled by featureOverlayBackFlow.collectAsStateWithLifecycle(initialValue = false)
+
             val overlayBackEnabled = updateUiState != null ||
                 pendingRemoveContact != null ||
-                transitUiState.pendingRecallLetter != null ||
-                contactsUiState.addContactSheetOpen ||
-                sealedLinksUiState.pendingRevokeItem != null ||
-                sealedLinksUiState.previewItem != null ||
-                (uiState.showNativeContacts && (contactsUiState.editingNoteKey != null || contactsUiState.expandedContactKey != null)) ||
+                featureOverlayBackEnabled ||
                 uiState.activeNativeSheet != null ||
                 uiState.noticesOpen ||
                 uiState.menuOpen ||
@@ -301,6 +318,12 @@ class MainActivity : ComponentActivity() {
                         onOpenNotice = viewModel::onOpenNotice,
                         onMarkAllNoticesRead = viewModel::onMarkAllNoticesRead,
                         onRespondContactRequest = viewModel::onRespondContactRequest,
+                        onOpenSealedLinks = viewModel::onOpenSealedLinks,
+                        onOpenCollection = viewModel::onOpenCollection,
+                        onOpenAdmin = viewModel::onOpenAdmin,
+                        onToggleSound = viewModel::onToggleSound,
+                        onOpenAbout = viewModel::onOpenAbout,
+                        onOpenPrivacy = viewModel::onOpenPrivacy,
                         onToggleGaslamp = viewModel::onToggleGaslamp,
                         onClaimHandle = viewModel::onClaimHandle,
                         onCheckUpdates = viewModel::onCheckUpdates,
@@ -342,6 +365,7 @@ class MainActivity : ComponentActivity() {
                                     entry<DeskDestination.Tab> { destination ->
                                         when (destination.tab) {
                                             DeskTab.TRANSIT -> {
+                                                val transitUiState by transitViewModel.uiState.collectAsStateWithLifecycle()
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
@@ -363,6 +387,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             DeskTab.CONTACTS -> {
+                                                val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxSize()
@@ -407,6 +432,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     entry<DeskDestination.SealedLinks> {
+                                        val sealedLinksUiState by sealedLinksViewModel.uiState.collectAsStateWithLifecycle()
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
@@ -451,58 +477,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    if (contactsUiState.addContactSheetOpen) {
-                        AddContactSheet(
-                            addressDraft = contactsUiState.addContactAddressDraft,
-                            busy = contactsUiState.addContactBusy,
-                            error = contactsUiState.addContactError,
-                            onAddressChange = contactsViewModel::onAddContactAddressChange,
-                            onSubmit = contactsViewModel::onSubmitAddContact,
-                            onDismiss = contactsViewModel::onDismissAddContactSheet,
-                        )
-                    }
-
-                    sealedLinksUiState.previewItem?.let { previewItem ->
-                        SealedLinkPreviewSheet(
-                            item = previewItem,
-                            nowMs = sealedLinksUiState.nowMs,
-                            copied = sealedLinksUiState.copiedSlug == previewItem.slug,
-                            onCopy = { sealedLinksViewModel.onCopyLink(previewItem) },
-                            onShare = { sealedLinksViewModel.onShareLink(previewItem) },
-                            onOpenLink = { sealedLinksViewModel.onOpenExternalLink(previewItem) },
-                            onDismiss = sealedLinksViewModel::onDismissPreview,
-                        )
-                    }
-
-                    sealedLinksUiState.pendingRevokeItem?.let { revokeItem ->
-                        ArchivalConfirmBottomSheet(
-                            request = NativeConfirmSheetRequest(
-                                requestId = "native-revoke-shared-${revokeItem.slug}",
-                                title = "Revoke sealed link?",
-                                message = "Anyone opening this link for ${revokeItem.targetLabel} will no longer be able to read the letter. Your rolling quotas remain unchanged.",
-                                confirmLabel = "Revoke link",
-                                cancelLabel = "Keep link",
-                                tone = "danger",
-                            ),
-                            onConfirm = sealedLinksViewModel::onConfirmRevoke,
-                            onDismiss = sealedLinksViewModel::onDismissRevoke,
-                        )
-                    }
-
-                    transitUiState.pendingRecallLetter?.let { letter ->
-                        ArchivalConfirmBottomSheet(
-                            request = NativeConfirmSheetRequest(
-                                requestId = "native-recall-letter-${letter.id}",
-                                title = "Recall this letter?",
-                                message = "Stop your letter to ${letter.recipientName} before it leaves the post office? Recalled letters remain in your Transit log for 7 days.",
-                                confirmLabel = "Recall letter",
-                                cancelLabel = "Keep in transit",
-                                tone = "danger",
-                            ),
-                            onConfirm = transitViewModel::onConfirmRecall,
-                            onDismiss = transitViewModel::onDismissRecall,
-                        )
-                    }
+                    ContactsOverlayHost(contactsViewModel = contactsViewModel)
+                    SealedLinksOverlayHost(sealedLinksViewModel = sealedLinksViewModel)
+                    TransitOverlayHost(transitViewModel = transitViewModel)
 
                     pendingRemoveContact?.let { contact ->
                         ArchivalConfirmBottomSheet(
@@ -842,5 +819,86 @@ class MainActivity : ComponentActivity() {
                 updateSystemBars(dark = effect.dark || !viewModel.uiState.value.showChrome)
             }
         }
+    }
+}
+
+@Composable
+private fun ContactsOverlayHost(
+    contactsViewModel: ContactsViewModel,
+) {
+    val contactsUiState by contactsViewModel.uiState.collectAsStateWithLifecycle()
+    if (contactsUiState.addContactSheetOpen) {
+        AddContactSheet(
+            addressDraft = contactsUiState.addContactAddressDraft,
+            busy = contactsUiState.addContactBusy,
+            error = contactsUiState.addContactError,
+            onAddressChange = contactsViewModel::onAddContactAddressChange,
+            onSubmit = contactsViewModel::onSubmitAddContact,
+            onDismiss = contactsViewModel::onDismissAddContactSheet,
+        )
+    }
+}
+
+@Composable
+private fun SealedLinksOverlayHost(
+    sealedLinksViewModel: SealedLinksViewModel,
+) {
+    val hasOverlay by remember(sealedLinksViewModel) {
+        sealedLinksViewModel.uiState
+            .map { it.previewItem != null || it.pendingRevokeItem != null }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    if (!hasOverlay) return
+
+    val sealedLinksUiState by sealedLinksViewModel.uiState.collectAsStateWithLifecycle()
+    sealedLinksUiState.previewItem?.let { previewItem ->
+        SealedLinkPreviewSheet(
+            item = previewItem,
+            nowMs = sealedLinksUiState.nowMs,
+            copied = sealedLinksUiState.copiedSlug == previewItem.slug,
+            onCopy = { sealedLinksViewModel.onCopyLink(previewItem) },
+            onShare = { sealedLinksViewModel.onShareLink(previewItem) },
+            onOpenLink = { sealedLinksViewModel.onOpenExternalLink(previewItem) },
+            onDismiss = sealedLinksViewModel::onDismissPreview,
+        )
+    }
+
+    sealedLinksUiState.pendingRevokeItem?.let { revokeItem ->
+        ArchivalConfirmBottomSheet(
+            request = NativeConfirmSheetRequest(
+                requestId = "native-revoke-shared-${revokeItem.slug}",
+                title = "Revoke sealed link?",
+                message = "Anyone opening this link for ${revokeItem.targetLabel} will no longer be able to read the letter. Your rolling quotas remain unchanged.",
+                confirmLabel = "Revoke link",
+                cancelLabel = "Keep link",
+                tone = "danger",
+            ),
+            onConfirm = sealedLinksViewModel::onConfirmRevoke,
+            onDismiss = sealedLinksViewModel::onDismissRevoke,
+        )
+    }
+}
+
+@Composable
+private fun TransitOverlayHost(
+    transitViewModel: TransitViewModel,
+) {
+    val pendingRecallLetter by remember(transitViewModel) {
+        transitViewModel.uiState.map { it.pendingRecallLetter }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+
+    pendingRecallLetter?.let { letter ->
+        ArchivalConfirmBottomSheet(
+            request = NativeConfirmSheetRequest(
+                requestId = "native-recall-letter-${letter.id}",
+                title = "Recall this letter?",
+                message = "Stop your letter to ${letter.recipientName} before it leaves the post office? Recalled letters remain in your Transit log for 7 days.",
+                confirmLabel = "Recall letter",
+                cancelLabel = "Keep in transit",
+                tone = "danger",
+            ),
+            onConfirm = transitViewModel::onConfirmRecall,
+            onDismiss = transitViewModel::onDismissRecall,
+        )
     }
 }

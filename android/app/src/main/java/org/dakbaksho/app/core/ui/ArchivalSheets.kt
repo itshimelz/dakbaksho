@@ -24,8 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -617,6 +619,14 @@ fun ArchivalMenuPopover(
     onAuthAction: (isSignOut: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onClaimHandle: () -> Unit = {},
+    activeTab: DeskTab? = null,
+    isSealedLinksActive: Boolean = false,
+    onOpenSealedLinks: () -> Unit = {},
+    onOpenCollection: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {},
+    onToggleSound: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
 ) {
     ArchivalPopover(
         title = "MENU",
@@ -626,11 +636,19 @@ fun ArchivalMenuPopover(
     ) {
         ArchivalMenuPopoverContent(
             state = state,
+            activeTab = activeTab,
+            isSealedLinksActive = isSealedLinksActive,
             onNavigate = onNavigate,
+            onOpenSealedLinks = onOpenSealedLinks,
+            onOpenCollection = onOpenCollection,
+            onOpenAdmin = onOpenAdmin,
+            onToggleSound = onToggleSound,
             onToggleGaslamp = onToggleGaslamp,
             onCheckUpdates = onCheckUpdates,
             onAuthAction = onAuthAction,
             onClaimHandle = onClaimHandle,
+            onOpenAbout = onOpenAbout,
+            onOpenPrivacy = onOpenPrivacy,
         )
     }
 }
@@ -643,6 +661,14 @@ fun ArchivalMenuPopoverContent(
     onCheckUpdates: () -> Unit,
     onAuthAction: (isSignOut: Boolean) -> Unit,
     onClaimHandle: () -> Unit = {},
+    activeTab: DeskTab? = null,
+    isSealedLinksActive: Boolean = false,
+    onOpenSealedLinks: () -> Unit = {},
+    onOpenCollection: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {},
+    onToggleSound: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
 ) {
     val palette = DakbakshoColors.current
     val haptic = LocalHapticFeedback.current
@@ -650,167 +676,231 @@ fun ArchivalMenuPopoverContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .heightIn(max = 560.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, palette.ruleLight)
-                .background(palette.parchmentAlt)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Text(
-                text = if (state.isSignedIn) {
-                    state.userName?.ifBlank { "Correspondent" } ?: "Correspondent"
-                } else {
-                    "Guest Private Desk"
-                },
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = palette.inkPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        MenuGroupLabel(text = "ACCOUNT")
+
+        if (state.isSignedIn) {
+            MenuRow(
+                icon = ArchivalIcons.User,
+                label = state.userName?.ifBlank { "Profile" } ?: "Profile",
+                active = activeTab == DeskTab.PROFILE && !isSealedLinksActive,
+                onClick = { onNavigate(DeskTab.PROFILE) },
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = if (state.isSignedIn) {
-                    state.postalHandle ?: state.poBoxCode ?: "Registered postbox"
-                } else {
-                    "Sign in for a permanent PO Box & handle"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        } else {
+            MenuRow(
+                icon = ArchivalIcons.User,
+                label = "Sign in or register",
+                onClick = { onAuthAction(false) },
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (state.isSignedIn) {
+            MenuDivider()
+            MenuGroupLabel(text = "ARCHIVE & CONTACTS")
 
-        MenuRow(
-            icon = ArchivalIcons.User,
-            label = "Profile",
-            onClick = { onNavigate(DeskTab.PROFILE) },
-        )
-        MenuRow(
-            icon = ArchivalIcons.Archive,
-            label = "Keepsakes",
-            onClick = { onNavigate(DeskTab.KEEPSAKES) },
-        )
-        MenuRow(
-            icon = ArchivalIcons.Contacts,
-            label = "Contacts",
-            onClick = { onNavigate(DeskTab.CONTACTS) },
-        )
+            val contactsBadge = if (state.incomingContactRequestCount > 0) {
+                state.incomingContactRequestCount.toString()
+            } else {
+                state.contactsCount.toString()
+            }
+            MenuRow(
+                icon = ArchivalIcons.Contacts,
+                label = "Contacts",
+                active = activeTab == DeskTab.CONTACTS,
+                badgeText = contactsBadge,
+                badgeAlert = state.incomingContactRequestCount > 0,
+                onClick = { onNavigate(DeskTab.CONTACTS) },
+            )
+
+            MenuRow(
+                icon = ArchivalIcons.Link,
+                label = "Sealed Links",
+                active = isSealedLinksActive,
+                onClick = onOpenSealedLinks,
+            )
+
+            val collectionBadge = if (state.totalStampCount > 0) {
+                "${state.collectedStampCount}/${state.totalStampCount}"
+            } else {
+                null
+            }
+            MenuRow(
+                icon = ArchivalIcons.Collection,
+                label = "Collection",
+                active = state.activeTab.equals("collection", ignoreCase = true),
+                badgeText = collectionBadge,
+                onClick = onOpenCollection,
+            )
+
+            MenuRow(
+                icon = ArchivalIcons.Archive,
+                label = "Keepsakes",
+                active = activeTab == DeskTab.KEEPSAKES && !state.activeTab.equals("collection", ignoreCase = true),
+                badgeText = state.keepsakesCount.takeIf { it > 0 }?.toString(),
+                onClick = { onNavigate(DeskTab.KEEPSAKES) },
+            )
+        }
+
         if (state.isSignedIn && state.postalHandle.isNullOrBlank()) {
             MenuRow(
                 icon = ArchivalIcons.Quill,
                 label = "Claim handle",
-                accent = true,
                 onClick = onClaimHandle,
             )
         }
+
         MenuRow(
             icon = ArchivalIcons.Settings,
             label = "Settings",
+            active = activeTab == DeskTab.SETTINGS,
             onClick = { onNavigate(DeskTab.SETTINGS) },
         )
 
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = palette.ruleLight,
-            modifier = Modifier.padding(vertical = 6.dp),
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(
-                    value = state.isGaslamp,
-                    role = Role.Switch,
-                    onValueChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleGaslamp()
-                    },
-                )
-                .padding(horizontal = 6.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = ArchivalIcons.Lamp,
-                    contentDescription = null,
-                    tint = palette.inkPrimary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "GASLAMP MODE",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.inkPrimary,
-                )
-            }
-            ArchivalSwitch(
-                checked = state.isGaslamp,
-                onCheckedChange = null,
+        if (state.isAdmin) {
+            MenuRow(
+                icon = ArchivalIcons.Shield,
+                label = "Admin Stats",
+                badgeText = "ADMIN",
+                onClick = onOpenAdmin,
             )
         }
+
+        MenuDivider()
+        MenuGroupLabel(text = "DESK PREFERENCES")
+
+        MenuRow(
+            icon = ArchivalIcons.Volume,
+            label = "Sound: ${if (state.soundEnabled) "On" else "Off"}",
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggleSound()
+            },
+        )
+
+        MenuRow(
+            icon = ArchivalIcons.Lamp,
+            label = "Gaslamp: ${if (state.isGaslamp) "On" else "Off"}",
+            onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onToggleGaslamp()
+            },
+        )
 
         MenuRow(
             icon = ArchivalIcons.Update,
-            label = "Check for Updates",
+            label = "Check for updates",
             onClick = onCheckUpdates,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        MenuDivider()
+        MenuGroupLabel(text = "INFORMATION")
 
-        Button(
-            onClick = { onAuthAction(state.isSignedIn) },
-            shape = RectangleShape,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (state.isSignedIn) palette.deskSurface else palette.waxRed,
-                contentColor = palette.onWax,
-            ),
-        ) {
-            Text(
-                text = if (state.isSignedIn) "SIGN OUT" else "SIGN IN / CREATE ACCOUNT",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
+        MenuRow(
+            icon = ArchivalIcons.Info,
+            label = "About Dakbaksho",
+            onClick = onOpenAbout,
+        )
+
+        MenuRow(
+            icon = ArchivalIcons.Shield,
+            label = "Privacy Policy",
+            onClick = onOpenPrivacy,
+        )
     }
+}
+
+@Composable
+private fun MenuGroupLabel(text: String) {
+    val palette = DakbakshoColors.current
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 10.sp,
+            letterSpacing = 1.2.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        color = palette.inkSecondary,
+        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun MenuDivider() {
+    val palette = DakbakshoColors.current
+    HorizontalDivider(
+        thickness = 1.dp,
+        color = palette.inkMuted.copy(alpha = 0.35f),
+        modifier = Modifier.padding(vertical = 4.dp),
+    )
 }
 
 @Composable
 private fun MenuRow(
     icon: ImageVector,
     label: String,
-    accent: Boolean = false,
+    active: Boolean = false,
+    badgeText: String? = null,
+    badgeAlert: Boolean = false,
     onClick: () -> Unit,
 ) {
     val palette = DakbakshoColors.current
-    val tint = if (accent) palette.waxRed else palette.inkPrimary
+    val bgColor = if (active) palette.parchmentAlt else Color.Transparent
+    val borderColor = if (active) palette.inkMuted else Color.Transparent
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(bgColor)
+            .border(1.dp, borderColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 11.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint,
+            tint = palette.inkPrimary,
             modifier = Modifier.size(18.dp),
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = if (accent) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.9.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             ),
-            color = tint,
+            color = palette.inkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (!badgeText.isNullOrBlank()) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .background(if (badgeAlert) palette.waxRed else palette.parchmentAlt)
+                    .border(
+                        1.dp,
+                        if (badgeAlert) palette.waxRed else palette.ruleLight,
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = if (badgeAlert) palette.onWax else palette.inkSecondary,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }

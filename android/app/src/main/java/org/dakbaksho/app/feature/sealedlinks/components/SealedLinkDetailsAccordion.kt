@@ -321,7 +321,11 @@ internal fun SealedLinkDetailsAccordion(
                     ) {
                         MetricTile(
                             label = "OPENS",
-                            value = item.openCount.toString(),
+                            value = if (item.uniqueOpenCount > 0 && item.uniqueOpenCount != item.openCount) {
+                                "${item.openCount} (${item.uniqueOpenCount}u)"
+                            } else {
+                                item.openCount.toString()
+                            },
                             isCount = true,
                             borderColor = cardBorder,
                             modifier = Modifier.weight(1f),
@@ -476,6 +480,95 @@ internal fun SealedLinkDetailsAccordion(
                                         )
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (item.recentOpens.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(palette.parchment, RectangleShape)
+                            .border(1.dp, cardBorder, RectangleShape)
+                            .padding(horizontal = 11.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "OPEN INSIGHTS",
+                                fontFamily = SpecialEliteFontFamily,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 1.2.sp,
+                                color = palette.inkPrimary,
+                            )
+                            Text(
+                                text = "${item.uniqueOpenCount.coerceAtLeast(1)} unique",
+                                fontFamily = SpecialEliteFontFamily,
+                                fontSize = 9.sp,
+                                letterSpacing = 0.4.sp,
+                                color = palette.inkMuted,
+                            )
+                        }
+                        DashedHorizontalRule(color = palette.inkPrimary.copy(alpha = 0.18f))
+                        item.recentOpens.take(5).forEachIndexed { idx, openEv ->
+                            val locParts = listOfNotNull(openEv.city, openEv.countryCode)
+                            val deviceLabel = when (openEv.deviceType.lowercase()) {
+                                "mobile" -> "Mobile"
+                                "tablet" -> "Tablet"
+                                "desktop" -> "Desktop"
+                                else -> "Device"
+                            }
+                            val titleText = if (locParts.isNotEmpty()) {
+                                "${locParts.joinToString(", ")} · $deviceLabel"
+                            } else {
+                                deviceLabel
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = titleText,
+                                        fontFamily = ArchivalSerifFontFamily,
+                                        fontSize = 13.sp,
+                                        color = palette.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = formatSealedShortDate(openEv.openedAtMs),
+                                        fontFamily = SpecialEliteFontFamily,
+                                        fontSize = 9.sp,
+                                        color = palette.inkMuted,
+                                    )
+                                }
+                                if (openEv.isFirstOpen) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .background(emeraldTone.copy(alpha = 0.10f), RectangleShape)
+                                            .border(1.dp, emeraldTone, RectangleShape)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(
+                                            text = "FIRST",
+                                            fontFamily = SpecialEliteFontFamily,
+                                            fontSize = 8.5.sp,
+                                            letterSpacing = 0.5.sp,
+                                            color = emeraldTone,
+                                        )
+                                    }
+                                }
+                            }
+                            if (idx < item.recentOpens.take(5).lastIndex) {
+                                DashedHorizontalRule(color = rowRuleColor)
                             }
                         }
                     }

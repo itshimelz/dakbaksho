@@ -12,6 +12,7 @@ import {
 import { RefreshIcon } from '@/components/icons/PostalIcons';
 import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
 import { AdminInfoTip, AdminTooltip } from './AdminTooltip';
+import { AdminSealedQuotaCard } from './AdminSealedQuotaCard';
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US').format(value);
@@ -708,6 +709,8 @@ export function AdminOverviewClient({
           )}
         </article>
       </section>
+
+      <AdminSealedQuotaCard />
 
       <section className="admin-card" aria-label="Recent registrations">
         <div className="admin-panel-head">

@@ -37,12 +37,22 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="dakbaksho.org" />
-                <data
-                    android:scheme="https"
-                    android:host="www.dakbaksho.org" />
+                <data android:scheme="https" android:host="dakbaksho.org" />
+                <data android:scheme="https" android:host="www.dakbaksho.org" />
+                <data android:path="/" />
+                <data android:pathPrefix="/l/" />
+                <data android:pathPrefix="/transit" />
+                <data android:pathPrefix="/letterbox" />
+                <data android:pathPrefix="/atlas" />
+                <data android:pathPrefix="/keepsakes" />
+                <data android:pathPrefix="/collection" />
+                <data android:pathPrefix="/contacts" />
+                <data android:pathPrefix="/profile" />
+                <data android:pathPrefix="/settings" />
+                <data android:pathPrefix="/about" />
+                <data android:pathPrefix="/privacy" />
+                <data android:pathPrefix="/login" />
+                <data android:pathPrefix="/signup" />
             </intent-filter>
         </activity>
 

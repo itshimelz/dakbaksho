@@ -188,10 +188,13 @@ class ContactsViewModel(
         if (!userChanged && isFresh) {
             return
         }
-        refresh(force = userChanged || !localState.value.hasLoadedOnce)
+        refresh(
+            force = userChanged || !localState.value.hasLoadedOnce,
+            silent = !userChanged && localState.value.hasLoadedOnce,
+        )
     }
 
-    fun refresh(force: Boolean = false) {
+    fun refresh(force: Boolean = false, silent: Boolean = false) {
         if (!shellStateRepository.chromeState.value.isSignedIn) {
             clearSignedOutState()
             return
@@ -217,8 +220,8 @@ class ContactsViewModel(
             val isInitial = !localState.value.hasLoadedOnce
             localState.update {
                 it.copy(
-                    isLoading = isInitial,
-                    isRefreshing = !isInitial,
+                    isLoading = isInitial && !silent,
+                    isRefreshing = !isInitial && !silent,
                     errorMessage = null,
                 )
             }

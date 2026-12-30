@@ -3,14 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
-import { getCityById } from '@/lib/constants/cities';
-import { isDefaultAnonymousSenderName, isOriginHidden } from '@/lib/postal/addressing';
-import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
-import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
-import { format1886Date, format1886ShortDate, getInitials } from '@/lib/postal/transit';
-import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/PostcardEmblem';
-import { StampSvg } from '@/components/postal/StampSvg';
-import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
+import { LetterboxEnvelopeCard } from '@/components/mail/LetterboxEnvelopeCard';
 import { ArrowRightIcon, CloseIcon, LetterboxIcon } from '@/components/icons/PostalIcons';
 import { Button } from '@/components/ui/primitives';
 import type { LetterRecord } from '@/types/postal';
@@ -154,19 +147,6 @@ export function MailStackOverlay({
           }}
         >
           {visibleCards.map((letter, idx) => {
-            const originHidden = isOriginHidden(letter);
-            const origin = getCityById(letter.senderCity);
-            const dest = getCityById(letter.recipientCity);
-            const originShort = origin.name.split(' (')[0];
-            const destShort = dest.name.split(' (')[0];
-            const pMeta = PAPER_MAP[letter.paper];
-            const iMeta = INK_MAP[letter.ink];
-            const theme = pickPostcardVariant(letter, 'stack');
-            const initials =
-              letter.senderType === 'ANONYMOUS' && isDefaultAnonymousSenderName(letter.senderName)
-                ? 'AN'
-                : getInitials(letter.senderName);
-
             const isLeavingCard = leaving?.id === letter.id;
             const effectivePos = leaving && !isLeavingCard ? Math.max(0, idx - 1) : idx;
             const leaveClass = isLeavingCard
@@ -174,62 +154,22 @@ export function MailStackOverlay({
                 ? ' anim-swap-out'
                 : ' anim-to-inbox'
               : '';
+            const canCycleClick = idx > 0 && letters.length > 1;
 
             return (
               <div
                 key={letter.id}
-                className={`stack-letter-card postcard-card pc-theme-${theme.id} pc-paper-${letter.paper} pc-ink-${letter.ink} pos-${effectivePos}${leaveClass}`}
-                style={{ '--letter-font': (FONT_MAP[letter.font] ?? FONT_MAP['font-literary']).cssFamily } as React.CSSProperties}
-                data-pc-theme={theme.id}
-                onClick={() => {
-                  if (idx > 0 && letters.length > 1) {
-                    triggerCycle();
-                  }
-                }}
+                className={`stack-envelope-slot pos-${effectivePos}${leaveClass}`}
+                onClick={canCycleClick ? triggerCycle : undefined}
               >
-                <div className="pc-top">
-                  <div className="pc-brand-col">
-                    <div className="pc-header-row">
-                      <PostcardEmblem emblem={theme.emblem} />
-                      <span className="pc-header-wordmark">{theme.headerLabel}</span>
-                    </div>
-                    <span className={`pc-rubber-stamp tone-${theme.stampTone}`}>
-                      ARRIVED
-                    </span>
-                  </div>
-                  <div className="pc-postage-col">
-                    <PostcardCancelWaves />
-                    <div className="postmark-circle pc-postmark">
-                      <span>{originHidden ? 'PRIVATE' : originShort}</span>
-                      <span>{format1886ShortDate(letter.arrivesAtMs)}</span>
-                    </div>
-                    <div className="pc-stamp-slot">
-                      <StampSvg stampId={letter.stamp} size={36} />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="stack-card-mid">
-                  <div className="stack-card-from">
-                    {originHidden
-                      ? `FROM: ORIGIN HIDDEN · ARRIVED ${format1886Date(letter.arrivesAtMs)}`
-                      : `FROM: ${originShort} · ${origin.postCode} · ARRIVED ${format1886Date(letter.arrivesAtMs)}`}
-                  </div>
-                  <div className="pc-address-lines stack-pc-address">
-                    <div className="stack-card-sender">{letter.senderName}</div>
-                    <div className="stack-card-route">
-                      {originHidden ? `Origin hidden → ${destShort}` : `${originShort} → ${destShort}`}
-                    </div>
-                  </div>
-                  <div className="stack-card-excerpt">
-                    {pMeta.label} · {iMeta.label} Ink · Sealed
-                  </div>
-                </div>
-
-                <div className="stack-card-bottom">
-                  <span className="envelope-mode-badge is-flush">{letter.carrier}</span>
-                  <WaxSealSvg sealId={letter.seal} initials={initials} size={30} color={letter.waxColor} />
-                </div>
+                <LetterboxEnvelopeCard
+                  letter={{ ...letter, opened: false }}
+                  mode="letterbox"
+                  rubberTextOverride="ARRIVED"
+                  statusTextOverride="Ready to collect"
+                  interactive={false}
+                  showStackEdge={false}
+                />
               </div>
             );
           })}

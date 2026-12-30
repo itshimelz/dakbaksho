@@ -13,6 +13,10 @@ import {
   freezeSealedLinkAtomic,
   recordSharedLinkVisitorAndCheckFreeze,
 } from '@/lib/postal/shared-link-freeze';
+import {
+  classifyDeviceType,
+  sanitizeTrustedGeoHeader,
+} from '@/lib/postal/shared-link-utils';
 import { openSealedLinkAtomic } from '@/lib/postal/shared-links';
 import { isBlockedBotUserAgent } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
@@ -64,7 +68,26 @@ export async function POST(
         viewerUserId = null;
       }
 
-      const result = await openSealedLinkAtomic(slug, { claimToken, viewerUserId });
+      const deviceType = classifyDeviceType(request.headers.get('user-agent'));
+      const countryCode = sanitizeTrustedGeoHeader(
+        request.headers.get('x-vercel-ip-country') || request.headers.get('cf-ipcountry'),
+        'country'
+      );
+      const city = sanitizeTrustedGeoHeader(
+        request.headers.get('x-vercel-ip-city') || request.headers.get('cf-ipcity'),
+        'city'
+      );
+
+      const result = await openSealedLinkAtomic(slug, {
+        claimToken,
+        viewerUserId,
+        openInsight: {
+          visitorHash: ipHash,
+          deviceType,
+          countryCode,
+          city,
+        },
+      });
 
       if (result.status === 'missing') {
         return NextResponse.json(

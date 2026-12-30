@@ -441,3 +441,41 @@ export const sharedLetterLinks = pgTable(
     index('idx_shared_links_sender_created').on(t.senderUserId, t.createdAt.desc()),
   ]
 );
+
+export const sharedLinkQuotaResets = pgTable(
+  'shared_link_quota_resets',
+  {
+    resetId: uuid('reset_id').primaryKey().defaultRandom(),
+    scope: text('scope').notNull(),
+    targetUserId: text('target_user_id').references(() => users.id, { onDelete: 'cascade' }),
+    resetByUserId: text('reset_by_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reason: text('reason'),
+    resetAt: timestamp('reset_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_shared_link_quota_resets_scope_at').on(t.scope, t.resetAt.desc()),
+    index('idx_shared_link_quota_resets_target_at').on(t.targetUserId, t.resetAt.desc()),
+  ]
+);
+
+export const sharedLetterLinkOpens = pgTable(
+  'shared_letter_link_opens',
+  {
+    openId: uuid('open_id').primaryKey().defaultRandom(),
+    linkId: uuid('link_id')
+      .notNull()
+      .references(() => sharedLetterLinks.linkId, { onDelete: 'cascade' }),
+    visitorHash: text('visitor_hash').notNull(),
+    deviceType: text('device_type').notNull().default('unknown'),
+    countryCode: text('country_code'),
+    city: text('city'),
+    isFirstOpen: boolean('is_first_open').notNull().default(false),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_shared_link_opens_link_at').on(t.linkId, t.openedAt.desc()),
+    index('idx_shared_link_opens_link_visitor').on(t.linkId, t.visitorHash, t.openedAt.desc()),
+  ]
+);

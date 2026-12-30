@@ -1,5 +1,39 @@
 import React from 'react';
 
+interface SealedLedgerBackdropProps {
+  newYearEdition?: number | null;
+  calm?: boolean;
+}
+
+const FOIL_SPECKS: readonly {
+  left: string;
+  size: number;
+  delay: string;
+  duration: string;
+  drift: string;
+  tone: 'gold' | 'champagne' | 'oxblood';
+  shape: 'diamond' | 'bar' | 'dot';
+}[] = [
+  { left: '6%', size: 6, delay: '-1.2s', duration: '15s', drift: '18px', tone: 'gold', shape: 'diamond' },
+  { left: '12%', size: 5, delay: '-6.4s', duration: '18s', drift: '-14px', tone: 'champagne', shape: 'dot' },
+  { left: '18%', size: 8, delay: '-3.8s', duration: '16s', drift: '22px', tone: 'oxblood', shape: 'bar' },
+  { left: '25%', size: 5, delay: '-10.1s', duration: '19s', drift: '-18px', tone: 'gold', shape: 'diamond' },
+  { left: '33%', size: 6, delay: '-4.7s', duration: '17s', drift: '12px', tone: 'champagne', shape: 'bar' },
+  { left: '41%', size: 4, delay: '-12.3s', duration: '20s', drift: '-10px', tone: 'gold', shape: 'dot' },
+  { left: '49%', size: 6, delay: '-7.5s', duration: '18s', drift: '16px', tone: 'oxblood', shape: 'diamond' },
+  { left: '57%', size: 5, delay: '-2.9s', duration: '16s', drift: '-15px', tone: 'gold', shape: 'bar' },
+  { left: '64%', size: 7, delay: '-9.2s', duration: '19s', drift: '20px', tone: 'champagne', shape: 'diamond' },
+  { left: '71%', size: 4, delay: '-5.6s', duration: '17s', drift: '-12px', tone: 'oxblood', shape: 'dot' },
+  { left: '78%', size: 6, delay: '-13.4s', duration: '15s', drift: '15px', tone: 'gold', shape: 'diamond' },
+  { left: '85%', size: 8, delay: '-0.8s', duration: '18s', drift: '-20px', tone: 'champagne', shape: 'bar' },
+  { left: '92%', size: 5, delay: '-8.1s', duration: '16s', drift: '14px', tone: 'gold', shape: 'diamond' },
+  { left: '15%', size: 4, delay: '-14.2s', duration: '21s', drift: '10px', tone: 'gold', shape: 'dot' },
+  { left: '37%', size: 6, delay: '-1.9s', duration: '19s', drift: '-16px', tone: 'champagne', shape: 'diamond' },
+  { left: '68%', size: 5, delay: '-11.5s', duration: '20s', drift: '18px', tone: 'gold', shape: 'bar' },
+  { left: '82%', size: 4, delay: '-4.2s', duration: '17s', drift: '-12px', tone: 'oxblood', shape: 'diamond' },
+  { left: '95%', size: 6, delay: '-6.9s', duration: '19s', drift: '-18px', tone: 'champagne', shape: 'dot' },
+];
+
 function CornerFlourish({ className }: { className: string }) {
   return (
     <svg
@@ -66,10 +100,69 @@ function PostmarkStamp({ className, variant }: { className: string; variant: 'le
   );
 }
 
-export function SealedLedgerBackdrop() {
+function EngravedStarburst({ className }: { className: string }) {
   return (
-    <div className="sealed-ledger-backdrop" aria-hidden="true">
+    <svg
+      className={`sealed-ny-burst ${className}`}
+      viewBox="0 0 120 120"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="60" cy="60" r="3.2" fill="currentColor" opacity="0.8" />
+      <g stroke="currentColor" strokeWidth="0.9" strokeLinecap="round">
+        <line x1="60" y1="10" x2="60" y2="38" />
+        <line x1="60" y1="82" x2="60" y2="110" />
+        <line x1="10" y1="60" x2="38" y2="60" />
+        <line x1="82" y1="60" x2="110" y2="60" />
+        <line x1="25" y1="25" x2="44" y2="44" />
+        <line x1="76" y1="76" x2="95" y2="95" />
+        <line x1="95" y1="25" x2="76" y2="44" />
+        <line x1="44" y1="76" x2="25" y2="95" />
+      </g>
+      <g stroke="currentColor" strokeWidth="0.7" strokeLinecap="round" opacity="0.75" strokeDasharray="3 5">
+        <line x1="41" y1="16" x2="52" y2="42" />
+        <line x1="79" y1="16" x2="68" y2="42" />
+        <line x1="104" y1="41" x2="78" y2="52" />
+        <line x1="104" y1="79" x2="78" y2="68" />
+        <line x1="79" y1="104" x2="68" y2="78" />
+        <line x1="41" y1="104" x2="52" y2="78" />
+        <line x1="16" y1="79" x2="42" y2="68" />
+        <line x1="16" y1="41" x2="42" y2="52" />
+      </g>
+      <g fill="currentColor" opacity="0.7">
+        <circle cx="60" cy="7" r="1.6" />
+        <circle cx="60" cy="113" r="1.6" />
+        <circle cx="7" cy="60" r="1.6" />
+        <circle cx="113" cy="60" r="1.6" />
+        <circle cx="22" cy="22" r="1.3" />
+        <circle cx="98" cy="22" r="1.3" />
+        <circle cx="22" cy="98" r="1.3" />
+        <circle cx="98" cy="98" r="1.3" />
+      </g>
+      <circle cx="60" cy="60" r="22" stroke="currentColor" strokeWidth="0.55" strokeDasharray="2 4" opacity="0.55" />
+    </svg>
+  );
+}
+
+function FourPointSpark({ className }: { className: string }) {
+  return (
+    <svg className={`sealed-ny-spark ${className}`} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 1L14.2 9.8L23 12L14.2 14.2L12 23L9.8 14.2L1 12L9.8 9.8L12 1Z" />
+    </svg>
+  );
+}
+
+export function SealedLedgerBackdrop({
+  newYearEdition = null,
+  calm = false,
+}: SealedLedgerBackdropProps) {
+  return (
+    <div
+      className={`sealed-ledger-backdrop${newYearEdition ? ' is-new-year' : ''}${calm ? ' is-calm' : ''}`}
+      aria-hidden="true"
+    >
       <div className="sealed-stage-sunlight" />
+      {newYearEdition ? <div className="sealed-ny-glow" /> : null}
       <div className="sealed-ledger-frame">
         <CornerFlourish className="is-tl" />
         <CornerFlourish className="is-tr" />
@@ -80,6 +173,49 @@ export function SealedLedgerBackdrop() {
       <PostmarkStamp className="is-tr" variant="right" />
       <PostmarkStamp className="is-bl" variant="left" />
       <PostmarkStamp className="is-br" variant="right" />
+
+      {newYearEdition ? (
+        <>
+          <div className="sealed-ny-crest">
+            <FourPointSpark className="is-inline" />
+            <span>Happy New Year · {newYearEdition}</span>
+            <FourPointSpark className="is-inline" />
+          </div>
+
+          <EngravedStarburst className="is-tl-burst" />
+          <EngravedStarburst className="is-tr-burst" />
+          <EngravedStarburst className="is-bl-burst" />
+          <EngravedStarburst className="is-br-burst" />
+
+          <FourPointSpark className="is-twinkle-1" />
+          <FourPointSpark className="is-twinkle-2" />
+          <FourPointSpark className="is-twinkle-3" />
+          <FourPointSpark className="is-twinkle-4" />
+          <FourPointSpark className="is-twinkle-5" />
+          <FourPointSpark className="is-twinkle-6" />
+
+          {!calm ? (
+            <div className="sealed-ny-foil">
+              {FOIL_SPECKS.map((speck, idx) => (
+                <span
+                  key={idx}
+                  className={`sealed-ny-speck tone-${speck.tone} shape-${speck.shape}`}
+                  style={
+                    {
+                      left: speck.left,
+                      width: `${speck.size}px`,
+                      height: speck.shape === 'bar' ? `${Math.round(speck.size * 1.9)}px` : `${speck.size}px`,
+                      animationDelay: speck.delay,
+                      animationDuration: speck.duration,
+                      '--ny-drift': speck.drift,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

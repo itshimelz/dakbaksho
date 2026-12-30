@@ -82,6 +82,25 @@ function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
+function formatOpenInsightLocation(
+  city: string | null,
+  countryCode: string | null,
+  deviceType: string
+): string {
+  const locationParts = [city, countryCode].filter(Boolean);
+  const deviceLabel =
+    deviceType === 'mobile'
+      ? 'Mobile'
+      : deviceType === 'tablet'
+        ? 'Tablet'
+        : deviceType === 'desktop'
+          ? 'Desktop'
+          : 'Device';
+  return locationParts.length > 0
+    ? `${locationParts.join(', ')} · ${deviceLabel}`
+    : deviceLabel;
+}
+
 function buildActivityEvents(
   item: SharedLinkListItem,
   cityName: string,
@@ -283,7 +302,11 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
           <div className="shared-detail-metrics-strip" role="region" aria-label="Sealed link statistics">
             <div className="shared-detail-stat">
               <span className="shared-detail-stat-label">Opens</span>
-              <strong className="shared-detail-stat-value">{item.openCount}</strong>
+              <strong className="shared-detail-stat-value">
+                {typeof item.uniqueOpenCount === 'number' && item.uniqueOpenCount > 0 && item.uniqueOpenCount !== item.openCount
+                  ? `${item.openCount} (${item.uniqueOpenCount}u)`
+                  : item.openCount}
+              </strong>
             </div>
             <div className="shared-detail-stat">
               <span className="shared-detail-stat-label">Replies</span>
@@ -330,6 +353,44 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
                   </li>
                 ))}
               </ol>
+
+              {item.recentOpens && item.recentOpens.length > 0 ? (
+                <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(128, 112, 92, 0.2)' }}>
+                  <div className="shared-detail-card-head" style={{ marginBottom: 6 }}>
+                    <span className="shared-detail-card-title">Open Insights</span>
+                    <span className="shared-detail-card-meta">
+                      {`${item.uniqueOpenCount ?? 1} unique`}
+                    </span>
+                  </div>
+                  <ol className="shared-activity-timeline">
+                    {item.recentOpens.slice(0, 5).map((openEv, idx) => (
+                      <li
+                        key={`${openEv.openedAtMs}-${idx}`}
+                        className="shared-activity-item tone-emerald state-done"
+                      >
+                        <span className="shared-activity-dot" aria-hidden="true" />
+                        <div className="shared-activity-copy">
+                          <div className="shared-activity-row">
+                            <span className="shared-activity-label">
+                              {formatOpenInsightLocation(
+                                openEv.city,
+                                openEv.countryCode,
+                                openEv.deviceType
+                              )}
+                            </span>
+                            {openEv.isFirstOpen ? (
+                              <span className="shared-activity-pill tone-emerald">First</span>
+                            ) : null}
+                          </div>
+                          <span className="shared-activity-time">
+                            {formatLedgerDateTime(openEv.openedAtMs)}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              ) : null}
             </section>
 
             <section className="shared-detail-card" aria-label="Envelope details">

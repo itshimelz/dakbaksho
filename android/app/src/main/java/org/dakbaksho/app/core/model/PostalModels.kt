@@ -48,6 +48,13 @@ data class NativeChromeState(
     val poBoxCode: String? = null,
     val postalHandle: String? = null,
     val hideChrome: Boolean = false,
+    val soundEnabled: Boolean = true,
+    val isAdmin: Boolean = false,
+    val contactsCount: Int = 0,
+    val incomingContactRequestCount: Int = 0,
+    val collectedStampCount: Int = 0,
+    val totalStampCount: Int = 0,
+    val keepsakesCount: Int = 0,
 )
 
 @Serializable

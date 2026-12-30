@@ -86,10 +86,17 @@ export function SealedLinkFormPanel({
             <span
               className={`sealed-quota-inline${!quota.canCreate ? ' is-error' : ''}`}
               aria-live="polite"
+              title={
+                quota.isExempt
+                  ? 'Admin accounts are exempt from sealed link limits'
+                  : 'Resets daily at 00:00 UTC · monthly on the 1st at 00:00 UTC'
+              }
             >
               <SealLinkIcon className="btn-svg-ico btn-ico-xs" />
               <span>
-                {quota.remainingToday}/{quota.dailyLimit} today · {quota.remainingThisMonth}/{quota.monthlyLimit} month
+                {quota.isExempt
+                  ? 'Unlimited (Admin)'
+                  : `${quota.remainingToday}/${quota.dailyLimit} today · ${quota.remainingThisMonth}/${quota.monthlyLimit} month`}
               </span>
             </span>
           ) : (

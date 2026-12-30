@@ -62,6 +62,11 @@ internal object PaperTextureBrushCache {
         }
         return brushCache.putIfAbsent(key, brush) ?: brush
     }
+
+    fun clear() {
+        brushCache.clear()
+        bitmapCache.clear()
+    }
 }
 
 internal class EnvelopeFoldGeometry(

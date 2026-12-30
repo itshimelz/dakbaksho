@@ -9,6 +9,7 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import org.dakbaksho.app.core.ui.PaperTextureBrushCache
 import org.dakbaksho.app.di.AppContainer
 import java.io.File
 
@@ -35,6 +36,18 @@ class DakbakshoApplication : Application(), SingletonImageLoader.Factory {
             }
             .crossfade(true)
             .build()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            PaperTextureBrushCache.clear()
+        }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        PaperTextureBrushCache.clear()
     }
 
     private companion object {

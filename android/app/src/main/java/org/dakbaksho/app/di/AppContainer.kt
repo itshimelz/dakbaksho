@@ -41,61 +41,100 @@ class AppContainer(context: Context) {
     private val appContext: Context = context.applicationContext
 
     val appUrl: String = BuildConfig.APP_URL
-    val okHttpClient: OkHttpClient = OkHttpClient.Builder()
-        .cache(Cache(File(appContext.cacheDir, "http_cache"), HTTP_CACHE_SIZE_BYTES))
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
 
-    val apiClient: DakbakshoApiClient = DakbakshoApiClient(
-        baseUrl = appUrl,
-        httpClient = okHttpClient,
-    )
+    val okHttpClient: OkHttpClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OkHttpClient.Builder()
+            .cache(Cache(File(appContext.cacheDir, "http_cache"), HTTP_CACHE_SIZE_BYTES))
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+    }
 
-    // Local persistence: Room (offline letters, contacts, drafts) + Preferences DataStore
-    val database: DakbakshoDatabase by lazy { DakbakshoDatabase.create(appContext) }
-    val letterDao: LetterDao by lazy { database.letterDao() }
-    val contactDao: ContactDao by lazy { database.contactDao() }
-    val draftDao: DraftDao by lazy { database.draftDao() }
-    val preferences: DakbakshoPreferences = AndroidDakbakshoPreferences(appContext)
+    val apiClient: DakbakshoApiClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        DakbakshoApiClient(
+            baseUrl = appUrl,
+            httpClient = okHttpClient,
+        )
+    }
+
+    // Local persistence: lazily initialized so Room/SQLite is never opened on MainActivity.onCreate()
+    val database: DakbakshoDatabase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        DakbakshoDatabase.create(appContext)
+    }
+    val letterDao: LetterDao by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { database.letterDao() }
+    val contactDao: ContactDao by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { database.contactDao() }
+    val draftDao: DraftDao by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { database.draftDao() }
+    val preferences: DakbakshoPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AndroidDakbakshoPreferences(appContext)
+    }
 
     // Legacy SharedPreferences caches retained for seamless upgrade compatibility
-    val shellCachePrefs: ShellCachePrefs = AndroidShellCachePrefs(appContext)
-    val shellStateRepository: ShellStateRepository = ShellStateRepositoryImpl(shellCachePrefs)
-    val contactMetaPrefs: ContactMetaPrefs = AndroidContactMetaPrefs(appContext)
+    val shellCachePrefs: ShellCachePrefs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AndroidShellCachePrefs(appContext)
+    }
+    val shellStateRepository: ShellStateRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        ShellStateRepositoryImpl(shellCachePrefs)
+    }
+    val contactMetaPrefs: ContactMetaPrefs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        AndroidContactMetaPrefs(appContext)
+    }
 
     // Remote APIs & Repositories
-    val contactsApi: ContactsApi = ContactsApi(apiClient)
-    val contactsRepository: ContactsRepository = ContactsRepositoryImpl(
-        contactsApi = contactsApi,
-        contactMetaPrefs = contactMetaPrefs,
-    )
-    val sharedLinksApi: SharedLinksApi = SharedLinksApi(apiClient)
-    val sharedLinksRepository: SharedLinksRepository = SharedLinksRepositoryImpl(sharedLinksApi)
-    val syncApi: SyncApi = SyncApi(apiClient)
-    val syncRepository: SyncRepository = SyncRepositoryImpl(syncApi)
+    val contactsApi: ContactsApi by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        ContactsApi(apiClient)
+    }
+    val contactsRepository: ContactsRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        ContactsRepositoryImpl(
+            contactsApi = contactsApi,
+            contactMetaPrefs = contactMetaPrefs,
+        )
+    }
+    val sharedLinksApi: SharedLinksApi by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SharedLinksApi(apiClient)
+    }
+    val sharedLinksRepository: SharedLinksRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SharedLinksRepositoryImpl(sharedLinksApi)
+    }
+    val syncApi: SyncApi by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SyncApi(apiClient)
+    }
+    val syncRepository: SyncRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SyncRepositoryImpl(syncApi)
+    }
 
     // Domain Use Cases
-    val syncMailboxUseCase: SyncMailboxUseCase = SyncMailboxUseCase(
-        syncRepository = syncRepository,
-        preferences = preferences,
-    )
-    val lettersApi: LettersApi = LettersApi(apiClient)
-    val lettersRepository: LettersRepository = LettersRepositoryImpl(
-        letterDao = letterDao,
-        syncMailboxUseCase = syncMailboxUseCase,
-        lettersApi = lettersApi,
-        preferences = preferences,
-        shellCachePrefs = shellCachePrefs,
-    )
-    val observeTransitLettersUseCase: ObserveTransitLettersUseCase =
+    val syncMailboxUseCase: SyncMailboxUseCase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SyncMailboxUseCase(
+            syncRepository = syncRepository,
+            preferences = preferences,
+        )
+    }
+    val lettersApi: LettersApi by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        LettersApi(apiClient)
+    }
+    val lettersRepository: LettersRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        LettersRepositoryImpl(
+            letterDao = letterDao,
+            syncMailboxUseCase = syncMailboxUseCase,
+            lettersApi = lettersApi,
+            preferences = preferences,
+            shellCachePrefs = shellCachePrefs,
+        )
+    }
+    val observeTransitLettersUseCase: ObserveTransitLettersUseCase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         ObserveTransitLettersUseCase(lettersRepository)
-    val recallLetterUseCase: RecallLetterUseCase =
+    }
+    val recallLetterUseCase: RecallLetterUseCase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         RecallLetterUseCase(lettersRepository)
-    val loadContactsUseCase: LoadContactsUseCase = LoadContactsUseCase(contactsRepository)
-    val manageContactUseCase: ManageContactUseCase = ManageContactUseCase(contactsRepository)
+    }
+    val loadContactsUseCase: LoadContactsUseCase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        LoadContactsUseCase(contactsRepository)
+    }
+    val manageContactUseCase: ManageContactUseCase by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        ManageContactUseCase(contactsRepository)
+    }
 
     private companion object {
         const val HTTP_CACHE_SIZE_BYTES = 10L * 1024L * 1024L

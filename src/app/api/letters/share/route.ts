@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withDbSession } from '@/db';
+import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 import { auth } from '@/lib/auth';
 import { runDispatchModeration } from '@/lib/postal/dispatch-moderation';
 import { isHoldTimestampValid } from '@/lib/postal/shared-link-utils';
@@ -26,7 +27,12 @@ export async function POST(request: NextRequest) {
       }
 
       const userId = session.user.id;
-      const rl = await checkPersistentRateLimit(`rl:share_create:${userId}`, 6, 300);
+      const isAdmin = Boolean(session.user.email && resolveAdminRoleForEmail(session.user.email));
+      const rl = await checkPersistentRateLimit(
+        `rl:share_create:${userId}`,
+        isAdmin ? 60 : 15,
+        300
+      );
       if (!rl.allowed) {
         return NextResponse.json(
           { error: 'Too many requests. Please pause a moment before sealing another link.' },

@@ -21,12 +21,15 @@ import {
 import {
   buildPublicSealedLinkPayload,
   buildShareUrl,
+  classifyDeviceType,
   computeQuotaSummary,
   computeSharedLinkStatus,
   formatCountdownParts,
   generateShareSlug,
+  getUtcQuotaWindows,
   isHoldTimestampValid,
   isValidShareSlug,
+  sanitizeTrustedGeoHeader,
   stripLockedStationery,
 } from '@/lib/postal/shared-link-utils';
 import { createSharedLetterSchema } from '@/lib/security/validation';
@@ -82,29 +85,61 @@ test('buildShareUrl normalizes origins and falls back safely', () => {
   assert.match(buildShareUrl('AbCd1234EfGh', 'not a url'), /^https?:\/\/.+\/l\/AbCd1234EfGh$/);
 });
 
-test('computeQuotaSummary enforces both daily and monthly caps and clamps bounds', () => {
-  assert.deepEqual(computeQuotaSummary(1, 4), {
+test('computeQuotaSummary enforces 30/day & 200/month caps, UTC windows, and admin exemption', () => {
+  const fixedNowMs = Date.UTC(2026, 4, 15, 14, 30, 0);
+  const windows = getUtcQuotaWindows(fixedNowMs);
+  assert.equal(windows.dailyStart.toISOString(), '2026-05-15T00:00:00.000Z');
+  assert.equal(windows.dailyResetsAt.toISOString(), '2026-05-16T00:00:00.000Z');
+  assert.equal(windows.monthlyStart.toISOString(), '2026-05-01T00:00:00.000Z');
+  assert.equal(windows.monthlyResetsAt.toISOString(), '2026-06-01T00:00:00.000Z');
+
+  assert.equal(SHARED_LINK_DAILY_LIMIT, 30);
+  assert.equal(SHARED_LINK_MONTHLY_LIMIT, 200);
+
+  assert.deepEqual(computeQuotaSummary(1, 4, { nowMs: fixedNowMs }), {
     usedToday: 1,
-    dailyLimit: SHARED_LINK_DAILY_LIMIT,
-    remainingToday: 2,
+    dailyLimit: 30,
+    remainingToday: 29,
     usedThisMonth: 4,
-    monthlyLimit: SHARED_LINK_MONTHLY_LIMIT,
-    remainingThisMonth: 11,
+    monthlyLimit: 200,
+    remainingThisMonth: 196,
     canCreate: true,
+    isExempt: false,
+    dailyResetsAtMs: Date.UTC(2026, 4, 16, 0, 0, 0),
+    monthlyResetsAtMs: Date.UTC(2026, 5, 1, 0, 0, 0),
+    lastAdminResetAtMs: null,
   });
 
-  const dailyExhausted = computeQuotaSummary(3, 5);
+  const dailyExhausted = computeQuotaSummary(30, 35, { nowMs: fixedNowMs });
   assert.equal(dailyExhausted.remainingToday, 0);
   assert.equal(dailyExhausted.canCreate, false);
 
-  const monthlyExhausted = computeQuotaSummary(0, 15);
+  const monthlyExhausted = computeQuotaSummary(0, 200, { nowMs: fixedNowMs });
   assert.equal(monthlyExhausted.remainingThisMonth, 0);
   assert.equal(monthlyExhausted.canCreate, false);
 
-  const negativeClamped = computeQuotaSummary(-2, -5);
+  const adminExempt = computeQuotaSummary(999, 9999, { nowMs: fixedNowMs, isExempt: true });
+  assert.equal(adminExempt.isExempt, true);
+  assert.equal(adminExempt.canCreate, true);
+  assert.equal(adminExempt.remainingToday, 30);
+  assert.equal(adminExempt.remainingThisMonth, 200);
+
+  const negativeClamped = computeQuotaSummary(-2, -5, { nowMs: fixedNowMs });
   assert.equal(negativeClamped.usedToday, 0);
   assert.equal(negativeClamped.usedThisMonth, 0);
   assert.equal(negativeClamped.canCreate, true);
+});
+
+test('classifyDeviceType and sanitizeTrustedGeoHeader safely normalize privacy-safe open insights', () => {
+  assert.equal(classifyDeviceType('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)'), 'mobile');
+  assert.equal(classifyDeviceType('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)'), 'tablet');
+  assert.equal(classifyDeviceType('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'desktop');
+  assert.equal(classifyDeviceType(null), 'unknown');
+
+  assert.equal(sanitizeTrustedGeoHeader('bd', 'country'), 'BD');
+  assert.equal(sanitizeTrustedGeoHeader('XX', 'country'), null);
+  assert.equal(sanitizeTrustedGeoHeader('Dhaka%20Division', 'city'), 'Dhaka Division');
+  assert.equal(sanitizeTrustedGeoHeader('<script>alert(1)</script>', 'city'), null);
 });
 
 test('computeSharedLinkStatus respects REVOKED > REPLIED > OPENED > LOCKED > SEALED', () => {
