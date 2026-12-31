@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { SOCIAL_LINKS } from '@/lib/constants/social';
 
@@ -8,13 +11,42 @@ const FOOTER_LINKS: ReadonlyArray<{ href: string; label: string }> = [
   { href: '/contact', label: 'Contact' },
 ];
 
-const FOOTER_YEAR = 2027;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export function SiteFooter() {
+  const [year, setYear] = useState<number>(() => new Date().getUTCFullYear());
+
+  useEffect(() => {
+    let timeoutId: number | undefined;
+
+    const syncYearAndSchedule = () => {
+      window.clearTimeout(timeoutId);
+      const now = new Date();
+      const localYear = now.getFullYear();
+      setYear((prev) => (prev === localYear ? prev : localYear));
+      const nextYearStartMs = new Date(localYear + 1, 0, 1).getTime();
+      const delay = Math.min(Math.max(nextYearStartMs - now.getTime(), 1_000), MAX_TIMEOUT_MS);
+      timeoutId = window.setTimeout(syncYearAndSchedule, delay);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncYearAndSchedule();
+      }
+    };
+
+    syncYearAndSchedule();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
-        <span className="site-footer-brand">© {FOOTER_YEAR} Dakbaksho</span>
+        <span className="site-footer-brand" suppressHydrationWarning>© {year} Dakbaksho</span>
 
         <nav className="site-footer-nav" aria-label="Footer navigation">
           {FOOTER_LINKS.map((item) => (
