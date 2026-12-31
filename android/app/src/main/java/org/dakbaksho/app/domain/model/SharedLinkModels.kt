@@ -52,6 +52,16 @@ data class SharedLinkStationery(
     val attachedTrackTitle: String? = null,
 )
 
+enum class SharedLinkAccessMode(val wireValue: String) {
+    SINGLE_RECIPIENT("SINGLE_RECIPIENT"),
+    PUBLIC("PUBLIC");
+
+    companion object {
+        fun fromWire(raw: String?): SharedLinkAccessMode =
+            if (raw?.trim()?.uppercase() == "PUBLIC") PUBLIC else SINGLE_RECIPIENT
+    }
+}
+
 data class SharedLinkItem(
     val linkId: String,
     val letterId: String,
@@ -59,6 +69,7 @@ data class SharedLinkItem(
     val shareUrl: String,
     val sharePath: String,
     val recipientLabel: String?,
+    val accessMode: SharedLinkAccessMode = SharedLinkAccessMode.SINGLE_RECIPIENT,
     val status: SharedLinkStatus,
     val unlockAtMs: Long?,
     val openedAtMs: Long?,
@@ -81,6 +92,9 @@ data class SharedLinkItem(
     val closing: String,
     val stationery: SharedLinkStationery,
 ) {
+    val isPublic: Boolean
+        get() = accessMode == SharedLinkAccessMode.PUBLIC
+
     val displayRecipient: String
         get() = recipientLabel?.takeIf { it.isNotBlank() }?.let { "For $it" }
             ?: salutation.takeIf { it.isNotBlank() }

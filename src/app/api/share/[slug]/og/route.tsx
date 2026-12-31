@@ -310,6 +310,7 @@ export async function GET(
     const [found] = await db
       .select({
         recipientLabel: sharedLetterLinks.recipientLabel,
+        accessMode: sharedLetterLinks.accessMode,
         unlockAt: sharedLetterLinks.unlockAt,
         openedAt: sharedLetterLinks.openedAt,
         claimedTokenHash: sharedLetterLinks.claimedTokenHash,
@@ -376,7 +377,9 @@ export async function GET(
     });
   }
 
-  if (row.openedAt !== null || row.claimedTokenHash !== null) {
+  const isPublic = row.accessMode === 'PUBLIC';
+
+  if (!isPublic && (row.openedAt !== null || row.claimedTokenHash !== null)) {
     return renderCard({
       senderName: '',
       poBox: 'DAKBAKSHO · 1886',
@@ -399,7 +402,11 @@ export async function GET(
     cityLabel,
     recipientLabel: row.recipientLabel || '',
     waxColor: row.stationerySpec?.waxColor || '#7A1F1F',
-    footerLabel: isLocked ? 'TIMED WAX SEAL · COUNTDOWN ACTIVE' : 'TAP TO BREAK THE WAX SEAL',
+    footerLabel: isLocked
+      ? 'TIMED WAX SEAL · COUNTDOWN ACTIVE'
+      : isPublic
+        ? 'PUBLIC DISPATCH · OPEN WITH LINK'
+        : 'TAP TO BREAK THE WAX SEAL',
     status: 200,
     cacheControl: OG_PUBLIC_CACHE,
   });

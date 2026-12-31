@@ -6,6 +6,7 @@ export const SHARED_LINK_MIN_HOLD_MS = 5 * 60 * 1000;
 export const SHARED_LINK_MAX_HOLD_MS = 366 * 24 * 60 * 60 * 1000;
 
 export type SharedLinkStatus = 'LOCKED' | 'SEALED' | 'OPENED' | 'REPLIED' | 'FROZEN' | 'REVOKED';
+export type SharedLinkAccessMode = 'SINGLE_RECIPIENT' | 'PUBLIC';
 
 export interface SharedLinkQuota {
   usedToday: number;
@@ -34,6 +35,7 @@ export interface SharedLinkOpenInsightEvent {
 export interface PublicSealedLinkPayload {
   slug: string;
   recipientLabel: string | null;
+  accessMode: SharedLinkAccessMode;
   senderDisplayName: string;
   senderPoBoxCode: string | null;
   senderPostalAddress: string | null;
@@ -56,6 +58,7 @@ export interface CreateSharedLetterResponse {
   slug: string;
   shareUrl: string;
   sharePath: string;
+  accessMode: SharedLinkAccessMode;
   unlockAt: string | null;
   unlockAtMs: number | null;
   quota: SharedLinkQuota;
@@ -65,6 +68,7 @@ export interface OpenSealedLinkResponse {
   ok: true;
   firstOpen: boolean;
   senderPreview?: boolean;
+  accessMode?: SharedLinkAccessMode;
   letterId: string;
   salutation: string;
   bodyText: string;
@@ -81,6 +85,7 @@ export interface SharedLinkListItem {
   shareUrl: string;
   sharePath: string;
   recipientLabel: string | null;
+  accessMode?: SharedLinkAccessMode;
   status: SharedLinkStatus;
   unlockAtMs: number | null;
   openedAtMs: number | null;

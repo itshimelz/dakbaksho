@@ -85,9 +85,10 @@ export function SharedLinkRow({
   const sealInitials = getInitials(item.senderDisplayName || 'Dakbaksho');
   const isOpenedOrReplied =
     effectiveStatus === 'OPENED' || effectiveStatus === 'REPLIED';
+  const isPublic = item.accessMode === 'PUBLIC';
   const activityParts: string[] = [];
   if (item.openCount > 0) activityParts.push(`${item.openCount}×`);
-  if (item.replyCount > 0) {
+  if (!isPublic && item.replyCount > 0) {
     activityParts.push(`${item.replyCount} ${item.replyCount === 1 ? 'reply' : 'replies'}`);
   }
 
@@ -166,6 +167,9 @@ export function SharedLinkRow({
                   : STATUS_LABELS[effectiveStatus]}
               </span>
             </span>
+            {isPublic ? (
+              <span className="shared-link-status-badge status-OPENED">Public</span>
+            ) : null}
           </div>
           <div className="shared-link-row-meta">
             <span className="shared-link-meta-date">{formatShortTimestamp(item.sentAtMs)}</span>

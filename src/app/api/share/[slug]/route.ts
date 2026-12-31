@@ -109,7 +109,7 @@ export async function GET(
         );
       }
 
-      if (!claimToken && !viewerUserId) {
+      if (result.payload.accessMode !== 'PUBLIC' && !claimToken && !viewerUserId) {
         const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
         if (shouldFreeze) {
           await freezeSealedLinkAtomic(slug);

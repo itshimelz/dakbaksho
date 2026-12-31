@@ -5,6 +5,7 @@ import {
   SHARED_LINK_MIN_HOLD_MS,
   SHARED_LINK_MONTHLY_LIMIT,
   type PublicSealedLinkPayload,
+  type SharedLinkAccessMode,
   type SharedLinkOpenDeviceType,
   type SharedLinkQuota,
   type SharedLinkStatus,
@@ -180,6 +181,7 @@ export interface PublicSealedLinkSourceRow {
   slug: string;
   letterId: string;
   recipientLabel: string | null;
+  accessMode?: SharedLinkAccessMode;
   senderDisplayName: string;
   senderPoBoxCode: string | null;
   senderPostalAddress: string | null;
@@ -201,12 +203,16 @@ export function buildPublicSealedLinkPayload(
   const sentAtMs = toEpochMs(row.sentAt) ?? nowMs;
   const unlockAtMs = toEpochMs(row.unlockAt);
   const openedAtMs = toEpochMs(row.openedAt);
+  const accessMode: SharedLinkAccessMode = row.accessMode === 'PUBLIC' ? 'PUBLIC' : 'SINGLE_RECIPIENT';
+  const isPublic = accessMode === 'PUBLIC';
   const locked = unlockAtMs !== null && unlockAtMs > nowMs;
-  const exposeReplyLetterId = !locked && openedAtMs !== null && Boolean(options?.exposeReplyLetterId);
+  const exposeReplyLetterId =
+    !isPublic && !locked && openedAtMs !== null && Boolean(options?.exposeReplyLetterId);
 
   return {
     slug: row.slug,
     recipientLabel: row.recipientLabel,
+    accessMode,
     senderDisplayName: row.senderDisplayName,
     senderPoBoxCode: row.senderPoBoxCode,
     senderPostalAddress: row.senderPostalAddress,
@@ -215,7 +221,7 @@ export function buildPublicSealedLinkPayload(
     unlockAtMs,
     serverNowMs: nowMs,
     locked,
-    alreadyOpened: openedAtMs !== null,
+    alreadyOpened: !isPublic && openedAtMs !== null,
     stationery: stripLockedStationery(row.stationerySpec),
     letterId: exposeReplyLetterId ? row.letterId : null,
     salutation: null,

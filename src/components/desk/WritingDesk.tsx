@@ -2027,6 +2027,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                   onRetryQuota={sealedLink.retryQuota}
                   recipientLabel={sealedLink.sealedRecipientLabel}
                   onRecipientLabelChange={sealedLink.setSealedRecipientLabel}
+                  accessMode={sealedLink.sealedAccessMode}
+                  onAccessModeChange={sealedLink.setSealedAccessMode}
                   holdEnabled={sealedLink.sealedHoldEnabled}
                   onHoldEnabledChange={sealedLink.setSealedHoldEnabled}
                   unlockLocal={sealedLink.sealedUnlockLocal}
@@ -2045,7 +2047,13 @@ export const WritingDesk = React.memo(function WritingDesk({
                 >
               <div className="dispatch-section dispatch-section-recipient">
                 <div className="postcard-to-header">
-                  <span className="route-party-badge to-badge">To</span>
+                  {isCouponReply ? (
+                    <span className="route-party-badge to-badge">To</span>
+                  ) : (
+                    <label htmlFor="recipientIdentifier" className="route-party-badge to-badge">
+                      To
+                    </label>
+                  )}
                   <div className="postcard-to-actions">
                     {!isCouponReply && (
                       <button
@@ -2211,9 +2219,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                       </div>
                     ) : (
                       <>
-                        <label htmlFor="recipientIdentifier" className="sr-only">
-                          Recipient Address
-                        </label>
                         <input
                           id="recipientIdentifier"
                           type="text"
@@ -2267,8 +2272,8 @@ export const WritingDesk = React.memo(function WritingDesk({
                           >
                             <span>
                               {currentRecipientName
-                                ? `Envelope name: ${currentRecipientName} · Edit`
-                                : '+ Add recipient name (optional)'}
+                                ? `Recipient: ${currentRecipientName} · Edit`
+                                : '+ Add recipient name'}
                             </span>
                           </button>
                         )}
@@ -2280,7 +2285,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                             <div className="dispatch-optional-field-body">
                               <div className="field-caption-row">
                                 <label htmlFor="recipientName" className="field-caption caption-flush">
-                                  Recipient Name (Optional)
+                                  Recipient name
                                 </label>
                                 <button
                                   type="button"
@@ -2304,7 +2309,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                                   autoFilledRecipientNameRef.current = null;
                                   onDraftChange({ recipientName: e.target.value });
                                 }}
-                                placeholder="Recipient name (optional)"
+                                placeholder="e.g. Rina Rahman"
                               />
                             </div>
                           </div>
@@ -2620,6 +2625,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                   originCityName={origin.name}
                   sealInitials={previewSealInitials}
                   recipientLabel={sealedLink.sealedRecipientLabel}
+                  accessMode={sealedLink.sealedAccessMode}
                   holdEnabled={sealedLink.sealedHoldEnabled}
                   unlockLocal={sealedLink.sealedUnlockLocal}
                 />

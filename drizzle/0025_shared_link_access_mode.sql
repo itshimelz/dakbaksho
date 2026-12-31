@@ -1,0 +1,1 @@
+ALTER TABLE "shared_letter_links" ADD COLUMN IF NOT EXISTS "access_mode" text NOT NULL DEFAULT 'SINGLE_RECIPIENT';

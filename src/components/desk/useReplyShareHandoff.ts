@@ -93,6 +93,10 @@ export function useReplyShareHandoff({
           onToastRef.current('This sealed link is still locked until its opening time.');
           return;
         }
+        if (data.accessMode === 'PUBLIC') {
+          onToastRef.current('Replies are turned off for public sealed links.');
+          return;
+        }
         const targetAddr =
           data.senderPostalAddress?.trim() || data.senderPoBoxCode?.trim() || '';
         if (!targetAddr || !data.letterId) {

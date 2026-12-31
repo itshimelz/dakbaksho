@@ -286,7 +286,11 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
           <span className="shared-detail-toggle-metrics">
             <span>{`${item.openCount} ${item.openCount === 1 ? 'open' : 'opens'}`}</span>
             <span className="shared-links-dot" aria-hidden="true">·</span>
-            <span>{`${item.replyCount} ${item.replyCount === 1 ? 'reply' : 'replies'}`}</span>
+            <span>
+              {item.accessMode === 'PUBLIC'
+                ? 'Public · No replies'
+                : `${item.replyCount} ${item.replyCount === 1 ? 'reply' : 'replies'}`}
+            </span>
             <span className="shared-links-dot" aria-hidden="true">·</span>
             <span>{timingMetric.value}</span>
           </span>
@@ -309,8 +313,12 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
               </strong>
             </div>
             <div className="shared-detail-stat">
-              <span className="shared-detail-stat-label">Replies</span>
-              <strong className="shared-detail-stat-value">{item.replyCount}</strong>
+              <span className="shared-detail-stat-label">
+                {item.accessMode === 'PUBLIC' ? 'Access' : 'Replies'}
+              </span>
+              <strong className="shared-detail-stat-value">
+                {item.accessMode === 'PUBLIC' ? 'Public' : item.replyCount}
+              </strong>
             </div>
             <div className="shared-detail-stat">
               <span className="shared-detail-stat-label">{timingMetric.label}</span>

@@ -81,6 +81,7 @@ export function SealedLetterView({
   const salutation = payload.salutation ?? 'Dear Friend,';
   const bodyText = payload.bodyText ?? '';
   const closing = payload.closing ?? 'Yours faithfully,';
+  const hideReply = isSenderPreview || payload.accessMode === 'PUBLIC';
   const replyHref = `/?replyShare=${encodeURIComponent(payload.slug)}`;
 
   const exportRecord = useMemo<LetterRecord>(
@@ -470,8 +471,8 @@ export function SealedLetterView({
         </div>
       ) : null}
 
-      <div className={`sealed-actions-bar${isSenderPreview ? ' is-preview' : ''}`}>
-        {!isSenderPreview ? (
+      <div className={`sealed-actions-bar${hideReply ? ' is-preview' : ''}`}>
+        {!hideReply ? (
           <a href={replyHref} className="sealed-action-btn primary">
             <ReplyIcon className="btn-svg-ico btn-ico-sm" />
             <span>
@@ -481,7 +482,7 @@ export function SealedLetterView({
         ) : null}
         <button
           type="button"
-          className={`sealed-action-btn ${isSenderPreview ? 'primary' : 'secondary'}`}
+          className={`sealed-action-btn ${hideReply ? 'primary' : 'secondary'}`}
           aria-label="Share or save letter image"
           onClick={() => {
             setMoreOpen(false);

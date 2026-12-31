@@ -22,6 +22,7 @@ import {
   type OpenSealedLinkResponse,
   type ProfileSharedLinksResponse,
   type PublicSealedLinkPayload,
+  type SharedLinkAccessMode,
   type SharedLinkListItem,
   type SharedLinkOpenDeviceType,
   type SharedLinkOpenInsightEvent,
@@ -170,6 +171,7 @@ export interface CreateSharedLetterInput {
   senderName: string;
   senderCity: string;
   recipientLabel: string | null;
+  accessMode?: SharedLinkAccessMode;
   unlockAt: Date | null;
   salutation: string;
   body: string;
@@ -207,6 +209,7 @@ export async function createSharedLetterLink(
         const [existingLink] = await tx
           .select({
             slug: sharedLetterLinks.slug,
+            accessMode: sharedLetterLinks.accessMode,
             unlockAt: sharedLetterLinks.unlockAt,
           })
           .from(sharedLetterLinks)
@@ -223,6 +226,8 @@ export async function createSharedLetterLink(
               slug: existingLink.slug,
               sharePath: `/l/${existingLink.slug}`,
               shareUrl: buildShareUrl(existingLink.slug),
+              accessMode:
+                existingLink.accessMode === 'PUBLIC' ? 'PUBLIC' : 'SINGLE_RECIPIENT',
               unlockAt: existingLink.unlockAt ? existingLink.unlockAt.toISOString() : null,
               unlockAtMs: existingLink.unlockAt ? existingLink.unlockAt.getTime() : null,
               quota,
@@ -308,6 +313,8 @@ export async function createSharedLetterLink(
       })
       .returning({ letterId: letters.letterId });
 
+    const resolvedAccessMode: SharedLinkAccessMode =
+      input.accessMode === 'PUBLIC' ? 'PUBLIC' : 'SINGLE_RECIPIENT';
     let createdSlug: string | null = null;
     for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt++) {
       const candidate = generateShareSlug(12);
@@ -318,6 +325,7 @@ export async function createSharedLetterLink(
           senderUserId: input.userId,
           slug: candidate,
           recipientLabel: input.recipientLabel,
+          accessMode: resolvedAccessMode,
           unlockAt: input.unlockAt,
         })
         .onConflictDoNothing({ target: sharedLetterLinks.slug })
@@ -342,6 +350,7 @@ export async function createSharedLetterLink(
         slug: createdSlug,
         sharePath: `/l/${createdSlug}`,
         shareUrl: buildShareUrl(createdSlug),
+        accessMode: resolvedAccessMode,
         unlockAt: input.unlockAt ? input.unlockAt.toISOString() : null,
         unlockAtMs: input.unlockAt ? input.unlockAt.getTime() : null,
         quota: quotaAfter,
@@ -370,6 +379,7 @@ export async function fetchPublicSealedLink(
       slug: sharedLetterLinks.slug,
       senderUserId: sharedLetterLinks.senderUserId,
       recipientLabel: sharedLetterLinks.recipientLabel,
+      accessMode: sharedLetterLinks.accessMode,
       unlockAt: sharedLetterLinks.unlockAt,
       openedAt: sharedLetterLinks.openedAt,
       claimedTokenHash: sharedLetterLinks.claimedTokenHash,
@@ -406,12 +416,16 @@ export async function fetchPublicSealedLink(
     return { status: 'revoked' };
   }
 
+  const accessMode: SharedLinkAccessMode =
+    row.accessMode === 'PUBLIC' ? 'PUBLIC' : 'SINGLE_RECIPIENT';
+  const isPublic = accessMode === 'PUBLIC';
   const isSender = Boolean(viewer?.viewerUserId && viewer.viewerUserId === row.senderUserId);
-  const isClaimant = verifyRecipientClaimToken(row.slug, viewer?.claimToken, row.claimedTokenHash);
+  const isClaimant =
+    !isPublic && verifyRecipientClaimToken(row.slug, viewer?.claimToken, row.claimedTokenHash);
   if (row.frozenAt && !isSender && !isClaimant) {
     return { status: 'frozen' };
   }
-  if (row.claimedTokenHash !== null && !isSender && !isClaimant) {
+  if (!isPublic && row.claimedTokenHash !== null && !isSender && !isClaimant) {
     return { status: 'claimed' };
   }
 
@@ -428,6 +442,7 @@ export async function fetchPublicSealedLink(
         slug: row.slug,
         letterId: row.letterId,
         recipientLabel: row.recipientLabel,
+        accessMode,
         senderDisplayName: row.senderDisplayName,
         senderPoBoxCode,
         senderPostalAddress,
@@ -442,7 +457,8 @@ export async function fetchPublicSealedLink(
       },
       Date.now(),
       {
-        exposeReplyLetterId: isClaimant || (row.claimedTokenHash === null && row.openedAt !== null),
+        exposeReplyLetterId:
+          !isPublic && (isClaimant || (row.claimedTokenHash === null && row.openedAt !== null)),
       }
     ),
   };
@@ -495,6 +511,7 @@ export async function openSealedLinkAtomic(
         letterId: sharedLetterLinks.letterId,
         senderUserId: sharedLetterLinks.senderUserId,
         recipientLabel: sharedLetterLinks.recipientLabel,
+        accessMode: sharedLetterLinks.accessMode,
         unlockAt: sharedLetterLinks.unlockAt,
         openedAt: sharedLetterLinks.openedAt,
         claimedTokenHash: sharedLetterLinks.claimedTokenHash,
@@ -541,6 +558,9 @@ export async function openSealedLinkAtomic(
       };
     }
 
+    const linkAccessMode: SharedLinkAccessMode =
+      link.accessMode === 'PUBLIC' ? 'PUBLIC' : 'SINGLE_RECIPIENT';
+    const isPublic = linkAccessMode === 'PUBLIC';
     const isSender = Boolean(viewer?.viewerUserId && viewer.viewerUserId === link.senderUserId);
     if (isSender) {
       return {
@@ -554,6 +574,7 @@ export async function openSealedLinkAtomic(
           ok: true,
           firstOpen: false,
           senderPreview: true,
+          accessMode: linkAccessMode,
           letterId: letter.letterId,
           salutation: letter.salutation ?? 'Dear Friend,',
           bodyText: letter.bodyText ?? '',
@@ -567,9 +588,14 @@ export async function openSealedLinkAtomic(
 
     let newClaimToken: string | null = null;
     let firstOpen = false;
-    let nextClaimHash: string | null = link.claimedTokenHash;
+    let nextClaimHash: string | null = isPublic ? null : link.claimedTokenHash;
 
-    if (link.claimedTokenHash !== null) {
+    if (isPublic) {
+      if (link.frozenAt) {
+        return { status: 'frozen' };
+      }
+      firstOpen = link.openedAt === null;
+    } else if (link.claimedTokenHash !== null) {
       const validClaim = verifyRecipientClaimToken(slug, viewer?.claimToken, link.claimedTokenHash);
       if (!validClaim) {
         return { status: link.frozenAt ? 'frozen' : 'claimed' };
@@ -640,6 +666,7 @@ export async function openSealedLinkAtomic(
         ok: true,
         firstOpen,
         senderPreview: false,
+        accessMode: linkAccessMode,
         letterId: letter.letterId,
         salutation: letter.salutation ?? 'Dear Friend,',
         bodyText: letter.bodyText ?? '',
@@ -707,6 +734,7 @@ export async function listProfileSharedLinks(
         letterId: sharedLetterLinks.letterId,
         slug: sharedLetterLinks.slug,
         recipientLabel: sharedLetterLinks.recipientLabel,
+        accessMode: sharedLetterLinks.accessMode,
         unlockAt: sharedLetterLinks.unlockAt,
         openedAt: sharedLetterLinks.openedAt,
         openCount: sharedLetterLinks.openCount,
@@ -838,6 +866,7 @@ export async function listProfileSharedLinks(
       sharePath: `/l/${row.slug}`,
       shareUrl: buildShareUrl(row.slug),
       recipientLabel: row.recipientLabel,
+      accessMode: row.accessMode === 'PUBLIC' ? 'PUBLIC' : 'SINGLE_RECIPIENT',
       status: computeSharedLinkStatus({
         revokedAtMs,
         frozenAtMs,

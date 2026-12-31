@@ -6,6 +6,7 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import { POSTCARD_THEMES } from '@/lib/postal/postcard-variants';
+import type { SharedLinkAccessMode } from '@/lib/postal/shared-link-types';
 import type { DeskDraft } from '@/types/desk';
 
 export interface SealedLinkPreviewCardProps {
@@ -15,6 +16,7 @@ export interface SealedLinkPreviewCardProps {
   originCityName: string;
   sealInitials: string;
   recipientLabel: string;
+  accessMode: SharedLinkAccessMode;
   holdEnabled: boolean;
   unlockLocal: string;
 }
@@ -26,6 +28,7 @@ export function SealedLinkPreviewCard({
   originCityName,
   sealInitials,
   recipientLabel,
+  accessMode,
   holdEnabled,
   unlockLocal,
 }: SealedLinkPreviewCardProps) {
@@ -57,15 +60,21 @@ export function SealedLinkPreviewCard({
   return (
     <div className="dispatch-preview-wrap dispatch-channel-panel-enter">
       <div className="dispatch-preview-caption">
-        <span>Live sealed envelope preview</span>
+        <span>Preview</span>
         <span className="dispatch-preview-badge">
-          {formattedHold ? 'Time-locked' : 'Sealed Link'}
+          {accessMode === 'PUBLIC'
+            ? formattedHold
+              ? 'Public · Timed'
+              : 'Public'
+            : formattedHold
+              ? 'Time-locked'
+              : 'Private'}
         </span>
       </div>
 
       <article
         className={`sealed-preview-envelope ${draft.paper} ${draft.frame} ${draft.ink} ${draft.font}`}
-        aria-label="Live sealed envelope preview"
+        aria-label="Sealed envelope preview"
         style={
           {
             '--letter-font': letterFont,
@@ -134,7 +143,11 @@ export function SealedLinkPreviewCard({
 
         <div className="sealed-preview-pocket-body">
           <h3 className="sealed-preview-recipient">
-            {trimmedRecipient ? `For ${trimmedRecipient}` : 'Private Link Recipient'}
+            {trimmedRecipient
+              ? `For ${trimmedRecipient}`
+              : accessMode === 'PUBLIC'
+                ? 'Anyone with the link'
+                : 'Private recipient'}
           </h3>
           <div className="sealed-preview-sender">
             {`From ${displaySender}${senderPoBox ? ` · ${senderPoBox}` : ''} · ${cityShort}`}

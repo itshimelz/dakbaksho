@@ -429,6 +429,7 @@ export const sharedLetterLinks = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     slug: text('slug').notNull().unique(),
     recipientLabel: text('recipient_label'),
+    accessMode: text('access_mode').notNull().default('SINGLE_RECIPIENT'),
     unlockAt: timestamp('unlock_at', { withTimezone: true }),
     openedAt: timestamp('opened_at', { withTimezone: true }),
     openCount: integer('open_count').notNull().default(0),

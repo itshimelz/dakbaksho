@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import org.dakbaksho.app.core.model.DakbakshoJson
 import org.dakbaksho.app.core.network.ApiResponse
 import org.dakbaksho.app.data.remote.SharedLinksApi
+import org.dakbaksho.app.domain.model.SharedLinkAccessMode
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkMutationResult
 import org.dakbaksho.app.domain.model.SharedLinkOpenInsightEvent
@@ -182,6 +183,7 @@ class SharedLinksRepositoryImpl(
         val shareUrl: String = "",
         val sharePath: String = "",
         val recipientLabel: String? = null,
+        val accessMode: String = "SINGLE_RECIPIENT",
         val status: String = "SEALED",
         val unlockAtMs: Long? = null,
         val openedAtMs: Long? = null,
@@ -211,6 +213,7 @@ class SharedLinksRepositoryImpl(
             shareUrl = shareUrl,
             sharePath = sharePath.ifBlank { "/l/$slug" },
             recipientLabel = recipientLabel?.trim()?.takeIf { it.isNotEmpty() },
+            accessMode = SharedLinkAccessMode.fromWire(accessMode),
             status = SharedLinkStatus.fromWire(status),
             unlockAtMs = unlockAtMs,
             openedAtMs = openedAtMs,

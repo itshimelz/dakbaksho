@@ -461,3 +461,62 @@ test('auto-freeze tripwire and FROZEN status priority work correctly', () => {
     'REVOKED'
   );
 });
+
+test('public sealed links accept PUBLIC mode, hide alreadyOpened, and never expose reply letterId', () => {
+  const parsedDefault = createSharedLetterSchema.safeParse({
+    clientDispatchId: '11111111-1111-4111-8111-111111111111',
+    senderCity: 'dhaka',
+    stationery: SAMPLE_STATIONERY,
+    body: 'Public New Year greeting.',
+  });
+  assert.equal(parsedDefault.success, true);
+  assert.equal(parsedDefault.data?.accessMode, 'SINGLE_RECIPIENT');
+
+  const parsedPublic = createSharedLetterSchema.safeParse({
+    clientDispatchId: '11111111-1111-4111-8111-111111111111',
+    senderCity: 'dhaka',
+    accessMode: 'PUBLIC',
+    stationery: SAMPLE_STATIONERY,
+    body: 'Public New Year greeting.',
+  });
+  assert.equal(parsedPublic.success, true);
+  assert.equal(parsedPublic.data?.accessMode, 'PUBLIC');
+
+  assert.equal(
+    createSharedLetterSchema.safeParse({
+      clientDispatchId: '11111111-1111-4111-8111-111111111111',
+      senderCity: 'dhaka',
+      accessMode: 'ANYONE',
+      stationery: SAMPLE_STATIONERY,
+      body: 'Invalid mode.',
+    }).success,
+    false
+  );
+
+  const nowMs = 1_000_000;
+  const payload = buildPublicSealedLinkPayload(
+    {
+      slug: 'AbCd1234EfGh',
+      letterId: '11111111-1111-4111-8111-111111111111',
+      recipientLabel: 'Everyone',
+      accessMode: 'PUBLIC',
+      senderDisplayName: 'Rahat',
+      senderPoBoxCode: 'BD-1000-23456',
+      senderPostalAddress: 'rahat@dakbaksho.org',
+      senderCitySlug: 'dhaka',
+      sentAt: new Date(nowMs - 5_000),
+      unlockAt: null,
+      openedAt: new Date(nowMs - 1_000),
+      stationerySpec: SAMPLE_STATIONERY,
+      salutation: 'Friends,',
+      bodyText: 'Open to all.',
+      closing: 'Warmly,',
+    },
+    nowMs,
+    { exposeReplyLetterId: true }
+  );
+
+  assert.equal(payload.accessMode, 'PUBLIC');
+  assert.equal(payload.alreadyOpened, false);
+  assert.equal(payload.letterId, null);
+});

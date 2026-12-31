@@ -88,9 +88,10 @@ export default function PrivacyPolicyPage() {
         </p>
         <ul className="legal-list">
           <li>
-            <strong>Single-Recipient Binding</strong> — Once broken, a sealed link binds to the
-            recipient&apos;s browser via a signed <code>HttpOnly</code> claim cookie. Senders may
-            hold a seal until an unlock time or revoke it at any moment.
+            <strong>Access Modes</strong> — Default 1-to-1 links bind to the recipient&apos;s
+            browser via a signed <code>HttpOnly</code> claim cookie after opening. Optional Public
+            links allow anyone with the URL to open the letter (with replies disabled). Senders
+            may hold a seal until an unlock time or revoke either mode at any moment.
           </li>
           <li>
             <strong>Open Insights</strong> — On open, Dakbaksho logs the timestamp, a keyed HMAC

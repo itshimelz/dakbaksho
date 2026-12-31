@@ -267,7 +267,11 @@ internal fun SealedLinkDetailsAccordion(
                     },
                 )
                 Text(
-                    text = "${item.openCount} ${if (item.openCount == 1) "open" else "opens"} · ${item.replyCount} ${if (item.replyCount == 1) "reply" else "replies"} · ${timingLabelAndValue.second}",
+                    text = if (item.isPublic) {
+                        "${item.openCount} ${if (item.openCount == 1) "open" else "opens"} · Public · ${timingLabelAndValue.second}"
+                    } else {
+                        "${item.openCount} ${if (item.openCount == 1) "open" else "opens"} · ${item.replyCount} ${if (item.replyCount == 1) "reply" else "replies"} · ${timingLabelAndValue.second}"
+                    },
                     fontFamily = SpecialEliteFontFamily,
                     fontSize = 10.sp,
                     letterSpacing = 0.35.sp,
@@ -331,9 +335,9 @@ internal fun SealedLinkDetailsAccordion(
                             modifier = Modifier.weight(1f),
                         )
                         MetricTile(
-                            label = "REPLIES",
-                            value = item.replyCount.toString(),
-                            isCount = true,
+                            label = if (item.isPublic) "ACCESS" else "REPLIES",
+                            value = if (item.isPublic) "Public" else item.replyCount.toString(),
+                            isCount = !item.isPublic,
                             borderColor = cardBorder,
                             modifier = Modifier.weight(1f),
                         )

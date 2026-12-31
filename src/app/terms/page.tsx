@@ -115,6 +115,13 @@ export default function TermsPage() {
               </td>
             </tr>
             <tr>
+              <th scope="row">Public vs. 1-to-1</th>
+              <td>
+                Default links lock to a single recipient who may reply. Public links let anyone
+                with the URL read the letter with replies disabled.
+              </td>
+            </tr>
+            <tr>
               <th scope="row">Traffic protection</th>
               <td>
                 Links experiencing unusual request spikes may be automatically paused until the

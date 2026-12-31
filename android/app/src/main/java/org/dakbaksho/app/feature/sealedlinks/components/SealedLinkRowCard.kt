@@ -36,6 +36,7 @@ import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import org.dakbaksho.app.core.theme.letterFontSpec
 import org.dakbaksho.app.core.ui.ArchivalBadge
+import org.dakbaksho.app.core.ui.ArchivalBadgeTone
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalIcons
@@ -88,7 +89,7 @@ internal fun SealedLinkRowCard(
         if (item.openCount > 0) {
             add("${item.openCount} ${if (item.openCount == 1) "view" else "views"}")
         }
-        if (item.replyCount > 0) {
+        if (!item.isPublic && item.replyCount > 0) {
             add("${item.replyCount} ${if (item.replyCount == 1) "reply" else "replies"}")
         }
     }.joinToString(" · ")
@@ -145,6 +146,12 @@ internal fun SealedLinkRowCard(
                             null
                         },
                     )
+                    if (item.isPublic) {
+                        ArchivalBadge(
+                            text = "Public",
+                            tone = ArchivalBadgeTone.SUCCESS,
+                        )
+                    }
                 }
 
                 if (metaLine.isNotBlank()) {

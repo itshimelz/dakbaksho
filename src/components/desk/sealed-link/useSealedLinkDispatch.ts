@@ -8,6 +8,7 @@ import {
   SHARED_LINK_MAX_HOLD_MS,
   SHARED_LINK_MIN_HOLD_MS,
   type CreateSharedLetterResponse,
+  type SharedLinkAccessMode,
   type SharedLinkQuota,
 } from '@/lib/postal/shared-link-types';
 import { buildShareUrl, isHoldTimestampValid } from '@/lib/postal/shared-link-utils';
@@ -107,6 +108,7 @@ export function useSealedLinkDispatch({
   onResetTurnstile,
 }: UseSealedLinkDispatchParams) {
   const [sealedRecipientLabel, setRecipientLabelState] = useState('');
+  const [sealedAccessMode, setAccessModeState] = useState<SharedLinkAccessMode>('SINGLE_RECIPIENT');
   const [sealedHoldEnabled, setHoldEnabledState] = useState(false);
   const [sealedUnlockLocal, setUnlockLocalState] = useState('');
   const [sealedQuota, setSealedQuota] = useState<SharedLinkQuota | null>(null);
@@ -174,6 +176,11 @@ export function useSealedLinkDispatch({
 
   const setSealedRecipientLabel = useCallback((value: string) => {
     setRecipientLabelState(value);
+    setSealedError(null);
+  }, []);
+
+  const setSealedAccessMode = useCallback((mode: SharedLinkAccessMode) => {
+    setAccessModeState(mode);
     setSealedError(null);
   }, []);
 
@@ -267,6 +274,7 @@ export function useSealedLinkDispatch({
         senderName: draft.senderName.trim() || userName || '',
         senderCity: safeSenderCity,
         recipientLabel: trimmedRecipientLabel,
+        accessMode: sealedAccessMode,
         unlockAt: unlockAtIso,
         stationery: {
           paper: draft.paper,
@@ -331,6 +339,7 @@ export function useSealedLinkDispatch({
         slug: data.slug,
         sharePath: data.sharePath || `/l/${data.slug}`,
         shareUrl: data.shareUrl || buildShareUrl(data.slug),
+        accessMode: data.accessMode === 'PUBLIC' ? 'PUBLIC' : sealedAccessMode,
         unlockAt: data.unlockAt ?? unlockAtIso,
         unlockAtMs:
           typeof data.unlockAtMs === 'number'
@@ -352,6 +361,7 @@ export function useSealedLinkDispatch({
       setSealedResultRecipientLabel(trimmedRecipientLabel || null);
       setSealedResult(normalizedResult);
       setRecipientLabelState('');
+      setAccessModeState('SINGLE_RECIPIENT');
       setHoldEnabledState(false);
       setUnlockLocalState('');
       setHoldBounds(computeHoldBounds());
@@ -379,6 +389,7 @@ export function useSealedLinkDispatch({
     sealedHoldEnabled,
     sealedUnlockLocal,
     sealedRecipientLabel,
+    sealedAccessMode,
     userName,
     honeypot,
     getFormLoadedAtMs,
@@ -394,6 +405,8 @@ export function useSealedLinkDispatch({
   return {
     sealedRecipientLabel,
     setSealedRecipientLabel,
+    sealedAccessMode,
+    setSealedAccessMode,
     sealedHoldEnabled,
     setSealedHoldEnabled,
     sealedUnlockLocal,

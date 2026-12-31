@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
-import { notifications, pushSubscriptions, userMailboxCounters } from '@/db/schema';
+import {
+  notifications,
+  pushSubscriptions,
+  sharedLetterLinks,
+  userMailboxCounters,
+} from '@/db/schema';
 import { auth } from '@/lib/auth';
 import {
   SEALED_CLAIM_COOKIE_NAME,
@@ -47,16 +52,34 @@ export async function POST(
       const ip = getClientIp(request);
       const ipHash = hashAnonFingerprint(ip, 'share_open');
 
-      const [ipLimit, slugLimit, globalSlugLimit] = await Promise.all([
+      const [ipLimit, slugLimit, linkAccess] = await Promise.all([
         checkPersistentRateLimit(`rl:share_open_ip:${ipHash}`, 30, 60),
         checkPersistentRateLimit(`rl:share_open_slug:${ipHash}:${slug.slice(0, 32)}`, 10, 60),
-        checkPersistentRateLimit(`rl:share_open_global:${slug.slice(0, 32)}`, 25, 3600),
+        db
+          .select({ accessMode: sharedLetterLinks.accessMode })
+          .from(sharedLetterLinks)
+          .where(eq(sharedLetterLinks.slug, slug))
+          .limit(1)
+          .then((rows) => rows[0]?.accessMode ?? null),
       ]);
-      if (!ipLimit.allowed || !slugLimit.allowed || !globalSlugLimit.allowed) {
+      if (!ipLimit.allowed || !slugLimit.allowed) {
         return NextResponse.json(
           { error: 'Too many requests. Please pause a moment before opening again.' },
           { status: 429, headers: NO_STORE_HEADERS }
         );
+      }
+      if (linkAccess !== 'PUBLIC') {
+        const globalSlugLimit = await checkPersistentRateLimit(
+          `rl:share_open_global:${slug.slice(0, 32)}`,
+          25,
+          3600
+        );
+        if (!globalSlugLimit.allowed) {
+          return NextResponse.json(
+            { error: 'Too many requests. Please pause a moment before opening again.' },
+            { status: 429, headers: NO_STORE_HEADERS }
+          );
+        }
       }
 
       const rawClaimCookie = request.cookies.get(SEALED_CLAIM_COOKIE_NAME)?.value;

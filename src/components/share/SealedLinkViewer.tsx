@@ -204,9 +204,10 @@ export function SealedLinkViewer({
   const footerSub = payload.senderPoBoxCode
     ? `${payload.senderPoBoxCode} · ${senderCityLabel}`
     : senderCityLabel;
+  const isPublic = payload.accessMode === 'PUBLIC';
   const promptText = isLocked
     ? 'Locked'
-    : payload.alreadyOpened
+    : !isPublic && payload.alreadyOpened
       ? 'Tap to view again'
       : 'Tap to open';
   const newYearEdition = resolveNewYearEdition(payload.serverNowMs);
@@ -243,7 +244,7 @@ export function SealedLinkViewer({
             kickerText="From the desk of"
             headingText={payload.senderDisplayName}
             metaText={metaLine}
-            badgeText={!isLocked && payload.alreadyOpened ? 'Opened earlier' : null}
+            badgeText={!isLocked && !isPublic && payload.alreadyOpened ? 'Opened earlier' : null}
             footerTitle={footerTitle}
             footerSub={footerSub}
             promptText={promptText}

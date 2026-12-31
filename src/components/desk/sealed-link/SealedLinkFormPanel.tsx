@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CalendarIcon, SealLinkIcon } from '@/components/icons/PostalIcons';
+import { AtlasIcon, CalendarIcon, SealLinkIcon } from '@/components/icons/PostalIcons';
 import {
   ArchivalDateTimePicker,
   formatReleaseLabel,
 } from '@/components/ui/ArchivalDateTimePicker';
-import type { SharedLinkQuota } from '@/lib/postal/shared-link-types';
+import type { SharedLinkAccessMode, SharedLinkQuota } from '@/lib/postal/shared-link-types';
 
 export interface SealedLinkFormPanelProps {
   id?: string;
@@ -17,6 +17,8 @@ export interface SealedLinkFormPanelProps {
   onRetryQuota: () => void;
   recipientLabel: string;
   onRecipientLabelChange: (value: string) => void;
+  accessMode: SharedLinkAccessMode;
+  onAccessModeChange: (mode: SharedLinkAccessMode) => void;
   holdEnabled: boolean;
   onHoldEnabledChange: (enabled: boolean) => void;
   unlockLocal: string;
@@ -36,6 +38,8 @@ export function SealedLinkFormPanel({
   onRetryQuota,
   recipientLabel,
   onRecipientLabelChange,
+  accessMode,
+  onAccessModeChange,
   holdEnabled,
   onHoldEnabledChange,
   unlockLocal,
@@ -113,45 +117,85 @@ export function SealedLinkFormPanel({
           className="postcard-line-input"
           style={inputFontFamily ? { fontFamily: inputFontFamily } : undefined}
           maxLength={80}
-          placeholder="Recipient label (optional)"
+          placeholder="e.g. Maya, or leave blank"
           value={recipientLabel}
           onChange={(e) => onRecipientLabelChange(e.target.value)}
         />
 
-        <div className="sealed-hold-row">
-          <div className="sealed-hold-lead">
-            <CalendarIcon className="btn-svg-ico btn-ico-xs sealed-hold-ico" />
-            <label htmlFor="sealedHoldToggle" className="sealed-hold-label">
-              Hold seal until
-            </label>
+        <div className="sealed-options-group">
+          <div className="sealed-option-block">
+            <div className="sealed-hold-row">
+              <div className="sealed-hold-lead">
+                <CalendarIcon className="btn-svg-ico btn-ico-xs sealed-hold-ico" />
+                <div className="sealed-option-copy">
+                  <label htmlFor="sealedHoldToggle" className="sealed-hold-label">
+                    Hold seal until
+                  </label>
+                  <span id="sealedHoldHint" className="sealed-option-hint">
+                    {holdEnabled ? 'Locked until the chosen time' : 'Opens right away'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                id="sealedHoldToggle"
+                type="button"
+                role="switch"
+                aria-checked={holdEnabled}
+                aria-describedby="sealedHoldHint"
+                className={`ui-switch-track sealed-hold-switch${holdEnabled ? ' is-checked' : ''}`}
+                onClick={() => handleToggleHold(!holdEnabled)}
+              >
+                <span className="ui-switch-thumb" aria-hidden="true" />
+              </button>
+            </div>
+
+            {holdEnabled ? (
+              <button
+                type="button"
+                id="sealedUnlockAtTrigger"
+                className="sealed-hold-date-btn"
+                onClick={() => setPickerOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={pickerOpen}
+              >
+                <span className="sealed-hold-date-text">
+                  {releaseLabel || 'Choose date & time'}
+                </span>
+                <span className="sealed-hold-date-action">Edit</span>
+              </button>
+            ) : null}
           </div>
 
-          {holdEnabled ? (
-            <button
-              type="button"
-              id="sealedUnlockAtTrigger"
-              className="sealed-hold-date-btn"
-              onClick={() => setPickerOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={pickerOpen}
-            >
-              <span className="sealed-hold-date-text">
-                {releaseLabel || 'Choose date & time'}
-              </span>
-              <span className="sealed-hold-date-action">Edit</span>
-            </button>
-          ) : null}
+          <div className="sealed-hold-row">
+            <div className="sealed-hold-lead">
+              <AtlasIcon className="btn-svg-ico btn-ico-xs sealed-hold-ico" />
+              <div className="sealed-option-copy">
+                <label htmlFor="sealedPublicToggle" className="sealed-hold-label">
+                  Public link
+                </label>
+                <span id="sealedPublicHint" className="sealed-option-hint">
+                  {accessMode === 'PUBLIC'
+                    ? 'Anyone with link · No replies'
+                    : 'Private · One recipient can reply'}
+                </span>
+              </div>
+            </div>
 
-          <button
-            id="sealedHoldToggle"
-            type="button"
-            role="switch"
-            aria-checked={holdEnabled}
-            className={`ui-switch-track sealed-hold-switch${holdEnabled ? ' is-checked' : ''}`}
-            onClick={() => handleToggleHold(!holdEnabled)}
-          >
-            <span className="ui-switch-thumb" aria-hidden="true" />
-          </button>
+            <button
+              id="sealedPublicToggle"
+              type="button"
+              role="switch"
+              aria-checked={accessMode === 'PUBLIC'}
+              aria-describedby="sealedPublicHint"
+              className={`ui-switch-track sealed-hold-switch${accessMode === 'PUBLIC' ? ' is-checked' : ''}`}
+              onClick={() =>
+                onAccessModeChange(accessMode === 'PUBLIC' ? 'SINGLE_RECIPIENT' : 'PUBLIC')
+              }
+            >
+              <span className="ui-switch-thumb" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 

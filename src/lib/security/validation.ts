@@ -251,6 +251,7 @@ export const createSharedLetterSchema = z
       .refine((val) => !hasControlChars(val), 'Recipient label contains invalid control characters.')
       .optional()
       .default(''),
+    accessMode: z.enum(['SINGLE_RECIPIENT', 'PUBLIC']).optional().default('SINGLE_RECIPIENT'),
     unlockAt: z.string().datetime({ offset: true }).nullable().optional(),
     honeypot: z.string().max(120).optional(),
     formLoadedAtMs: z.number().int().positive().optional(),

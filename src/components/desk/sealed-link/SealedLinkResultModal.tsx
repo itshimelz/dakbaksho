@@ -157,6 +157,12 @@ export function SealedLinkResultModal({
       <div className="sealed-result-body">
         <div className="sealed-created-url-box">{shareUrl}</div>
 
+        {result.accessMode === 'PUBLIC' ? (
+          <div className="sealed-dispatch-note" role="note">
+            Public link · Anyone with this link can open it (no replies).
+          </div>
+        ) : null}
+
         {result.unlockAtMs ? (
           <div className="sealed-dispatch-note" role="note">
             Unlocks {formatUnlockTimestamp(result.unlockAtMs)}

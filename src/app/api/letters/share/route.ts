@@ -134,6 +134,7 @@ export async function POST(request: NextRequest) {
         senderName: input.senderName,
         senderCity: input.senderCity,
         recipientLabel,
+        accessMode: input.accessMode,
         unlockAt: unlockAtDate,
         salutation: input.salutation.trim() || 'Dear Friend,',
         body: input.body.trim(),

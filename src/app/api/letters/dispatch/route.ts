@@ -485,6 +485,7 @@ export async function POST(request: NextRequest) {
             const [refLink] = await db
               .select({
                 slug: sharedLetterLinks.slug,
+                accessMode: sharedLetterLinks.accessMode,
                 unlockAt: sharedLetterLinks.unlockAt,
                 openedAt: sharedLetterLinks.openedAt,
                 claimedTokenHash: sharedLetterLinks.claimedTokenHash,
@@ -494,6 +495,15 @@ export async function POST(request: NextRequest) {
               .from(sharedLetterLinks)
               .where(eq(sharedLetterLinks.letterId, refLetter.letterId))
               .limit(1);
+            if (refLink?.accessMode === 'PUBLIC') {
+              return NextResponse.json(
+                {
+                  error: 'Replies are disabled for public sealed links.',
+                  code: 'PUBLIC_LINK_NO_REPLY',
+                },
+                { status: 403 }
+              );
+            }
             const unlocked = !refLink?.unlockAt || refLink.unlockAt.getTime() <= Date.now();
             const claimToken = refLink
               ? getClaimTokenForSlug(

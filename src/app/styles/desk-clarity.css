@@ -125,11 +125,15 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 .dispatch-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  padding: 12px 0 4px;
+  padding: 10px 0 2px;
   border: none;
   background-color: transparent;
+}
+
+.dispatch-section-recipient .postcard-address-lines {
+  gap: 8px;
 }
 
 .dispatch-section-recipient,
@@ -138,10 +142,14 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   background-color: transparent;
 }
 
+.dispatch-section-sender {
+  padding-top: 16px;
+}
+
 .postcard-to-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -176,13 +184,22 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   align-items: center;
   gap: 6px;
   min-height: 28px;
+  border: none;
+  background: transparent;
   font-family: var(--font-stamp);
   font-size: 0.6rem;
   font-weight: 400;
   letter-spacing: 0.09em;
   line-height: 1;
   text-transform: uppercase;
+  color: var(--ink-secondary);
   cursor: pointer;
+  touch-action: manipulation;
+  transition: color 140ms ease;
+}
+
+.dispatch-anon-inline-toggle:hover {
+  color: var(--ink-primary);
 }
 
 .dispatch-anon-inline-toggle .vintage-checkbox {
@@ -194,27 +211,14 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   flex-shrink: 0;
 }
 
-.dispatch-disclosure-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 28px;
-  min-height: 28px;
-  padding-block: 0;
-  padding-inline: 8px;
-  font-family: var(--font-stamp);
-  font-size: 0.6rem;
-  font-weight: 400;
-  letter-spacing: 0.09em;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
 .dispatch-section-recipient .route-party-badge,
 .dispatch-section-sender .route-party-badge {
-  min-width: 44px;
+  min-width: 46px;
   text-align: center;
+}
+
+.dispatch-section-recipient label.route-party-badge {
+  cursor: pointer;
 }
 
 .dispatch-section .compact-chip-btn,
@@ -305,10 +309,14 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 .dispatch-route-summary-bar,
 .dispatch-sender-bar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
+}
+
+.dispatch-route-summary-bar {
+  align-items: flex-start;
 }
 
 .dispatch-route-summary-copy {
@@ -348,17 +356,20 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 .dispatch-disclosure-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 4px;
-  padding: 4px 8px;
-  min-width: 98px;
+  height: 28px;
   min-height: 28px;
+  padding-block: 0;
+  padding-inline: 8px;
   background: transparent;
   border: none;
   color: var(--ink-secondary);
   font-family: var(--font-stamp);
-  font-size: 0.62rem;
-  letter-spacing: 0.06em;
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
@@ -385,7 +396,7 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   width: 100%;
   margin: 0;
   border: none;
-  border-left: 2px solid var(--wax-red);
+  border-inline-start: 2px solid var(--wax-red);
   background-color: rgba(36, 28, 24, 0.035);
 }
 
@@ -432,35 +443,6 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.dispatch-sender-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.dispatch-anon-inline-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 2px;
-  min-height: 28px;
-  border: none;
-  background: transparent;
-  font-family: var(--font-stamp);
-  font-size: 0.62rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ink-secondary);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: color 140ms ease;
-}
-
-.dispatch-anon-inline-toggle:hover {
-  color: var(--ink-primary);
 }
 
 .dispatch-sender-drawer {

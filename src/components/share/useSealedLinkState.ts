@@ -279,8 +279,12 @@ export function useSealedLinkState(
       setIsSenderPreview(Boolean(openData.senderPreview));
       const hydrated: PublicSealedLinkPayload = {
         ...payload,
+        accessMode: openData.accessMode ?? payload.accessMode,
         locked: false,
-        alreadyOpened: !openData.firstOpen || payload.alreadyOpened,
+        alreadyOpened:
+          (openData.accessMode ?? payload.accessMode) === 'PUBLIC'
+            ? false
+            : !openData.firstOpen || payload.alreadyOpened,
         letterId: openData.letterId,
         salutation: openData.salutation,
         bodyText: openData.bodyText,
