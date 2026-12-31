@@ -114,9 +114,9 @@ export function SettingsAccountSection({
 
             <div className="setting-action-row">
               <div className="setting-copy">
-                <div className="setting-title">About &amp; Privacy</div>
+                <div className="setting-title">Information &amp; Policies</div>
                 <div className="setting-desc">
-                  How transit, Private Mail, and correspondence privacy work.
+                  About Dakbaksho, privacy commitments, terms of service, and support.
                 </div>
               </div>
               <div className="legal-inline-actions">
@@ -125,6 +125,12 @@ export function SettingsAccountSection({
                 </Link>
                 <Link href="/privacy" className="ui-btn ui-btn--secondary ui-btn--sm">
                   Privacy
+                </Link>
+                <Link href="/terms" className="ui-btn ui-btn--secondary ui-btn--sm">
+                  Terms
+                </Link>
+                <Link href="/contact" className="ui-btn ui-btn--secondary ui-btn--sm">
+                  Contact
                 </Link>
               </div>
             </div>

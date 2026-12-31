@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic';
 import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { useReplyShareHandoff } from '@/components/desk/useReplyShareHandoff';
+import { SOCIAL_LINKS } from '@/lib/constants/social';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -2901,6 +2902,57 @@ function PostalDeskAppInner({
                       </svg>
                       <span>Privacy Policy</span>
                     </Link>
+                    <Link
+                      href="/terms"
+                      id="termsNavBtn"
+                      role="menuitem"
+                      className="desk-menu-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M5 3.5H13.5L15.5 5.5V16.5H5V3.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        <path d="M7.5 8H13M7.5 11H13M7.5 14H10.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                      </svg>
+                      <span>Terms of Service</span>
+                    </Link>
+                    <Link
+                      href="/contact"
+                      id="contactNavBtn"
+                      role="menuitem"
+                      className="desk-menu-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <rect x="2.8" y="4.5" width="14.4" height="11" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M3.2 5L10 10.6L16.8 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span>Contact</span>
+                    </Link>
+                    <div className="desk-menu-divider" />
+                    <div className="desk-menu-social-row" role="group" aria-label="Follow Dakbaksho">
+                      {SOCIAL_LINKS.map((social) => (
+                        <a
+                          key={social.id}
+                          href={social.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="desk-menu-item desk-menu-social-link"
+                          aria-label={`Dakbaksho on ${social.label}`}
+                          onClick={() => setMenuOpen(false)}
+                        >
+                          {social.id === 'x' ? (
+                            <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                              <path d="M14.95 2.5h2.53l-5.53 6.32L18.45 17.5h-5.09l-3.99-5.22-4.56 5.22H2.28l5.91-6.76L1.95 2.5h5.22l3.61 4.77 4.17-4.77Zm-.89 13.48h1.4L6.39 3.94H4.89l9.17 12.04Z" />
+                            </svg>
+                          ) : (
+                            <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                              <path d="M11.15 17.5v-6.83h2.3l.34-2.66h-2.64V6.31c0-.77.21-1.3 1.32-1.3h1.41V2.62a19 19 0 0 0-2.06-.1c-2.04 0-3.43 1.24-3.43 3.53v1.96H6.09v2.66h2.3v6.83h2.76Z" />
+                            </svg>
+                          )}
+                          <span>{social.id === 'x' ? 'X' : 'Facebook'}</span>
+                        </a>
+                      ))}
+                    </div>
                   </div>
                 </Popover>
               </div>

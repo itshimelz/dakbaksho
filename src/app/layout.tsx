@@ -17,6 +17,7 @@ import {
 } from 'next/font/google';
 import { PwaBootstrap } from '@/components/pwa/PwaBootstrap';
 import { QueryProvider } from '@/components/providers/QueryProvider';
+import { TWITTER_SITE_HANDLE } from '@/lib/constants/social';
 import './globals.css';
 import './styles/web-craft.css';
 import './styles/primitives.css';
@@ -222,6 +223,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
+    site: TWITTER_SITE_HANDLE,
+    creator: TWITTER_SITE_HANDLE,
     title: 'Dakbaksho — Vintage Letter Post',
     description:
       'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
