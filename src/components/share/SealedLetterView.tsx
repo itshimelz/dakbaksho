@@ -18,6 +18,7 @@ import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/station
 import {
   registerNativeBackHandler,
   setNativeReaderEdgeGestures,
+  setNativeWebModalOverlay,
 } from '@/lib/native-bridge';
 import { measureLetterLayout } from '@/lib/postal/measure-pages';
 import type { PublicSealedLinkPayload } from '@/lib/postal/shared-link-types';
@@ -214,6 +215,13 @@ export function SealedLetterView({
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
   }, [moreOpen]);
+
+  useEffect(() => {
+    setNativeWebModalOverlay(shareOpen || moreOpen);
+    return () => {
+      setNativeWebModalOverlay(false);
+    };
+  }, [shareOpen, moreOpen]);
 
   useEffect(() => {
     setNativeReaderEdgeGestures(true);
@@ -461,7 +469,7 @@ export function SealedLetterView({
         </div>
       ) : null}
 
-      <div className="sealed-actions-bar">
+      <div className={`sealed-actions-bar${isSenderPreview ? ' is-preview' : ''}`}>
         {!isSenderPreview ? (
           <a href={replyHref} className="sealed-action-btn primary">
             <ReplyIcon className="btn-svg-ico btn-ico-sm" />

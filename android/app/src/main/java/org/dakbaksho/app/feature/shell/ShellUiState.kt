@@ -47,6 +47,7 @@ data class ShellUiState(
     val activeNativeSheet: ActiveNativeSheet? = null,
     val isDeskShellRoute: Boolean = true,
     val isSealedLinksRoute: Boolean = false,
+    val isSealedLetterViewerRoute: Boolean = false,
     val webBridgeSynced: Boolean = false,
     val webModalOverlay: Boolean = false,
     val hasLoadError: Boolean = false,

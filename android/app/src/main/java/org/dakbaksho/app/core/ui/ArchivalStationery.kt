@@ -45,11 +45,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextIndent
@@ -762,7 +764,22 @@ fun ArchivalLetterSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             val lineHeightPx = with(density) { fontSpec.lineHeightSp.sp.toPx() }
+            val lineGapDp = with(density) { fontSpec.lineHeightSp.sp.toDp() }
             val bodyStartPad = if (isLined) 14.dp else 0.dp
+            val lineStyle = remember(fontSpec.fontFamily, fontSpec.bodySizeSp, fontSpec.lineHeightSp, textInk) {
+                TextStyle(
+                    fontFamily = fontSpec.fontFamily,
+                    fontSize = fontSpec.bodySizeSp.sp,
+                    lineHeight = fontSpec.lineHeightSp.sp,
+                    color = textInk,
+                    textIndent = TextIndent(firstLine = 26.sp),
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Bottom,
+                        trim = LineHeightStyle.Trim.None,
+                    ),
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -782,8 +799,9 @@ fun ArchivalLetterSheet(
                                 )
                             }
                             val step = lineHeightPx.coerceAtLeast(1f)
-                            var y = step
-                            while (y <= size.height + 2f) {
+                            val strokeHalf = 0.5.dp.toPx()
+                            var y = step - strokeHalf
+                            while (y <= size.height + 1f) {
                                 drawLine(
                                     color = ruleColor,
                                     start = Offset(0f, y),
@@ -794,23 +812,19 @@ fun ArchivalLetterSheet(
                             }
                         }
                     }
-                    .padding(start = bodyStartPad, bottom = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(fontSpec.lineHeightSp.dp * 0.5f),
+                    .padding(start = bodyStartPad),
+                verticalArrangement = Arrangement.spacedBy(lineGapDp),
             ) {
                 paragraphs.forEach { para ->
                     val formatted = remember(para) { parseFormattedLetterText(para) }
                     Text(
                         text = formatted,
-                        style = TextStyle(
-                            fontFamily = fontSpec.fontFamily,
-                            fontSize = fontSpec.bodySizeSp.sp,
-                            lineHeight = fontSpec.lineHeightSp.sp,
-                            color = textInk,
-                            textIndent = TextIndent(firstLine = 26.sp),
-                        ),
+                        style = lineStyle,
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             Box(
                 modifier = Modifier

@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var initialPageReady = false
     private var lastSystemBarDark: Boolean? = null
+    private var lastSystemBarLightOverlay: Boolean? = null
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -275,8 +276,12 @@ class MainActivity : ComponentActivity() {
                 webViewHost.syncNativeInsetsToWeb(statusBarDp, navBarDp)
             }
 
-            LaunchedEffect(uiState.chromeState.isGaslamp, uiState.showChrome) {
-                updateSystemBars(dark = uiState.chromeState.isGaslamp || !uiState.showChrome)
+            LaunchedEffect(uiState.chromeState.isGaslamp, uiState.showChrome, uiState.isSealedLetterViewerRoute) {
+                updateSystemBars(
+                    dark = uiState.chromeState.isGaslamp ||
+                        (!uiState.showChrome && !uiState.isSealedLetterViewerRoute),
+                    transparentLightBars = uiState.isSealedLetterViewerRoute,
+                )
             }
 
             LaunchedEffect(uiState.showNativeTransit, uiState.chromeState.isSignedIn) {
@@ -478,7 +483,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     ContactsOverlayHost(contactsViewModel = contactsViewModel)
-                    SealedLinksOverlayHost(sealedLinksViewModel = sealedLinksViewModel)
+                    SealedLinksOverlayHost(
+                        sealedLinksViewModel = sealedLinksViewModel,
+                        visible = uiState.showNativeSealedLinks,
+                    )
                     TransitOverlayHost(transitViewModel = transitViewModel)
 
                     pendingRemoveContact?.let { contact ->
@@ -573,9 +581,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateSystemBars(dark: Boolean) {
-        if (lastSystemBarDark == dark) return
+    private fun updateSystemBars(dark: Boolean, transparentLightBars: Boolean = false) {
+        if (lastSystemBarDark == dark && lastSystemBarLightOverlay == transparentLightBars) return
         lastSystemBarDark = dark
+        lastSystemBarLightOverlay = transparentLightBars
+        if (transparentLightBars) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            )
+            return
+        }
         val topColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
         val navColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_DESK_BG)
         enableEdgeToEdge(
@@ -842,7 +858,9 @@ private fun ContactsOverlayHost(
 @Composable
 private fun SealedLinksOverlayHost(
     sealedLinksViewModel: SealedLinksViewModel,
+    visible: Boolean,
 ) {
+    if (!visible) return
     val hasOverlay by remember(sealedLinksViewModel) {
         sealedLinksViewModel.uiState
             .map { it.previewItem != null || it.pendingRevokeItem != null }

@@ -82,9 +82,12 @@ internal fun SealedLinkRowCard(
         }
     }
 
-    val dateText = formatSealedDateTime(item.sentAtMs)
-    val activitySub = buildList {
-        if (item.openCount > 0) add("${item.openCount}×")
+    val dateText = formatSealedShortDate(item.sentAtMs)
+    val metaLine = buildList {
+        if (dateText.isNotBlank()) add(dateText)
+        if (item.openCount > 0) {
+            add("${item.openCount} ${if (item.openCount == 1) "view" else "views"}")
+        }
         if (item.replyCount > 0) {
             add("${item.replyCount} ${if (item.replyCount == 1) "reply" else "replies"}")
         }
@@ -94,15 +97,15 @@ internal fun SealedLinkRowCard(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (isRevoked) 0.72f else 1f)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onPreview),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             MiniEnvelopePreview(
                 paperId = item.stationery.paper,
@@ -116,19 +119,19 @@ internal fun SealedLinkRowCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = item.displayRecipient,
                         fontFamily = titleFont,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.5.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 15.sp,
+                        lineHeight = 18.sp,
                         color = palette.inkPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -144,24 +147,13 @@ internal fun SealedLinkRowCard(
                     )
                 }
 
-                if (dateText.isNotBlank()) {
+                if (metaLine.isNotBlank()) {
                     Text(
-                        text = dateText,
+                        text = metaLine,
                         fontFamily = SpecialEliteFontFamily,
                         fontSize = 10.sp,
-                        letterSpacing = 0.3.sp,
+                        letterSpacing = 0.25.sp,
                         color = palette.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (activitySub.isNotBlank()) {
-                    Text(
-                        text = activitySub,
-                        fontFamily = SpecialEliteFontFamily,
-                        fontSize = 10.sp,
-                        letterSpacing = 0.35.sp,
-                        color = palette.inkSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -170,10 +162,8 @@ internal fun SealedLinkRowCard(
 
             PostageStampGraphic(
                 stampId = item.stationery.stamp,
-                size = 26.dp,
-                modifier = Modifier
-                    .padding(top = 2.dp)
-                    .rotate(3f),
+                size = 22.dp,
+                modifier = Modifier.rotate(3f),
             )
         }
 
@@ -182,13 +172,14 @@ internal fun SealedLinkRowCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             ArchivalButton(
                 text = "View",
                 onClick = onPreview,
                 variant = ArchivalButtonVariant.SECONDARY,
                 compact = true,
-                modifier = Modifier.weight(1f),
+                modifier = if (isRevoked) Modifier else Modifier.weight(1f),
             )
 
             if (effectiveStatus == SharedLinkStatus.FROZEN) {
@@ -261,8 +252,8 @@ private fun MiniEnvelopePreview(
 
     Box(
         modifier = Modifier
-            .width(72.dp)
-            .height(48.dp)
+            .width(62.dp)
+            .height(42.dp)
             .background(basePaper, RectangleShape)
             .then(
                 when (frameId) {
@@ -356,9 +347,9 @@ private fun MiniEnvelopePreview(
             sealId = sealId,
             initials = initials,
             waxColorHex = waxColorHex,
-            size = 20.dp,
+            size = 18.dp,
             broken = opened,
-            modifier = Modifier.padding(top = if (opened) 6.dp else 0.dp),
+            modifier = Modifier.padding(top = if (opened) 5.dp else 0.dp),
         )
     }
 }

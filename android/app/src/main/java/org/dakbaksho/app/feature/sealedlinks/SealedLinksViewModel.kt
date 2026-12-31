@@ -111,6 +111,13 @@ class SealedLinksViewModel(
     fun onScreenHidden() {
         isScreenVisible = false
         stopCountdownTicker()
+        localState.update { current ->
+            if (current.previewSlug != null || current.pendingRevokeSlug != null) {
+                current.copy(previewSlug = null, pendingRevokeSlug = null)
+            } else {
+                current
+            }
+        }
     }
 
     fun refresh(force: Boolean = false, silent: Boolean = false) {
@@ -238,6 +245,7 @@ class SealedLinksViewModel(
 
     fun onOpenExternalLink(item: SharedLinkItem) {
         if (item.shareUrl.isBlank()) return
+        localState.update { it.copy(previewSlug = null) }
         emitEffect(SealedLinksEffect.OpenLinkUrl(item.shareUrl))
     }
 

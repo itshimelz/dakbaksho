@@ -54,6 +54,7 @@ class ShellViewModel(
         val activeNativeSheet: ActiveNativeSheet? = null,
         val isDeskShellRoute: Boolean = true,
         val isSealedLinksRoute: Boolean = false,
+        val isSealedLetterViewerRoute: Boolean = false,
         val webBridgeSynced: Boolean = false,
         val webModalOverlay: Boolean = false,
         val hasLoadError: Boolean = false,
@@ -77,6 +78,7 @@ class ShellViewModel(
             activeNativeSheet = local.activeNativeSheet,
             isDeskShellRoute = local.isDeskShellRoute,
             isSealedLinksRoute = local.isSealedLinksRoute,
+            isSealedLetterViewerRoute = local.isSealedLetterViewerRoute,
             webBridgeSynced = local.webBridgeSynced,
             webModalOverlay = local.webModalOverlay,
             hasLoadError = local.hasLoadError,
@@ -440,10 +442,13 @@ class ShellViewModel(
 
     fun onDestinationActive(destination: DeskDestination) {
         val isSealedLinks = destination == DeskDestination.SealedLinks
+        val isSealedViewer = destination is DeskDestination.WebRoute &&
+            DeskDestination.extractUrlPath(destination.url)?.startsWith("/l/") == true
         localState.update {
             it.copy(
                 isDeskShellRoute = destination.isDeskShellRoute,
                 isSealedLinksRoute = isSealedLinks,
+                isSealedLetterViewerRoute = isSealedViewer,
             )
         }
         val activeTab = destination.activeTab
@@ -455,10 +460,12 @@ class ShellViewModel(
     fun onRouteChanged(url: String?, isDeskRoute: Boolean = isDeskShellUrl(url)) {
         val normalizedPath = if (!url.isNullOrBlank()) DeskDestination.extractUrlPath(url) else null
         val isSealedLinks = normalizedPath == "/profile/shared"
+        val isSealedViewer = normalizedPath?.startsWith("/l/") == true
         localState.update {
             it.copy(
                 isDeskShellRoute = isDeskRoute,
                 isSealedLinksRoute = isSealedLinks,
+                isSealedLetterViewerRoute = isSealedViewer,
             )
         }
         if (!localState.value.webBridgeSynced && normalizedPath != null) {

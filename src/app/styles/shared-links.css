@@ -1913,16 +1913,18 @@ body.gaslamp-mode .shared-spec-paper-chip {
   }
 
   .shared-link-row-meta {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
     margin-top: 3px;
     font-size: 0.59rem;
     line-height: 1.35;
   }
 
   .shared-link-meta-sub::before {
-    content: none;
-    margin-inline: 0;
+    content: '·';
+    margin-inline: 5px;
+    opacity: 0.55;
   }
 
   .shared-link-row-end {
