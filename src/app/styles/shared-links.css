@@ -1679,6 +1679,11 @@ body.gaslamp-mode .shared-link-mini-env {
   animation: sharedLetterReveal 300ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
 }
 
+.shared-preview-letter-wrap .reader-clean-body,
+.shared-preview-letter-wrap .reader-clean-body p {
+  text-indent: 0;
+}
+
 @keyframes sharedDetailRise {
   from {
     opacity: 0;

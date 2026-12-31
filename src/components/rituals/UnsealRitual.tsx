@@ -4,7 +4,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
-import { FONT_MAP } from '@/lib/constants/stationery';
+import { FONT_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   DEFAULT_ANONYMOUS_SENDER_NAME,
   isDefaultAnonymousSenderName,
@@ -344,6 +344,7 @@ export function UnsealRitual({
             {
               '--letter-font': (FONT_MAP[currentLetter.font] ?? FONT_MAP['font-literary'])
                 .cssFamily,
+              '--env-paper-tex': `url('${(PAPER_MAP[currentLetter.paper] ?? PAPER_MAP['stock-cream']).textureUrl}')`,
             } as React.CSSProperties
           }
         >
