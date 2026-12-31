@@ -8,7 +8,7 @@ const FOOTER_LINKS: ReadonlyArray<{ href: string; label: string }> = [
   { href: '/contact', label: 'Contact' },
 ];
 
-const FOOTER_YEAR = new Date().getUTCFullYear();
+const FOOTER_YEAR = 2027;
 
 export function SiteFooter() {
   return (
