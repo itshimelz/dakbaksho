@@ -27,12 +27,6 @@ type Phase =
   | 'letter-unfolding'
   | 'handoff';
 
-function waitMs(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
-  });
-}
-
 export function UnsealRitual({
   letter,
   open,
@@ -195,6 +189,40 @@ export function UnsealRitual({
     timersRef.current = [];
   }
 
+  function scheduleLetterRise(target: LetterRecord, runId: number) {
+    const unfoldDelay = inline ? 620 : 680;
+    const handoffDelay = inline ? 1280 : 1500;
+    const doneDelay = inline ? 1400 : 1760;
+
+    setPhase('letter-rising');
+    setSubText('Drawing out your letter...');
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        if (runIdRef.current !== runId) return;
+        setPhase('letter-unfolding');
+        setSubText('Unfolding your correspondence...');
+        playVintageSound('paper', soundEnabled);
+      }, unfoldDelay)
+    );
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        if (runIdRef.current !== runId) return;
+        setPhase('handoff');
+      }, handoffDelay)
+    );
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        if (runIdRef.current !== runId) return;
+        onUnsealed(target);
+        setPhase('idle');
+        setSubText('Select the wax seal to break it and open the envelope.');
+      }, doneDelay)
+    );
+  }
+
   function scheduleReveal(target: LetterRecord, runId: number, reducedMotion: boolean) {
     if (reducedMotion) {
       setPhase('handoff');
@@ -213,41 +241,12 @@ export function UnsealRitual({
     playVintageSound('paper', soundEnabled);
 
     const riseAt = inline ? 640 : 680;
-    const unfoldAt = inline ? 1260 : 1360;
-    const handoffAt = inline ? 1920 : 2180;
-    const doneAt = inline ? 2040 : 2440;
 
     timersRef.current.push(
       window.setTimeout(() => {
         if (runIdRef.current !== runId) return;
-        setPhase('letter-rising');
-        setSubText('Drawing out your letter...');
+        scheduleLetterRise(target, runId);
       }, riseAt)
-    );
-
-    timersRef.current.push(
-      window.setTimeout(() => {
-        if (runIdRef.current !== runId) return;
-        setPhase('letter-unfolding');
-        setSubText('Unfolding your correspondence...');
-        playVintageSound('paper', soundEnabled);
-      }, unfoldAt)
-    );
-
-    timersRef.current.push(
-      window.setTimeout(() => {
-        if (runIdRef.current !== runId) return;
-        setPhase('handoff');
-      }, handoffAt)
-    );
-
-    timersRef.current.push(
-      window.setTimeout(() => {
-        if (runIdRef.current !== runId) return;
-        onUnsealed(target);
-        setPhase('idle');
-        setSubText('Select the wax seal to break it and open the envelope.');
-      }, doneAt)
     );
   }
 
@@ -266,19 +265,53 @@ export function UnsealRitual({
     setSubText('Breaking wax seal...');
 
     if (onBeforeUnseal) {
-      void Promise.all([
-        onBeforeUnseal().catch(() => null),
-        reducedMotion ? Promise.resolve() : waitMs(420),
-      ]).then(([hydrated]) => {
-        if (runIdRef.current !== runId) return;
-        if (!hydrated) {
-          setPhase('idle');
-          setSubText('Select the wax seal to break it and open the envelope.');
-          return;
-        }
-        setActiveLetter(hydrated);
-        scheduleReveal(hydrated, runId, reducedMotion);
+      let abortedEarly = false;
+      const pendingOpen = onBeforeUnseal().catch(() => null);
+
+      void pendingOpen.then((hydrated) => {
+        if (runIdRef.current !== runId || hydrated) return;
+        abortedEarly = true;
+        clearTimers();
+        setPhase('idle');
+        setSubText('Select the wax seal to break it and open the envelope.');
       });
+
+      if (reducedMotion) {
+        void pendingOpen.then((hydrated) => {
+          if (runIdRef.current !== runId || !hydrated) return;
+          setActiveLetter(hydrated);
+          scheduleReveal(hydrated, runId, true);
+        });
+        return;
+      }
+
+      const flapAt = 420;
+      const riseAt = inline ? 640 : 680;
+
+      timersRef.current.push(
+        window.setTimeout(() => {
+          if (runIdRef.current !== runId || abortedEarly) return;
+          setPhase('flap-open');
+          setSubText('Opening envelope flap...');
+          playVintageSound('paper', soundEnabled);
+
+          timersRef.current.push(
+            window.setTimeout(() => {
+              if (runIdRef.current !== runId || abortedEarly) return;
+              void pendingOpen.then((hydrated) => {
+                if (runIdRef.current !== runId || abortedEarly) return;
+                if (!hydrated) {
+                  setPhase('idle');
+                  setSubText('Select the wax seal to break it and open the envelope.');
+                  return;
+                }
+                setActiveLetter(hydrated);
+                scheduleLetterRise(hydrated, runId);
+              });
+            }, riseAt)
+          );
+        }, flapAt)
+      );
       return;
     }
 

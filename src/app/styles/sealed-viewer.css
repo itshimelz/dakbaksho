@@ -589,16 +589,10 @@ body:has(.sealed-stage) {
 
 .sealed-countdown-box {
   width: 100%;
-  background: linear-gradient(180deg, rgba(246, 236, 214, 0.92) 0%, rgba(235, 219, 186, 0.92) 100%);
-  border: 1.2px solid rgba(74, 54, 34, 0.56);
-  outline: 1px solid rgba(74, 54, 34, 0.24);
-  outline-offset: -4px;
-  padding: 16px 16px 15px;
+  padding: 6px 0 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 11px;
-  box-shadow: 0 10px 24px rgba(54, 36, 18, 0.18);
 }
 
 .sealed-countdown-heading {
@@ -620,22 +614,24 @@ body:has(.sealed-stage) {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0;
 }
 
 .sealed-countdown-cell {
-  padding: 9px 6px;
-  background: rgba(252, 246, 232, 0.72);
-  border: 1px solid rgba(74, 54, 34, 0.3);
+  padding: 6px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+}
+
+.sealed-countdown-cell:not(:first-child) {
+  border-inline-start: 1px solid rgba(74, 54, 34, 0.22);
 }
 
 .sealed-countdown-num {
   font-family: var(--font-stamp);
-  font-size: clamp(18px, 3.8vw, 22px);
+  font-size: clamp(22px, 4.6vw, 28px);
   font-weight: 400;
   line-height: 1.05;
   color: #21170e;
@@ -644,7 +640,7 @@ body:has(.sealed-stage) {
 
 .sealed-countdown-unit {
   font-family: var(--font-stamp);
-  font-size: 0.55rem;
+  font-size: 0.56rem;
   font-weight: 400;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1336,16 +1332,11 @@ body:has(.sealed-stage) {
   }
 
   .sealed-countdown-box {
-    padding: 13px 12px;
-    gap: 9px;
-  }
-
-  .sealed-countdown-grid {
-    gap: 6px;
+    padding: 4px 0 2px;
   }
 
   .sealed-countdown-cell {
-    padding: 7px 4px;
+    padding: 4px 2px;
   }
 }
 

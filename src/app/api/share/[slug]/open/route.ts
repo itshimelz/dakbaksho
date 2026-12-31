@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
+import { getSessionCookie } from 'better-auth/cookies';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import {
@@ -85,10 +86,12 @@ export async function POST(
       const rawClaimCookie = request.cookies.get(SEALED_CLAIM_COOKIE_NAME)?.value;
       const claimToken = getClaimTokenForSlug(rawClaimCookie, slug);
       let viewerUserId: string | null = null;
-      try {
-        viewerUserId = (await auth.api.getSession({ headers: request.headers }))?.user?.id ?? null;
-      } catch {
-        viewerUserId = null;
+      if (getSessionCookie(request)) {
+        try {
+          viewerUserId = (await auth.api.getSession({ headers: request.headers }))?.user?.id ?? null;
+        } catch {
+          viewerUserId = null;
+        }
       }
 
       const deviceType = classifyDeviceType(request.headers.get('user-agent'));
@@ -169,101 +172,111 @@ export async function POST(
         );
       }
 
-      if (!result.senderPreview && result.newClaimToken) {
-        const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
-        if (shouldFreeze) {
-          await freezeSealedLinkAtomic(slug);
-        }
-      }
+      const shouldTrackVisitor = Boolean(!result.senderPreview && result.newClaimToken);
+      const shouldNotifySender = Boolean(result.response.firstOpen && !result.senderPreview);
 
-      if (result.response.firstOpen && !result.senderPreview) {
-        const targetText = result.recipientLabel
-          ? `to ${result.recipientLabel}`
-          : 'via sealed link';
-        const title = 'Wax seal broken';
-        const message = `Your sealed letter ${targetText} was just opened.`;
-        const now = new Date(result.response.serverNowMs);
+      if (shouldTrackVisitor || shouldNotifySender) {
+        const senderUserId = result.senderUserId;
+        const linkId = result.linkId;
+        const letterId = result.response.letterId;
+        const recipientLabel = result.recipientLabel;
+        const serverNowMs = result.response.serverNowMs;
 
-        try {
-          await db.transaction(async (tx) => {
-            await tx.insert(notifications).values({
-              userId: result.senderUserId,
-              letterId: result.response.letterId,
-              title,
-              message,
-            });
-            await tx
-              .insert(userMailboxCounters)
-              .values({
-                userId: result.senderUserId,
-                unreadNotifCount: 1,
-                updatedAt: now,
-              })
-              .onConflictDoUpdate({
-                target: userMailboxCounters.userId,
-                set: {
-                  unreadNotifCount: sql`${userMailboxCounters.unreadNotifCount} + 1`,
-                  updatedAt: now,
-                },
-              });
-          });
-        } catch (err) {
-          console.error('Sealed link notice write failed:', err);
-        }
-
-        if (isWebPushConfigured()) {
-          const senderUserId = result.senderUserId;
-          const linkId = result.linkId;
-          const serverNowMs = result.response.serverNowMs;
-          after(async () => {
-            await withDbSession(async () => {
+        after(async () => {
+          await withDbSession(async () => {
+            if (shouldTrackVisitor) {
               try {
-                const subs = await db
-                  .select({
-                    id: pushSubscriptions.id,
-                    endpoint: pushSubscriptions.endpoint,
-                    p256dh: pushSubscriptions.p256dh,
-                    auth: pushSubscriptions.auth,
-                  })
-                  .from(pushSubscriptions)
-                  .where(eq(pushSubscriptions.userId, senderUserId));
-
-                const expiredIds: string[] = [];
-                await Promise.all(
-                  subs.map(async (sub) => {
-                    try {
-                      const pushResult = await sendWebPushNotification(
-                        {
-                          endpoint: sub.endpoint,
-                          p256dh: sub.p256dh,
-                          auth: sub.auth,
-                        },
-                        {
-                          title,
-                          body: message,
-                          url: '/profile/shared',
-                          tag: `shared-open-${linkId}`,
-                          kind: 'sealed_link_opened',
-                          timestamp: serverNowMs,
-                        }
-                      );
-                      if (pushResult.expired) {
-                        expiredIds.push(sub.id);
-                      }
-                    } catch {}
-                  })
-                );
-                if (expiredIds.length > 0) {
-                  await db
-                    .delete(pushSubscriptions)
-                    .where(inArray(pushSubscriptions.id, expiredIds));
+                const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
+                if (shouldFreeze) {
+                  await freezeSealedLinkAtomic(slug);
                 }
               } catch (err) {
-                console.error('Sealed link push dispatch failed:', err);
+                console.error('Sealed link visitor tracking failed:', err);
               }
-            });
+            }
+
+            if (shouldNotifySender) {
+              const targetText = recipientLabel ? `to ${recipientLabel}` : 'via sealed link';
+              const title = 'Wax seal broken';
+              const message = `Your sealed letter ${targetText} was just opened.`;
+              const now = new Date(serverNowMs);
+
+              try {
+                await db.transaction(async (tx) => {
+                  await tx.insert(notifications).values({
+                    userId: senderUserId,
+                    letterId,
+                    title,
+                    message,
+                  });
+                  await tx
+                    .insert(userMailboxCounters)
+                    .values({
+                      userId: senderUserId,
+                      unreadNotifCount: 1,
+                      updatedAt: now,
+                    })
+                    .onConflictDoUpdate({
+                      target: userMailboxCounters.userId,
+                      set: {
+                        unreadNotifCount: sql`${userMailboxCounters.unreadNotifCount} + 1`,
+                        updatedAt: now,
+                      },
+                    });
+                });
+              } catch (err) {
+                console.error('Sealed link notice write failed:', err);
+              }
+
+              if (isWebPushConfigured()) {
+                try {
+                  const subs = await db
+                    .select({
+                      id: pushSubscriptions.id,
+                      endpoint: pushSubscriptions.endpoint,
+                      p256dh: pushSubscriptions.p256dh,
+                      auth: pushSubscriptions.auth,
+                    })
+                    .from(pushSubscriptions)
+                    .where(eq(pushSubscriptions.userId, senderUserId));
+
+                  const expiredIds: string[] = [];
+                  await Promise.all(
+                    subs.map(async (sub) => {
+                      try {
+                        const pushResult = await sendWebPushNotification(
+                          {
+                            endpoint: sub.endpoint,
+                            p256dh: sub.p256dh,
+                            auth: sub.auth,
+                          },
+                          {
+                            title,
+                            body: message,
+                            url: '/profile/shared',
+                            tag: `shared-open-${linkId}`,
+                            kind: 'sealed_link_opened',
+                            timestamp: serverNowMs,
+                          }
+                        );
+                        if (pushResult.expired) {
+                          expiredIds.push(sub.id);
+                        }
+                      } catch {}
+                    })
+                  );
+                  if (expiredIds.length > 0) {
+                    await db
+                      .delete(pushSubscriptions)
+                      .where(inArray(pushSubscriptions.id, expiredIds));
+                  }
+                } catch (err) {
+                  console.error('Sealed link push dispatch failed:', err);
+                }
+              }
+            }
           });
-        }
+        });
       }
 
       const res = NextResponse.json(result.response, { headers: NO_STORE_HEADERS });
