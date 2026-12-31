@@ -24,7 +24,7 @@
   background-attachment: fixed, fixed;
   color: #21170f;
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .sealed-ledger-backdrop {
@@ -1172,18 +1172,18 @@
   .sealed-stage.is-opened {
     justify-content: center;
     padding:
-      max(22px, calc(var(--sealed-inset-top) + 16px))
-      max(20px, calc(var(--sealed-inset-right) + 16px))
-      max(28px, calc(var(--sealed-inset-bottom) + 18px))
-      max(20px, calc(var(--sealed-inset-left) + 16px));
+      max(16px, calc(var(--sealed-inset-top) + 10px))
+      max(18px, calc(var(--sealed-inset-right) + 14px))
+      max(18px, calc(var(--sealed-inset-bottom) + 12px))
+      max(18px, calc(var(--sealed-inset-left) + 14px));
   }
 
   .sealed-stage.is-opened .sealed-stage-inner {
-    gap: 12px;
+    gap: 8px;
   }
 
   .sealed-opened-wrap {
-    gap: 12px;
+    gap: 8px;
   }
 
   .sealed-letter-details-bar {

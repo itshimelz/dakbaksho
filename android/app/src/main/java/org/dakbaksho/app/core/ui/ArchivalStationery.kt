@@ -18,6 +18,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -763,7 +765,6 @@ fun ArchivalLetterSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val lineHeightPx = with(density) { fontSpec.lineHeightSp.sp.toPx() }
             val lineGapDp = with(density) { fontSpec.lineHeightSp.sp.toDp() }
             val bodyStartPad = if (isLined) 14.dp else 0.dp
             val lineStyle = remember(fontSpec.fontFamily, fontSpec.bodySizeSp, fontSpec.lineHeightSp, textInk) {
@@ -772,7 +773,7 @@ fun ArchivalLetterSheet(
                     fontSize = fontSpec.bodySizeSp.sp,
                     lineHeight = fontSpec.lineHeightSp.sp,
                     color = textInk,
-                    textIndent = TextIndent(firstLine = 26.sp),
+                    textIndent = TextIndent.None,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                     lineHeightStyle = LineHeightStyle(
                         alignment = LineHeightStyle.Alignment.Bottom,
@@ -780,36 +781,23 @@ fun ArchivalLetterSheet(
                     ),
                 )
             }
+            val ruleColor = if (isLined) {
+                Color(0xFF6E7E90).copy(alpha = if (palette.isDark) 0.30f else 0.28f)
+            } else {
+                Color(0xFF8C785C).copy(alpha = 0.16f)
+            }
+            val marginLineColor = Color(0xFF9C4844).copy(alpha = 0.22f)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBehind {
-                        if (isLined || isCream) {
-                            val ruleColor = if (isLined) {
-                                Color(0xFF6E7E90).copy(alpha = if (palette.isDark) 0.30f else 0.28f)
-                            } else {
-                                Color(0xFF8C785C).copy(alpha = 0.16f)
-                            }
-                            if (isLined) {
-                                drawLine(
-                                    color = Color(0xFF9C4844).copy(alpha = 0.22f),
-                                    start = Offset(6.dp.toPx(), 0f),
-                                    end = Offset(6.dp.toPx(), size.height),
-                                    strokeWidth = 1.dp.toPx(),
-                                )
-                            }
-                            val step = lineHeightPx.coerceAtLeast(1f)
-                            val strokeHalf = 0.5.dp.toPx()
-                            var y = step - strokeHalf
-                            while (y <= size.height + 1f) {
-                                drawLine(
-                                    color = ruleColor,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = 1.dp.toPx(),
-                                )
-                                y += step
-                            }
+                        if (isLined) {
+                            drawLine(
+                                color = marginLineColor,
+                                start = Offset(6.dp.toPx(), 0f),
+                                end = Offset(6.dp.toPx(), size.height),
+                                strokeWidth = 1.dp.toPx(),
+                            )
                         }
                     }
                     .padding(start = bodyStartPad),
@@ -817,9 +805,31 @@ fun ArchivalLetterSheet(
             ) {
                 paragraphs.forEach { para ->
                     val formatted = remember(para) { parseFormattedLetterText(para) }
+                    val layoutState = remember(para, fontSpec.id, fontSpec.bodySizeSp) {
+                        mutableStateOf<TextLayoutResult?>(null)
+                    }
                     Text(
                         text = formatted,
                         style = lineStyle,
+                        onTextLayout = { layoutState.value = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .drawBehind {
+                                if (isLined || isCream) {
+                                    val layout = layoutState.value ?: return@drawBehind
+                                    val strokeHalf = 0.5.dp.toPx()
+                                    val startX = if (isLined) -bodyStartPad.toPx() else 0f
+                                    for (lineIdx in 0 until layout.lineCount) {
+                                        val y = layout.getLineBottom(lineIdx) - strokeHalf
+                                        drawLine(
+                                            color = ruleColor,
+                                            start = Offset(startX, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = 1.dp.toPx(),
+                                        )
+                                    }
+                                }
+                            },
                     )
                 }
             }

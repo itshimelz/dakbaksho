@@ -179,7 +179,8 @@ class WebViewSessionHost(
                 if (destination.tab == DeskTab.TRANSIT || destination.tab == DeskTab.CONTACTS) {
                     return
                 }
-                if (state.pageLoadedOnce && !state.hasLoadError && state.webBridgeSynced) {
+                val isCurrentlyDeskShell = DeskDestination.isDeskShellUrl(wv.url)
+                if (state.pageLoadedOnce && !state.hasLoadError && state.webBridgeSynced && isCurrentlyDeskShell) {
                     val payload = JSONObject()
                         .put("type", "navigate_tab")
                         .put("tab", destination.tab.routeKey)
