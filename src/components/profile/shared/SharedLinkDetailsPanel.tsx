@@ -107,15 +107,15 @@ function buildActivityEvents(
   nowMs: number,
   isLockedNow: boolean
 ): ActivityEvent[] {
-  const sealedMeta = item.senderPoBoxCode
-    ? `${formatLedgerDateTime(item.sentAtMs)} · ${cityName} · ${item.senderPoBoxCode}`
-    : `${formatLedgerDateTime(item.sentAtMs)} · ${cityName}`;
+  const shortCity = cityName.split(' (')[0];
+  const sealedMeta = `${formatLedgerDateTime(item.sentAtMs)} · ${shortCity}`;
 
   const events: ActivityEvent[] = [
     {
       id: 'sealed',
       label: 'Sealed',
       meta: sealedMeta,
+      badge: item.senderPoBoxCode || undefined,
       tone: 'neutral',
       state: 'done',
     },
@@ -125,7 +125,7 @@ function buildActivityEvents(
     if (isLockedNow && item.revokedAtMs === null) {
       events.push({
         id: 'hold',
-        label: 'Hold until',
+        label: 'Unlocks',
         badge: formatCountdownParts(item.unlockAtMs - nowMs).compact,
         meta: formatLedgerDateTime(item.unlockAtMs),
         tone: 'amber',
@@ -134,7 +134,7 @@ function buildActivityEvents(
     } else {
       events.push({
         id: 'released',
-        label: 'Seal released',
+        label: 'Unlocked',
         meta: formatLedgerDateTime(item.unlockAtMs),
         tone: 'amber',
         state: 'done',
@@ -245,7 +245,7 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
     }
     if (isLockedNow && typeof item.unlockAtMs === 'number') {
       return {
-        label: 'Opens in',
+        label: 'Unlocks in',
         value: formatCountdownParts(item.unlockAtMs - nowMs).compact,
       };
     }
@@ -283,17 +283,19 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
             {effectiveStatus === 'LOCKED' ? <ClockIcon className="btn-svg-ico btn-ico-xs" /> : null}
             <span>{STATUS_LABELS[effectiveStatus]}</span>
           </span>
-          <span className="shared-detail-toggle-metrics">
-            <span>{`${item.openCount} ${item.openCount === 1 ? 'open' : 'opens'}`}</span>
-            <span className="shared-links-dot" aria-hidden="true">·</span>
-            <span>
-              {item.accessMode === 'PUBLIC'
-                ? 'Public · No replies'
-                : `${item.replyCount} ${item.replyCount === 1 ? 'reply' : 'replies'}`}
+          {!expanded ? (
+            <span className="shared-detail-toggle-metrics">
+              <span>{`${item.openCount} ${item.openCount === 1 ? 'open' : 'opens'}`}</span>
+              <span className="shared-links-dot" aria-hidden="true">·</span>
+              <span>
+                {item.accessMode === 'PUBLIC'
+                  ? 'Public'
+                  : `${item.replyCount} ${item.replyCount === 1 ? 'reply' : 'replies'}`}
+              </span>
+              <span className="shared-links-dot" aria-hidden="true">·</span>
+              <span>{timingMetric.value}</span>
             </span>
-            <span className="shared-links-dot" aria-hidden="true">·</span>
-            <span>{timingMetric.value}</span>
-          </span>
+          ) : null}
         </div>
         <span className="shared-detail-toggle-cta">
           <span>{expanded ? 'Hide' : 'Stats'}</span>
@@ -308,7 +310,7 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
               <span className="shared-detail-stat-label">Opens</span>
               <strong className="shared-detail-stat-value">
                 {typeof item.uniqueOpenCount === 'number' && item.uniqueOpenCount > 0 && item.uniqueOpenCount !== item.openCount
-                  ? `${item.openCount} (${item.uniqueOpenCount}u)`
+                  ? `${item.openCount} (${item.uniqueOpenCount} uniq.)`
                   : item.openCount}
               </strong>
             </div>
@@ -322,11 +324,11 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
             </div>
             <div className="shared-detail-stat">
               <span className="shared-detail-stat-label">{timingMetric.label}</span>
-              <strong className="shared-detail-stat-value is-mono">{timingMetric.value}</strong>
+              <strong className="shared-detail-stat-value">{timingMetric.value}</strong>
             </div>
             <div className="shared-detail-stat">
-              <span className="shared-detail-stat-label">Length</span>
-              <strong className="shared-detail-stat-value is-mono">{`${wordCount}w`}</strong>
+              <span className="shared-detail-stat-label">Words</span>
+              <strong className="shared-detail-stat-value">{wordCount}</strong>
             </div>
           </div>
 
@@ -363,9 +365,9 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
               </ol>
 
               {item.recentOpens && item.recentOpens.length > 0 ? (
-                <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(128, 112, 92, 0.2)' }}>
-                  <div className="shared-detail-card-head" style={{ marginBottom: 6 }}>
-                    <span className="shared-detail-card-title">Open Insights</span>
+                <div className="shared-detail-subsection">
+                  <div className="shared-detail-card-head">
+                    <span className="shared-detail-card-title">Open insights</span>
                     <span className="shared-detail-card-meta">
                       {`${item.uniqueOpenCount ?? 1} unique`}
                     </span>
@@ -445,7 +447,7 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
                 </div>
 
                 <div className="shared-spec-row">
-                  <dt>Type</dt>
+                  <dt>Font</dt>
                   <dd>
                     <span>{fontMeta?.label ?? item.stationery.font}</span>
                   </dd>

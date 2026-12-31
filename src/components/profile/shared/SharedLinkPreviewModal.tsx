@@ -32,11 +32,12 @@ export function SharedLinkPreviewModal({
   if (!item) return null;
 
   const cityName = getCityById(item.senderCitySlug)?.name || item.senderCitySlug;
+  const shortCity = cityName.split(' (')[0];
   const senderAddress = item.senderPostalAddress || item.senderPoBoxCode;
   const shareUrl = resolveAbsoluteShareUrl(item);
   const title = item.recipientLabel
-    ? `Sealed Letter for ${item.recipientLabel}`
-    : 'Sealed Letter Preview';
+    ? `Sealed letter for ${item.recipientLabel}`
+    : 'Sealed letter';
   const targetLabel = item.recipientLabel
     ? item.recipientLabel
     : item.salutation || 'sealed letter';
@@ -48,8 +49,8 @@ export function SharedLinkPreviewModal({
       title={title}
       subtitle={
         senderAddress
-          ? `From ${item.senderDisplayName} · ${senderAddress} · ${cityName}`
-          : `From ${item.senderDisplayName} · ${cityName}`
+          ? `From ${item.senderDisplayName} · ${senderAddress} · ${shortCity}`
+          : `From ${item.senderDisplayName} · ${shortCity}`
       }
       size="lg"
     >
@@ -70,7 +71,7 @@ export function SharedLinkPreviewModal({
               <span className="ui-btn-icon" aria-hidden="true">
                 <ArrowUpRightIcon className="btn-svg-ico btn-ico-sm" />
               </span>
-              Open Link
+              Open link
             </a>
             <Button
               variant="secondary"
@@ -86,7 +87,7 @@ export function SharedLinkPreviewModal({
               }
               onClick={() => onCopy(item)}
             >
-              {copied ? 'Copied' : 'Copy Link'}
+              {copied ? 'Copied' : 'Copy link'}
             </Button>
           </div>
         </div>

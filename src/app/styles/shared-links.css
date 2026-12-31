@@ -1393,39 +1393,49 @@ body.gaslamp-mode .shared-link-mini-env {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 0;
+  padding-inline: 14px;
+  padding-block: 0;
   transition: padding-block 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .shared-detail-accordion.is-open .shared-detail-collapse-inner {
-  padding-top: 8px;
-  padding-bottom: 10px;
+  padding-block: 10px 14px;
   border-top: 1px dashed color-mix(in srgb, var(--ink-primary, #241c18) 20%, transparent);
 }
 
 .shared-detail-metrics-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink-primary, #241c18) 20%, transparent);
 }
 
 .shared-detail-stat {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
-  background-color: var(--surface-paper, #faf5ea);
-  border: 1px solid color-mix(in srgb, var(--ink-primary, #241c18) 20%, transparent);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-block: 2px;
+  padding-inline: 12px 8px;
   min-width: 0;
+}
+
+.shared-detail-stat:first-child {
+  padding-inline-start: 0;
+}
+
+.shared-detail-stat:not(:first-child) {
+  border-inline-start: 1px solid color-mix(in srgb, var(--ink-primary, #241c18) 14%, transparent);
 }
 
 .shared-detail-stat-label {
   font-family: var(--font-stamp);
   font-size: 0.54rem;
   font-weight: 400;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--ink-muted, #5c4b3e);
   white-space: nowrap;
@@ -1433,35 +1443,40 @@ body.gaslamp-mode .shared-link-mini-env {
 
 .shared-detail-stat-value {
   font-family: var(--font-display);
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
   color: var(--ink-primary, #241c18);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.shared-detail-stat-value.is-mono {
-  font-family: var(--font-stamp);
-  font-size: 0.68rem;
-  font-weight: 400;
-  letter-spacing: 0.03em;
-}
-
 .shared-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 16px 20px;
 }
 
 .shared-detail-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 9px 11px;
+  gap: 10px;
+  padding: 0;
   min-width: 0;
-  background-color: var(--surface-paper, #faf5ea);
-  border: 1px solid color-mix(in srgb, var(--ink-primary, #241c18) 20%, transparent);
+}
+
+.shared-detail-card + .shared-detail-card {
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--ink-primary, #241c18) 14%, transparent);
+}
+
+.shared-detail-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--ink-primary, #241c18) 18%, transparent);
 }
 
 .shared-detail-card-head {
@@ -1495,16 +1510,17 @@ body.gaslamp-mode .shared-link-mini-env {
   position: relative;
   list-style: none;
   margin: 0;
-  padding: 0 0 0 16px;
+  padding-block: 0;
+  padding-inline: 16px 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .shared-activity-timeline::before {
   content: '';
   position: absolute;
-  left: 3.5px;
+  inset-inline-start: 3.5px;
   top: 5px;
   bottom: 5px;
   width: 1px;
@@ -1527,7 +1543,7 @@ body.gaslamp-mode .shared-link-mini-env {
 
 .shared-activity-dot {
   position: absolute;
-  left: -16px;
+  inset-inline-start: -16px;
   top: 3px;
   width: 8px;
   height: 8px;
@@ -1770,10 +1786,9 @@ body.gaslamp-mode .shared-detail-accordion {
   border-color: rgba(44, 30, 20, 0.32);
 }
 
-body.gaslamp-mode .shared-detail-stat,
-body.gaslamp-mode .shared-detail-card {
-  background-color: var(--surface-paper, #ead8b8);
-  border-color: rgba(44, 30, 20, 0.24);
+body.gaslamp-mode .shared-detail-stat:not(:first-child),
+body.gaslamp-mode .shared-detail-card + .shared-detail-card {
+  border-inline-start-color: rgba(44, 30, 20, 0.18);
 }
 
 body.gaslamp-mode .shared-detail-toggle-metrics,
@@ -2018,10 +2033,24 @@ body.gaslamp-mode .shared-spec-paper-chip {
 @media (max-width: 560px) {
   .shared-detail-metrics-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 0;
+  }
+
+  .shared-detail-stat:nth-child(odd) {
+    padding-inline-start: 0;
+    border-inline-start: none;
   }
 
   .shared-detail-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .shared-detail-card + .shared-detail-card {
+    padding-inline-start: 0;
+    padding-top: 12px;
+    border-inline-start: none;
+    border-top: 1px dashed color-mix(in srgb, var(--ink-primary, #241c18) 20%, transparent);
   }
 
   .shared-spec-ellipsis {

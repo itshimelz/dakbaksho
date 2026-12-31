@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
+import { SiteFooter } from '@/components/layout/SiteFooter';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { useReplyShareHandoff } from '@/components/desk/useReplyShareHandoff';
 import { SOCIAL_LINKS } from '@/lib/constants/social';
@@ -3588,6 +3589,7 @@ function PostalDeskAppInner({
           </section>
         )}
         </PullToRefresh>
+        {activeTab !== 'atlas' ? <SiteFooter /> : null}
       </div>
 
       {buckets.uncollected.length > 0 && (

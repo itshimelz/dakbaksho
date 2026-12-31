@@ -162,7 +162,10 @@ body.gaslamp-mode .env-contact-pill.is-pending {
    ========================================================================== */
 @media (min-width: 1025px) {
   .app-shell {
-    padding: 14px 24px 72px;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 24px 22px;
   }
 
   /* Compact masthead so Writing Desk fits cleanly above the fold */
@@ -205,7 +208,8 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   .app-shell[data-focus-mode="true"] .masthead,
   .app-shell[data-focus-mode="true"] .nav-tabs,
   .app-shell[data-focus-mode="true"] .desk-mobile-subtabs,
-  .app-shell[data-focus-mode="true"] .desk-stepper {
+  .app-shell[data-focus-mode="true"] .desk-stepper,
+  .app-shell[data-focus-mode="true"] .site-footer {
     opacity: 0.24;
     transition: opacity 0.22s ease;
   }
@@ -217,7 +221,9 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:hover,
   .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:focus-within,
   .app-shell[data-focus-mode="true"] .desk-stepper:hover,
-  .app-shell[data-focus-mode="true"] .desk-stepper:focus-within {
+  .app-shell[data-focus-mode="true"] .desk-stepper:focus-within,
+  .app-shell[data-focus-mode="true"] .site-footer:hover,
+  .app-shell[data-focus-mode="true"] .site-footer:focus-within {
     opacity: 1;
   }
 
@@ -540,4 +546,98 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--rule-light);
+}
+
+.site-footer {
+  display: none;
+}
+
+@media (min-width: 1025px) {
+  html:not(.android-webview) .site-footer {
+    display: block;
+    width: 100%;
+    margin-top: auto;
+    padding-top: 32px;
+  }
+}
+
+.site-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-block: 14px 2px;
+  border-top: 1px solid rgba(246, 239, 224, 0.14);
+}
+
+.site-footer-brand {
+  font-family: var(--font-stamp);
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 224, 0.56);
+  white-space: nowrap;
+}
+
+.site-footer-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px 18px;
+  flex-wrap: wrap;
+}
+
+.site-footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 2px;
+  font-family: var(--font-stamp);
+  font-size: 0.66rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 224, 0.68);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.site-footer-link:hover {
+  color: #f6efe0;
+  border-bottom-color: rgba(246, 239, 224, 0.42);
+}
+
+.site-footer-link:focus-visible,
+.site-footer-social:focus-visible {
+  outline: 2px solid var(--brass, #af8e4b);
+  outline-offset: 3px;
+}
+
+.site-footer-sep {
+  width: 1px;
+  height: 12px;
+  background-color: rgba(246, 239, 224, 0.2);
+  margin-inline: 2px;
+}
+
+.site-footer-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: rgba(246, 239, 224, 0.68);
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.site-footer-social:hover {
+  color: #f6efe0;
+}
+
+.site-footer-ico {
+  width: 15px;
+  height: 15px;
+  display: block;
 }
