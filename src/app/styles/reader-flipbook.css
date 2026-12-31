@@ -34,6 +34,14 @@
   touch-action: none;
 }
 
+#readerModal .reader-flipbook-shell.is-turning .reader-clean-body,
+#readerModal .reader-flipbook-shell.is-turning .reader-clean-salutation,
+#readerModal .reader-flipbook-shell.is-turning .reader-clean-signature,
+#readerModal .reader-flipbook-shell.is-turning .reader-clean-signature * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .reader-folio-viewport {
   position: relative;
   width: 100%;
@@ -120,6 +128,8 @@
   z-index: 10;
   transform-origin: 0% 50%;
   -webkit-transform-origin: 0% 50%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
   pointer-events: none;
   contain: layout style;
 }

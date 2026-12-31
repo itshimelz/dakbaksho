@@ -666,7 +666,7 @@ body:has(.sealed-stage) {
 }
 
 #readerModal.sealed-reader-host .reader-flipbook-shell {
-  touch-action: pan-x;
+  touch-action: none;
 }
 
 #readerModal.sealed-reader-host .reader-folio-layer.is-base {

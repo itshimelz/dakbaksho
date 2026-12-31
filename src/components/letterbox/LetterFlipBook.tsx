@@ -55,7 +55,7 @@ const MOBILE_FOLIO_RATIO = 1.54;
 const MIN_FOLIO_WIDTH = 260;
 const MAX_DESKTOP_FOLIO_WIDTH = 460;
 const MAX_MOBILE_FOLIO_WIDTH = 468;
-const MAX_TURN_ANGLE_DEG = 148;
+const MAX_TURN_ANGLE_DEG = 118;
 const POST_TURN_COOLDOWN_MS = 90;
 
 function toEvenPx(value: number): number {
@@ -71,6 +71,10 @@ function clamp01(value: number): number {
 function easeOutCubic(t: number): number {
   const inv = 1 - t;
   return 1 - inv * inv * inv;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 function computeFolioMetrics(
@@ -269,11 +273,19 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
     }, [activeTurn, applyFoldStyles]);
 
     const animateTurn = useCallback(
-      (turn: ActiveTurn, fromProgress: number, toProgress: number, commit: boolean) => {
+      (
+        turn: ActiveTurn,
+        fromProgress: number,
+        toProgress: number,
+        commit: boolean,
+        programmatic = false
+      ) => {
         cancelAnimation();
         isTurningRef.current = true;
         const distance = Math.abs(toProgress - fromProgress);
-        const durationMs = Math.max(180, Math.min(380, Math.round(190 + distance * 180)));
+        const durationMs = programmatic
+          ? Math.max(320, Math.min(480, Math.round(260 + distance * 200)))
+          : Math.max(200, Math.min(380, Math.round(180 + distance * 180)));
         const startTime = performance.now();
 
         if (commit) {
@@ -283,7 +295,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         const step = (now: number) => {
           const elapsed = now - startTime;
           const t = clamp01(elapsed / durationMs);
-          const eased = easeOutCubic(t);
+          const eased = programmatic ? easeInOutCubic(t) : easeOutCubic(t);
           const current = fromProgress + (toProgress - fromProgress) * eased;
           applyFoldStyles(turn.dir, current);
 
@@ -344,7 +356,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         setActiveTurn(turn);
         startRafRef.current = window.requestAnimationFrame(() => {
           startRafRef.current = null;
-          animateTurn(turn, 0, 1, true);
+          animateTurn(turn, 0, 1, true, true);
         });
       },
       [pages.length, reducedMotion, animateTurn]
@@ -576,6 +588,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
             width: `${folioSize.width}px`,
             height: `${displayHeight}px`,
           }}
+          onDragStart={(e) => e.preventDefault()}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={(e) => finishPointer(e, false)}
