@@ -97,6 +97,11 @@ export function SealedLinkViewer({
 
   useEffect(() => {
     setMounted(true);
+    const root = document.documentElement;
+    root.classList.add('sealed-viewer-route');
+    return () => {
+      root.classList.remove('sealed-viewer-route');
+    };
   }, []);
 
   const {

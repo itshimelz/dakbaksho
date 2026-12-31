@@ -1,10 +1,31 @@
+html.sealed-viewer-route,
+html:has(.sealed-stage) {
+  background-color: #dec9a2 !important;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+html.sealed-viewer-route body,
+body:has(.sealed-stage) {
+  background-color: #dec9a2 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .sealed-stage {
   --sealed-inset-top: max(env(safe-area-inset-top, 0px), var(--native-status-bar, 0px));
   --sealed-inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-nav-bar, 0px));
   --sealed-inset-left: env(safe-area-inset-left, 0px);
   --sealed-inset-right: env(safe-area-inset-right, 0px);
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
   width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -15,16 +36,10 @@
     max(clamp(40px, 5.5vw, 62px), calc(var(--sealed-inset-bottom) + 18px))
     max(clamp(22px, 4.5vw, 52px), var(--sealed-inset-left));
   background-color: #dec9a2;
-  background-image:
-    radial-gradient(ellipse 68% 62% at 50% 48%, rgba(250, 240, 214, 0.28) 0%, rgba(220, 194, 146, 0.08) 54%, rgba(132, 98, 56, 0.24) 100%),
-    url('/assets/textures/ny-parchment-bg.webp');
-  background-position: center center, center center;
-  background-repeat: no-repeat, no-repeat;
-  background-size: 100% 100%, cover;
-  background-attachment: fixed, fixed;
   color: #21170f;
   position: relative;
-  overflow-x: clip;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 .sealed-ledger-backdrop {
@@ -33,6 +48,13 @@
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  background-color: #dec9a2;
+  background-image:
+    radial-gradient(ellipse 68% 62% at 50% 48%, rgba(250, 240, 214, 0.28) 0%, rgba(220, 194, 146, 0.08) 54%, rgba(132, 98, 56, 0.24) 100%),
+    url('/assets/textures/ny-parchment-bg.webp');
+  background-position: center center, center center;
+  background-repeat: no-repeat, no-repeat;
+  background-size: 100% 100%, cover;
 }
 
 .sealed-parchment-vignette {
@@ -605,26 +627,46 @@
   animation: sealedUnfoldIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.sealed-stage.is-opened .sealed-stage-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  justify-content: center;
+}
+
 #readerModal.sealed-reader-host {
   width: 100%;
   max-width: 560px;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
   padding: 0;
   margin-inline: auto;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
 }
 
 #readerModal.sealed-reader-host > .smooth-collapse,
 #readerModal.sealed-reader-host > .sealed-letter-details-bar,
+#readerModal.sealed-reader-host > .sealed-folio-pager,
 #readerModal.sealed-reader-host > .sealed-actions-bar {
   width: min(100%, var(--sealed-folio-w, 460px));
   margin-inline: auto;
+  flex-shrink: 0;
 }
 
 #readerModal.sealed-reader-host .reader-flipbook-stage {
-  padding: 2px 0 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 0 4px;
+}
+
+#readerModal.sealed-reader-host .reader-flipbook-shell {
+  touch-action: pan-x;
 }
 
 #readerModal.sealed-reader-host .reader-folio-layer.is-base {
@@ -1170,15 +1212,20 @@
   }
 
   .sealed-stage.is-opened {
-    justify-content: center;
+    justify-content: stretch;
     padding:
-      max(16px, calc(var(--sealed-inset-top) + 10px))
-      max(18px, calc(var(--sealed-inset-right) + 14px))
-      max(18px, calc(var(--sealed-inset-bottom) + 12px))
-      max(18px, calc(var(--sealed-inset-left) + 14px));
+      max(20px, calc(var(--sealed-inset-top) + 16px))
+      max(20px, calc(var(--sealed-inset-right) + 16px))
+      max(20px, calc(var(--sealed-inset-bottom) + 16px))
+      max(20px, calc(var(--sealed-inset-left) + 16px));
   }
 
   .sealed-stage.is-opened .sealed-stage-inner {
+    gap: 8px;
+  }
+
+  #readerModal.sealed-reader-host {
+    justify-content: space-between;
     gap: 8px;
   }
 
@@ -1304,5 +1351,18 @@
   .sealed-skel-envelope,
   .sealed-skel-seal {
     animation: none;
+  }
+}
+
+@media (max-height: 520px) {
+  html.sealed-viewer-route,
+  html:has(.sealed-stage),
+  html.sealed-viewer-route body,
+  body:has(.sealed-stage),
+  .sealed-stage {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow-y: auto;
   }
 }

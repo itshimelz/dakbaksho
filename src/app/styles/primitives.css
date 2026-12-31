@@ -1876,7 +1876,7 @@ html.android-native-chrome .pillar-mailbox-stage {
   bottom: calc(var(--native-chrome-bottom, 84px) + 14px) !important;
 }
 
-html.android-webview:not(.android-native-chrome) body {
+html.android-webview:not(.android-native-chrome):not(.sealed-viewer-route) body {
   padding-top: var(--native-status-bar, 0px);
   padding-bottom: var(--native-nav-bar, 0px);
 }

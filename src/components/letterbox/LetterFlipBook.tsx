@@ -26,6 +26,7 @@ interface LetterFlipBookProps {
   onPageChange: (idx: number) => void;
   onFolioSizeChange?: (size: { width: number; height: number }) => void;
   preferredHeight?: number | null;
+  fitContainerHeight?: boolean;
   renderSheet: (pageText: string, idx: number, total: number) => React.ReactNode;
   activeSheetRef: React.MutableRefObject<HTMLDivElement | null>;
 }
@@ -72,22 +73,35 @@ function easeOutCubic(t: number): number {
   return 1 - inv * inv * inv;
 }
 
-function computeFolioMetrics(containerWidth: number, viewportHeight: number, viewportWidth: number) {
+function computeFolioMetrics(
+  containerWidth: number,
+  viewportHeight: number,
+  viewportWidth: number,
+  containerHeight?: number
+) {
+  const hasContainerCap =
+    typeof containerHeight === 'number' && Number.isFinite(containerHeight) && containerHeight > 120;
+  const containerMaxHeight = hasContainerCap ? Math.max(240, Math.floor(containerHeight - 10)) : null;
+
   const isMobile = viewportWidth <= 720;
   if (isMobile) {
     const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 8);
     const width = toEvenPx(Math.min(usableWidth, MAX_MOBILE_FOLIO_WIDTH));
-    const maxHeightFromViewport = Math.max(360, Math.min(640, Math.round(viewportHeight * 0.68)));
-    const height = toEvenPx(Math.max(360, Math.min(maxHeightFromViewport, width * MOBILE_FOLIO_RATIO)));
+    const viewportCap = Math.max(360, Math.min(640, Math.round(viewportHeight * 0.68)));
+    const maxHeight = containerMaxHeight !== null ? Math.min(viewportCap, containerMaxHeight) : viewportCap;
+    const minHeight = containerMaxHeight !== null ? Math.min(360, containerMaxHeight) : 360;
+    const height = toEvenPx(Math.max(minHeight, Math.min(maxHeight, width * MOBILE_FOLIO_RATIO)));
     return { width, height };
   }
 
   const usableWidth = Math.max(MIN_FOLIO_WIDTH, containerWidth - 24);
-  const maxHeightFromViewport = Math.max(350, Math.min(556, Math.round(viewportHeight * 0.62)));
-  const maxWidthFromHeight = Math.floor(maxHeightFromViewport / DESKTOP_FOLIO_RATIO);
+  const viewportCap = Math.max(350, Math.min(556, Math.round(viewportHeight * 0.62)));
+  const maxHeight = containerMaxHeight !== null ? Math.min(viewportCap, containerMaxHeight) : viewportCap;
+  const minHeight = containerMaxHeight !== null ? Math.min(360, containerMaxHeight) : 360;
+  const maxWidthFromHeight = Math.floor(maxHeight / DESKTOP_FOLIO_RATIO);
   const rawWidth = Math.min(usableWidth, MAX_DESKTOP_FOLIO_WIDTH, maxWidthFromHeight);
   const width = toEvenPx(Math.max(MIN_FOLIO_WIDTH, rawWidth));
-  const height = toEvenPx(Math.max(360, Math.min(maxHeightFromViewport, width * DESKTOP_FOLIO_RATIO)));
+  const height = toEvenPx(Math.max(minHeight, Math.min(maxHeight, width * DESKTOP_FOLIO_RATIO)));
   return { width, height };
 }
 
@@ -100,6 +114,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       onPageChange,
       onFolioSizeChange,
       preferredHeight,
+      fitContainerHeight = false,
       renderSheet,
       activeSheetRef,
     },
@@ -225,7 +240,12 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       const measure = () => {
         const rect = stage.getBoundingClientRect();
         if (rect.width <= 0) return;
-        const next = computeFolioMetrics(rect.width, window.innerHeight, window.innerWidth);
+        const next = computeFolioMetrics(
+          rect.width,
+          window.innerHeight,
+          window.innerWidth,
+          fitContainerHeight ? rect.height : undefined
+        );
         setFolioSize((prev) =>
           Math.abs(prev.width - next.width) <= 4 && Math.abs(prev.height - next.height) <= 4
             ? prev
@@ -240,7 +260,7 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
         ro?.disconnect();
         window.removeEventListener('resize', measure);
       };
-    }, []);
+    }, [fitContainerHeight]);
 
     useLayoutEffect(() => {
       lastBackVisibleRef.current = null;

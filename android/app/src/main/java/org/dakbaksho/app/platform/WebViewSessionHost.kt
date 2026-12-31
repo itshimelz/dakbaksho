@@ -320,6 +320,7 @@ class WebViewSessionHost(
             "var p=(window.location&&window.location.pathname||'/').replace(/\\/+$/,'')||'/';" +
             "var desk={$deskPathsJson};" +
             "if(desk[p]){d.classList.add('android-native-chrome');}" +
+            "if(p.indexOf('/l/')===0){d.classList.add('sealed-viewer-route');}" +
             "var s=d.style;" +
             "s.setProperty('--native-status-bar','${statusBarDp}px');" +
             "s.setProperty('--native-nav-bar','${navBarDp}px');" +
@@ -440,6 +441,11 @@ class WebViewSessionHost(
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                     viewModel.onPageStarted(url)
+                    val isSealedViewer = !url.isNullOrBlank() &&
+                        DeskDestination.extractUrlPath(url).startsWith("/l/")
+                    view?.setBackgroundColor(
+                        Color.parseColor(if (isSealedViewer) COLOR_SEALED_PARCHMENT_BG else COLOR_DESK_BG),
+                    )
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
@@ -459,8 +465,13 @@ class WebViewSessionHost(
                         navCoordinator.onWebRouteObserved(url)
                     }
                     val isDeskRoute = ShellViewModel.isDeskShellUrl(url)
+                    val isSealedViewer = !url.isNullOrBlank() &&
+                        DeskDestination.extractUrlPath(url).startsWith("/l/")
+                    view?.setBackgroundColor(
+                        Color.parseColor(if (isSealedViewer) COLOR_SEALED_PARCHMENT_BG else COLOR_DESK_BG),
+                    )
                     view?.evaluateJavascript(
-                        "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
+                        "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('sealed-viewer-route',$isSealedViewer);d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
                     )
                     syncNativeInsetsToWeb(lastStatusBarDp, lastNavBarDp, force = true)
@@ -554,6 +565,7 @@ class WebViewSessionHost(
     }
 
     companion object {
+        private const val COLOR_SEALED_PARCHMENT_BG = "#DEC9A2"
         private const val COLOR_DESK_BG = "#16100C"
         private const val PAGE_LOAD_WATCHDOG_MS = 14000L
         private const val BACK_EVAL_TIMEOUT_MS = 350L
