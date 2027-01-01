@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne, notLike } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db, withDbSession } from '@/db';
@@ -118,6 +118,19 @@ export async function POST(request: NextRequest) {
           updatedAt: new Date(),
         },
       });
+
+    if (parsed.data.platform !== 'fcm' && ua) {
+      await db
+        .delete(pushSubscriptions)
+        .where(
+          and(
+            eq(pushSubscriptions.userId, session.user.id),
+            eq(pushSubscriptions.userAgent, ua),
+            notLike(pushSubscriptions.endpoint, 'fcm:%'),
+            ne(pushSubscriptions.endpoint, endpoint)
+          )
+        );
+    }
 
     return NextResponse.json({ ok: true, platform: parsed.data.platform ?? 'web' });
   });

@@ -4205,8 +4205,8 @@ body.gaslamp-mode .route-party-badge:not(.to-badge) {
     display: none !important;
   }
 
-  html.android-native-chrome .app-shell {
-    padding-bottom: var(--native-nav-bar, 16px) !important;
+  html.android-native-chrome:not(.keyboard-open) .app-shell {
+    padding-bottom: calc(var(--native-chrome-bottom, 84px) + 28px) !important;
   }
 }
 

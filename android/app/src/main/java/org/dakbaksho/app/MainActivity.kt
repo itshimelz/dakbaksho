@@ -279,7 +279,7 @@ class MainActivity : ComponentActivity() {
                 updateSystemBars(
                     dark = uiState.chromeState.isGaslamp ||
                         (!uiState.showChrome && !uiState.isSealedLetterViewerRoute),
-                    transparentLightBars = uiState.isSealedLetterViewerRoute,
+                    transparentBars = uiState.isSealedLetterViewerRoute,
                 )
             }
 
@@ -580,14 +580,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateSystemBars(dark: Boolean, transparentLightBars: Boolean = false) {
-        if (lastSystemBarDark == dark && lastSystemBarLightOverlay == transparentLightBars) return
+    private fun updateSystemBars(dark: Boolean, transparentBars: Boolean = false) {
+        if (lastSystemBarDark == dark && lastSystemBarLightOverlay == transparentBars) return
         lastSystemBarDark = dark
-        lastSystemBarLightOverlay = transparentLightBars
-        if (transparentLightBars) {
+        lastSystemBarLightOverlay = transparentBars
+        if (transparentBars) {
+            val style = if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            }
             enableEdgeToEdge(
-                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                statusBarStyle = style,
+                navigationBarStyle = style,
             )
             return
         }
@@ -832,7 +837,10 @@ class MainActivity : ComponentActivity() {
             ShellEffect.RetryLoad -> webViewHost.retryLoad()
             is ShellEffect.RequestSystemBarsUpdate -> {
                 webViewHost.setThemeDark(effect.dark)
-                updateSystemBars(dark = effect.dark)
+                updateSystemBars(
+                    dark = effect.dark,
+                    transparentBars = viewModel.uiState.value.isSealedLetterViewerRoute,
+                )
             }
         }
     }

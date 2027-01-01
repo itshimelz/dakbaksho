@@ -1,6 +1,6 @@
 import { inArray, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
-import { pushSubscriptions } from '@/db/schema';
+import { notifications, pushSubscriptions, userMailboxCounters } from '@/db/schema';
 import { recordAdminAuditLog } from '@/lib/admin/audit';
 import type { AdminPrincipal } from '@/lib/admin/rbac';
 import { isFcmConfigured } from '@/lib/security/fcm-push';
@@ -309,7 +309,8 @@ export async function sendAdminPushBroadcast(
     }>(query);
 
     const targets = result.rows ?? [];
-    const uniqueUsers = new Set(targets.map((t) => t.user_id)).size;
+    const uniqueUserIds = Array.from(new Set(targets.map((t) => t.user_id)));
+    const uniqueUsers = uniqueUserIds.length;
     const tag = `dakbaksho-announcement-${input.category}-${Date.now()}`;
     const timestamp = Date.now();
 
@@ -358,6 +359,27 @@ export async function sendAdminPushBroadcast(
       await db
         .delete(pushSubscriptions)
         .where(inArray(pushSubscriptions.id, expiredIds));
+    }
+
+    if (uniqueUserIds.length > 0) {
+      await db.transaction(async (tx) => {
+        await tx.insert(notifications).values(
+          uniqueUserIds.map((userId) => ({
+            userId,
+            letterId: null,
+            title: input.title,
+            message: input.body,
+            isRead: false,
+          }))
+        );
+        await tx
+          .update(userMailboxCounters)
+          .set({
+            unreadNotifCount: sql`${userMailboxCounters.unreadNotifCount} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(inArray(userMailboxCounters.userId, uniqueUserIds));
+      });
     }
 
     await recordAdminAuditLog({
