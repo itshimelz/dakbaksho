@@ -2455,7 +2455,19 @@ function PostalDeskAppInner({
       <div className="app-shell">
         <header className="masthead">
           <div className="masthead-inner">
-            <div className="brand-block">
+            <Link
+              href="/"
+              className="brand-block"
+              aria-label="Dakbaksho Home"
+              onClick={(e) => {
+                setNotifOpen(false);
+                setMenuOpen(false);
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  setActiveTab('desk');
+                }
+              }}
+            >
               <div className="brand-crest" aria-hidden="true">
                 <img
                   className="brand-crest-art"
@@ -2469,7 +2481,7 @@ function PostalDeskAppInner({
               <div>
                 <h1 className="brand-title">Dakbaksho</h1>
               </div>
-            </div>
+            </Link>
             <div className="clock-and-tools">
               <div className="popover-anchor">
                 <button

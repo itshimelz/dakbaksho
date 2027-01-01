@@ -1561,6 +1561,9 @@ body.gaslamp-mode .ui-switch-track.is-checked .ui-switch-thumb {
 .masthead .brand-block {
   display: flex;
   align-items: center;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 .masthead .clock-and-tools {
