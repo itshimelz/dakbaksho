@@ -160,3 +160,18 @@ data class NativeImageShareSheetRequest(
     val shareTitle: String = "Dakbaksho Letter",
     val deferredExport: Boolean = false,
 )
+
+@Serializable
+data class NativeInputSheetRequest(
+    val requestId: String,
+    val title: String,
+    val subtitle: String = "",
+    val fieldLabel: String = "",
+    val initialValue: String = "",
+    val placeholder: String = "",
+    val helperText: String = "",
+    val confirmLabel: String = "Confirm",
+    val cancelLabel: String = "Cancel",
+    val tone: String = "primary",
+    val readOnly: Boolean = false,
+)

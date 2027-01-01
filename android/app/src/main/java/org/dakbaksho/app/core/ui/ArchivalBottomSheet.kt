@@ -40,6 +40,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -75,6 +77,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,6 +88,7 @@ import kotlinx.coroutines.withContext
 import org.dakbaksho.app.AppUpdateUiState
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
 import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
+import org.dakbaksho.app.core.model.NativeInputSheetRequest
 import org.dakbaksho.app.core.model.NativePickerOption
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.model.NativePostcardSheetRequest
@@ -599,6 +603,113 @@ fun ArchivalConfirmBottomSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 18.dp),
         )
+    }
+}
+
+@Composable
+fun ArchivalInputBottomSheet(
+    request: NativeInputSheetRequest,
+    onConfirm: (String) -> Unit,
+    onCopyValue: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = DakbakshoColors.current
+    val isDanger = request.tone.equals("danger", ignoreCase = true)
+    var text by remember(request.requestId) { mutableStateOf(request.initialValue) }
+
+    ArchivalBottomSheet(
+        title = request.title,
+        subtitle = request.subtitle.ifBlank { null },
+        accentTopBorder = isDanger,
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ArchivalButton(
+                    text = request.cancelLabel,
+                    onClick = onDismiss,
+                    variant = ArchivalButtonVariant.SECONDARY,
+                    modifier = Modifier.weight(1f),
+                )
+                ArchivalButton(
+                    text = request.confirmLabel,
+                    onClick = {
+                        if (request.readOnly) {
+                            onCopyValue(request.initialValue)
+                            onConfirm(request.initialValue)
+                        } else {
+                            onConfirm(text.trim())
+                        }
+                    },
+                    enabled = request.readOnly || text.trim().isNotEmpty(),
+                    variant = if (isDanger || request.readOnly) {
+                        ArchivalButtonVariant.PRIMARY
+                    } else {
+                        ArchivalButtonVariant.SECONDARY
+                    },
+                    active = !isDanger && !request.readOnly,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (request.fieldLabel.isNotBlank()) {
+                Text(
+                    text = request.fieldLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 0.8.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = palette.inkMuted,
+                )
+            }
+            if (request.readOnly) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.inputBg, RoundedCornerShape(6.dp))
+                        .border(1.dp, palette.ruleDark, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = request.initialValue,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.inkPrimary,
+                    )
+                }
+            } else {
+                ArchivalTextInput(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = request.placeholder,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            val trimmed = text.trim()
+                            if (trimmed.isNotEmpty()) {
+                                onConfirm(trimmed)
+                            }
+                        },
+                    ),
+                )
+            }
+            if (request.helperText.isNotBlank()) {
+                Text(
+                    text = request.helperText,
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                    color = palette.inkMuted,
+                )
+            }
+        }
     }
 }
 

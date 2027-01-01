@@ -2103,7 +2103,7 @@ html.android-native-chrome .nav-bar {
 }
 
 html.android-native-chrome .app-shell {
-  padding-top: calc(var(--native-chrome-top, 84px) + 8px) !important;
+  padding-top: var(--native-chrome-top, 55px) !important;
   padding-bottom: calc(var(--native-chrome-bottom, 84px) + 28px) !important;
 }
 
@@ -8819,6 +8819,24 @@ html.gaslamp-mode .notif-avatar.tone-contact {
   background-color: rgba(218, 174, 92, 0.16) !important;
   border-color: rgba(218, 174, 92, 0.38) !important;
   color: #EBC880 !important;
+}
+
+.notif-avatar.tone-announcement {
+  background-color: rgba(134, 32, 29, 0.08);
+  border-color: rgba(134, 32, 29, 0.28);
+}
+
+body.gaslamp-mode .notif-avatar.tone-announcement,
+html.gaslamp-mode .notif-avatar.tone-announcement {
+  background-color: rgba(156, 46, 43, 0.2) !important;
+  border-color: rgba(224, 114, 104, 0.4) !important;
+}
+
+.notif-pillar-ico {
+  width: 24px;
+  height: 28px;
+  object-fit: contain;
+  display: block;
 }
 
 body.gaslamp-mode .notif-avatar-badge,

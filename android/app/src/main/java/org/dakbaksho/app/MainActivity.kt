@@ -336,6 +336,7 @@ class MainActivity : ComponentActivity() {
                         onDismissSheet = viewModel::onDismissSheet,
                         onSelectPickerOption = viewModel::onSelectPickerOption,
                         onConfirmDateTimeSheet = viewModel::onConfirmDateTimeSheet,
+                        onConfirmInputSheet = viewModel::onConfirmInputSheet,
                         onCopyLink = viewModel::onCopyLink,
                         onShareText = viewModel::onShareText,
                         onShareWhatsApp = viewModel::onShareWhatsApp,

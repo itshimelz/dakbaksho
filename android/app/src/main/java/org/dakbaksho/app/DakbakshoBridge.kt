@@ -42,6 +42,7 @@ class DakbakshoBridge(
     private val onOpenSealedLinkReadySheet: (String) -> Unit = {},
     private val onOpenPostcardSheet: (String) -> Unit = {},
     private val onOpenImageShareSheet: (String) -> Unit = {},
+    private val onOpenInputSheet: (String) -> Unit = {},
     private val onWebModalOverlayChange: (Boolean) -> Unit = {},
     private val onGuestTokenChange: (String?) -> Unit = {},
 ) {
@@ -253,6 +254,12 @@ class DakbakshoBridge(
     fun openImageShareSheet(rawJson: String?) {
         if (rawJson.isNullOrBlank()) return
         onOpenImageShareSheet(rawJson)
+    }
+
+    @JavascriptInterface
+    fun openInputSheet(rawJson: String?) {
+        if (rawJson.isNullOrBlank()) return
+        onOpenInputSheet(rawJson)
     }
 
     @JavascriptInterface

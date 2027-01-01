@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Button } from '@/components/ui/primitives';
+import { hasNativeBottomSheets, openNativeConfirmSheet } from '@/lib/native-bridge';
 import type { SharedLinkListItem } from '@/lib/postal/shared-link-types';
 
 export interface RevokeSharedLinkModalProps {
@@ -20,7 +21,40 @@ export function RevokeSharedLinkModal({
   onCancel,
   onConfirm,
 }: RevokeSharedLinkModalProps) {
-  if (!item) return null;
+  const activeSlugRef = useRef<string | null>(null);
+  const onCancelRef = useRef(onCancel);
+  const onConfirmRef = useRef(onConfirm);
+  onCancelRef.current = onCancel;
+  onConfirmRef.current = onConfirm;
+
+  const useNative = Boolean(item) && hasNativeBottomSheets();
+
+  useEffect(() => {
+    if (!item || !useNative) {
+      activeSlugRef.current = null;
+      return;
+    }
+    if (activeSlugRef.current === item.slug) return;
+    activeSlugRef.current = item.slug;
+    const label = item.recipientLabel ? `for ${item.recipientLabel}` : `(${item.slug})`;
+    void openNativeConfirmSheet({
+      title: 'Revoke Sealed Link?',
+      message: `Link ${label}. Permanent. Does not refund quota.`,
+      confirmLabel: 'Revoke Link',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    }).then((confirmed) => {
+      if (activeSlugRef.current !== item.slug) return;
+      activeSlugRef.current = null;
+      if (confirmed) {
+        onConfirmRef.current(item);
+      } else {
+        onCancelRef.current();
+      }
+    });
+  }, [item, useNative]);
+
+  if (!item || useNative) return null;
 
   const targetLabel = item.recipientLabel ? `for ${item.recipientLabel}` : `(${item.slug})`;
 

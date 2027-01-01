@@ -480,6 +480,7 @@ class WebViewSessionHost(
                 onOpenSealedLinkReadySheet = viewModel::onOpenSealedLinkReadySheet,
                 onOpenPostcardSheet = viewModel::onOpenPostcardSheet,
                 onOpenImageShareSheet = viewModel::onOpenImageShareSheet,
+                onOpenInputSheet = viewModel::onOpenInputSheet,
                 onWebModalOverlayChange = viewModel::onWebModalOverlayChange,
                 onGuestTokenChange = viewModel::onGuestTokenFromBridge,
             )

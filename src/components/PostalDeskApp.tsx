@@ -225,7 +225,10 @@ import {
   saveGuestReadNotificationIds,
 } from '@/lib/postal/notifications';
 import {
+  getNativeBridge,
   hasNativeAndroidChrome,
+  hasNativeBottomSheets,
+  openNativeInputSheet,
   setNativeWebModalOverlay,
   syncNativeChromeState,
   syncNativeGuestToken,
@@ -2283,11 +2286,25 @@ function PostalDeskAppInner({
       setGuestTokenState(letter.replyCoupon);
       const couponUrl = buildGuestDeskUrl(letter.replyCoupon, window.location.origin);
       if (!hadExistingPass) {
-        setIssuedCoupon({
-          token: letter.replyCoupon,
-          url: couponUrl,
-          recipientName: letter.recipientName,
-        });
+        if (hasNativeBottomSheets() && getNativeBridge()?.openInputSheet) {
+          void openNativeInputSheet({
+            title: 'Private Desk Link',
+            subtitle: "Keep this link to read replies. Don't share it.",
+            initialValue: couponUrl,
+            helperText: 'Saved on this device.',
+            confirmLabel: 'Copy link',
+            cancelLabel: 'Done',
+            readOnly: true,
+          }).then((res) => {
+            if (res !== null) showToast('Private desk link copied');
+          });
+        } else {
+          setIssuedCoupon({
+            token: letter.replyCoupon,
+            url: couponUrl,
+            recipientName: letter.recipientName,
+          });
+        }
       } else {
         showToast('Letter posted · Saved to your Private Desk');
       }
@@ -2574,23 +2591,26 @@ function PostalDeskAppInner({
                       const isContact = n.kind === 'contact_accepted';
                       const isSealBroken =
                         n.kind === 'sealed_link_opened' || n.kind === 'sealed_link_frozen';
+                      const isAnnouncement = n.kind === 'announcement';
                       const isDelivered = n.kind === 'mail_delivered';
                       const isArrived = n.kind === 'mail_arrived';
                       const isAnonymous = n.isAnonymous;
                       const isExpress = n.isExpress;
-                      const avatarTone = isContact
-                        ? 'tone-contact'
-                        : isSealBroken
-                          ? 'tone-seal-broken'
-                          : isDelivered
-                            ? 'tone-delivered'
-                            : isAnonymous
-                              ? 'tone-anonymous'
-                              : isExpress
-                                ? 'tone-express'
-                                : isArrived
-                                  ? 'tone-arrived'
-                                  : 'tone-transit';
+                      const avatarTone = isAnnouncement
+                        ? 'tone-announcement'
+                        : isContact
+                          ? 'tone-contact'
+                          : isSealBroken
+                            ? 'tone-seal-broken'
+                            : isDelivered
+                              ? 'tone-delivered'
+                              : isAnonymous
+                                ? 'tone-anonymous'
+                                : isExpress
+                                  ? 'tone-express'
+                                  : isArrived
+                                    ? 'tone-arrived'
+                                    : 'tone-transit';
                       const badgeTone = isSealBroken
                         ? 'badge-plum'
                         : isContact || isArrived || isDelivered
@@ -2628,6 +2648,8 @@ function PostalDeskAppInner({
                             }
                             if (n.targetPath === '/profile/shared') {
                               setActiveTab('profile_shared');
+                            } else if (n.targetPath === '/') {
+                              setActiveTab('desk');
                             } else {
                               if (n.targetTab === 'atlas' && n.letterId) {
                                 setAtlasLetterId(n.letterId);
@@ -2638,7 +2660,9 @@ function PostalDeskAppInner({
                           }}
                         >
                           <span className={`notif-avatar ${avatarTone}`} aria-hidden="true">
-                            {isContact ? (
+                            {isAnnouncement ? (
+                              <img src={PILLAR_POSTBOX_SRC} alt="" className="notif-pillar-ico" />
+                            ) : isContact ? (
                               <ContactCheckIcon className="notif-avatar-ico" />
                             ) : isSealBroken ? (
                               <SealBrokenIcon className="notif-avatar-ico" />
@@ -2653,19 +2677,21 @@ function PostalDeskAppInner({
                             ) : (
                               <ClockIcon className="notif-avatar-ico" />
                             )}
-                            <span className={`notif-avatar-badge ${badgeTone}`}>
-                              {isContact || isDelivered ? (
-                                <CheckIcon className="notif-badge-ico" />
-                              ) : isSealBroken ? (
-                                <ArrowUpRightIcon className="notif-badge-ico" />
-                              ) : isArrived ? (
-                                <ArrowDownLeftIcon className="notif-badge-ico" />
-                              ) : isAnonymous || isExpress ? (
-                                <ClockIcon className="notif-badge-ico" />
-                              ) : (
-                                <ArrowDownLeftIcon className="notif-badge-ico" />
-                              )}
-                            </span>
+                            {!isAnnouncement && (
+                              <span className={`notif-avatar-badge ${badgeTone}`}>
+                                {isContact || isDelivered ? (
+                                  <CheckIcon className="notif-badge-ico" />
+                                ) : isSealBroken ? (
+                                  <ArrowUpRightIcon className="notif-badge-ico" />
+                                ) : isArrived ? (
+                                  <ArrowDownLeftIcon className="notif-badge-ico" />
+                                ) : isAnonymous || isExpress ? (
+                                  <ClockIcon className="notif-badge-ico" />
+                                ) : (
+                                  <ArrowDownLeftIcon className="notif-badge-ico" />
+                                )}
+                              </span>
+                            )}
                           </span>
                           <div className="notif-item-content">
                             <strong className="notif-item-title">{n.title}</strong>

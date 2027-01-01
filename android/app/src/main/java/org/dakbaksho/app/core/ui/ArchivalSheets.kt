@@ -2,6 +2,7 @@ package org.dakbaksho.app.core.ui
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +47,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import org.dakbaksho.app.R
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.model.NativeNoticeItem
@@ -186,6 +190,7 @@ private fun NoticeAvatar(
     badgeColor: Color,
     badgeIcon: ImageVector,
     ringColor: Color,
+    isAnnouncement: Boolean = false,
 ) {
     Box(modifier = Modifier.size(44.dp)) {
         Box(
@@ -196,27 +201,38 @@ private fun NoticeAvatar(
                 .border(1.dp, borderColor, shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(18.dp),
-            )
+            if (isAnnouncement) {
+                Image(
+                    painter = painterResource(R.drawable.pillar_postbox),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(width = 24.dp, height = 28.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
-        Box(
-            modifier = Modifier
-                .size(18.dp)
-                .align(Alignment.BottomEnd)
-                .background(badgeColor, shape = CircleShape)
-                .border(1.5.dp, ringColor, shape = CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = badgeIcon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(10.dp),
-            )
+        if (!isAnnouncement) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .align(Alignment.BottomEnd)
+                    .background(badgeColor, shape = CircleShape)
+                    .border(1.5.dp, ringColor, shape = CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = badgeIcon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(10.dp),
+                )
+            }
         }
     }
 }
@@ -384,6 +400,7 @@ fun ArchivalNoticesPopoverContent(
             val isContact = notice.kind == "contact_accepted"
             val isSealBroken =
                 notice.kind == "sealed_link_opened" || notice.kind == "sealed_link_frozen"
+            val isAnnouncement = notice.kind == "announcement"
             val isDelivered = notice.kind == "mail_delivered"
             val isArrived = notice.kind == "mail_arrived"
             val sealPlum = if (isDark) Color(0xFFE49CB2) else Color(0xFF6E233A)
@@ -401,6 +418,14 @@ fun ArchivalNoticesPopoverContent(
             val badgeIcon: ImageVector
 
             when {
+                isAnnouncement -> {
+                    icon = ArchivalIcons.Bell
+                    avatarBg = if (isDark) Color(0xFF3A1D1B) else Color(0xFFF3E2E0)
+                    avatarBorder = if (isDark) Color(0xFF7D3B37) else Color(0xFFD6A8A4)
+                    avatarTint = palette.waxRed
+                    badgeBg = palette.waxRed
+                    badgeIcon = ArchivalIcons.Bell
+                }
                 isContact -> {
                     icon = ArchivalIcons.Contacts
                     avatarBg = if (isDark) Color(0xFF1F3027) else Color(0xFFDEE5DC)
@@ -495,6 +520,7 @@ fun ArchivalNoticesPopoverContent(
                     badgeColor = badgeBg,
                     badgeIcon = badgeIcon,
                     ringColor = rowBg,
+                    isAnnouncement = isAnnouncement,
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {

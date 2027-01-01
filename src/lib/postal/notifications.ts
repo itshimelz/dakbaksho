@@ -11,6 +11,7 @@ export type NotificationKind =
   | 'contact_accepted'
   | 'sealed_link_opened'
   | 'sealed_link_frozen'
+  | 'announcement'
   | 'general';
 
 export interface ResolvedDeskNotification {
@@ -310,10 +311,23 @@ export function resolveDeskNotifications(input: {
       continue;
     }
 
+    const isKnownMailTitle =
+      isSenderNotice ||
+      titleLower.includes('on the way') ||
+      titleLower.includes('arrived') ||
+      titleLower.includes('anonymous') ||
+      titleLower.includes('express') ||
+      titleLower.includes('reply');
+    const isAnnouncement = !n.letterId && !isKnownMailTitle;
+
     resolved.push({
       id: n.id,
       letterId: n.letterId,
-      kind: isSenderDeliveredNotice ? 'mail_delivered' : 'general',
+      kind: isSenderDeliveredNotice
+        ? 'mail_delivered'
+        : isAnnouncement
+          ? 'announcement'
+          : 'general',
       title: n.title,
       message: n.message,
       createdAtMs: n.createdAtMs,
@@ -325,6 +339,7 @@ export function resolveDeskNotifications(input: {
         : titleLower.includes('on the way')
           ? 'transit'
           : 'letterbox',
+      targetPath: isAnnouncement ? '/' : undefined,
       isServerNotification: true,
     });
   }

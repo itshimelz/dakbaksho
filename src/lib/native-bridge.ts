@@ -11,6 +11,7 @@ export interface DakbakshoNativeBridge {
   openSealedLinkReadySheet?: (json: string) => void;
   openPostcardSheet?: (json: string) => void;
   openImageShareSheet?: (json: string) => void;
+  openInputSheet?: (json: string) => void;
   setWebModalOverlay?: (active: boolean) => void;
   getAppVersion?: () => string;
   getVersionCode?: () => number;
@@ -496,6 +497,55 @@ export function openNativeImageShareSheet(options: {
     deferredExport: false,
   });
   return controller ? controller.closed : null;
+}
+
+export function openNativeInputSheet(options: {
+  title: string;
+  subtitle?: string;
+  fieldLabel?: string;
+  initialValue?: string;
+  placeholder?: string;
+  helperText?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: 'danger' | 'primary';
+  readOnly?: boolean;
+}): Promise<string | null> {
+  const bridge = getNativeBridge();
+  if (!bridge?.openInputSheet || !hasNativeBottomSheets()) {
+    return Promise.resolve(null);
+  }
+  ensureSheetResultListener();
+  const requestId = nextSheetRequestId('input');
+  return new Promise<string | null>((resolve) => {
+    sheetResultListeners.set(requestId, (detail) => {
+      resolve(
+        detail.action === 'confirm' && typeof detail.value === 'string'
+          ? detail.value
+          : null
+      );
+    });
+    try {
+      bridge.openInputSheet?.(
+        JSON.stringify({
+          requestId,
+          title: options.title,
+          subtitle: options.subtitle ?? '',
+          fieldLabel: options.fieldLabel ?? '',
+          initialValue: options.initialValue ?? '',
+          placeholder: options.placeholder ?? '',
+          helperText: options.helperText ?? '',
+          confirmLabel: options.confirmLabel ?? 'Confirm',
+          cancelLabel: options.cancelLabel ?? 'Cancel',
+          tone: options.tone ?? 'primary',
+          readOnly: Boolean(options.readOnly),
+        })
+      );
+    } catch {
+      sheetResultListeners.delete(requestId);
+      resolve(null);
+    }
+  });
 }
 
 export function triggerNativeHaptic(kind: 'tap' | 'confirm' | 'reject' | 'page_turn' = 'tap'): void {

@@ -37,6 +37,7 @@ import org.dakbaksho.app.core.ui.ArchivalBottomNavBar
 import org.dakbaksho.app.core.ui.ArchivalConfirmBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalDateTimeBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalImageShareBottomSheet
+import org.dakbaksho.app.core.ui.ArchivalInputBottomSheet
 import org.dakbaksho.app.core.ui.ArchivalMenuPopover
 import org.dakbaksho.app.core.ui.ArchivalNoticesPopover
 import org.dakbaksho.app.core.ui.ArchivalOfflineScreen
@@ -78,6 +79,7 @@ fun DakbakshoShellContent(
     onOpenAbout: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onConfirmDateTimeSheet: (ActiveNativeSheet.DateTime, String) -> Unit = { _, _ -> },
+    onConfirmInputSheet: (ActiveNativeSheet.Input, String) -> Unit = { _, _ -> },
     onCopyLink: (String) -> Unit = {},
     onShareText: (title: String, message: String, url: String) -> Unit = { _, _, _ -> },
     onShareWhatsApp: (message: String, url: String) -> Unit = { _, _ -> },
@@ -303,6 +305,14 @@ fun DakbakshoShellContent(
                     onShareImage = onShareImage,
                     onSaveImage = onSaveImage,
                     onSheetAction = onSheetAction,
+                    onDismiss = onDismissSheet,
+                )
+            }
+            is ActiveNativeSheet.Input -> {
+                ArchivalInputBottomSheet(
+                    request = sheet.request,
+                    onConfirm = { value -> onConfirmInputSheet(sheet, value) },
+                    onCopyValue = onCopyLink,
                     onDismiss = onDismissSheet,
                 )
             }

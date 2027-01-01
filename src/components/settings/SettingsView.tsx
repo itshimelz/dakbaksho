@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import {
   getNativeBridge,
+  hasNativeBottomSheets,
+  openNativeInputSheet,
   registerFcmTokenWithServer,
   unregisterFcmTokenWithServer,
 } from '@/lib/native-bridge';
@@ -1235,7 +1237,29 @@ export const SettingsView = React.memo(function SettingsView({
                 <button
                   type="button"
                   className="icon-btn reader-block-btn compact-chip-btn"
-                  onClick={() => setActiveModal('block_pobox')}
+                  onClick={() => {
+                    if (hasNativeBottomSheets() && getNativeBridge()?.openInputSheet) {
+                      void openNativeInputSheet({
+                        title: 'Block PO Box',
+                        subtitle: 'Future mail from this PO Box will be silently blocked.',
+                        fieldLabel: 'PO Box Code',
+                        placeholder: 'e.g. BD-1000-8842A',
+                        confirmLabel: 'Block PO Box',
+                        cancelLabel: 'Cancel',
+                        tone: 'danger',
+                      }).then((raw) => {
+                        if (!raw) return;
+                        const cleaned = normalizePoBoxCode(raw);
+                        if (!cleaned || !isAcceptedPoBoxCode(cleaned)) {
+                          onToast('Enter a valid PO Box code (e.g. BD-1000-8842A)');
+                          return;
+                        }
+                        onBlockPoBox(cleaned);
+                      });
+                      return;
+                    }
+                    setActiveModal('block_pobox');
+                  }}
                 >
                   + Block PO Box
                 </button>

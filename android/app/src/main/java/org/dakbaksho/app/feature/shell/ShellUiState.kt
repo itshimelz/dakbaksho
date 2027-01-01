@@ -6,6 +6,7 @@ import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.model.NativeConfirmSheetRequest
 import org.dakbaksho.app.core.model.NativeDateTimeSheetRequest
 import org.dakbaksho.app.core.model.NativeImageShareSheetRequest
+import org.dakbaksho.app.core.model.NativeInputSheetRequest
 import org.dakbaksho.app.core.model.NativeNoticesPayload
 import org.dakbaksho.app.core.model.NativePickerSheetRequest
 import org.dakbaksho.app.core.model.NativePostcardSheetRequest
@@ -36,6 +37,10 @@ sealed interface ActiveNativeSheet {
     }
 
     data class ImageShare(val request: NativeImageShareSheetRequest) : ActiveNativeSheet {
+        override val requestId: String get() = request.requestId
+    }
+
+    data class Input(val request: NativeInputSheetRequest) : ActiveNativeSheet {
         override val requestId: String get() = request.requestId
     }
 }
