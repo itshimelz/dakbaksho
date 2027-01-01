@@ -198,20 +198,55 @@ export function ContactsSkeleton() {
   return (
     <AppSkeletonFrame label="Loading Contacts">
       <div className="skel-stack">
-        <div className="skel-row skel-row--between">
-          <SkeletonLine width="64%" height={36} />
-          <SkeletonLine width={104} height={36} />
-        </div>
-        {Array.from({ length: 5 }, (_, idx) => (
-          <div key={idx} className="skel-card skel-contact-row">
-            <span className="async-skeleton-circle" aria-hidden="true" />
-            <div className="skel-stack skel-grow">
-              <SkeletonLine width="38%" height={13} />
-              <SkeletonLine width="54%" height={10} />
-            </div>
-            <SkeletonLine width={68} height={28} />
+        <div className="skel-card skel-subpage-bar">
+          <div className="skel-row">
+            <SkeletonLine width={82} height={30} />
+            <SkeletonLine width={112} height={22} />
+            <SkeletonLine width={68} height={20} />
           </div>
-        ))}
+          <SkeletonLine width={104} height={30} />
+        </div>
+        <div className="skel-card skel-ledger">
+          <div className="skel-ledger-head">
+            <div className="skel-row">
+              <SkeletonLine width={82} height={24} />
+              <SkeletonLine width={82} height={24} />
+              <SkeletonLine width={64} height={24} />
+            </div>
+            <div className="skel-row">
+              <SkeletonLine width={160} height={28} />
+              <SkeletonLine width={136} height={28} />
+            </div>
+          </div>
+          {Array.from({ length: 4 }, (_, idx) => (
+            <div key={idx} className="skel-ledger-row">
+              <span className="async-skeleton-circle" aria-hidden="true" />
+              <div className="skel-stack skel-grow">
+                <SkeletonLine width="34%" height={13} />
+                <SkeletonLine width="48%" height={10} />
+              </div>
+              <SkeletonLine width={64} height={28} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </AppSkeletonFrame>
+  );
+}
+
+export function KeepsakesSkeleton() {
+  return (
+    <AppSkeletonFrame label="Loading Keepsakes">
+      <div className="skel-stack">
+        <div className="skel-card skel-subpage-bar">
+          <div className="skel-row">
+            <SkeletonLine width={82} height={30} />
+            <SkeletonLine width={120} height={22} />
+            <SkeletonLine width={74} height={20} />
+          </div>
+          <SkeletonLine width={200} height={30} />
+        </div>
+        <SkeletonEnvelopeGrid count={4} />
       </div>
     </AppSkeletonFrame>
   );

@@ -1,7 +1,7 @@
 {
-  "latestVersionCode": 8,
-  "latestVersionName": "0.0.8",
+  "latestVersionCode": 9,
+  "latestVersionName": "0.0.9",
   "minSupportedVersionCode": 1,
   "downloadUrl": "https://dakbaksho.org/downloads/dakbaksho.apk",
-  "releaseNotes": "Instant native postcard and letter image bottom sheets with lossless HD exports, automatic sealed-link traffic freeze protection, and deduplicated arrival notices."
+  "releaseNotes": "Refreshed archival native UI with tactile stamp controls, unified wax-red tabs, improved theme parity, announcement notifications, and stability fixes."
 }

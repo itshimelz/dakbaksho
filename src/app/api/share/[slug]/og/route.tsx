@@ -411,3 +411,18 @@ export async function GET(
     cacheControl: OG_PUBLIC_CACHE,
   });
 }
+
+
+export async function HEAD() {
+  return new NextResponse(null, {
+    status: 200,
+    headers: {
+      'Content-Type': 'image/png',
+      'Cache-Control': OG_PUBLIC_CACHE,
+      'X-Robots-Tag': OG_ROBOTS_HEADER,
+      'Referrer-Policy': 'no-referrer',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}

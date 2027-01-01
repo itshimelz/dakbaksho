@@ -19,10 +19,10 @@
 }
 
 body.gaslamp-mode {
-  --surface-paper: #EAD8B8;
-  --surface-panel: #DEC79F;
-  --surface-elevated: #EFE0C4;
-  --ink-muted: #4D3B2C;
+  --surface-paper: #251D18;
+  --surface-panel: #1E1713;
+  --surface-elevated: #281F19;
+  --ink-muted: #8C7B69;
 }
 
 /* Tactile flat surface separation across parchment, panels, and modals */
@@ -42,7 +42,6 @@ body.gaslamp-mode {
 }
 
 /* Crisp keyboard focus ring in brass */
-.desk-focus-toggle:focus-visible,
 .empty-ledger-actions .icon-btn:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 2px;
@@ -51,9 +50,7 @@ body.gaslamp-mode {
 /* Actionable empty states */
 .empty-ledger {
   background-color: var(--surface-panel);
-  border: 2px solid var(--ink-primary);
-  outline: 1px solid var(--rule-light);
-  outline-offset: -6px;
+  border: 1.5px solid var(--ink-primary);
   padding: var(--space-6) var(--space-5);
   max-width: 640px;
   margin-inline: auto;
@@ -117,46 +114,6 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   background-color: rgba(107, 72, 16, 0.14);
 }
 
-/* Focus / Candlelight writing mode button (desktop/laptop only) */
-.desk-focus-toggle {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--rule-dark);
-  background-color: var(--surface-paper);
-  color: var(--ink-primary);
-  font-family: var(--font-stamp);
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.desk-focus-toggle:hover {
-  background-color: var(--parchment-alt);
-  border-color: var(--ink-primary);
-}
-
-.desk-focus-toggle.active {
-  background-color: var(--ink-primary);
-  border-color: var(--ink-primary);
-  color: var(--surface-paper);
-}
-
-.desk-focus-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--brass);
-  flex-shrink: 0;
-}
-
-.desk-focus-toggle.active .desk-focus-dot {
-  background-color: var(--wax-red);
-}
-
 /* ==========================================================================
    Web / Laptop Polish (>= 1025px)
    ========================================================================== */
@@ -183,11 +140,6 @@ body.gaslamp-mode .env-contact-pill.is-pending {
     margin-bottom: 12px;
   }
 
-  /* Show Focus Mode toggle on desktop/laptop */
-  .desk-focus-toggle {
-    display: inline-flex;
-  }
-
   /* Crisp desktop readability for envelope metadata */
   .env-eyebrow-row {
     font-size: 0.64rem;
@@ -202,33 +154,6 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   .env-contact-ico {
     width: 14px;
     height: 14px;
-  }
-
-  /* Focus / Candlelight Writing Mode */
-  .app-shell[data-focus-mode="true"] .masthead,
-  .app-shell[data-focus-mode="true"] .nav-tabs,
-  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs,
-  .app-shell[data-focus-mode="true"] .desk-stepper,
-  .app-shell[data-focus-mode="true"] .site-footer {
-    opacity: 0.24;
-    transition: opacity 0.22s ease;
-  }
-
-  .app-shell[data-focus-mode="true"] .masthead:hover,
-  .app-shell[data-focus-mode="true"] .masthead:focus-within,
-  .app-shell[data-focus-mode="true"] .nav-tabs:hover,
-  .app-shell[data-focus-mode="true"] .nav-tabs:focus-within,
-  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:hover,
-  .app-shell[data-focus-mode="true"] .desk-mobile-subtabs:focus-within,
-  .app-shell[data-focus-mode="true"] .desk-stepper:hover,
-  .app-shell[data-focus-mode="true"] .desk-stepper:focus-within,
-  .app-shell[data-focus-mode="true"] .site-footer:hover,
-  .app-shell[data-focus-mode="true"] .site-footer:focus-within {
-    opacity: 1;
-  }
-
-  body.gaslamp-mode .app-shell[data-focus-mode="true"] .letter-sheet {
-    border-color: var(--brass);
   }
 }
 
@@ -341,7 +266,7 @@ body.gaslamp-mode .env-contact-pill.is-pending {
   }
 
   .letterbox-filter-label {
-    display: none;
+    display: inline;
   }
 
   .letterbox-filter-ico {

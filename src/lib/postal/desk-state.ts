@@ -71,8 +71,7 @@ export function defaultDraft(
 export function defaultPrefs(): DeskPrefs {
   return {
     soundEnabled: false,
-    gaslampEnabled: false,
-    compactMode: false,
+    gaslampEnabled: true,
     defaultAnonymous: false,
     receivingPolicy: 'EVERYONE',
     allowAnonymousMail: true,
@@ -110,7 +109,7 @@ export function pruneExpiredRecalled(letters: LetterRecord[], nowMs = Date.now()
 export function loadPersistedState(): DeskPersistedState {
   const saved = readJson<DeskPersistedState | null>(STORAGE_KEYS.state, null);
   if (!saved) {
-    return { letters: [], almanacOffsetMs: 0, currentUserId: null };
+    return { letters: [], currentUserId: null };
   }
   return {
     letters: Array.isArray(saved.letters)
@@ -118,7 +117,6 @@ export function loadPersistedState(): DeskPersistedState {
           .filter((l) => l.deliveryState !== 'SHARED_LINK')
           .map((l) => (hasLetterContent(l) ? l : { ...l, bodyLoaded: false }))
       : [],
-    almanacOffsetMs: saved.almanacOffsetMs || 0,
     currentUserId: saved.currentUserId ?? null,
   };
 }

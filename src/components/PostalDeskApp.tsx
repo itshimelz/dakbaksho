@@ -19,16 +19,23 @@ import { OpeningCurtain } from '@/components/intro/OpeningCurtain';
 import { SiteFooter } from '@/components/layout/SiteFooter';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { useReplyShareHandoff } from '@/components/desk/useReplyShareHandoff';
-import { SOCIAL_LINKS } from '@/lib/constants/social';
 import { Popover } from '@/components/ui/Popover';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
-import { PostalHeaderClock } from '@/components/ui/PostalHeaderClock';
 import { DispatchBannerStack, type DispatchBannerItem } from '@/components/ui/DispatchBannerStack';
 const TransitView = dynamic(
   () => import('@/components/mail/TransitView').then((m) => m.TransitView),
   { ssr: false }
 );
+import {
+  LetterboxFilterControl,
+  type LetterboxFilter,
+} from '@/components/mail/LetterboxFilterControl';
+import {
+  TransitFilterControl,
+  type TransitFilter,
+} from '@/components/mail/TransitFilterControl';
+
 const LetterGridView = dynamic(
   () => import('@/components/mail/LetterGridView').then((m) => m.LetterGridView),
   { ssr: false }
@@ -63,7 +70,7 @@ const RouteAtlasCanvas = dynamic(loadAtlasModule, {
     <div className="atlas-shell">
       <div className="atlas-stage atlas-stage-state">
         <div className="atlas-overlay-badge is-static">
-          Unrolling 1886 Cartographic Atlas...
+          Unrolling Cartographic Atlas...
         </div>
       </div>
     </div>
@@ -227,6 +234,7 @@ import {
 import {
   isDestinationHidden,
   isOriginHidden,
+  isRecalledWithinRetention,
   UNDISCLOSED_ORIGIN_SLUG,
 } from '@/lib/postal/addressing';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
@@ -301,8 +309,7 @@ function PostalDeskAppInner({
     });
   }, [activeTab]);
   const popstateNavRef = useRef(false);
-  const focusMode = useDeskStore((s) => s.focusMode);
-  const setFocusMode = useDeskStore((s) => s.setFocusMode);
+
   const [keepsakeQuery, setKeepsakeQuery] = useState('');
   const [letters, setLetters] = useState<LetterRecord[]>([]);
   const [hasMoreLetters, setHasMoreLetters] = useState(false);
@@ -310,7 +317,6 @@ function PostalDeskAppInner({
   const [loadingMoreLetters, setLoadingMoreLetters] = useState(false);
   const hasLoadedOlderPagesRef = useRef(false);
   const paginationActorRef = useRef<string | null>(null);
-  const [almanacOffsetMs, setAlmanacOffsetMs] = useState(0);
   const [user, setUser] = useState<DeskUser | null>(initialUser);
   const [contacts, setContacts] = useState<DeskContact[]>([]);
   const [incomingContactRequests, setIncomingContactRequests] = useState<DeskContactRequest[]>([]);
@@ -391,7 +397,6 @@ function PostalDeskAppInner({
   useEffect(() => {
     const state = loadPersistedState();
     setLetters(mergeDevTestLetters(state.letters));
-    setAlmanacOffsetMs(state.almanacOffsetMs);
     setContacts(mergeDevTestContacts(loadContacts()));
     setIncomingContactRequests(mergeDevTestContactRequests([]));
     setOutgoingContactRequests(mergeDevTestOutgoingRequests([]));
@@ -470,6 +475,7 @@ function PostalDeskAppInner({
     if (next !== current) {
       if (pathChanged && !popstateNavRef.current) {
         window.history.pushState(null, '', next);
+        window.scrollTo({ top: 0, behavior: 'auto' });
       } else {
         window.history.replaceState(null, '', next);
       }
@@ -514,7 +520,7 @@ function PostalDeskAppInner({
       name: sessionUser.name || prev?.name || 'Correspondent',
       email: sessionUser.email,
       homeCity: sessionUser.homeCitySlug || prev?.homeCity || 'dhaka',
-      bio: prev?.bio || 'A correspondent of the 1886 postal world.',
+      bio: prev?.bio || 'A Dakbaksho correspondent.',
       poBox:
         sessionUser.poBoxCode ||
         prev?.poBox ||
@@ -630,10 +636,9 @@ function PostalDeskAppInner({
     if (!hydrated) return;
     savePersistedState({
       letters: stripDevTestLetters(letters),
-      almanacOffsetMs,
       currentUserId: user?.id ?? null,
     });
-  }, [hydrated, letters, almanacOffsetMs, user?.id]);
+  }, [hydrated, letters, user?.id]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -641,30 +646,13 @@ function PostalDeskAppInner({
   }, [hydrated, prefs]);
 
   useEffect(() => {
-    if (activeTab !== 'desk' && focusMode) {
-      setFocusMode(false);
-    }
-  }, [activeTab, focusMode]);
-
-  useEffect(() => {
-    if (!focusMode) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setFocusMode(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusMode]);
-
-  useEffect(() => {
+    document.documentElement.classList.toggle('gaslamp-mode', prefs.gaslampEnabled);
     document.body.classList.toggle('gaslamp-mode', prefs.gaslampEnabled);
-    document.body.classList.toggle('compact-mode', prefs.compactMode);
     return () => {
+      document.documentElement.classList.remove('gaslamp-mode');
       document.body.classList.remove('gaslamp-mode');
-      document.body.classList.remove('compact-mode');
     };
-  }, [prefs.gaslampEnabled, prefs.compactMode]);
+  }, [prefs.gaslampEnabled]);
 
   const draftLatestRef = useRef(draft);
   draftLatestRef.current = draft;
@@ -1052,7 +1040,7 @@ function PostalDeskAppInner({
     [user, prefs]
   );
 
-  const nowEra = eraTick + almanacOffsetMs;
+  const nowEra = eraTick;
   const buckets = useMemo(() => letterBuckets(letters, nowEra), [letters, nowEra]);
   const collectedStampCount = useMemo(() => buildStampCollectionMap(letters).size, [letters]);
 
@@ -1175,10 +1163,6 @@ function PostalDeskAppInner({
     };
   }, [nextArrivalMs, nowEra, syncFromServer]);
 
-  const handleToggleFocusMode = useCallback(() => {
-    setFocusMode((prev) => !prev);
-  }, []);
-
   const handleTrackOnAtlas = useCallback(
     (id: string) => {
       const target = letters.find((l) => l.id === id);
@@ -1222,6 +1206,62 @@ function PostalDeskAppInner({
     () => resolvedNotifications.filter((n) => !n.read).length + incomingContactRequests.length,
     [resolvedNotifications, incomingContactRequests.length]
   );
+  const [letterboxFilter, setLetterboxFilter] = useState<LetterboxFilter>('all');
+  const [letterboxDateKey, setLetterboxDateKey] = useState<string | null>(null);
+  const [transitFilter, setTransitFilter] = useState<TransitFilter>('all');
+
+  const transitNavCounts = useMemo(() => {
+    let incoming = 0;
+    let outgoing = 0;
+    let recalled = 0;
+    for (const l of letters) {
+      if (l.direction === 'outgoing' && l.deliveryState === 'RECALLED' && isRecalledWithinRetention(l, nowEra)) {
+        recalled += 1;
+        continue;
+      }
+      if (!hasLetterArrived(l, nowEra) && !l.quarantined && l.deliveryState !== 'RECALLED' && l.deliveryState !== 'QUARANTINED') {
+        if (l.direction === 'incoming') incoming += 1;
+        else if (l.direction === 'outgoing') outgoing += 1;
+      }
+    }
+    return { all: incoming + outgoing, incoming, outgoing, recalled };
+  }, [letters, nowEra]);
+
+  const letterboxNavBase = useMemo(
+    () =>
+      buckets.inbox
+        .filter((l) => l.direction === 'incoming' && !l.archived && l.collected)
+        .sort((a, b) => b.arrivesAtMs - a.arrivesAtMs),
+    [buckets.inbox]
+  );
+
+  const letterboxNavCounts = useMemo(() => {
+    let unread = 0;
+    let contactsCount = 0;
+    let anonymous = 0;
+    for (const l of letterboxNavBase) {
+      if (!l.opened) unread += 1;
+      if (resolveContactStateForLetter(l) === 'connected') contactsCount += 1;
+      if (l.senderType === 'ANONYMOUS') anonymous += 1;
+    }
+    return {
+      all: letterboxNavBase.length,
+      unread,
+      contacts: contactsCount,
+      anonymous,
+    };
+  }, [letterboxNavBase, resolveContactStateForLetter]);
+
+  const letterboxCountsByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const l of letterboxNavBase) {
+      const d = new Date(l.arrivesAtMs);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [letterboxNavBase]);
+
   const sealedLetterboxCount = useMemo(
     () => buckets.uncollected.length + buckets.inbox.filter((l) => !l.opened).length,
     [buckets.uncollected.length, buckets.inbox]
@@ -2395,14 +2435,14 @@ function PostalDeskAppInner({
     <div className={prefs.gaslampEnabled ? 'gaslamp-mode' : ''}>
       <OpeningCurtain />
 
-      <div className="app-shell" data-focus-mode={focusMode && activeTab === 'desk' ? 'true' : undefined}>
+      <div className="app-shell">
         <header className="masthead">
           <div className="masthead-inner">
             <div className="brand-block">
               <div className="brand-crest" aria-hidden="true">
                 <img
                   className="brand-crest-art"
-                  src="/assets/images/brass-posthorn-crest.webp"
+                  src="/assets/images/pillar-postbox.webp?v=2"
                   alt=""
                   width={40}
                   height={40}
@@ -2414,7 +2454,6 @@ function PostalDeskAppInner({
               </div>
             </div>
             <div className="clock-and-tools">
-              <PostalHeaderClock almanacOffsetMs={almanacOffsetMs} />
               <div className="popover-anchor">
                 <button
                   ref={notifTriggerRef}
@@ -2838,122 +2877,6 @@ function PostalDeskAppInner({
                         </span>
                       </Link>
                     )}
-                    <div className="desk-menu-divider" />
-                    <span className="desk-menu-group-label" role="presentation">Desk Preferences</span>
-                    <button
-                      type="button"
-                      id="soundToggleBtn"
-                      role="menuitemcheckbox"
-                      aria-checked={prefs.soundEnabled}
-                      className="desk-menu-item"
-                      onClick={() =>
-                        setPrefs((p) => {
-                          const next = { ...p, soundEnabled: !p.soundEnabled };
-                          if (next.soundEnabled) playVintageSound('chime', true);
-                          return next;
-                        })
-                      }
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="M3 7.5H6.8L11.8 3.5V16.5L6.8 12.5H3V7.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M14.5 6.8C16.1 8.4 16.1 11.6 14.5 13.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      </svg>
-                      <span id="soundToggleLabel">Sound: {prefs.soundEnabled ? 'On' : 'Off'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      id="gaslampToggleBtn"
-                      role="menuitemcheckbox"
-                      aria-checked={prefs.gaslampEnabled}
-                      className="desk-menu-item"
-                      onClick={() => setPrefs((p) => ({ ...p, gaslampEnabled: !p.gaslampEnabled }))}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="M10 2.5C7.8 5.2 6.5 7.2 6.5 9.4C6.5 11.5 8.1 13 10 13C11.9 13 13.5 11.5 13.5 9.4C13.5 7.2 12.2 5.2 10 2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M6.8 15.6H13.2M8 17.8H12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      </svg>
-                      <span id="gaslampToggleLabel">Gaslamp: {prefs.gaslampEnabled ? 'On' : 'Off'}</span>
-                    </button>
-                    <div className="desk-menu-divider" />
-                    <span className="desk-menu-group-label" role="presentation">Information</span>
-                    <Link
-                      href="/about"
-                      id="aboutNavBtn"
-                      role="menuitem"
-                      className="desk-menu-item"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />
-                        <path d="M10 9.2V13.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        <circle cx="10" cy="6.6" r="0.85" fill="currentColor" />
-                      </svg>
-                      <span>About Dakbaksho</span>
-                    </Link>
-                    <Link
-                      href="/privacy"
-                      id="privacyNavBtn"
-                      role="menuitem"
-                      className="desk-menu-item"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="M10 2.6L16.2 5.2V9.8C16.2 13.6 13.6 16.5 10 17.6C6.4 16.5 3.8 13.6 3.8 9.8V5.2L10 2.6Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                        <path d="M7.6 10.2L9.3 11.9L12.6 8.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                      <span>Privacy Policy</span>
-                    </Link>
-                    <Link
-                      href="/terms"
-                      id="termsNavBtn"
-                      role="menuitem"
-                      className="desk-menu-item"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="M5 3.5H13.5L15.5 5.5V16.5H5V3.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                        <path d="M7.5 8H13M7.5 11H13M7.5 14H10.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                      </svg>
-                      <span>Terms of Service</span>
-                    </Link>
-                    <Link
-                      href="/contact"
-                      id="contactNavBtn"
-                      role="menuitem"
-                      className="desk-menu-item"
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <rect x="2.8" y="4.5" width="14.4" height="11" stroke="currentColor" strokeWidth="1.5" />
-                        <path d="M3.2 5L10 10.6L16.8 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                      <span>Contact</span>
-                    </Link>
-                    <div className="desk-menu-divider" />
-                    <div className="desk-menu-social-row" role="group" aria-label="Follow Dakbaksho">
-                      {SOCIAL_LINKS.map((social) => (
-                        <a
-                          key={social.id}
-                          href={social.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="desk-menu-item desk-menu-social-link"
-                          aria-label={`Dakbaksho on ${social.label}`}
-                          onClick={() => setMenuOpen(false)}
-                        >
-                          {social.id === 'x' ? (
-                            <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                              <path d="M14.95 2.5h2.53l-5.53 6.32L18.45 17.5h-5.09l-3.99-5.22-4.56 5.22H2.28l5.91-6.76L1.95 2.5h5.22l3.61 4.77 4.17-4.77Zm-.89 13.48h1.4L6.39 3.94H4.89l9.17 12.04Z" />
-                            </svg>
-                          ) : (
-                            <svg className="btn-svg-ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                              <path d="M11.15 17.5v-6.83h2.3l.34-2.66h-2.64V6.31c0-.77.21-1.3 1.32-1.3h1.41V2.62a19 19 0 0 0-2.06-.1c-2.04 0-3.43 1.24-3.43 3.53v1.96H6.09v2.66h2.3v6.83h2.76Z" />
-                            </svg>
-                          )}
-                          <span>{social.id === 'x' ? 'X' : 'Facebook'}</span>
-                        </a>
-                      ))}
-                    </div>
                   </div>
                 </Popover>
               </div>
@@ -2961,13 +2884,54 @@ function PostalDeskAppInner({
           </div>
         </header>
 
+        {(activeTab === 'desk' || activeTab === 'transit' || activeTab === 'letterbox' || activeTab === 'atlas') && (
         <nav className="nav-bar" aria-label="Primary navigation">
-          <button type="button" className={`nav-tab${activeTab === 'desk' ? ' active' : ''}`} onClick={() => setActiveTab('desk')}>
-            <QuillIcon className="nav-tab-ico" />
-            <span className="nav-tab-label" data-short="Write">Writing Desk</span>
+          <button
+            type="button"
+            className={`nav-tab${activeTab === 'desk' ? ' active' : ''}`}
+            aria-label="Desk"
+            aria-current={activeTab === 'desk' ? 'page' : undefined}
+            title="Desk"
+            onClick={() => setActiveTab('desk')}
+          >
+            <span className="nav-tab-icon" aria-hidden="true">
+              {activeTab === 'desk' ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20.24 12.24a6 6 0 0 0-8.48-8.48L5 10.5V19h8.5z" fill="currentColor" />
+                  <path d="M16 8L3 21" stroke="currentColor" />
+                  <path d="M17.5 15H9" stroke="var(--bg-card)" strokeWidth="1.6" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20.24 12.24a6 6 0 0 0-8.48-8.48L5 10.5V19h8.5z" />
+                  <path d="M16 8L3 21" />
+                  <path d="M17.5 15H9" />
+                </svg>
+              )}
+            </span>
+            <span className="nav-tab-label" data-short="Desk">Desk</span>
           </button>
-          <button type="button" className={`nav-tab${activeTab === 'transit' ? ' active' : ''}`} onClick={() => setActiveTab('transit')}>
-            <ClockIcon className="nav-tab-ico" />
+          <button
+            type="button"
+            className={`nav-tab${activeTab === 'transit' ? ' active' : ''}`}
+            aria-label="In Transit"
+            aria-current={activeTab === 'transit' ? 'page' : undefined}
+            title="In Transit"
+            onClick={() => setActiveTab('transit')}
+          >
+            <span className="nav-tab-icon" aria-hidden="true">
+              {activeTab === 'transit' ? (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9" fill="currentColor" />
+                  <path d="M12 7v5l3.5 2" stroke="var(--bg-card)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3.5 2" />
+                </svg>
+              )}
+            </span>
             <span className="nav-tab-label" data-short="Transit">In Transit</span>
             {buckets.inTransit.length > 0 && (
               <span id="badgeTransit" className="tab-badge">
@@ -2975,8 +2939,27 @@ function PostalDeskAppInner({
               </span>
             )}
           </button>
-          <button type="button" className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`} onClick={() => setActiveTab('letterbox')}>
-            <LetterboxIcon className="nav-tab-ico" />
+          <button
+            type="button"
+            className={`nav-tab${activeTab === 'letterbox' ? ' active' : ''}`}
+            aria-label="Letterbox"
+            aria-current={activeTab === 'letterbox' ? 'page' : undefined}
+            title="Letterbox"
+            onClick={() => setActiveTab('letterbox')}
+          >
+            <span className="nav-tab-icon" aria-hidden="true">
+              {activeTab === 'letterbox' ? (
+                <svg viewBox="0 0 24 24" fill="none">
+                  <rect x="3" y="6" width="18" height="12" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                  <path d="M3 6.5L12 13l9-6.5" stroke="var(--bg-card)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 6h18v12H3z" />
+                  <path d="M3 6.5L12 13l9-6.5" />
+                </svg>
+              )}
+            </span>
             <span className="nav-tab-label" data-short="Letterbox">Letterbox</span>
             {sealedLetterboxCount > 0 && (
               <span id="badgeLetterbox" className="tab-badge alert">
@@ -2987,14 +2970,56 @@ function PostalDeskAppInner({
           <button
             type="button"
             className={`nav-tab${activeTab === 'atlas' ? ' active' : ''}`}
+            aria-label="Route Atlas"
+            aria-current={activeTab === 'atlas' ? 'page' : undefined}
+            title="Route Atlas"
             onMouseEnter={prewarmAtlas}
             onFocus={prewarmAtlas}
             onClick={() => setActiveTab('atlas')}
           >
-            <AtlasIcon className="nav-tab-ico" />
+            <span className="nav-tab-icon" aria-hidden="true">
+              {activeTab === 'atlas' ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.22" />
+                  <path d="M3 12h18" />
+                  <path d="M12 3c2.5 3 3.8 6 3.8 9s-1.3 6-3.8 9" />
+                  <path d="M12 3c-2.5 3-3.8 6-3.8 9s1.3 6 3.8 9" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18" />
+                  <path d="M12 3c2.5 3 3.8 6 3.8 9s-1.3 6-3.8 9" />
+                  <path d="M12 3c-2.5 3-3.8 6-3.8 9s1.3 6 3.8 9" />
+                </svg>
+              )}
+            </span>
             <span className="nav-tab-label" data-short="Atlas">Route Atlas</span>
           </button>
+          {activeTab === 'transit' && (transitNavCounts.all > 0 || transitNavCounts.recalled > 0) && (
+            <div className="nav-bar-right">
+              <TransitFilterControl
+                filter={transitFilter}
+                onFilterChange={setTransitFilter}
+                counts={transitNavCounts}
+              />
+            </div>
+          )}
+          {activeTab === 'letterbox' && letterboxNavBase.length > 0 && (
+            <div className="nav-bar-right">
+              <LetterboxFilterControl
+                filter={letterboxFilter}
+                onFilterChange={setLetterboxFilter}
+                counts={letterboxNavCounts}
+                selectedDateKey={letterboxDateKey}
+                onDateChange={setLetterboxDateKey}
+                letterCountsByDate={letterboxCountsByDate}
+                defaultMonthMs={letterboxNavBase[0]?.arrivesAtMs}
+              />
+            </div>
+          )}
         </nav>
+        )}
 
         <PullToRefresh
           onRefresh={handlePullRefresh}
@@ -3033,8 +3058,6 @@ function PostalDeskAppInner({
               nameVisibility={prefs.nameVisibility}
               savedDefaultTheme={savedDefaultTheme}
               postalLocation={postalLocation}
-              focusMode={focusMode}
-              onToggleFocusMode={handleToggleFocusMode}
               onPreviewAtlas={handlePreviewAtlas}
               onRequestDispatch={handleDispatched}
               onOpenSharedLinks={() => setActiveTab('profile_shared')}
@@ -3071,6 +3094,8 @@ function PostalDeskAppInner({
                 if (copied) showToast('Private desk link copied');
               }}
               onResetGuestDesk={handleResetGuestDesk}
+              filter={transitFilter}
+              onFilterChange={setTransitFilter}
             />
           </section>
         )}
@@ -3086,6 +3111,10 @@ function PostalDeskAppInner({
               letters={buckets.inbox}
               mode="letterbox"
               eraMs={nowEra}
+              letterboxFilter={letterboxFilter}
+              onLetterboxFilterChange={setLetterboxFilter}
+              selectedDateKey={letterboxDateKey}
+              onSelectedDateKeyChange={setLetterboxDateKey}
               loading={syncInitialLoading}
               refreshing={syncFetching}
               error={syncError}
@@ -3132,6 +3161,7 @@ function PostalDeskAppInner({
               onOpen={openLetterFlow}
               onWriteLetter={handleJumpDesk}
               onOpenLetterbox={handleJumpLetterbox}
+              onBackToProfile={() => setActiveTab('profile')}
             />
           </section>
         )}

@@ -132,6 +132,7 @@ export function LocationPostOfficeField({
             <SearchableCitySelect
               value={cityId}
               label={`Choose ${label}`}
+              autoOpen={pickingManual}
               onChange={(nextId) => {
                 location.setManualCity(nextId);
                 onManualSelect?.(nextId);

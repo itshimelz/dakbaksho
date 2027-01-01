@@ -127,7 +127,7 @@ class DeskNavCoordinator {
     }
 
     companion object {
-        private const val PROGRAMMATIC_NAV_GUARD_MS = 700L
+        private const val PROGRAMMATIC_NAV_GUARD_MS = 1800L
         val INTERNAL_ORIGINS: Set<String> = setOf(
             "https://dakbaksho.org",
             "https://www.dakbaksho.org",

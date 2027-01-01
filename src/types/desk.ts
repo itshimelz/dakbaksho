@@ -77,7 +77,6 @@ export interface DeskUser {
 export interface DeskPrefs {
   soundEnabled: boolean;
   gaslampEnabled: boolean;
-  compactMode: boolean;
   defaultAnonymous: boolean;
   receivingPolicy: ReceivingPolicy;
   allowAnonymousMail: boolean;
@@ -130,6 +129,5 @@ export interface DeskMailboxCounters {
 
 export interface DeskPersistedState {
   letters: LetterRecord[];
-  almanacOffsetMs: number;
   currentUserId: string | null;
 }

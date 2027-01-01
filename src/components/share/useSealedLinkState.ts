@@ -10,25 +10,8 @@ import type {
 export type ViewerStage = 'LOCKED_COUNTDOWN' | 'SEALED' | 'OPENED';
 export type SealedLinkViewStatus = 'ok' | 'revoked' | 'claimed' | 'frozen' | 'missing';
 
-const PREFS_STORAGE_KEY = 'vintage_post_1886_prefs_v1';
 const SEALED_SOUND_KEY = 'dakbaksho_sealed_sound_v1';
 const RETRY_BACKOFF_MS = [2000, 4000, 8000, 15000] as const;
-
-function readInitialSoundEnabled(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    const localOverride = window.localStorage.getItem(SEALED_SOUND_KEY);
-    if (localOverride === '0') return false;
-    if (localOverride === '1') return true;
-    const rawPrefs = window.localStorage.getItem(PREFS_STORAGE_KEY);
-    if (!rawPrefs) return true;
-    const parsed = JSON.parse(rawPrefs) as { soundEnabled?: unknown };
-    if (typeof parsed.soundEnabled === 'boolean') {
-      return parsed.soundEnabled;
-    }
-  } catch {}
-  return true;
-}
 
 export function useSealedLinkState(
   initialStatus: SealedLinkViewStatus,
@@ -59,7 +42,6 @@ export function useSealedLinkState(
 
   useEffect(() => {
     mountedRef.current = true;
-    setSoundEnabled(readInitialSoundEnabled());
     return () => {
       mountedRef.current = false;
       if (retryTimerRef.current !== null) {

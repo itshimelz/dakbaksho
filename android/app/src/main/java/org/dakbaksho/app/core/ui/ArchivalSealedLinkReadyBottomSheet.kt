@@ -26,7 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,8 +94,8 @@ fun ArchivalSealedLinkReadyBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, fieldBorder, RectangleShape)
+                    .background(palette.surfaceElevated, RoundedCornerShape(5.dp))
+                    .border(1.dp, fieldBorder, RoundedCornerShape(5.dp))
                     .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -126,8 +126,8 @@ fun ArchivalSealedLinkReadyBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(palette.parchmentAlt, RectangleShape)
-                        .border(1.dp, fieldBorder, RectangleShape)
+                        .background(palette.parchmentAlt, RoundedCornerShape(5.dp))
+                        .border(1.dp, fieldBorder, RoundedCornerShape(5.dp))
                         .padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

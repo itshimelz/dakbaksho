@@ -355,7 +355,7 @@ export function buildHistoricalTransitLog(
     {
       id: 'postmark',
       title: `${fromName} ${endpoints.from.tier === 'upazila' ? 'Sub-P.O.' : 'G.P.O.'} (${endpoints.from.postCode})`,
-      detail: `Wax-sealed, franked (${endpoints.postage}), and entered in the 1886 dispatch ledger.`,
+      detail: `Wax-sealed, franked (${endpoints.postage}), and entered in the dispatch ledger.`,
       threshold: 0,
     },
     {

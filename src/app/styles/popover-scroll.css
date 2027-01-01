@@ -432,8 +432,8 @@ body.gaslamp-mode #notifList .notif-item.is-seal-broken .notif-unread-dot {
 .popover-panel.notif-popover-panel .popover-header {
   padding: 12px 14px 10px !important;
   margin: 0 !important;
-  border-bottom: 1px solid var(--rule-dark) !important;
-  background-color: var(--parchment);
+  border-bottom: 1px solid var(--line-subtle) !important;
+  background-color: transparent !important;
 }
 
 .popover-panel.notif-popover-panel #notifList {

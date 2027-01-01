@@ -46,6 +46,8 @@ export async function generateMetadata({
   const result = await loadSealedLink(slug, claimToken, viewerUserId);
 
   const shareUrl = buildShareUrl(slug);
+  const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || 'https://dakbaksho.org').replace(/\/+$/, '');
+  const fallbackOgUrl = `${appOrigin}/og-image.jpg`;
 
   if (result.status === 'claimed' || result.status === 'frozen') {
     const title = 'Private Sealed Letter · Dakbaksho';
@@ -60,13 +62,13 @@ export async function generateMetadata({
         url: shareUrl,
         siteName: 'Dakbaksho',
         type: 'website',
-        images: [{ url: '/og-image.jpg', width: 1024, height: 1024, alt: 'Dakbaksho' }],
+        images: [{ url: fallbackOgUrl, secureUrl: fallbackOgUrl, width: 1024, height: 1024, type: 'image/jpeg', alt: 'Dakbaksho' }],
       },
       twitter: {
         card: 'summary_large_image',
         title,
         description,
-        images: ['/og-image.jpg'],
+        images: [fallbackOgUrl],
       },
     };
   }
@@ -91,13 +93,13 @@ export async function generateMetadata({
         url: shareUrl,
         siteName: 'Dakbaksho',
         type: 'website',
-        images: [{ url: '/og-image.jpg', width: 1024, height: 1024, alt: 'Dakbaksho' }],
+        images: [{ url: fallbackOgUrl, secureUrl: fallbackOgUrl, width: 1024, height: 1024, type: 'image/jpeg', alt: 'Dakbaksho' }],
       },
       twitter: {
         card: 'summary_large_image',
         title,
         description,
-        images: ['/og-image.jpg'],
+        images: [fallbackOgUrl],
       },
     };
   }
@@ -110,7 +112,7 @@ export async function generateMetadata({
   const description = result.payload.locked
     ? 'A wax-sealed Dakbaksho letter is waiting for its seal to unlock.'
     : 'Break the wax seal to read this personal Dakbaksho letter.';
-  const ogImageUrl = `/api/share/${encodeURIComponent(slug)}/og`;
+  const ogImageUrl = `${appOrigin}/api/share/${encodeURIComponent(slug)}/og`;
 
   return {
     title,
@@ -126,6 +128,7 @@ export async function generateMetadata({
       images: [
         {
           url: ogImageUrl,
+          secureUrl: ogImageUrl,
           width: 1200,
           height: 630,
           type: 'image/png',

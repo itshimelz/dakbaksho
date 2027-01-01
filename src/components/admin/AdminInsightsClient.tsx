@@ -5,6 +5,7 @@ import { RefreshIcon } from '@/components/icons/PostalIcons';
 import type {
   AdminCohortRow,
   AdminInsightsSnapshot,
+  AdminSealedDailyStat,
 } from '@/lib/admin/insights-types';
 import {
   useAdminInsightsQuery,
@@ -148,7 +149,64 @@ export function AdminInsightsClient({
     []
   );
 
-  const { funnel, retention, devices } = snapshot;
+  const { funnel, retention, devices, sealed } = snapshot;
+
+  const sealedDeviceMax = useMemo(
+    () => Math.max(1, ...sealed.deviceMix.map((d) => d.count)),
+    [sealed.deviceMix]
+  );
+
+  const sealedCountryMax = useMemo(
+    () => Math.max(1, ...sealed.topCountries.map((c) => c.count)),
+    [sealed.topCountries]
+  );
+
+  const sealedDailyColumns = useMemo<AdminColumnDef<AdminSealedDailyStat>[]>(
+    () => [
+      {
+        id: 'day',
+        accessorFn: (row) => row.day,
+        header: 'UTC Day',
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">{row.original.day}</span>
+        ),
+      },
+      {
+        id: 'created',
+        accessorFn: (row) => row.created,
+        header: 'Sealed',
+        meta: { align: 'right' },
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            {formatNumber(row.original.created)}
+          </span>
+        ),
+      },
+      {
+        id: 'opens',
+        accessorFn: (row) => row.opens,
+        header: 'Opens',
+        meta: { align: 'right' },
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            {formatNumber(row.original.opens)}
+          </span>
+        ),
+      },
+      {
+        id: 'uniqueVisitors',
+        accessorFn: (row) => row.uniqueVisitors,
+        header: 'Unique',
+        meta: { align: 'right' },
+        cell: ({ row }) => (
+          <span className="admin-mono admin-nowrap">
+            {formatNumber(row.original.uniqueVisitors)}
+          </span>
+        ),
+      },
+    ],
+    []
+  );
 
   const funnelRows = [
     {
@@ -567,6 +625,166 @@ export function AdminInsightsClient({
           ariaLabel="Weekly signup cohort retention table"
           emptyMessage="No signup cohorts recorded in the last 8 weeks."
         />
+      </section>
+
+      <section className="admin-kpi-grid" aria-label="Sealed letters summary">
+        <article className="admin-card admin-kpi">
+          <div className="admin-kpi-label">
+            Sealed Letters
+            <AdminInfoTip text="Total shareable sealed links created across all accounts." />
+          </div>
+          <div className="admin-kpi-value">{formatNumber(sealed.totalLinks)}</div>
+          <div className="admin-kpi-sub">
+            +{formatNumber(sealed.created24h)} (24h) · +{formatNumber(sealed.created7d)} (7d)
+          </div>
+        </article>
+
+        <article className="admin-card admin-kpi">
+          <div className="admin-kpi-label">
+            Sealed Open Rate
+            <AdminInfoTip text="Percentage of sealed links opened at least once." />
+          </div>
+          <div className="admin-kpi-value">{sealed.openRatePct}%</div>
+          <div className="admin-kpi-sub">
+            {formatNumber(sealed.openedLinks)} opened · {formatNumber(sealed.uniqueSenders)} senders
+          </div>
+        </article>
+
+        <article className="admin-card admin-kpi">
+          <div className="admin-kpi-label">
+            Total Link Opens
+            <AdminInfoTip text="All recorded opens and distinct visitors across sealed links." />
+          </div>
+          <div className="admin-kpi-value">{formatNumber(sealed.totalOpens)}</div>
+          <div className="admin-kpi-sub">
+            {formatNumber(sealed.uniqueVisitors)} unique · +{formatNumber(sealed.opens24h)} (24h)
+          </div>
+        </article>
+
+        <article className="admin-card admin-kpi">
+          <div className="admin-kpi-label">
+            Median Time to Open
+            <AdminInfoTip text="Median elapsed time from sealing a link until its first open." />
+          </div>
+          <div className="admin-kpi-value">{formatHours(sealed.medianHoursToOpen)}</div>
+          <div className="admin-kpi-sub">
+            Avg {formatHours(sealed.avgHoursToOpen)} · {formatNumber(sealed.created30d)} in 30d
+          </div>
+        </article>
+      </section>
+
+      <section className="admin-panel-grid" aria-label="Sealed letters breakdown">
+        <article className="admin-card">
+          <div className="admin-panel-head">
+            <h3 className="admin-panel-title">Sealed Link Access &amp; Lifecycle</h3>
+            <span className="admin-panel-meta">
+              {formatNumber(sealed.totalLinks)} total
+            </span>
+          </div>
+
+          <div className="admin-mini-grid">
+            <div className="admin-mini-stat">
+              <span className="admin-mini-label">1-to-1 Private</span>
+              <span className="admin-mini-val">{formatNumber(sealed.singleRecipientLinks)}</span>
+            </div>
+            <div className="admin-mini-stat">
+              <span className="admin-mini-label">Public Links</span>
+              <span className="admin-mini-val">{formatNumber(sealed.publicLinks)}</span>
+            </div>
+            <div className="admin-mini-stat">
+              <span className="admin-mini-label">Claimed</span>
+              <span className="admin-mini-val">{formatNumber(sealed.claimedLinks)}</span>
+            </div>
+            <div className="admin-mini-stat">
+              <span className="admin-mini-label">Scheduled Locked</span>
+              <span className="admin-mini-val">{formatNumber(sealed.scheduledLockedLinks)}</span>
+            </div>
+            <div className="admin-mini-stat">
+              <span className="admin-mini-label">Revoked</span>
+              <span className="admin-mini-val">{formatNumber(sealed.revokedLinks)}</span>
+            </div>
+            <div className="admin-mini-stat">
+              <span className="admin-mini-label">Frozen</span>
+              <span className="admin-mini-val">{formatNumber(sealed.frozenLinks)}</span>
+            </div>
+          </div>
+
+          <div className="admin-subblock">
+            <p className="admin-subblock-title">Last 7 Days (UTC)</p>
+            <AdminDataTable
+              data={sealed.dailySeries}
+              columns={sealedDailyColumns}
+              getRowId={(r) => r.day}
+              initialSorting={[{ id: 'day', desc: true }]}
+              isFetching={isFetching}
+              ariaLabel="Sealed links daily activity"
+              emptyMessage="No sealed link activity in the last 7 days."
+            />
+          </div>
+        </article>
+
+        <article className="admin-card">
+          <div className="admin-panel-head">
+            <h3 className="admin-panel-title">Sealed Reader Devices &amp; Regions</h3>
+            <span className="admin-panel-meta">
+              {formatNumber(sealed.opens7d)} opens (7d)
+            </span>
+          </div>
+
+          <p className="admin-subblock-title">Opens by Device Type</p>
+          {sealed.deviceMix.length === 0 ? (
+            <p className="admin-mod-empty">No sealed link opens recorded yet.</p>
+          ) : (
+            <div className="admin-meter-list">
+              {sealed.deviceMix.map((device) => (
+                <div key={device.key} className="admin-meter-row">
+                  <div className="admin-meter-labels">
+                    <span>{device.label}</span>
+                    <span className="admin-meter-count">
+                      {formatNumber(device.count)} ({device.pct}%)
+                    </span>
+                  </div>
+                  <div className="admin-meter-track">
+                    <div
+                      className="admin-meter-fill ochre"
+                      style={{
+                        width: `${Math.max(4, Math.round((device.count / sealedDeviceMax) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="admin-subblock">
+            <p className="admin-subblock-title">Top Reader Countries</p>
+            {sealed.topCountries.length === 0 ? (
+              <p className="admin-mod-empty">No country metadata recorded yet.</p>
+            ) : (
+              <div className="admin-meter-list">
+                {sealed.topCountries.map((country) => (
+                  <div key={country.key} className="admin-meter-row">
+                    <div className="admin-meter-labels">
+                      <span>{country.label}</span>
+                      <span className="admin-meter-count">
+                        {formatNumber(country.count)} ({country.pct}%)
+                      </span>
+                    </div>
+                    <div className="admin-meter-track">
+                      <div
+                        className="admin-meter-fill crimson"
+                        style={{
+                          width: `${Math.max(4, Math.round((country.count / sealedCountryMax) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </article>
       </section>
     </div>
   );

@@ -86,9 +86,8 @@ import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     companion object {
-        private const val COLOR_PARCHMENT = "#F5EEDD"
-        private const val COLOR_GASLAMP = "#17110E"
-        private const val COLOR_DESK_BG = "#16100C"
+        private const val COLOR_PARCHMENT = "#FBF7EE"
+        private const val COLOR_GASLAMP = "#251D18"
         private const val SPLASH_FAILSAFE_MS = 2200L
         private const val SILENT_UPDATE_CHECK_DELAY_MS = 2500L
     }
@@ -593,10 +592,10 @@ class MainActivity : ComponentActivity() {
             return
         }
         val topColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
-        val navColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_DESK_BG)
+        val navColor = Color.parseColor(if (dark) COLOR_GASLAMP else COLOR_PARCHMENT)
         enableEdgeToEdge(
             statusBarStyle = if (dark) SystemBarStyle.dark(topColor) else SystemBarStyle.light(topColor, topColor),
-            navigationBarStyle = SystemBarStyle.dark(navColor),
+            navigationBarStyle = if (dark) SystemBarStyle.dark(navColor) else SystemBarStyle.light(navColor, navColor),
         )
     }
 
@@ -832,7 +831,8 @@ class MainActivity : ComponentActivity() {
             }
             ShellEffect.RetryLoad -> webViewHost.retryLoad()
             is ShellEffect.RequestSystemBarsUpdate -> {
-                updateSystemBars(dark = effect.dark || !viewModel.uiState.value.showChrome)
+                webViewHost.setThemeDark(effect.dark)
+                updateSystemBars(dark = effect.dark)
             }
         }
     }

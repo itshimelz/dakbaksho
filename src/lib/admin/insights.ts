@@ -6,6 +6,8 @@ import type {
   AdminInsightsSnapshot,
   AdminPlatformStat,
   AdminProviderStat,
+  AdminSealedBreakdownStat,
+  AdminSealedDailyStat,
 } from './insights-types';
 
 const INSIGHTS_CACHE_TTL_MS = 20_000;
@@ -113,6 +115,12 @@ async function computeAdminInsights(): Promise<AdminInsightsSnapshot> {
       sessionUaRows,
       pushStatsRows,
       pushUaRows,
+      sealedSummaryRows,
+      sealedOpensSummaryRows,
+      sealedDeviceRows,
+      sealedCountryRows,
+      sealedDailyCreatedRows,
+      sealedDailyOpenRows,
     ] = await Promise.all([
       db.execute<{
         total_users: number;
@@ -329,6 +337,89 @@ async function computeAdminInsights(): Promise<AdminInsightsSnapshot> {
         FROM push_subscriptions
         GROUP BY user_agent
       `),
+      db.execute<{
+        total_links: number;
+        created_24h: number;
+        created_7d: number;
+        created_30d: number;
+        unique_senders: number;
+        opened_links: number;
+        total_opens_col: number;
+        single_recipient_links: number;
+        public_links: number;
+        claimed_links: number;
+        scheduled_locked_links: number;
+        revoked_links: number;
+        frozen_links: number;
+        median_hours_to_open: number | null;
+        avg_hours_to_open: number | null;
+      }>(sql`
+        SELECT
+          COUNT(*)::int AS total_links,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours')::int AS created_24h,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')::int AS created_7d,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days')::int AS created_30d,
+          COUNT(DISTINCT sender_user_id)::int AS unique_senders,
+          COUNT(*) FILTER (WHERE opened_at IS NOT NULL OR open_count > 0)::int AS opened_links,
+          COALESCE(SUM(open_count), 0)::int AS total_opens_col,
+          COUNT(*) FILTER (WHERE access_mode = 'SINGLE_RECIPIENT')::int AS single_recipient_links,
+          COUNT(*) FILTER (WHERE access_mode = 'PUBLIC')::int AS public_links,
+          COUNT(*) FILTER (WHERE claimed_token_hash IS NOT NULL)::int AS claimed_links,
+          COUNT(*) FILTER (
+            WHERE unlock_at IS NOT NULL AND unlock_at > NOW() AND revoked_at IS NULL
+          )::int AS scheduled_locked_links,
+          COUNT(*) FILTER (WHERE revoked_at IS NOT NULL)::int AS revoked_links,
+          COUNT(*) FILTER (WHERE frozen_at IS NOT NULL)::int AS frozen_links,
+          PERCENTILE_CONT(0.5) WITHIN GROUP (
+            ORDER BY EXTRACT(EPOCH FROM (opened_at - created_at)) / 3600.0
+          ) FILTER (WHERE opened_at IS NOT NULL AND opened_at >= created_at) AS median_hours_to_open,
+          AVG(EXTRACT(EPOCH FROM (opened_at - created_at)) / 3600.0)
+            FILTER (WHERE opened_at IS NOT NULL AND opened_at >= created_at) AS avg_hours_to_open
+        FROM shared_letter_links
+      `),
+      db.execute<{
+        total_open_events: number;
+        unique_visitors: number;
+        opens_24h: number;
+        opens_7d: number;
+      }>(sql`
+        SELECT
+          COUNT(*)::int AS total_open_events,
+          COUNT(DISTINCT visitor_hash)::int AS unique_visitors,
+          COUNT(*) FILTER (WHERE opened_at >= NOW() - INTERVAL '24 hours')::int AS opens_24h,
+          COUNT(*) FILTER (WHERE opened_at >= NOW() - INTERVAL '7 days')::int AS opens_7d
+        FROM shared_letter_link_opens
+      `),
+      db.execute<{ device_type: string | null; cnt: number }>(sql`
+        SELECT COALESCE(NULLIF(LOWER(TRIM(device_type)), ''), 'unknown') AS device_type,
+               COUNT(*)::int AS cnt
+        FROM shared_letter_link_opens
+        GROUP BY 1
+        ORDER BY cnt DESC
+      `),
+      db.execute<{ country_code: string; cnt: number }>(sql`
+        SELECT UPPER(TRIM(country_code)) AS country_code, COUNT(*)::int AS cnt
+        FROM shared_letter_link_opens
+        WHERE country_code IS NOT NULL AND TRIM(country_code) <> ''
+        GROUP BY 1
+        ORDER BY cnt DESC
+        LIMIT 6
+      `),
+      db.execute<{ day: string; cnt: number }>(sql`
+        SELECT TO_CHAR(DATE_TRUNC('day', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+               COUNT(*)::int AS cnt
+        FROM shared_letter_links
+        WHERE created_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '6 days'
+        GROUP BY 1
+      `),
+      db.execute<{ day: string; opens: number; visitors: number }>(sql`
+        SELECT TO_CHAR(DATE_TRUNC('day', opened_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+               COUNT(*)::int AS opens,
+               COUNT(DISTINCT visitor_hash)::int AS visitors
+        FROM shared_letter_link_opens
+        WHERE opened_at >= DATE_TRUNC('day', NOW() AT TIME ZONE 'UTC') - INTERVAL '6 days'
+        GROUP BY 1
+      `),
     ]);
 
     const f = funnelRows.rows?.[0];
@@ -469,6 +560,102 @@ async function computeAdminInsights(): Promise<AdminInsightsSnapshot> {
         pushReachOfMauPct: roundPct(pushUniqueUsers, activeUsers30d),
         pushPlatforms: aggregatePlatforms(pushUaRows.rows ?? []),
       },
+      sealed: (() => {
+        const sl = sealedSummaryRows.rows?.[0];
+        const so = sealedOpensSummaryRows.rows?.[0];
+        const totalLinks = Number(sl?.total_links ?? 0);
+        const openedLinks = Number(sl?.opened_links ?? 0);
+        const totalOpens = Math.max(
+          Number(sl?.total_opens_col ?? 0),
+          Number(so?.total_open_events ?? 0)
+        );
+        const deviceTotal = (sealedDeviceRows.rows ?? []).reduce(
+          (sum, row) => sum + (Number(row.cnt) || 0),
+          0
+        );
+        const formatDeviceLabel = (raw: string): string => {
+          if (raw === 'mobile') return 'Mobile';
+          if (raw === 'desktop') return 'Desktop';
+          if (raw === 'tablet') return 'Tablet';
+          if (raw === 'bot') return 'Bot / Preview';
+          return raw.charAt(0).toUpperCase() + raw.slice(1);
+        };
+        const deviceMix: AdminSealedBreakdownStat[] = (sealedDeviceRows.rows ?? []).map((row) => {
+          const key = row.device_type || 'unknown';
+          const count = Number(row.cnt) || 0;
+          return {
+            key,
+            label: formatDeviceLabel(key),
+            count,
+            pct: roundPct(count, deviceTotal),
+          };
+        });
+        const countryTotal = (sealedCountryRows.rows ?? []).reduce(
+          (sum, row) => sum + (Number(row.cnt) || 0),
+          0
+        );
+        const topCountries: AdminSealedBreakdownStat[] = (sealedCountryRows.rows ?? []).map((row) => {
+          const count = Number(row.cnt) || 0;
+          return {
+            key: row.country_code,
+            label: row.country_code,
+            count,
+            pct: roundPct(count, countryTotal),
+          };
+        });
+        const createdMap = new Map<string, number>();
+        for (const row of sealedDailyCreatedRows.rows ?? []) {
+          createdMap.set(row.day, Number(row.cnt) || 0);
+        }
+        const openMap = new Map<string, { opens: number; visitors: number }>();
+        for (const row of sealedDailyOpenRows.rows ?? []) {
+          openMap.set(row.day, {
+            opens: Number(row.opens) || 0,
+            visitors: Number(row.visitors) || 0,
+          });
+        }
+        const dailySeries: AdminSealedDailyStat[] = [];
+        const todayUtc = new Date();
+        const baseUtc = Date.UTC(
+          todayUtc.getUTCFullYear(),
+          todayUtc.getUTCMonth(),
+          todayUtc.getUTCDate()
+        );
+        for (let offset = 6; offset >= 0; offset -= 1) {
+          const d = new Date(baseUtc - offset * 86_400_000).toISOString().slice(0, 10);
+          const openStat = openMap.get(d);
+          dailySeries.push({
+            day: d,
+            created: createdMap.get(d) ?? 0,
+            opens: openStat?.opens ?? 0,
+            uniqueVisitors: openStat?.visitors ?? 0,
+          });
+        }
+        return {
+          totalLinks,
+          created24h: Number(sl?.created_24h ?? 0),
+          created7d: Number(sl?.created_7d ?? 0),
+          created30d: Number(sl?.created_30d ?? 0),
+          uniqueSenders: Number(sl?.unique_senders ?? 0),
+          openedLinks,
+          openRatePct: roundPct(openedLinks, totalLinks),
+          totalOpens,
+          uniqueVisitors: Number(so?.unique_visitors ?? 0),
+          opens24h: Number(so?.opens_24h ?? 0),
+          opens7d: Number(so?.opens_7d ?? 0),
+          singleRecipientLinks: Number(sl?.single_recipient_links ?? 0),
+          publicLinks: Number(sl?.public_links ?? 0),
+          claimedLinks: Number(sl?.claimed_links ?? 0),
+          scheduledLockedLinks: Number(sl?.scheduled_locked_links ?? 0),
+          revokedLinks: Number(sl?.revoked_links ?? 0),
+          frozenLinks: Number(sl?.frozen_links ?? 0),
+          medianHoursToOpen: roundHours(sl?.median_hours_to_open),
+          avgHoursToOpen: roundHours(sl?.avg_hours_to_open),
+          deviceMix,
+          topCountries,
+          dailySeries,
+        };
+      })(),
     };
   });
 }

@@ -30,7 +30,7 @@ export const getInitialDeskUser = cache(async (): Promise<DeskUser | null> => {
         name: u.name || 'Correspondent',
         email: u.email,
         homeCity,
-        bio: 'A correspondent of the 1886 postal world.',
+        bio: 'A Dakbaksho correspondent.',
         poBox: u.poBoxCode || buildCanonicalPoBoxCode(homeCity),
         handle: u.handle || undefined,
         defaultSeal: 'rose',

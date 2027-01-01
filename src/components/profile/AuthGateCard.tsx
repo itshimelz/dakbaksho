@@ -9,9 +9,7 @@ import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
 import {
   ArrowRightIcon,
   ChevronDownIcon,
-  LetterboxIcon,
   QuillIcon,
-  ShieldLockIcon,
 } from '@/components/icons/PostalIcons';
 import {
   Button,
@@ -147,7 +145,6 @@ export function AuthGateCard({
             className={`auth-mode-tab${authMode === 'login' ? ' is-active' : ''}`}
             onClick={() => switchMode('login')}
           >
-            <LetterboxIcon className="btn-svg-ico btn-ico-sm" />
             <span>Sign in</span>
           </button>
           <button
@@ -159,20 +156,14 @@ export function AuthGateCard({
             className={`auth-mode-tab${authMode === 'signup' ? ' is-active' : ''}`}
             onClick={() => switchMode('signup')}
           >
-            <QuillIcon className="btn-svg-ico btn-ico-sm" />
             <span>Create account</span>
           </button>
         </div>
 
         <div className="auth-mode-intro" key={`intro-${authMode}`}>
           <h2 className="auth-mode-heading">
-            {authMode === 'login' ? 'Open your Postbox' : 'Register your PO Box'}
+            {authMode === 'login' ? 'Open your Postbox' : 'Claim your PO Box'}
           </h2>
-          <p className="auth-mode-lead">
-            {authMode === 'login'
-              ? 'Sign in with your email and password to sync your letters and keepsakes.'
-              : 'Set up your permanent postal identity in under a minute.'}
-          </p>
         </div>
 
         {authStatus && (
@@ -212,7 +203,7 @@ export function AuthGateCard({
                 }
               }}
             >
-              <Field label="Account email" htmlFor="loginEmail" className="auth-field">
+              <Field label="Email" htmlFor="loginEmail" className="auth-field">
                 <TextInput
                   id="loginEmail"
                   type="email"
@@ -231,7 +222,7 @@ export function AuthGateCard({
                 <PasswordInput
                   id="loginPassword"
                   autoComplete="current-password"
-                  placeholder="Enter your password"
+                  placeholder="Your password"
                   required
                   disabled={authBusy}
                   value={loginPassword}
@@ -333,7 +324,7 @@ export function AuthGateCard({
                     onChange={(e) => setSignupName(e.target.value)}
                   />
                 </Field>
-                <Field label="Account email" htmlFor="signupEmail" className="auth-field">
+                <Field label="Email" htmlFor="signupEmail" className="auth-field">
                   <TextInput
                     id="signupEmail"
                     type="email"
@@ -351,13 +342,13 @@ export function AuthGateCard({
               </div>
 
               <div className="auth-field-grid">
-                <Field label="Password (10–128 chars)" htmlFor="signupPassword" className="auth-field">
+                <Field label="Password" htmlFor="signupPassword" className="auth-field">
                   <PasswordInput
                     id="signupPassword"
                     autoComplete="new-password"
                     minLength={10}
                     maxLength={128}
-                    placeholder="At least 10 characters"
+                    placeholder="10+ characters"
                     required
                     disabled={authBusy}
                     value={signupPassword}
@@ -379,7 +370,7 @@ export function AuthGateCard({
                     autoComplete="new-password"
                     minLength={10}
                     maxLength={128}
-                    placeholder="Re-enter password"
+                    placeholder="Repeat password"
                     required
                     disabled={authBusy}
                     showLabel="Show confirm password"
@@ -392,9 +383,10 @@ export function AuthGateCard({
 
               <div className="auth-po-group">
                 <LocationPostOfficeField
-                  label="Home Post Office (Auto-Detected)"
+                  label="Home Post Office"
                   cityId={signupCity}
                   location={postalLocation}
+                  compact
                   onManualSelect={(cityId) => setSignupCity(cityId)}
                 />
               </div>
@@ -408,7 +400,7 @@ export function AuthGateCard({
                 >
                   <span className="auth-bio-toggle-label">
                     <QuillIcon className="btn-svg-ico btn-ico-sm" />
-                    <span>{bioOpen ? 'Hide brief biography' : 'Add brief biography (optional)'}</span>
+                    <span>{bioOpen ? 'Hide bio' : 'Add bio (optional)'}</span>
                   </span>
                   <ChevronDownIcon className="btn-svg-ico btn-ico-sm auth-bio-chevron" />
                 </button>
@@ -453,13 +445,9 @@ export function AuthGateCard({
                 disabled={authBusy}
                 className="auth-submit-btn"
               >
-                <span>{authBusy ? 'Creating account...' : 'Create account'}</span>
+                <span>{authBusy ? 'Claiming PO Box...' : 'Claim PO Box'}</span>
                 {!authBusy && <ArrowRightIcon className="btn-svg-ico btn-ico-sm auth-submit-arrow" />}
               </Button>
-              <p className="auth-shield-note">
-                <ShieldLockIcon className="btn-svg-ico btn-ico-sm" />
-                <span>Protected against automated sign-ups.</span>
-              </p>
             </form>
           )}
         </div>

@@ -52,6 +52,7 @@ class DakbakshoBridge(
         const val CHANNEL_TRANSIT = "dakbaksho_transit"
         const val CHANNEL_CONTACTS = "dakbaksho_contacts"
         const val CHANNEL_SEALED_LINKS = "dakbaksho_sealed_links"
+        const val CHANNEL_ANNOUNCEMENTS = "dakbaksho_announcements"
         private val ioExecutor = Executors.newSingleThreadExecutor()
 
         internal data class NotificationPresentation(
@@ -134,6 +135,17 @@ class DakbakshoBridge(
                     smallIconRes = R.drawable.ic_notification,
                     colorRes = R.color.wax_red,
                 )
+                "announcement", "broadcast" -> NotificationPresentation(
+                    channelId = CHANNEL_ANNOUNCEMENTS,
+                    defaultTitle = "Dakbaksho Announcement",
+                    defaultBody = "A new notice from the Dakbaksho Post Office.",
+                    defaultUrl = "/",
+                    subText = "Announcement",
+                    actionLabel = "Open Dakbaksho",
+                    category = NotificationCompat.CATEGORY_PROMO,
+                    smallIconRes = R.drawable.ic_notification,
+                    colorRes = R.color.wax_red,
+                )
                 else -> NotificationPresentation(
                     channelId = CHANNEL_MAIL,
                     defaultTitle = "New letter in your Postbox",
@@ -171,6 +183,11 @@ class DakbakshoBridge(
                     "Contacts",
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply { description = "Postal address requests and acceptances." },
+                NotificationChannel(
+                    CHANNEL_ANNOUNCEMENTS,
+                    "Announcements & Updates",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply { description = "Occasional events, feature updates, and greetings from Dakbaksho." },
             )
             manager.createNotificationChannels(channels)
         }

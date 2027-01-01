@@ -22,7 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.sp
 import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
+import org.dakbaksho.app.core.ui.ArchivalAlert
+import org.dakbaksho.app.core.ui.ArchivalAlertTone
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalIcons
@@ -48,7 +50,6 @@ private val TransitStampPlatformStyle = PlatformTextStyle(includeFontPadding = f
 private val GaslampIncomingHead = Color(0xFFA9CDB5)
 private val GaslampIncomingDot = Color(0xFF68A582)
 private val GaslampOutgoingHead = Color(0xFFE6B4AA)
-private val DaylightRecalledTab = Color(0xFF6B2A26)
 
 enum class TransitSectionKind {
     INCOMING,
@@ -63,31 +64,20 @@ fun TransitErrorBanner(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = DakbakshoColors.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.dangerBgTint, RectangleShape)
-            .border(1.dp, palette.dangerBorder, RectangleShape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = message,
-            fontFamily = ArchivalSerifFontFamily,
-            fontSize = 12.5.sp,
-            color = palette.dangerText,
-            modifier = Modifier.weight(1f),
-        )
-        ArchivalButton(
-            text = if (retrying) "Retrying" else "Retry",
-            onClick = onRetry,
-            enabled = !retrying,
-            variant = ArchivalButtonVariant.SECONDARY,
-            compact = true,
-        )
-    }
+    ArchivalAlert(
+        message = message,
+        tone = ArchivalAlertTone.DANGER,
+        modifier = modifier,
+        action = {
+            ArchivalButton(
+                text = if (retrying) "Retrying" else "Retry",
+                onClick = onRetry,
+                enabled = !retrying,
+                variant = ArchivalButtonVariant.SECONDARY,
+                compact = true,
+            )
+        },
+    )
 }
 
 @Composable
@@ -97,37 +87,27 @@ fun TransitFilterToolbar(
     onSelect: (TransitFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = DakbakshoColors.current
-    val allAccent = if (palette.isDark) palette.brass else palette.waxRed
-    val incomingAccent = if (palette.isDark) palette.pineText else palette.waxPine
-    val outgoingAccent = if (palette.isDark) palette.dangerText else palette.waxRed
-    val recalledAccent = if (palette.isDark) GaslampOutgoingHead else DaylightRecalledTab
-
-    val items = remember(counts, allAccent, incomingAccent, outgoingAccent, recalledAccent) {
+    val items = remember(counts) {
         listOf(
             ArchivalTabItem(
                 value = TransitFilter.ALL,
                 label = "All",
                 count = counts.all,
-                accentColor = allAccent,
             ),
             ArchivalTabItem(
                 value = TransitFilter.INCOMING,
                 label = "Receiving",
                 count = counts.incoming,
-                accentColor = incomingAccent,
             ),
             ArchivalTabItem(
                 value = TransitFilter.OUTGOING,
                 label = "Sending",
                 count = counts.outgoing,
-                accentColor = outgoingAccent,
             ),
             ArchivalTabItem(
                 value = TransitFilter.RECALLED,
                 label = "Recalled",
                 count = counts.recalled,
-                accentColor = recalledAccent,
             ),
         )
     }
@@ -207,7 +187,7 @@ fun TransitSectionHeader(
             Box(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-                    .border(1.dp, accentColor.copy(alpha = 0.85f), RectangleShape)
+                    .border(1.dp, accentColor.copy(alpha = 0.85f), RoundedCornerShape(5.dp))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -273,8 +253,8 @@ fun TransitSectionHeader(
                     color = palette.inkMuted,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(palette.parchmentAlt, RectangleShape)
-                        .border(1.dp, palette.ruleLight, RectangleShape)
+                        .background(palette.parchmentAlt, RoundedCornerShape(5.dp))
+                        .border(1.dp, palette.ruleLight, RoundedCornerShape(5.dp))
                         .padding(horizontal = 10.dp, vertical = 7.dp),
                 )
             }

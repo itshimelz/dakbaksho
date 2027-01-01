@@ -1110,7 +1110,7 @@ body.gaslamp-mode .transit-tab-pill.outgoing.active {
   }
 
   .transit-tab-label {
-    display: none;
+    display: inline;
   }
 
   .transit-tab-pill .letterbox-filter-ico {

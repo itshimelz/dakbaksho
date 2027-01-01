@@ -4,13 +4,30 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   reactStrictMode: true,
-  htmlLimitedBots: /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|Messenger|TelegramBot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|Pinterest|Iframely|Embedly|SkypeUriPreview|Yeti|googleweblight/i,
+  htmlLimitedBots: /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|Messenger|Instagram|FBAN|FBAV|FBIOS|FB_IAB|Threads|TelegramBot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|Signal|Viber|Line|Kakaotalk|Snapchat|iMessage|AppleCoreMedia|Pinterest|Iframely|Embedly|SkypeUriPreview|Yeti|googleweblight/i,
   images: {
     formats: ['image/avif', 'image/webp'],
     unoptimized: false,
   },
   async headers() {
     return [
+      {
+        source: '/og-image.jpg',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+          {
+            key: 'Access-Control-Allow-Origin',
+            value: '*',
+          },
+        ],
+      },
       {
         source: '/assets/:path*',
         headers: [

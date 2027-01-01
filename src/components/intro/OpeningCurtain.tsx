@@ -24,7 +24,7 @@ export function OpeningCurtain() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let seen = false;
     try {
-      seen = sessionStorage.getItem(INTRO_SEEN_KEY) === '1';
+      seen = localStorage.getItem(INTRO_SEEN_KEY) === '1';
     } catch {
     }
 
@@ -35,7 +35,7 @@ export function OpeningCurtain() {
     }
 
     try {
-      sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+      localStorage.setItem(INTRO_SEEN_KEY, '1');
     } catch {
     }
 
@@ -104,17 +104,17 @@ export function OpeningCurtain() {
               <circle cx="34" cy="34" r="30" stroke="#7A1F1F" strokeWidth="2" />
               <circle cx="34" cy="34" r="24" stroke="#7A1F1F" strokeWidth="1" strokeDasharray="3 2" />
               <text x="34" y="31" textAnchor="middle" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="#7A1F1F">
-                G.P.O.
+                POST
               </text>
-              <text x="34" y="42" textAnchor="middle" fontFamily="monospace" fontSize="9" fontWeight="700" fill="#7A1F1F">
-                1886
+              <text x="34" y="42" textAnchor="middle" fontFamily="monospace" fontSize="8.5" fontWeight="700" fill="#7A1F1F">
+                DESK
               </text>
             </svg>
           </div>
-          <div className="intro-kicker">General Post Office · Dispatch Registry</div>
+          <div className="intro-kicker">Dakbaksho · Dispatch Registry</div>
           <h2 className="intro-heading">Dakbaksho</h2>
           <FolioDividerSvg className="intro-folio-divider" />
-          <div className="intro-sub">Opening Mail Desk · 1/2 oz Single-Sheet Post</div>
+          <div className="intro-sub">Opening Your Writing Desk</div>
         </div>
       </div>
     </>,

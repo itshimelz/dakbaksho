@@ -1,7 +1,5 @@
 package org.dakbaksho.app.core.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -36,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,11 +42,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -120,9 +116,10 @@ fun ArchivalPopover(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 560.dp)
-                .shadow(elevation = 10.dp, shape = RectangleShape)
-                .background(palette.parchment, shape = RectangleShape)
-                .border(1.dp, palette.ruleDark, shape = RectangleShape),
+                .shadow(elevation = 10.dp, shape = RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(6.dp))
+                .background(palette.surfaceElevated, shape = RoundedCornerShape(6.dp))
+                .border(1.dp, palette.ruleDark, shape = RoundedCornerShape(6.dp)),
         ) {
             Row(
                 modifier = Modifier
@@ -177,70 +174,6 @@ fun ArchivalPopover(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun ArchivalSwitch(
-    checked: Boolean,
-    onCheckedChange: ((Boolean) -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    val palette = DakbakshoColors.current
-    val trackColor by animateColorAsState(
-        targetValue = when {
-            checked -> palette.waxRed
-            palette.isDark -> Color(0xFF2B231B)
-            else -> palette.parchmentAlt
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "archival_switch_track",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            checked -> palette.waxRed
-            palette.isDark -> Color(0x57F0E6D2)
-            else -> palette.inkPrimary
-        },
-        animationSpec = tween(durationMillis = 160),
-        label = "archival_switch_border",
-    )
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) palette.onWax else palette.inkPrimary,
-        animationSpec = tween(durationMillis = 160),
-        label = "archival_switch_thumb_color",
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 20.dp else 0.dp,
-        animationSpec = tween(durationMillis = 160),
-        label = "archival_switch_thumb_offset",
-    )
-
-    val interactionModifier = if (onCheckedChange != null) {
-        Modifier.toggleable(
-            value = checked,
-            role = Role.Switch,
-            onValueChange = { onCheckedChange(it) },
-        )
-    } else {
-        Modifier
-    }
-
-    Box(
-        modifier = modifier
-            .then(interactionModifier)
-            .size(width = 44.dp, height = 24.dp)
-            .background(trackColor, shape = RectangleShape)
-            .border(width = 1.5.dp, color = borderColor, shape = RectangleShape)
-            .padding(3.5.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(17.dp)
-                .background(thumbColor, shape = RectangleShape),
-        )
     }
 }
 
@@ -308,8 +241,9 @@ fun ArchivalNoticesPopover(
             {
                 Box(
                     modifier = Modifier
-                        .border(1.dp, palette.ruleDark, shape = RectangleShape)
-                        .background(palette.parchmentAlt, shape = RectangleShape)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(palette.parchmentAlt, shape = RoundedCornerShape(5.dp))
+                        .border(1.dp, palette.ruleDark, shape = RoundedCornerShape(5.dp))
                         .clickable(onClick = onMarkAllRead)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
@@ -409,7 +343,7 @@ fun ArchivalNoticesPopoverContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = { onRespondContactRequest(req.requestId, "accept") },
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(5.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.waxRed,
                                 contentColor = palette.onWax,
@@ -422,7 +356,7 @@ fun ArchivalNoticesPopoverContent(
                         }
                         OutlinedButton(
                             onClick = { onRespondContactRequest(req.requestId, "decline") },
-                            shape = RectangleShape,
+                            shape = RoundedCornerShape(5.dp),
                         ) {
                             Text(
                                 text = "DECLINE",
@@ -774,19 +708,31 @@ fun ArchivalMenuPopoverContent(
 
         MenuRow(
             icon = ArchivalIcons.Volume,
-            label = "Sound: ${if (state.soundEnabled) "On" else "Off"}",
+            label = "Sound",
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggleSound()
+            },
+            trailing = {
+                ArchivalSwitch(
+                    checked = state.soundEnabled,
+                    onCheckedChange = null,
+                )
             },
         )
 
         MenuRow(
             icon = ArchivalIcons.Lamp,
-            label = "Gaslamp: ${if (state.isGaslamp) "On" else "Off"}",
+            label = "Gaslamp",
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggleGaslamp()
+            },
+            trailing = {
+                ArchivalSwitch(
+                    checked = state.isGaslamp,
+                    onCheckedChange = null,
+                )
             },
         )
 
@@ -846,6 +792,7 @@ private fun MenuRow(
     badgeText: String? = null,
     badgeAlert: Boolean = false,
     onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val palette = DakbakshoColors.current
     val bgColor = if (active) palette.parchmentAlt else Color.Transparent
@@ -901,6 +848,10 @@ private fun MenuRow(
                     maxLines = 1,
                 )
             }
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            trailing()
         }
     }
 }

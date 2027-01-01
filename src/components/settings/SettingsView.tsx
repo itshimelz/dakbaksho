@@ -24,7 +24,7 @@ import {
   type EncryptedPrivateKeyBackup,
 } from '@/lib/security/e2ee';
 import { ShieldLockIcon } from '@/components/icons/PostalIcons';
-import { Badge, SectionHeader } from '@/components/ui/primitives';
+import { Badge, MultiSelectToggle, SectionHeader } from '@/components/ui/primitives';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { StampPicker } from '@/components/postal/StampPicker';
@@ -844,8 +844,8 @@ export const SettingsView = React.memo(function SettingsView({
               <div className="settings-list">
                 <label className="setting-toggle-row">
                   <div className="setting-copy">
-                    <div className="setting-title">Gaslamp Night Mode</div>
-                    <div className="setting-desc">Warm candlelit parchment palette for evening writing.</div>
+                    <div className="setting-title">Mahogany Desk Theme</div>
+                    <div className="setting-desc">Dark mahogany wood and brass palette (turn off for daylight Parchment).</div>
                   </div>
                   <input
                     type="checkbox"
@@ -865,19 +865,6 @@ export const SettingsView = React.memo(function SettingsView({
                     className="vintage-switch"
                     checked={prefs.soundEnabled}
                     onChange={(e) => onUpdatePrefs({ soundEnabled: e.target.checked })}
-                  />
-                </label>
-
-                <label className="setting-toggle-row">
-                  <div className="setting-copy">
-                    <div className="setting-title">Compact Reading Density</div>
-                    <div className="setting-desc">Tighter margins and card spacing to fit more on small screens.</div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    className="vintage-switch"
-                    checked={prefs.compactMode}
-                    onChange={(e) => onUpdatePrefs({ compactMode: e.target.checked })}
                   />
                 </label>
 
@@ -1101,20 +1088,13 @@ export const SettingsView = React.memo(function SettingsView({
 
                 <div className="auth-field settings-field-block">
                   <span className="field-caption">Who can see your account name</span>
-                  <div className="policy-grid policy-grid-3">
-                    {NAME_VISIBILITY_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={(prefs.nameVisibility ?? 'ONLY_ME') === opt.id}
-                        className={`policy-card${(prefs.nameVisibility ?? 'ONLY_ME') === opt.id ? ' active' : ''}`}
-                        onClick={() => onUpdatePrefs({ nameVisibility: opt.id })}
-                      >
-                        <strong>{opt.label}</strong>
-                        <span>{opt.hint}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <MultiSelectToggle
+                    mode="single"
+                    ariaLabel="Who can see your account name"
+                    options={NAME_VISIBILITY_OPTIONS}
+                    value={prefs.nameVisibility ?? 'ONLY_ME'}
+                    onChange={(next) => onUpdatePrefs({ nameVisibility: next })}
+                  />
                 </div>
 
                 <div className="settings-list">
@@ -1144,25 +1124,18 @@ export const SettingsView = React.memo(function SettingsView({
               {isSignedIn && (
                 <div className="auth-field settings-field-block">
                   <span className="field-caption">Who can send mail to your PO Box</span>
-                  <div className="policy-grid">
-                    {RECEIVING_POLICIES.map((pol) => (
-                      <button
-                        key={pol.id}
-                        type="button"
-                        aria-pressed={prefs.receivingPolicy === pol.id}
-                        className={`policy-card${prefs.receivingPolicy === pol.id ? ' active' : ''}`}
-                        onClick={() =>
-                          onUpdatePrefs({
-                            receivingPolicy: pol.id,
-                            allowAnonymousMail: pol.id === 'EVERYONE',
-                          })
-                        }
-                      >
-                        <strong>{pol.label}</strong>
-                        <span>{pol.hint}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <MultiSelectToggle
+                    mode="single"
+                    ariaLabel="Who can send mail to your PO Box"
+                    options={RECEIVING_POLICIES}
+                    value={prefs.receivingPolicy}
+                    onChange={(next) =>
+                      onUpdatePrefs({
+                        receivingPolicy: next,
+                        allowAnonymousMail: next === 'EVERYONE',
+                      })
+                    }
+                  />
                 </div>
               )}
 

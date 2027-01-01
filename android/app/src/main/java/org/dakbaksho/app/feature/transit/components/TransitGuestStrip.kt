@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -42,7 +42,8 @@ import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import org.dakbaksho.app.core.ui.ArchivalIcons
 
 private val GuestStripTextStyle = PlatformTextStyle(includeFontPadding = false)
-private val GuestPrimaryInk = Color(0xFF211914)
+private val GuestStripShape = RoundedCornerShape(6.dp)
+private val GuestButtonShape = RoundedCornerShape(5.dp)
 
 private val ShieldLockIcon: ImageVector by lazy {
     ImageVector.Builder("ShieldLock", 24.dp, 24.dp, 24f, 24f).apply {
@@ -75,7 +76,6 @@ private val ShieldLockIcon: ImageVector by lazy {
 @Composable
 fun TransitGuestStrip(
     onCopyGuestPass: () -> Unit,
-    onResetGuestDesk: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = DakbakshoColors.current
@@ -90,8 +90,9 @@ fun TransitGuestStrip(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.deskSurface, RectangleShape)
-            .border(1.dp, palette.brass.copy(alpha = 0.52f), RectangleShape)
+            .clip(GuestStripShape)
+            .background(palette.surfaceElevated, GuestStripShape)
+            .border(1.dp, palette.brass.copy(alpha = 0.55f), GuestStripShape)
             .padding(horizontal = 10.dp, vertical = 6.dp)
             .semantics { contentDescription = "Private Desk" },
         verticalAlignment = Alignment.CenterVertically,
@@ -115,7 +116,7 @@ fun TransitGuestStrip(
                     fontWeight = FontWeight.Normal,
                     fontSize = 10.2.sp,
                     letterSpacing = 0.8.sp,
-                    color = palette.onWax,
+                    color = palette.inkPrimary,
                     platformStyle = GuestStripTextStyle,
                 ),
                 maxLines = 1,
@@ -123,72 +124,43 @@ fun TransitGuestStrip(
             )
         }
 
+        val copyBg = if (copied) palette.waxPine else palette.waxRed
+        val copyFg = palette.onWax
+        val copyBorder = if (copied) palette.waxPine else palette.waxRedDark
+
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val copyBg = if (copied) palette.waxPine else palette.onWax
-            val copyFg = if (copied) palette.onWax else GuestPrimaryInk
-            val copyBorder = if (copied) palette.waxPine else palette.brass
-
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = 34.dp)
-                    .background(copyBg, RectangleShape)
-                    .border(1.dp, copyBorder, RectangleShape)
-                    .clickable(role = Role.Button) {
-                        onCopyGuestPass()
-                        copied = true
-                    }
-                    .semantics { contentDescription = "Copy your Private Desk link" }
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = if (copied) ArchivalIcons.Check else ArchivalIcons.Copy,
-                    contentDescription = null,
-                    tint = copyFg,
-                    modifier = Modifier.size(12.dp),
-                )
-                Text(
-                    text = if (copied) "COPIED" else "COPY LINK",
-                    style = TextStyle(
-                        fontFamily = SpecialEliteFontFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 9.5.sp,
-                        letterSpacing = 0.6.sp,
-                        color = copyFg,
-                        platformStyle = GuestStripTextStyle,
-                    ),
-                    maxLines = 1,
-                )
-            }
-
-            if (onResetGuestDesk != null) {
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 34.dp)
-                        .border(1.dp, palette.deskBorder, RectangleShape)
-                        .clickable(role = Role.Button, onClick = onResetGuestDesk)
-                        .semantics { contentDescription = "Start a new Private Desk" }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "NEW",
-                        style = TextStyle(
-                            fontFamily = SpecialEliteFontFamily,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 9.5.sp,
-                            letterSpacing = 0.6.sp,
-                            color = palette.onWax.copy(alpha = 0.85f),
-                            platformStyle = GuestStripTextStyle,
-                        ),
-                        maxLines = 1,
-                    )
+            modifier = Modifier
+                .defaultMinSize(minHeight = 34.dp)
+                .clip(GuestButtonShape)
+                .background(copyBg, GuestButtonShape)
+                .border(1.dp, copyBorder, GuestButtonShape)
+                .clickable(role = Role.Button) {
+                    onCopyGuestPass()
+                    copied = true
                 }
-            }
+                .semantics { contentDescription = "Copy your Private Desk link" }
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = if (copied) ArchivalIcons.Check else ArchivalIcons.Copy,
+                contentDescription = null,
+                tint = copyFg,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                text = if (copied) "COPIED" else "COPY LINK",
+                style = TextStyle(
+                    fontFamily = SpecialEliteFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 9.5.sp,
+                    letterSpacing = 0.6.sp,
+                    color = copyFg,
+                    platformStyle = GuestStripTextStyle,
+                ),
+                maxLines = 1,
+            )
         }
     }
 }

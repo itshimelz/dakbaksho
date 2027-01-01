@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { cn } from '@/lib/cn';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -10,12 +11,16 @@ export interface SegmentedOption<T extends string> {
   id?: string;
 }
 
+export type SegmentedSize = 'xs' | 'sm' | 'md';
+export type SegmentedVariant = 'wax' | 'ink';
+
 export interface SegmentedControlProps<T extends string> {
   options: ReadonlyArray<SegmentedOption<T>>;
   value: T;
   onChange: (value: T) => void;
   ariaLabel: string;
-  size?: 'sm' | 'md';
+  size?: SegmentedSize;
+  variant?: SegmentedVariant;
   fullWidth?: boolean;
   disabled?: boolean;
   className?: string;
@@ -27,21 +32,23 @@ export function SegmentedControl<T extends string>({
   onChange,
   ariaLabel,
   size = 'md',
+  variant = 'wax',
   fullWidth = false,
   disabled = false,
-  className = '',
+  className,
 }: SegmentedControlProps<T>) {
-  const classes = [
-    'ui-segmented',
-    `ui-segmented--${size}`,
-    fullWidth ? 'ui-segmented--full' : '',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   return (
-    <div className={classes} role="radiogroup" aria-label={ariaLabel}>
+    <div
+      className={cn(
+        'ui-segmented',
+        `ui-segmented--${size}`,
+        `ui-segmented--${variant}`,
+        fullWidth && 'ui-segmented--full',
+        className
+      )}
+      role="radiogroup"
+      aria-label={ariaLabel}
+    >
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -52,7 +59,7 @@ export function SegmentedControl<T extends string>({
             role="radio"
             aria-checked={active}
             disabled={disabled || opt.disabled}
-            className={`ui-segmented-btn${active ? ' is-active' : ''}`}
+            className={cn('ui-segmented-btn', active && 'is-active')}
             onClick={() => onChange(opt.value)}
           >
             <span>{opt.label}</span>

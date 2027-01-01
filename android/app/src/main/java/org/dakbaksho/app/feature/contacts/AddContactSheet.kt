@@ -16,7 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -129,8 +129,8 @@ fun AddContactSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(palette.dangerBgTint, RectangleShape)
-                        .border(1.dp, palette.dangerBorder, RectangleShape)
+                        .background(palette.dangerBgTint, RoundedCornerShape(5.dp))
+                        .border(1.dp, palette.dangerBorder, RoundedCornerShape(5.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {

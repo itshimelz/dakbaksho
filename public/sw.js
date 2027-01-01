@@ -190,9 +190,11 @@ self.addEventListener('push', (event) => {
         ? [{ action: 'open', title: 'View Atlas' }]
         : kind === 'contact'
           ? [{ action: 'open', title: 'View Contacts' }]
-          : kind === 'test'
-            ? [{ action: 'open', title: 'Open Settings' }]
-            : [{ action: 'open', title: 'Open Postbox' }];
+          : kind === 'announcement'
+            ? [{ action: 'open', title: 'Open Dakbaksho' }]
+            : kind === 'test'
+              ? [{ action: 'open', title: 'Open Settings' }]
+              : [{ action: 'open', title: 'Open Postbox' }];
 
   event.waitUntil(
     (async () => {
@@ -200,7 +202,7 @@ self.addEventListener('push', (event) => {
       let title = payload.title;
       let body = payload.body;
 
-      if (kind !== 'test' && self.registration.getNotifications) {
+      if (kind !== 'test' && kind !== 'announcement' && self.registration.getNotifications) {
         try {
           const existing = await self.registration.getNotifications({ tag });
           if (existing.length > 0) {

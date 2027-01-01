@@ -38,11 +38,11 @@
   padding: 0 22px;
   min-height: 48px;
   margin: 0;
-  background: rgba(246, 239, 224, 0.08);
+  background: transparent;
   color: #f7efe0;
-  border: 1.5px solid rgba(246, 239, 224, 0.36);
-  outline: 1px solid rgba(246, 239, 224, 0.14);
-  outline-offset: -4px;
+  border: 1px solid rgba(236, 222, 198, 0.32);
+  border-bottom-width: 2px;
+  border-radius: 3px;
   font-family: var(--font-stamp);
   font-size: 0.76rem;
   font-weight: 400;
@@ -1194,15 +1194,15 @@ body.gaslamp-mode .dispatch-channel-tabs {
 }
 
 body.gaslamp-mode .dispatch-channel-tab {
-  color: rgba(58, 42, 28, 0.62);
+  color: var(--fg-secondary, #B9AA96);
 }
 
 body.gaslamp-mode .dispatch-channel-tab:hover:not(.is-active) {
-  color: #21170e;
+  color: var(--fg-primary, #F5EEE0);
 }
 
 body.gaslamp-mode .dispatch-channel-tab.is-active {
-  color: #21170e;
+  color: var(--fg-primary, #F5EEE0);
 }
 
 body.gaslamp-mode .dispatch-channel-tab::after {

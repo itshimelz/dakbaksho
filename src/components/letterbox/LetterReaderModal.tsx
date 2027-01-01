@@ -24,6 +24,7 @@ import {
   setNativeReaderEdgeGestures,
 } from '@/lib/native-bridge';
 import {
+  ChevronUpIcon,
   CloseIcon,
   KeepsakeIcon,
   ReplyIcon,
@@ -551,13 +552,16 @@ export function LetterReaderModal({
                     </div>
                   </div>
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  variant="ghost"
+                  size="sm"
                   className="reader-details-hide-btn"
+                  aria-label="Hide postal details"
+                  title="Hide postal details"
                   onClick={() => setShowDetails(false)}
                 >
-                  Close details
-                </button>
+                  <ChevronUpIcon className="btn-svg-ico btn-ico-sm" />
+                </IconButton>
               </div>
               <div className="reader-details-grid">
                 <div className="reader-detail-cell">
@@ -797,7 +801,7 @@ export function LetterReaderModal({
             onClick={() => onToggleArchive(letter)}
           >
             <KeepsakeIcon />
-            <span>{letter.archived ? 'In Keepsakes' : 'Archive'}</span>
+            <span>{letter.archived ? 'Saved' : 'Archive'}</span>
           </button>
 
           <div className="reader-more-wrap" ref={menuRef}>

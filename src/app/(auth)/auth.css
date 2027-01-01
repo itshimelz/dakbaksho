@@ -212,8 +212,6 @@
 .auth-shell.auth-shell-v2 {
   background-color: var(--parchment);
   border: 1.5px solid var(--ink-primary);
-  outline: 1px solid rgba(140, 120, 92, 0.35);
-  outline-offset: -6px;
   padding: 22px 24px 20px;
 }
 
@@ -512,7 +510,6 @@
 
   .auth-shell.auth-shell-v2 {
     padding: 16px 15px 15px;
-    outline-offset: -4px;
   }
 }
 
@@ -543,5 +540,373 @@
   .auth-bio-chevron,
   .auth-submit-arrow {
     transition: none;
+  }
+}
+
+
+/* ==========================================================================
+   CANVAS TWO-MODE THEME PARITY FOR AUTH PAGES (MAHOGANY DESK & PARCHMENT)
+   ========================================================================== */
+.auth-page-shell {
+  background: var(--bg-page) !important;
+  color: var(--fg-primary) !important;
+}
+
+.auth-brand-panel {
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 6px !important;
+  color: var(--fg-primary) !important;
+}
+
+.auth-page-brand-link,
+.auth-page-title,
+.auth-highlight-copy strong {
+  color: var(--fg-primary) !important;
+}
+
+.auth-page-eyebrow {
+  color: var(--dk-brass) !important;
+}
+
+.auth-page-subtitle,
+.auth-highlight-copy span {
+  color: var(--fg-secondary) !important;
+}
+
+.auth-brand-crest-frame {
+  background-color: #FAF5EA !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 4px !important;
+  outline: none !important;
+}
+
+.auth-brand-highlights {
+  border-top: 1px dashed var(--line-subtle) !important;
+  border-bottom: 1px dashed var(--line-subtle) !important;
+}
+
+.auth-highlight-icon {
+  border: 1px solid rgba(175, 142, 75, 0.36) !important;
+  background-color: rgba(175, 142, 75, 0.1) !important;
+  border-radius: 4px !important;
+  color: var(--dk-brass) !important;
+}
+
+.auth-page-footer-link {
+  color: var(--fg-secondary) !important;
+  border-bottom: 1px solid var(--line-strong) !important;
+}
+
+.auth-page-footer-link:hover {
+  color: var(--fg-primary) !important;
+  border-color: var(--dk-brass) !important;
+}
+
+.auth-page-security-note {
+  color: var(--fg-muted) !important;
+}
+
+.auth-shell.auth-shell-v2,
+body.gaslamp-mode .auth-shell.auth-shell-v2 {
+  background-color: var(--bg-card) !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 6px !important;
+  color: var(--fg-primary) !important;
+  box-shadow: none !important;
+}
+
+.auth-mode-tabs,
+body.gaslamp-mode .auth-mode-tabs {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  padding: 0 !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid var(--line-subtle) !important;
+  margin-bottom: 18px !important;
+}
+
+.auth-mode-indicator {
+  display: none !important;
+}
+
+.auth-mode-tab,
+body.gaslamp-mode .auth-mode-tab {
+  flex: 1 1 0 !important;
+  padding: 10px 8px 9px !important;
+  margin-bottom: -1px !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  background: transparent !important;
+  color: var(--fg-muted) !important;
+  font-family: var(--font-display) !important;
+  font-size: 0.96rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em !important;
+  text-transform: none !important;
+  transition: color 160ms ease, border-color 160ms ease !important;
+}
+
+.auth-mode-tab svg {
+  display: none !important;
+}
+
+.auth-mode-tab:hover:not(:disabled),
+body.gaslamp-mode .auth-mode-tab:hover:not(:disabled) {
+  color: var(--fg-primary) !important;
+}
+
+.auth-mode-tab.is-active,
+body.gaslamp-mode .auth-mode-tab.is-active {
+  color: var(--fg-primary) !important;
+  border-bottom-color: var(--dk-wax) !important;
+  background: transparent !important;
+}
+
+.auth-mode-heading,
+body.gaslamp-mode .auth-mode-heading {
+  color: var(--fg-primary) !important;
+}
+
+.auth-mode-lead,
+body.gaslamp-mode .auth-mode-lead {
+  color: var(--fg-secondary) !important;
+}
+
+.auth-field label,
+.auth-field .field-label,
+body.gaslamp-mode .auth-field label,
+body.gaslamp-mode .auth-field .field-label {
+  color: var(--fg-muted) !important;
+}
+
+.auth-password-toggle,
+body.gaslamp-mode .auth-password-toggle {
+  background-color: var(--bg-card-inset) !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 3px !important;
+  color: var(--fg-secondary) !important;
+  padding: 3px 8px !important;
+}
+
+.auth-password-toggle:hover,
+body.gaslamp-mode .auth-password-toggle:hover {
+  background-color: var(--bg-card-hover) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--fg-primary) !important;
+}
+
+.auth-po-group,
+.auth-bio-disclosure,
+body.gaslamp-mode .auth-po-group,
+body.gaslamp-mode .auth-bio-disclosure {
+  background-color: var(--bg-card-inset) !important;
+  border: 1px dashed var(--line-strong) !important;
+  border-radius: 5px !important;
+}
+
+.auth-bio-toggle,
+body.gaslamp-mode .auth-bio-toggle {
+  color: var(--fg-secondary) !important;
+}
+
+.auth-bio-toggle:hover,
+body.gaslamp-mode .auth-bio-toggle:hover {
+  background-color: var(--bg-card-hover) !important;
+  color: var(--fg-primary) !important;
+}
+
+.auth-shield-note,
+body.gaslamp-mode .auth-shield-note {
+  color: var(--fg-muted) !important;
+}
+
+
+/* ==========================================================================
+   MINIMAL EDITORIAL AUTH REDESIGN (DAKBAKSHO SLOW-MAIL PHILOSOPHY)
+   ========================================================================== */
+.auth-page-frame {
+  max-width: 840px !important;
+  grid-template-columns: minmax(250px, 0.84fr) minmax(0, 1.16fr) !important;
+  gap: 2.25rem !important;
+  align-items: center !important;
+}
+
+.auth-brand-panel {
+  background-color: transparent !important;
+  border: none !important;
+  padding: 0.75rem 0.25rem !important;
+  gap: 1.75rem !important;
+  justify-content: center !important;
+}
+
+.auth-brand-crest-frame {
+  width: 52px !important;
+  height: 52px !important;
+  flex: 0 0 52px !important;
+  padding: 4px !important;
+}
+
+.auth-page-title {
+  font-size: clamp(1.38rem, 2.2vw, 1.78rem) !important;
+  letter-spacing: 0.09em !important;
+}
+
+.auth-page-subtitle {
+  font-family: var(--font-display) !important;
+  font-style: italic !important;
+  font-size: 1rem !important;
+  line-height: 1.5 !important;
+  max-width: 26ch;
+}
+
+.auth-brand-pillars {
+  list-style: none;
+  margin: 0;
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.auth-brand-pillars li {
+  position: relative;
+  padding-left: 14px;
+  font-family: var(--font-stamp);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-secondary);
+}
+
+.auth-brand-pillars li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--dk-brass);
+  transform: translateY(-50%);
+}
+
+.auth-shell.auth-shell-v2 {
+  padding: 26px 28px 24px !important;
+}
+
+.auth-shell.auth-shell-v2 .registry-inner {
+  padding: 0 !important;
+}
+
+.auth-mode-tab:first-child,
+.auth-mode-tab:last-child {
+  border-right: none !important;
+  border-left: none !important;
+}
+
+.auth-mode-intro {
+  margin-bottom: 16px !important;
+}
+
+.auth-mode-heading {
+  font-size: 1.32rem !important;
+  margin: 0 !important;
+}
+
+.auth-password-wrap input {
+  padding-right: 64px !important;
+}
+
+.auth-po-group {
+  margin: 4px 0 12px !important;
+  padding: 11px 13px !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 5px !important;
+  background-color: var(--bg-card-inset) !important;
+}
+
+.auth-po-group .location-po-box {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.auth-po-group .location-po-btn {
+  border: 1px solid var(--btn-outline-border) !important;
+  border-bottom-width: 2px !important;
+  border-radius: 3px !important;
+  background-color: transparent !important;
+  color: var(--fg-primary) !important;
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+  font-size: 0.64rem !important;
+  box-shadow: none !important;
+}
+
+.auth-po-group .location-po-btn:hover:not(:disabled) {
+  background-color: var(--btn-outline-hover) !important;
+  border-color: var(--btn-outline-border-hover) !important;
+}
+
+.auth-po-group .location-po-badge {
+  border-radius: 3px !important;
+  border: 1px solid rgba(175, 142, 75, 0.42) !important;
+  background-color: rgba(175, 142, 75, 0.14) !important;
+  color: var(--dk-brass) !important;
+}
+
+.auth-po-group .location-po-badge.tone-ok {
+  border-color: rgba(46, 120, 82, 0.42) !important;
+  background-color: rgba(36, 72, 54, 0.14) !important;
+  color: #244836 !important;
+}
+
+body.gaslamp-mode .auth-po-group .location-po-badge.tone-ok {
+  color: #6FC596 !important;
+}
+
+.auth-bio-disclosure {
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 5px !important;
+  background-color: var(--bg-card-inset) !important;
+  margin-bottom: 14px !important;
+}
+
+.auth-submit-btn {
+  margin-top: 6px !important;
+}
+
+@media (max-width: 859px) {
+  .auth-page-frame {
+    max-width: 460px !important;
+    grid-template-columns: 1fr !important;
+    gap: 1.15rem !important;
+  }
+
+  .auth-brand-panel {
+    padding: 0.25rem 0 0 !important;
+    gap: 0.5rem !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+
+  .auth-brand-pillars,
+  .auth-brand-footer-desktop {
+    display: none !important;
+  }
+
+  .auth-page-footer-mobile {
+    display: flex !important;
+    justify-content: center !important;
+    padding-top: 0.25rem !important;
+  }
+
+  .auth-shell.auth-shell-v2 {
+    padding: 20px 18px 18px !important;
   }
 }

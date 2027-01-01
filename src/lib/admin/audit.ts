@@ -9,7 +9,8 @@ export type AdminAuditTargetType =
   | 'moderation_term'
   | 'prompt'
   | 'country'
-  | 'gpo';
+  | 'gpo'
+  | 'push_broadcast';
 
 export async function recordAdminAuditLog(input: {
   actor: AdminPrincipal;

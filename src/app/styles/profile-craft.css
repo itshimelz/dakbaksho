@@ -2874,12 +2874,13 @@ body.gaslamp-mode .gramophone-wave-bar.is-active {
 
 .settings-section-nav {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px;
-  margin-bottom: 14px;
-  background-color: var(--parchment);
-  border: 1px solid var(--rule-dark);
+  align-items: stretch;
+  gap: 4px;
+  padding: 0;
+  margin-bottom: 12px;
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(237, 228, 211, 0.16);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -2889,44 +2890,88 @@ body.gaslamp-mode .gramophone-wave-bar.is-active {
 }
 
 .settings-section-nav .profile-subtab {
-  flex: 1 1 auto;
-  min-width: fit-content;
-  border: 1px solid transparent;
-  border-top: 1px solid transparent;
-  border-right: 1px solid transparent;
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 2px 2px 0 0;
   background-color: transparent;
-  color: var(--ink-secondary);
-  padding: 8px 12px;
-  font-size: 0.68rem;
+  color: #A89A84;
+  font-family: var(--font-stamp);
+  font-size: 0.67rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
 }
 
-.settings-section-nav .profile-subtab:hover {
-  color: var(--ink-primary);
-  background-color: var(--parchment-alt);
+.settings-section-nav .profile-subtab:hover:not(.active) {
+  color: #F4ECE0;
+  background-color: rgba(244, 236, 224, 0.06);
 }
 
 .settings-section-nav .profile-subtab.active {
-  background-color: var(--ink-primary);
-  color: var(--parchment);
-  border-color: var(--ink-primary);
-  border-top-color: var(--ink-primary);
+  background-color: transparent;
+  color: var(--fg-primary);
+  border: none;
+  border-bottom: 2px solid var(--dk-wax);
+}
+
+.settings-section-nav .profile-subtab .subtab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(237, 228, 211, 0.24);
+  background-color: rgba(237, 228, 211, 0.08);
+  color: #DDD0BC;
+  font-size: 0.6rem;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.settings-section-nav .profile-subtab .subtab-count.alert {
+  border-color: rgba(227, 120, 114, 0.45);
+  background-color: rgba(158, 42, 38, 0.26);
+  color: #F2ABA7;
 }
 
 .settings-section-nav .profile-subtab:focus-visible {
-  outline: 2px solid var(--wax-red);
+  outline: 1.5px solid #D4B26A;
   outline-offset: -2px;
 }
 
 body.gaslamp-mode .settings-section-nav {
-  background-color: rgba(255, 247, 232, 0.04);
-  border-color: rgba(240, 230, 210, 0.22);
+  background-color: transparent;
+  border-bottom-color: #3D3228;
+}
+
+body.gaslamp-mode .settings-section-nav .profile-subtab {
+  color: #A89A84;
+}
+
+body.gaslamp-mode .settings-section-nav .profile-subtab:hover:not(.active) {
+  color: #F4ECE0;
+  background-color: rgba(244, 236, 224, 0.05);
 }
 
 body.gaslamp-mode .settings-section-nav .profile-subtab.active {
-  background-color: var(--ink-primary);
-  color: #1D1510;
-  border-color: var(--ink-primary);
+  background-color: transparent;
+  color: var(--fg-primary);
+  border-bottom-color: var(--dk-wax);
 }
 
 .e2ee-mode-choices {
@@ -3055,13 +3100,14 @@ body.gaslamp-mode .settings-section-nav .profile-subtab.active {
   }
 
   .settings-section-nav {
-    padding: 4px;
-    gap: 4px;
+    padding: 0;
+    gap: 2px;
     margin-bottom: 10px;
   }
 
   .settings-section-nav .profile-subtab {
-    padding: 7px 10px;
+    min-height: 36px;
+    padding: 0 10px;
     font-size: 0.64rem;
   }
 }

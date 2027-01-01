@@ -1,7 +1,5 @@
 package org.dakbaksho.app.feature.contacts.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,12 +12,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
+import org.dakbaksho.app.core.ui.ArchivalAlert
+import org.dakbaksho.app.core.ui.ArchivalAlertTone
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 
@@ -55,29 +53,16 @@ internal fun ContactsErrorBanner(
     message: String,
     onRetry: () -> Unit,
 ) {
-    val palette = DakbakshoColors.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.dangerBgTint, RectangleShape)
-            .border(1.dp, palette.dangerBorder, RectangleShape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = message,
-            fontFamily = ArchivalSerifFontFamily,
-            fontSize = 12.5.sp,
-            lineHeight = 17.sp,
-            color = palette.dangerText,
-            modifier = Modifier.weight(1f),
-        )
-        ArchivalButton(
-            text = "Retry",
-            onClick = onRetry,
-            variant = ArchivalButtonVariant.SECONDARY,
-        )
-    }
+    ArchivalAlert(
+        message = message,
+        tone = ArchivalAlertTone.DANGER,
+        action = {
+            ArchivalButton(
+                text = "Retry",
+                onClick = onRetry,
+                variant = ArchivalButtonVariant.SECONDARY,
+                compact = true,
+            )
+        },
+    )
 }

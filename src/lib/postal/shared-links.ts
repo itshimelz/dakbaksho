@@ -65,6 +65,40 @@ function decodeCursor(raw: string | null | undefined): { createdAt: Date; linkId
   return { createdAt: new Date(ms), linkId };
 }
 
+function isTransientDbConnectionError(err: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+  while (current && typeof current === 'object' && !seen.has(current)) {
+    seen.add(current);
+    const msg = 'message' in current && typeof current.message === 'string' ? current.message : '';
+    const code = 'code' in current && typeof current.code === 'string' ? current.code : '';
+    if (
+      /Connection terminated|connection timeout|ECONNRESET|ETIMEDOUT|EPIPE|57P01|08006|08003/i.test(
+        `${msg} ${code}`
+      )
+    ) {
+      return true;
+    }
+    current = 'cause' in current ? current.cause : null;
+  }
+  return false;
+}
+
+async function withTransientDbRetry<T>(fn: () => Promise<T>, maxRetries = 1): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= maxRetries || !isTransientDbConnectionError(err)) {
+        throw err;
+      }
+      attempt += 1;
+      await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+    }
+  }
+}
+
 export async function getSharedLinkQuota(
   userId: string,
   executor: DbExecutor = db
@@ -72,27 +106,29 @@ export async function getSharedLinkQuota(
   const nowMs = Date.now();
   const windows = getUtcQuotaWindows(nowMs);
 
-  const [[userRow], [latestReset]] = await Promise.all([
-    executor
-      .select({ email: users.email })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1),
-    executor
-      .select({ resetAt: sharedLinkQuotaResets.resetAt })
-      .from(sharedLinkQuotaResets)
-      .where(
-        or(
-          eq(sharedLinkQuotaResets.scope, 'ALL'),
-          and(
-            eq(sharedLinkQuotaResets.scope, 'USER'),
-            eq(sharedLinkQuotaResets.targetUserId, userId)
+  const [[userRow], [latestReset]] = await withTransientDbRetry(() =>
+    Promise.all([
+      executor
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1),
+      executor
+        .select({ resetAt: sharedLinkQuotaResets.resetAt })
+        .from(sharedLinkQuotaResets)
+        .where(
+          or(
+            eq(sharedLinkQuotaResets.scope, 'ALL'),
+            and(
+              eq(sharedLinkQuotaResets.scope, 'USER'),
+              eq(sharedLinkQuotaResets.targetUserId, userId)
+            )
           )
         )
-      )
-      .orderBy(desc(sharedLinkQuotaResets.resetAt))
-      .limit(1),
-  ]);
+        .orderBy(desc(sharedLinkQuotaResets.resetAt))
+        .limit(1),
+    ])
+  );
 
   const isAdminExempt = Boolean(userRow?.email && resolveAdminRoleForEmail(userRow.email));
   const lastAdminResetAtMs = latestReset?.resetAt ? latestReset.resetAt.getTime() : null;
@@ -727,7 +763,7 @@ export async function listProfileSharedLinks(
       )
     : eq(sharedLetterLinks.senderUserId, userId);
 
-  const [rows, quota] = await Promise.all([
+  const rows = await withTransientDbRetry(() =>
     db
       .select({
         linkId: sharedLetterLinks.linkId,
@@ -762,9 +798,9 @@ export async function listProfileSharedLinks(
       .leftJoin(users, eq(sharedLetterLinks.senderUserId, users.id))
       .where(whereClause)
       .orderBy(desc(sharedLetterLinks.createdAt), desc(sharedLetterLinks.linkId))
-      .limit(pageSize + 1),
-    getSharedLinkQuota(userId),
-  ]);
+      .limit(pageSize + 1)
+  );
+  const quota = await getSharedLinkQuota(userId);
 
   const hasMore = rows.length > pageSize;
   const pageRows = hasMore ? rows.slice(0, pageSize) : rows;

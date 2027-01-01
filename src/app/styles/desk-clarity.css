@@ -163,13 +163,49 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   align-items: center;
   justify-content: center;
   gap: 5px;
+  border-radius: 2px;
+  border: 1px solid var(--rule-dark);
+  border-bottom-width: 2px;
+  border-bottom-color: var(--ink-primary);
+  background-color: var(--parchment);
+  color: var(--ink-primary);
   font-family: var(--font-stamp);
-  font-size: 0.6rem;
-  font-weight: 400;
-  letter-spacing: 0.09em;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   line-height: 1;
   text-transform: uppercase;
   box-sizing: border-box;
+  outline: none;
+  box-shadow: none;
+  transition: background-color 0.13s ease, border-color 0.13s ease, color 0.13s ease, transform 0.08s ease;
+}
+
+.postcard-to-actions .compact-chip-btn svg,
+.postcard-to-actions .contacts-popover-trigger svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.postcard-to-actions .compact-chip-btn:hover:not(:disabled),
+.postcard-to-actions .contacts-popover-trigger:hover:not(:disabled) {
+  background-color: var(--parchment-alt);
+  border-color: var(--ink-primary);
+}
+
+.postcard-to-actions .compact-chip-btn:active:not(:disabled),
+.postcard-to-actions .contacts-popover-trigger:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.postcard-to-actions .contacts-popover-trigger.open {
+  background-color: var(--ink-primary);
+  border-color: var(--ink-primary);
+  border-bottom-color: #090705;
+  color: var(--parchment);
 }
 
 .dispatch-sender-bar-actions {
@@ -356,32 +392,62 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 .dispatch-disclosure-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  justify-content: center;
+  gap: 5px;
   height: 28px;
   min-height: 28px;
   padding-block: 0;
-  padding-inline: 8px;
-  background: transparent;
-  border: none;
-  color: var(--ink-secondary);
+  padding-inline: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--rule-dark);
+  border-bottom-width: 2px;
+  border-bottom-color: var(--ink-primary);
+  background-color: var(--parchment);
+  color: var(--ink-primary);
   font-family: var(--font-stamp);
-  font-size: 0.6rem;
-  font-weight: 400;
-  letter-spacing: 0.09em;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   flex-shrink: 0;
-  transition: color 150ms ease, background-color 150ms ease;
+  box-sizing: border-box;
+  outline: none;
+  box-shadow: none;
+  transition: color 0.13s ease, background-color 0.13s ease, border-color 0.13s ease, transform 0.08s ease;
 }
 
-.dispatch-disclosure-btn:hover,
-.dispatch-disclosure-btn[aria-expanded='true'] {
+.dispatch-disclosure-btn svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.dispatch-disclosure-btn:hover:not(:disabled) {
   color: var(--ink-primary);
-  background-color: rgba(36, 28, 24, 0.05);
+  background-color: var(--parchment-alt);
+  border-color: var(--ink-primary);
+}
+
+.dispatch-disclosure-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 1px;
+}
+
+.dispatch-disclosure-btn[aria-expanded='true'] {
+  background-color: var(--parchment-alt);
+  border-color: var(--ink-primary);
+  border-bottom-color: #090705;
+  color: var(--ink-primary);
+}
+
+.dispatch-disclosure-btn:focus-visible {
+  outline: 1.5px solid var(--wax-red);
+  outline-offset: 2px;
 }
 
 .dispatch-disclosure-chevron {
@@ -469,9 +535,29 @@ body.gaslamp-mode .dispatch-section {
   background-color: color-mix(in srgb, var(--dispatch-stamp-tint, #d8b88a) 7%, transparent);
 }
 
-body.gaslamp-mode .dispatch-disclosure-btn:hover,
+body.gaslamp-mode .postcard-to-actions .compact-chip-btn,
+body.gaslamp-mode .postcard-to-actions .contacts-popover-trigger,
+body.gaslamp-mode .dispatch-disclosure-btn {
+  background-color: #241D16;
+  border-color: #4A3D30;
+  border-bottom-color: #0E0B09;
+  color: #EDE4D3;
+}
+
+body.gaslamp-mode .postcard-to-actions .compact-chip-btn:hover:not(:disabled),
+body.gaslamp-mode .postcard-to-actions .contacts-popover-trigger:hover:not(:disabled),
+body.gaslamp-mode .dispatch-disclosure-btn:hover:not(:disabled),
 body.gaslamp-mode .dispatch-disclosure-btn[aria-expanded='true'] {
-  background-color: rgba(235, 220, 195, 0.08);
+  background-color: #31281F;
+  border-color: #6B5A48;
+  color: #FAF4E8;
+}
+
+body.gaslamp-mode .postcard-to-actions .contacts-popover-trigger.open {
+  background-color: #9E2A26;
+  border-color: #6B1916;
+  border-bottom-color: #420F0D;
+  color: #FAF5EA;
 }
 
 body.gaslamp-mode .dispatch-express-flat,

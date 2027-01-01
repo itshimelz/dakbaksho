@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -32,9 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -51,6 +54,11 @@ import org.dakbaksho.app.R
 import org.dakbaksho.app.core.model.DeskTab
 import org.dakbaksho.app.core.model.NativeChromeState
 import org.dakbaksho.app.core.theme.DakbakshoColors
+
+private val TopBarControlShape = RoundedCornerShape(6.dp)
+private val BadgePillShape = RoundedCornerShape(4.dp)
+private val OfflineCardShape = RoundedCornerShape(6.dp)
+private val OfflineButtonShape = RoundedCornerShape(5.dp)
 
 @Composable
 fun ArchivalTopBar(
@@ -91,21 +99,13 @@ fun ArchivalTopBar(
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .border(1.dp, palette.ruleDark)
-                        .background(palette.parchment)
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.brass_posthorn_crest),
-                        contentDescription = "Dakbaksho",
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
+                Image(
+                    painter = painterResource(R.drawable.pillar_postbox),
+                    contentDescription = "Dakbaksho",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(width = 30.dp, height = 36.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "DAKBAKSHO",
                     style = MaterialTheme.typography.titleLarge,
@@ -141,7 +141,7 @@ fun ArchivalTopBar(
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = palette.ruleDark)
+        HorizontalDivider(thickness = 1.dp, color = palette.ruleLight)
     }
 }
 
@@ -157,7 +157,7 @@ private fun TopBarIconButton(
     val bgColor = if (isActive) palette.inkPrimary else palette.parchmentAlt
     val borderColor = if (isActive) palette.waxRed else palette.ruleDark
     val borderWidth = if (isActive) 1.5.dp else 1.dp
-    val iconTint = if (isActive) palette.parchment else palette.inkPrimary
+    val iconTint = if (isActive) palette.surfaceElevated else palette.inkPrimary
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -171,8 +171,9 @@ private fun TopBarIconButton(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .border(borderWidth, borderColor)
-                    .background(bgColor),
+                    .clip(TopBarControlShape)
+                    .background(bgColor, TopBarControlShape)
+                    .border(borderWidth, borderColor, TopBarControlShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -189,8 +190,8 @@ private fun TopBarIconButton(
                         .align(Alignment.TopEnd)
                         .offset(x = 6.dp, y = (-6).dp)
                         .defaultMinSize(minWidth = 18.dp, minHeight = 17.dp)
-                        .background(palette.waxRed, shape = RectangleShape)
-                        .border(1.dp, palette.surfaceTopBar, shape = RectangleShape)
+                        .background(palette.waxRed, shape = BadgePillShape)
+                        .border(1.dp, palette.surfaceTopBar, shape = BadgePillShape)
                         .padding(horizontal = 4.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -228,14 +229,12 @@ fun ArchivalBottomNavBar(
             .background(palette.surfaceBottomBar)
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
-        HorizontalDivider(thickness = 1.dp, color = palette.deskBorder)
+        HorizontalDivider(thickness = 1.dp, color = palette.ruleDark)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-                .height(56.dp),
+                .height(58.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             DeskTab.primaryTabs.forEach { tab ->
                 val selected = activeTab == tab
@@ -250,16 +249,6 @@ fun ArchivalBottomNavBar(
                     DeskTab.LETTERBOX -> ArchivalIcons.Envelope
                     else -> ArchivalIcons.Globe
                 }
-                val tabBackground = if (selected) {
-                    if (palette.isDark) palette.parchmentAlt else palette.parchment
-                } else {
-                    palette.navInactiveBg
-                }
-                val tabBorder = if (selected) {
-                    if (palette.isDark) palette.brass else palette.ruleDark
-                } else {
-                    palette.navInactiveBorder
-                }
                 val contentColor = if (selected) {
                     palette.inkPrimary
                 } else {
@@ -270,8 +259,7 @@ fun ArchivalBottomNavBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .background(tabBackground, shape = RectangleShape)
-                        .border(1.dp, tabBorder, shape = RectangleShape)
+                        .background(Color.Transparent)
                         .semantics {
                             this.selected = selected
                             this.role = Role.Tab
@@ -282,32 +270,23 @@ fun ArchivalBottomNavBar(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .background(palette.waxRed),
-                        )
-                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(if (selected) palette.waxRed else Color.Transparent),
+                    )
                     if (badgeCount > 0) {
-                        val badgeColor = if (tab == DeskTab.LETTERBOX) {
-                            palette.waxRed
-                        } else {
-                            palette.brass
-                        }
-                        val badgeTextColor = if (tab == DeskTab.LETTERBOX) {
-                            palette.onWax
-                        } else {
-                            palette.deskBg
-                        }
+                        val isAlert = tab == DeskTab.LETTERBOX || selected
+                        val badgeColor = if (isAlert) palette.waxRed else palette.parchmentAlt
+                        val badgeTextColor = if (isAlert) palette.onWax else palette.inkSecondary
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = if (selected) 5.dp else 4.dp, end = 5.dp)
+                                .padding(top = 6.dp, end = 8.dp)
                                 .defaultMinSize(minWidth = 17.dp, minHeight = 16.dp)
-                                .background(badgeColor, shape = RectangleShape)
+                                .background(badgeColor, shape = BadgePillShape)
                                 .padding(horizontal = 4.dp, vertical = 1.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -326,7 +305,7 @@ fun ArchivalBottomNavBar(
                         }
                     }
                     Column(
-                        modifier = Modifier.padding(top = if (selected) 2.dp else 0.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -340,6 +319,7 @@ fun ArchivalBottomNavBar(
                             text = tab.shortLabel.uppercase(),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                 letterSpacing = 0.5.sp,
                             ),
                             color = contentColor,
@@ -367,15 +347,17 @@ fun ArchivalOfflineScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(1.5.dp, palette.inkPrimary)
-                .background(palette.parchmentAlt)
+                .clip(OfflineCardShape)
+                .background(palette.surfaceElevated, OfflineCardShape)
+                .border(1.dp, palette.ruleDark, OfflineCardShape)
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(R.drawable.splash_logo),
+                painter = painterResource(R.drawable.pillar_postbox),
                 contentDescription = "Dakbaksho",
-                modifier = Modifier.size(84.dp),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(width = 64.dp, height = 80.dp),
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
@@ -394,7 +376,7 @@ fun ArchivalOfflineScreen(
             Spacer(modifier = Modifier.height(20.dp))
             Button(
                 onClick = onRetry,
-                shape = RectangleShape,
+                shape = OfflineButtonShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.waxRed,
                     contentColor = palette.onWax,

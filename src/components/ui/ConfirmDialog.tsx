@@ -130,15 +130,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               <div className="confirm-actions">
                 <Button
                   ref={cancelBtnRef}
-                  variant="secondary"
+                  variant="outline"
                   size="sm"
                   onClick={() => settle(false)}
                 >
                   {pending.cancelLabel ?? 'Cancel'}
                 </Button>
                 <Button
-                  variant={pending.tone === 'danger' ? 'primary' : 'secondary'}
-                  active={pending.tone !== 'danger'}
+                  variant="primary"
                   size="sm"
                   onClick={() => settle(true)}
                 >

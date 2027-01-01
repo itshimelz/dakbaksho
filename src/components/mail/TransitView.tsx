@@ -6,12 +6,10 @@ import type { LetterRecord } from '@/types/postal';
 import { isRecalledWithinRetention } from '@/lib/postal/addressing';
 import { hasLetterArrived } from '@/lib/postal/desk-state';
 import {
-  ArrowDownLeftIcon,
-  ArrowLeftIcon,
   ArrowUpRightIcon,
-  ClockIcon,
 } from '@/components/icons/PostalIcons';
 import { EnvelopeCard } from '@/components/mail/EnvelopeCard';
+import { TransitFilterControl, type TransitFilter } from '@/components/mail/TransitFilterControl';
 import { Button } from '@/components/ui/primitives';
 import {
   InlineErrorBanner,
@@ -20,7 +18,6 @@ import {
 import { InfoTip } from '@/components/ui/InfoTip';
 import { GuestPassStrip } from '@/components/mail/GuestPassStrip';
 
-type TransitFilter = 'all' | 'incoming' | 'outgoing' | 'recalled';
 
 export const TransitView = React.memo(function TransitView({
   letters,
@@ -37,6 +34,8 @@ export const TransitView = React.memo(function TransitView({
   guestPassUrl = null,
   onCopyGuestCoupon,
   onResetGuestDesk,
+  filter: controlledFilter,
+  onFilterChange: controlledOnFilterChange,
 }: {
   letters: LetterRecord[];
   eraMs: number;
@@ -52,8 +51,12 @@ export const TransitView = React.memo(function TransitView({
   guestPassUrl?: string | null;
   onCopyGuestCoupon?: (url: string) => void;
   onResetGuestDesk?: () => void;
+  filter?: TransitFilter;
+  onFilterChange?: (next: TransitFilter) => void;
 }) {
-  const [filter, setFilter] = useState<TransitFilter>('all');
+  const [localFilter, setLocalFilter] = useState<TransitFilter>('all');
+  const filter = controlledFilter ?? localFilter;
+  const setFilter = controlledOnFilterChange ?? setLocalFilter;
 
   const inTransit = useMemo(
     () =>
@@ -106,6 +109,27 @@ export const TransitView = React.memo(function TransitView({
       {error && (
         <InlineErrorBanner message={error} onRetry={onRetry} retrying={refreshing} />
       )}
+      {hasAny && (
+        <div className="filter-bar transit-filter-bar is-compact-mobile">
+          <span className="letterbox-mobile-summary">
+            {filter !== 'all'
+              ? `${visibleList.length} ${filter === 'recalled' ? 'recalled' : `of ${inTransit.length} in transit`}`
+              : inTransit.length > 0
+                ? `${inTransit.length} in transit`
+                : `${recalled.length} recalled`}
+          </span>
+          <TransitFilterControl
+            filter={filter}
+            onFilterChange={setFilter}
+            counts={{
+              all: inTransit.length,
+              incoming: incoming.length,
+              outgoing: outgoing.length,
+              recalled: recalled.length,
+            }}
+          />
+        </div>
+      )}
       {!isSignedIn && guestPassUrl && onCopyGuestCoupon && (
         <GuestPassStrip
           guestPassUrl={guestPassUrl}
@@ -136,61 +160,6 @@ export const TransitView = React.memo(function TransitView({
         </div>
       ) : (
         <div className="transit-view-wrap">
-          <div className="filter-bar transit-filter-toolbar">
-            <div className="transit-filter-pills" role="tablist" aria-label="Filter transit mail">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === 'all'}
-                aria-label={`All (${inTransit.length})`}
-                className={`transit-tab-pill${filter === 'all' ? ' active' : ''}`}
-                onClick={() => setFilter('all')}
-              >
-                <ClockIcon className="letterbox-filter-ico" />
-                <span className="transit-tab-label">All</span>
-                <span className="transit-tab-count">{inTransit.length}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === 'incoming'}
-                aria-label={`Receiving (${incoming.length})`}
-                className={`transit-tab-pill incoming${filter === 'incoming' ? ' active' : ''}`}
-                onClick={() => setFilter('incoming')}
-              >
-                <ArrowDownLeftIcon className="letterbox-filter-ico" />
-                <span className="transit-tab-label">Receiving</span>
-                <span className="transit-tab-count">{incoming.length}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === 'outgoing'}
-                aria-label={`Sending (${outgoing.length})`}
-                className={`transit-tab-pill outgoing${filter === 'outgoing' ? ' active' : ''}`}
-                onClick={() => setFilter('outgoing')}
-              >
-                <ArrowUpRightIcon className="letterbox-filter-ico" />
-                <span className="transit-tab-label">Sending</span>
-                <span className="transit-tab-count">{outgoing.length}</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={filter === 'recalled'}
-                aria-label={`Recalled (${recalled.length})`}
-                className={`transit-tab-pill recalled${filter === 'recalled' ? ' active' : ''}`}
-                onClick={() => setFilter('recalled')}
-              >
-                <ArrowLeftIcon className="letterbox-filter-ico" />
-                <span className="transit-tab-label">Recalled</span>
-                <span className="transit-tab-count">{recalled.length}</span>
-              </button>
-            </div>
-            <span className="transit-toolbar-summary">
-              {inTransit.length > 0 ? `${inTransit.length} in transit` : `${recalled.length} recalled`}
-            </span>
-          </div>
 
           {filter === 'all' ? (
             <div className="transit-grouped-lists">

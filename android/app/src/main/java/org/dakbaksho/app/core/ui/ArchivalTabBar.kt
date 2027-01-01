@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -63,6 +66,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private val TabStampPlatformStyle = PlatformTextStyle(includeFontPadding = false)
+private val TabCountPillShape = RoundedCornerShape(3.dp)
 
 @Immutable
 data class ArchivalTabItem<T>(
@@ -102,8 +106,8 @@ fun <T> ArchivalTabBar(
     val boundsByIndex = remember(items.size) { mutableStateMapOf<Int, TabRange>() }
     val selectedIndex = items.indexOfFirst { it.value == selected }.coerceAtLeast(0)
     val selectedItem = items[selectedIndex]
-    val defaultAccent = if (palette.isDark) palette.brass else palette.waxRed
-    val targetAccent = selectedItem.accentColor ?: defaultAccent
+    val defaultAccent = palette.waxRed
+    val targetAccent = palette.waxRed
 
     val indicatorColor by animateColorAsState(
         targetValue = targetAccent,
@@ -207,7 +211,7 @@ fun <T> ArchivalTabBar(
                         ArchivalTabCell(
                             item = item,
                             active = active,
-                            activeAccent = item.accentColor ?: defaultAccent,
+                            activeAccent = palette.waxRed,
                             onClick = { onSelect(item.value) },
                             modifier = Modifier.onPlaced { coords ->
                                 val next = TabRange(
@@ -293,26 +297,26 @@ private fun <T> ArchivalTabCell(
 ) {
     val palette = DakbakshoColors.current
     val textColor by animateColorAsState(
-        targetValue = if (active) palette.inkPrimary else palette.inkMuted,
+        targetValue = if (active) palette.inkPrimary else palette.inkSecondary,
         animationSpec = tween(durationMillis = 150),
         label = "archivalTabText",
     )
-    val iconColor by animateColorAsState(
-        targetValue = if (active) activeAccent else palette.inkMuted.copy(alpha = 0.80f),
+    val countBgColor by animateColorAsState(
+        targetValue = if (active) palette.waxRed else palette.tonalBg,
         animationSpec = tween(durationMillis = 150),
-        label = "archivalTabIcon",
+        label = "archivalTabCountBg",
     )
-    val countColor by animateColorAsState(
-        targetValue = if (active) activeAccent else palette.inkMuted.copy(alpha = 0.72f),
+    val countTextColor by animateColorAsState(
+        targetValue = if (active) palette.onWax else palette.inkSecondary,
         animationSpec = tween(durationMillis = 150),
-        label = "archivalTabCount",
+        label = "archivalTabCountFg",
     )
     val a11yLabel = if (item.count != null) "${item.label} (${item.count})" else item.label
     val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = modifier
-            .defaultMinSize(minHeight = 42.dp)
+            .defaultMinSize(minHeight = 38.dp)
             .selectable(
                 selected = active,
                 interactionSource = interactionSource,
@@ -321,18 +325,10 @@ private fun <T> ArchivalTabCell(
                 onClick = onClick,
             )
             .semantics { contentDescription = a11yLabel }
-            .padding(horizontal = 8.dp, vertical = 9.dp),
+            .padding(horizontal = 7.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (item.icon != null) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(13.dp),
-            )
-        }
         Text(
             text = item.label.uppercase(Locale.ROOT),
             style = TextStyle(
@@ -340,7 +336,7 @@ private fun <T> ArchivalTabCell(
                 fontWeight = FontWeight.Normal,
                 fontSize = 10.sp,
                 lineHeight = 12.sp,
-                letterSpacing = 0.55.sp,
+                letterSpacing = 0.5.sp,
                 color = textColor,
                 platformStyle = TabStampPlatformStyle,
             ),
@@ -348,20 +344,31 @@ private fun <T> ArchivalTabCell(
             softWrap = false,
         )
         if (item.count != null) {
-            Text(
-                text = item.count.toString(),
-                style = TextStyle(
-                    fontFamily = SpecialEliteFontFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    fontFeatureSettings = "tnum",
-                    color = countColor,
-                    platformStyle = TabStampPlatformStyle,
-                ),
-                maxLines = 1,
-                softWrap = false,
-            )
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 15.dp)
+                    .height(16.dp)
+                    .clip(TabCountPillShape)
+                    .background(countBgColor, TabCountPillShape)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = item.count.toString(),
+                    style = TextStyle(
+                        fontFamily = SpecialEliteFontFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 9.5.sp,
+                        lineHeight = 10.sp,
+                        letterSpacing = 0.2.sp,
+                        fontFeatureSettings = "tnum",
+                        color = countTextColor,
+                        platformStyle = TabStampPlatformStyle,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }
@@ -387,9 +394,9 @@ private fun ArchivalTabBarPreview() {
             ArchivalTabBar(
                 items = listOf(
                     ArchivalTabItem("all", "All", 3),
-                    ArchivalTabItem("in", "Receiving", 1, accentColor = if (palette.isDark) palette.pineText else palette.waxPine),
+                    ArchivalTabItem("in", "Receiving", 1),
                     ArchivalTabItem("out", "Sending", 2),
-                    ArchivalTabItem("rec", "Recalled", 1, accentColor = if (palette.isDark) Color(0xFFE6B4AA) else Color(0xFF6B2A26)),
+                    ArchivalTabItem("rec", "Recalled", 1),
                 ),
                 selected = "all",
                 onSelect = {},
@@ -409,10 +416,10 @@ private fun ArchivalTabBarPreview() {
             ArchivalTabBar(
                 items = listOf(
                     ArchivalTabItem("all", "All", 4),
-                    ArchivalTabItem("sealed", "Sealed", 1, accentColor = palette.warningAccent),
-                    ArchivalTabItem("opened", "Opened", 1, accentColor = if (palette.isDark) palette.pineText else palette.waxPine),
-                    ArchivalTabItem("replied", "Replied", 1, accentColor = palette.infoBlue),
-                    ArchivalTabItem("revoked", "Revoked", 1, accentColor = palette.dangerText),
+                    ArchivalTabItem("sealed", "Sealed", 1),
+                    ArchivalTabItem("opened", "Opened", 1),
+                    ArchivalTabItem("replied", "Replied", 1),
+                    ArchivalTabItem("revoked", "Revoked", 1),
                 ),
                 selected = "opened",
                 onSelect = {},

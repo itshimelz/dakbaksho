@@ -132,7 +132,6 @@ fun TransitContent(
                     if (!state.isSignedIn && state.guestPassUrl != null) {
                         TransitGuestStrip(
                             onCopyGuestPass = onCopyGuestPass,
-                            onResetGuestDesk = onResetGuestDesk,
                         )
                     }
 

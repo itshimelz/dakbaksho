@@ -14,7 +14,6 @@ type StateUpdater<T> = T | ((prev: T) => T);
 export interface DeskStoreState {
   draft: DeskDraft;
   prefs: DeskPrefs;
-  focusMode: boolean;
   toast: string | null;
   hydrated: boolean;
   setHydrated: (value: boolean) => void;
@@ -23,14 +22,12 @@ export interface DeskStoreState {
   resetDraft: (next?: Partial<DeskDraft>) => void;
   setPrefs: (updater: StateUpdater<DeskPrefs>) => void;
   patchPrefs: (patch: Partial<DeskPrefs>) => void;
-  setFocusMode: (updater: StateUpdater<boolean>) => void;
   setToast: (value: string | null) => void;
 }
 
 export const useDeskStore = create<DeskStoreState>((set) => ({
   draft: defaultDraft(null, null, { randomStyle: false }),
   prefs: defaultPrefs(),
-  focusMode: false,
   toast: null,
   hydrated: false,
 
@@ -70,11 +67,6 @@ export const useDeskStore = create<DeskStoreState>((set) => ({
       }
       return { prefs: nextPrefs };
     }),
-
-  setFocusMode: (updater) =>
-    set((state) => ({
-      focusMode: typeof updater === 'function' ? updater(state.focusMode) : updater,
-    })),
 
   setToast: (value) => set({ toast: value }),
 }));

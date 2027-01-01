@@ -40,6 +40,13 @@ function isPrivateNoStorePath(pathname: string): boolean {
   );
 }
 
+const LINK_PREVIEW_BOT_RE =
+  /facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|Messenger|WhatsApp|Instagram|FBAN|FBAV|FBIOS|FB_IAB|TelegramBot|Twitterbot|Discordbot|Slackbot|LinkedInBot|Applebot|Signal|Viber|Line/i;
+
+function isLinkPreviewBot(userAgent: string | null): boolean {
+  return Boolean(userAgent && LINK_PREVIEW_BOT_RE.test(userAgent));
+}
+
 function isSealedSharePath(pathname: string): boolean {
   return (
     pathname === '/l' ||
@@ -74,6 +81,8 @@ function applySecurityHeaders(
   if (noStore) {
     response.headers.set('Cache-Control', 'private, no-store, max-age=0');
     response.headers.set('Vary', 'Cookie');
+  } else if (sealedShare) {
+    response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   }
   if (isProd) {
     response.headers.set(
@@ -191,15 +200,22 @@ export function middleware(request: NextRequest) {
   }
 
   const isShareOgImage =
-    request.method === 'GET' && /^\/api\/share\/[^/]+\/og$/.test(pathname);
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    /^\/api\/share\/[^/]+\/og$/.test(pathname);
+  const isSealedLinkPage =
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    pathname.startsWith('/l/');
+  const previewBot = isLinkPreviewBot(request.headers.get('user-agent'));
+  const effectiveNoStore = isSealedLinkPage && previewBot ? false : noStore;
+
   return applySecurityHeaders(
     NextResponse.next(),
-    noStore,
-    isShareOgImage ? 'cross-origin' : 'same-origin',
+    effectiveNoStore,
+    isShareOgImage || (isSealedLinkPage && previewBot) ? 'cross-origin' : 'same-origin',
     isSealedSharePath(pathname)
   );
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|assets/|icons/|\\.well-known/).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|og-image.jpg|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|assets/|icons/|\\.well-known/).*)'],
 };

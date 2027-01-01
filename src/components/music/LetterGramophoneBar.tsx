@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AttachedMusicTrack } from '@/types/postal';
+import { Button } from '@/components/ui/primitives';
 
 const WAVEFORM_BAR_COUNT = 28;
 
@@ -201,25 +202,27 @@ export function LetterGramophoneBar({
       </div>
 
       <div className="gramophone-controls">
-        <button
-          type="button"
-          className={`icon-btn gramophone-play-btn${playing ? ' btn-crimson' : ''}`}
+        <Button
+          variant={playing ? 'wax' : 'outline'}
+          size="sm"
+          className="gramophone-play-btn"
           aria-label={playing ? 'Pause attached song' : 'Play attached song'}
           onClick={togglePlay}
         >
           <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
           <span>{playing ? 'Pause' : 'Play'}</span>
-        </button>
+        </Button>
 
         {onRemove && (
-          <button
-            type="button"
-            className="desk-attached-track-remove"
+          <Button
+            variant="danger"
+            size="sm"
+            className="gramophone-remove-btn"
             aria-label="Remove attached song"
             onClick={onRemove}
           >
             Remove
-          </button>
+          </Button>
         )}
       </div>
     </div>

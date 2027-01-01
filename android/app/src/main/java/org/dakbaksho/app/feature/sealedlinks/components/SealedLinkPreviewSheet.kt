@@ -19,7 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -86,8 +86,8 @@ fun SealedLinkPreviewSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, cardBorder, RectangleShape)
+                    .background(palette.surfaceElevated, RoundedCornerShape(6.dp))
+                    .border(1.dp, cardBorder, RoundedCornerShape(6.dp))
                     .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

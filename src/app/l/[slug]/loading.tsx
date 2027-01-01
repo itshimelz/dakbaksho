@@ -5,7 +5,6 @@ export default function SealedLinkLoading() {
   return (
     <main className="sealed-stage" role="status" aria-busy="true" aria-label="Loading sealed letter">
       <SealedLedgerBackdrop />
-      <div className="sealed-skel-block sealed-skel-sound sealed-sound-floating" aria-hidden="true" />
 
       <div className="sealed-stage-inner">
         <div className="sealed-skel-scope" aria-hidden="true">

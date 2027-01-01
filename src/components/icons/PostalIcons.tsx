@@ -215,9 +215,15 @@ export const StationeryIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
 
 export const StampSealIcon = ({ className = 'btn-svg-ico' }: IconProps) => (
   <svg className={className} viewBox="0 0 20 20" fill="none" aria-hidden="true">
-    <circle cx="10" cy="8.8" r="5" stroke="currentColor" strokeWidth="1.5" />
-    <circle cx="10" cy="8.8" r="2.2" stroke="currentColor" strokeWidth="1.3" />
-    <path d="M7.6 13.2L6.6 17.4L10 15.7L13.4 17.4L12.4 13.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    <path
+      d="M10 2.1L11.8 3.2L13.9 2.9L15 4.7L17 5.5L16.9 7.6L18.1 9.4L16.9 11.2L17 13.3L15 14.1L13.9 15.9L11.8 15.6L10 16.7L8.2 15.6L6.1 15.9L5 14.1L3 13.3L3.1 11.2L1.9 9.4L3.1 7.6L3 5.5L5 4.7L6.1 2.9L8.2 3.2L10 2.1Z"
+      stroke="currentColor"
+      strokeWidth="1.55"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <circle cx="10" cy="9.4" r="3.4" stroke="currentColor" strokeWidth="1.45" />
+    <path d="M10 7.8V11M8.4 9.4H11.6" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" />
   </svg>
 );
 

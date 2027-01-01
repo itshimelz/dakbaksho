@@ -1,3 +1,17 @@
+export interface AdminSealedBreakdownStat {
+  key: string;
+  label: string;
+  count: number;
+  pct: number;
+}
+
+export interface AdminSealedDailyStat {
+  day: string;
+  created: number;
+  opens: number;
+  uniqueVisitors: number;
+}
+
 export interface AdminActivityBucket {
   bucket: '0' | '1-2' | '3-10' | '11+';
   label: string;
@@ -81,5 +95,29 @@ export interface AdminInsightsSnapshot {
     pushReachOfTotalPct: number;
     pushReachOfMauPct: number;
     pushPlatforms: AdminPlatformStat[];
+  };
+  sealed: {
+    totalLinks: number;
+    created24h: number;
+    created7d: number;
+    created30d: number;
+    uniqueSenders: number;
+    openedLinks: number;
+    openRatePct: number;
+    totalOpens: number;
+    uniqueVisitors: number;
+    opens24h: number;
+    opens7d: number;
+    singleRecipientLinks: number;
+    publicLinks: number;
+    claimedLinks: number;
+    scheduledLockedLinks: number;
+    revokedLinks: number;
+    frozenLinks: number;
+    medianHoursToOpen: number | null;
+    avgHoursToOpen: number | null;
+    deviceMix: AdminSealedBreakdownStat[];
+    topCountries: AdminSealedBreakdownStat[];
+    dailySeries: AdminSealedDailyStat[];
   };
 }

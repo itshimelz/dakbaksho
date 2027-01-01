@@ -39,8 +39,6 @@
   background-size: 320px 320px;
   background-blend-mode: multiply;
   border: 1px solid var(--rule-dark);
-  outline: 1px solid color-mix(in srgb, var(--rule-dark) 38%, transparent);
-  outline-offset: -6px;
   color: var(--ink-primary);
   box-shadow: 0 18px 40px rgba(22, 16, 12, 0.18);
 }
@@ -719,10 +717,6 @@ body.gaslamp-mode .legal-folio-card {
     padding-inline: 10px;
   }
 
-  .legal-folio-card {
-    outline-offset: -4px;
-  }
-
   .legal-folio-topbar {
     flex-direction: column;
     align-items: flex-start;
@@ -820,4 +814,156 @@ body.gaslamp-mode .legal-folio-card {
   .legal-footer-secondary {
     transition-duration: 0.01ms;
   }
+}
+
+
+/* ==========================================================================
+   CANVAS TWO-MODE THEME PARITY FOR LEGAL & EDITORIAL FOLIO PAGES
+   ========================================================================== */
+.legal-folio-card,
+body.gaslamp-mode .legal-folio-card {
+  background-color: var(--bg-card) !important;
+  background-image: none !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 6px !important;
+  color: var(--fg-primary) !important;
+  box-shadow: none !important;
+}
+
+.legal-folio-topbar,
+.legal-header-block,
+.legal-toc,
+body.gaslamp-mode .legal-folio-topbar,
+body.gaslamp-mode .legal-header-block,
+body.gaslamp-mode .legal-toc {
+  border-color: var(--line-subtle) !important;
+}
+
+.legal-title,
+.legal-section h2,
+.legal-section h3,
+.legal-section p,
+.legal-list li,
+body.gaslamp-mode .legal-title,
+body.gaslamp-mode .legal-section h2,
+body.gaslamp-mode .legal-section h3,
+body.gaslamp-mode .legal-section p,
+body.gaslamp-mode .legal-list li {
+  color: var(--fg-primary) !important;
+}
+
+.legal-meta,
+.legal-lead,
+.legal-back-link,
+.legal-nav-link,
+.legal-toc-link,
+body.gaslamp-mode .legal-meta,
+body.gaslamp-mode .legal-lead,
+body.gaslamp-mode .legal-back-link,
+body.gaslamp-mode .legal-nav-link,
+body.gaslamp-mode .legal-toc-link {
+  color: var(--fg-secondary) !important;
+}
+
+.legal-nav-link.active,
+body.gaslamp-mode .legal-nav-link.active {
+  color: var(--fg-primary) !important;
+  border-bottom-color: var(--dk-wax) !important;
+}
+
+.legal-eyebrow,
+body.gaslamp-mode .legal-eyebrow {
+  color: var(--dk-brass) !important;
+}
+
+.legal-transit-card,
+.legal-callout,
+body.gaslamp-mode .legal-transit-card,
+body.gaslamp-mode .legal-callout {
+  background-color: var(--bg-card-inset) !important;
+  border: 1px solid var(--line-subtle) !important;
+  border-radius: 5px !important;
+  color: var(--fg-primary) !important;
+}
+
+
+/* ==========================================================================
+   LEGAL FOLIO TOPBAR, FLUSH EDITORIAL TABS & CANVAS BUTTONS
+   ========================================================================== */
+.legal-page-shell {
+  background-color: var(--bg-page) !important;
+  color: var(--fg-primary) !important;
+}
+
+.legal-folio-topbar {
+  padding-block: 0 !important;
+  min-height: 52px;
+  align-items: stretch !important;
+  border-bottom: 1px solid var(--line-subtle) !important;
+}
+
+.legal-back-link {
+  align-self: center;
+  min-height: 30px !important;
+  padding: 4px 10px !important;
+  border: 1px solid var(--btn-outline-border) !important;
+  border-bottom-width: 2px !important;
+  border-radius: 3px !important;
+  background-color: transparent !important;
+  color: var(--fg-primary) !important;
+  font-size: 0.66rem !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease !important;
+}
+
+.legal-back-link:hover {
+  background-color: var(--btn-outline-hover) !important;
+  border-color: var(--btn-outline-border-hover) !important;
+}
+
+.legal-top-links {
+  align-items: stretch !important;
+  gap: 4px 18px !important;
+}
+
+.legal-nav-link {
+  margin-bottom: -1px !important;
+  padding-block: 14px 13px !important;
+  min-height: 0 !important;
+  border-bottom: 2px solid transparent !important;
+  color: var(--fg-muted) !important;
+}
+
+.legal-nav-link:hover {
+  color: var(--fg-primary) !important;
+}
+
+.legal-nav-link.active {
+  color: var(--fg-primary) !important;
+  border-bottom-color: var(--dk-wax) !important;
+}
+
+.legal-footer {
+  border-top: 1px solid var(--line-subtle) !important;
+}
+
+.legal-footer-primary {
+  background-color: var(--dk-wax) !important;
+  border: none !important;
+  border-bottom: 3px solid var(--dk-wax-ledge) !important;
+  border-radius: 0 !important;
+  clip-path: var(--dk-chamfer-sm) !important;
+  color: #FAF4E8 !important;
+}
+
+.legal-footer-primary:hover {
+  background-color: var(--dk-wax-hover) !important;
+  color: #FFFFFF !important;
+}
+
+.legal-footer-secondary {
+  color: var(--fg-secondary) !important;
+}
+
+.legal-footer-secondary:hover {
+  color: var(--fg-primary) !important;
 }

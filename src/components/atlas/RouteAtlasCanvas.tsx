@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@/components/ui/primitives';
+import { Button, SegmentedControl } from '@/components/ui/primitives';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
@@ -452,7 +452,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   });
   const [geoReady, setGeoReady] = useState<boolean>(() => Boolean(getCachedWorldAtlasGeometry()));
   const [status, setStatus] = useState<string>(() =>
-    getCachedWorldAtlasGeometry() ? '1886 Atlas' : 'Engraving Atlas…'
+    getCachedWorldAtlasGeometry() ? 'Route Atlas' : 'Engraving Atlas…'
   );
   const [milestoneStage, setMilestoneStage] = useState<number>(0);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -722,7 +722,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         geoRef.current = geo;
         baseCacheKeyRef.current = '';
         setGeoReady(true);
-        setStatus('1886 Atlas');
+        setStatus('Route Atlas');
         dirtyRef.current = true;
         scheduleRenderRef.current();
       })
@@ -2116,24 +2116,18 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           />
         </div>
         <div className="atlas-quick-actions">
-          <div className="seg-group atlas-dim-seg" role="group" aria-label="Map Dimension">
-            <button
-              type="button"
-              className={`seg-btn${dim === '2d' ? ' active' : ''}`}
-              aria-pressed={dim === '2d'}
-              onClick={() => setDim('2d')}
-            >
-              2D
-            </button>
-            <button
-              type="button"
-              className={`seg-btn${dim === '3d' ? ' active' : ''}`}
-              aria-pressed={dim === '3d'}
-              onClick={() => setDim('3d')}
-            >
-              3D
-            </button>
-          </div>
+          <SegmentedControl
+            className="atlas-dim-seg"
+            ariaLabel="Map Dimension"
+            size="sm"
+            variant="wax"
+            value={dim}
+            onChange={setDim}
+            options={[
+              { value: '2d', label: '2D' },
+              { value: '3d', label: '3D' },
+            ]}
+          />
 
           {isAllInTransit ? (
             <span id="atlasLiveBtn" className="atlas-live-pill active" aria-live="polite">
@@ -2186,7 +2180,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           className="atlas-canvas atlas-canvas-interactive"
           tabIndex={0}
           role="img"
-          aria-label={`Interactive 1886 ${dim === '3d' ? '3D Globe' : '2D Atlas'} showing ${shortCityName(endpoints.from)} to ${shortCityName(endpoints.to)}`}
+          aria-label={`Interactive ${dim === '3d' ? '3D Globe' : '2D Atlas'} showing ${shortCityName(endpoints.from)} to ${shortCityName(endpoints.to)}`}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -2284,13 +2278,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           </span>
         </div>
 
-        <button
-          type="button"
-          className="atlas-compass atlas-v2-compass"
-          aria-label="True North — Fit full route"
-          title="True North · Fit Route"
-          onClick={resetCamera}
-        >
+        <div className="atlas-compass atlas-v2-compass" aria-hidden="true">
           <svg width="36" height="36" viewBox="0 0 42 42" fill="none">
             <circle cx="21" cy="21" r="18.5" stroke="#211914" strokeWidth="1" strokeDasharray="2 2" />
             <polygon points="21,4 24.2,21 21,18.2 17.8,21" fill="#86201D" />
@@ -2302,7 +2290,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
               N
             </text>
           </svg>
-        </button>
+        </div>
       </div>
 
       {inTransitItems.length > 0 && (
@@ -2374,7 +2362,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
                   ? `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues)`
                   : hiddenInTransitCount > 0
                     ? `Private mail in transit (${hiddenInTransitCount}) · City locations concealed`
-                    : 'Address a letter to plot its 1886 dispatch route'}
+                    : 'Address a letter to plot its dispatch route'}
             </div>
           </div>
           <div className="atlas-summary-right">

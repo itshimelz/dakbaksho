@@ -4,11 +4,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import '@/app/styles/desk-clarity.css';
 import dynamic from 'next/dynamic';
 import {
+  ChevronUpIcon,
   ReplyIcon,
   ShareIcon,
-  VolumeOffIcon,
-  VolumeOnIcon,
 } from '@/components/icons/PostalIcons';
+import { IconButton } from '@/components/ui/primitives';
 import { LetterFlipBook, type LetterFlipBookHandle } from '@/components/letterbox/LetterFlipBook';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -46,8 +46,6 @@ interface SealedLetterViewProps {
   senderInitials: string;
   displayDate: string;
   isSenderPreview?: boolean;
-  soundEnabled: boolean;
-  onToggleSound: () => void;
 }
 
 export function SealedLetterView({
@@ -56,8 +54,6 @@ export function SealedLetterView({
   senderAddressBadge,
   senderInitials,
   isSenderPreview = false,
-  soundEnabled,
-  onToggleSound,
 }: SealedLetterViewProps) {
   const [pageIdx, setPageIdx] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
@@ -382,20 +378,6 @@ export function SealedLetterView({
           <span className="sealed-header-stamp" aria-hidden="true">
             <StampSvg stampId={payload.stationery.stamp} size={26} />
           </span>
-          <button
-            type="button"
-            className="sealed-sound-toggle sealed-sound-toggle-compact"
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute envelope sounds' : 'Unmute envelope sounds'}
-            onClick={onToggleSound}
-          >
-            {soundEnabled ? (
-              <VolumeOnIcon className="btn-svg-ico btn-ico-xs" />
-            ) : (
-              <VolumeOffIcon className="btn-svg-ico btn-ico-xs" />
-            )}
-            <span className="sealed-sound-label">{soundEnabled ? 'Sound' : 'Muted'}</span>
-          </button>
         </div>
       </header>
 
@@ -415,13 +397,16 @@ export function SealedLetterView({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
                 className="reader-details-hide-btn"
+                aria-label="Hide postal details"
+                title="Hide postal details"
                 onClick={() => setShowDetails(false)}
               >
-                Close
-              </button>
+                <ChevronUpIcon className="btn-svg-ico btn-ico-sm" />
+              </IconButton>
             </div>
             <div className="reader-details-grid">
               <div className="reader-detail-cell">

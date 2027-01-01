@@ -62,7 +62,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -232,7 +231,7 @@ fun ArchivalBottomSheet(
                     clip = false,
                 )
                 .clip(sheetShape)
-                .background(palette.parchment, shape = sheetShape)
+                .background(palette.surfaceElevated, shape = sheetShape)
                 .drawWithCache {
                     val strokePx = topBorderWidth.toPx()
                     val half = strokePx / 2f
@@ -638,8 +637,8 @@ fun ArchivalPickerBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 12.dp)
-                        .border(1.dp, palette.ruleDark.copy(alpha = 0.55f), shape = RectangleShape)
-                        .background(palette.surfaceElevated, shape = RectangleShape)
+                        .border(1.dp, palette.ruleDark.copy(alpha = 0.55f), shape = RoundedCornerShape(6.dp))
+                        .background(palette.surfaceElevated, shape = RoundedCornerShape(6.dp))
                         .padding(start = 12.dp, end = if (query.isNotEmpty()) 4.dp else 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -888,8 +887,8 @@ fun ArchivalPostcardBottomSheet(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         flipped = !flipped
                     }
-                    .border(1.dp, palette.ruleLight, shape = RectangleShape)
-                    .background(palette.surfaceElevated, shape = RectangleShape)
+                    .border(1.dp, palette.ruleLight, shape = RoundedCornerShape(6.dp))
+                    .background(palette.surfaceElevated, shape = RoundedCornerShape(6.dp))
                     .padding(8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1007,8 +1006,8 @@ fun ArchivalImageShareBottomSheet(
                 .fillMaxWidth()
                 .heightIn(max = 420.dp)
                 .padding(horizontal = 18.dp, vertical = 16.dp)
-                .border(1.dp, palette.ruleLight, shape = RectangleShape)
-                .background(palette.surfaceElevated, shape = RectangleShape)
+                .border(1.dp, palette.ruleLight, shape = RoundedCornerShape(6.dp))
+                .background(palette.surfaceElevated, shape = RoundedCornerShape(6.dp))
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {

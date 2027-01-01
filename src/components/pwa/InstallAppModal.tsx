@@ -74,7 +74,7 @@ export function InstallAppModal() {
       setOpen(false);
       return;
     }
-    if (isInstalled || isSuppressedPath(pathname)) {
+    if (isInstalled || isSuppressedPath(pathname) || !(canPrompt || isIos || isMobileDevice)) {
       setOpen(false);
       return;
     }
@@ -132,7 +132,7 @@ export function InstallAppModal() {
         window.clearTimeout(timer);
       }
     };
-  }, [canPrompt, isInstalled, isIos, pathname]);
+  }, [canPrompt, isInstalled, isIos, isMobileDevice, pathname]);
 
   const markSeen = useCallback(() => {
     try {
@@ -190,7 +190,7 @@ export function InstallAppModal() {
     }
   }
 
-  if (!open || isInstalled || isNativeAndroid || typeof document === 'undefined') return null;
+  if (!open || isInstalled || isNativeAndroid || !(canPrompt || isIos || isMobileDevice) || typeof document === 'undefined') return null;
 
   const showDownloadOnly = isMobile && !isIos;
 

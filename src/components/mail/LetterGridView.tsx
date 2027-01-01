@@ -5,41 +5,17 @@ import '@/app/styles/letterbox-envelope.css';
 import { getCityById } from '@/lib/constants/cities';
 import { hasLetterArrived } from '@/lib/postal/desk-state';
 import type { LetterRecord } from '@/types/postal';
-import {
-  AnonymousMailIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CalendarIcon,
-  ContactCheckIcon,
-  LetterboxIcon,
-  UnreadMailIcon,
-} from '@/components/icons/PostalIcons';
+import { ArrowLeftIcon } from '@/components/icons/PostalIcons';
 import { EnvelopeCard, type EnvelopeContactState } from '@/components/mail/EnvelopeCard';
+import { LetterboxFilterControl } from '@/components/mail/LetterboxFilterControl';
 import { GuestPassStrip } from '@/components/mail/GuestPassStrip';
 import { Button, EmptyState } from '@/components/ui/primitives';
 import {
   InlineErrorBanner,
   SkeletonEnvelopeGrid,
 } from '@/components/ui/AsyncPrimitives';
-import { Popover } from '@/components/ui/Popover';
 
 type LetterboxFilter = 'all' | 'unread' | 'contacts' | 'anonymous';
-
-const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-] as const;
 
 function toDateKey(ms: number): string {
   const d = new Date(ms);
@@ -47,12 +23,6 @@ function toDateKey(ms: number): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
-
-function formatDateBadge(dateKey: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  if (!y || !m || !d) return dateKey;
-  return `${d} ${MONTH_NAMES[m - 1].slice(0, 3)} ${y}`;
 }
 
 export const LetterGridView = React.memo(function LetterGridView({
@@ -65,6 +35,7 @@ export const LetterGridView = React.memo(function LetterGridView({
   onWriteLetter,
   onCopyPoBox,
   onOpenLetterbox,
+  onBackToProfile,
   loading = false,
   refreshing = false,
   error = null,
@@ -75,6 +46,10 @@ export const LetterGridView = React.memo(function LetterGridView({
   guestPassUrl = null,
   onCopyGuestCoupon,
   onResetGuestDesk,
+  letterboxFilter: controlledFilter,
+  onLetterboxFilterChange,
+  selectedDateKey: controlledDateKey,
+  onSelectedDateKeyChange,
 }: {
   letters: LetterRecord[];
   mode: 'letterbox' | 'keepsakes';
@@ -85,6 +60,7 @@ export const LetterGridView = React.memo(function LetterGridView({
   onWriteLetter?: () => void;
   onCopyPoBox?: () => void;
   onOpenLetterbox?: () => void;
+  onBackToProfile?: () => void;
   loading?: boolean;
   refreshing?: boolean;
   error?: string | null;
@@ -95,19 +71,21 @@ export const LetterGridView = React.memo(function LetterGridView({
   guestPassUrl?: string | null;
   onCopyGuestCoupon?: (url: string) => void;
   onResetGuestDesk?: () => void;
+  letterboxFilter?: LetterboxFilter;
+  onLetterboxFilterChange?: (next: LetterboxFilter) => void;
+  selectedDateKey?: string | null;
+  onSelectedDateKeyChange?: (next: string | null) => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const deferredQuery = useDeferredValue(query);
   const [visibleCount, setVisibleCount] = useState(16);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-  const [letterboxFilter, setLetterboxFilter] = useState<LetterboxFilter>('all');
-  const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  const [viewMonth, setViewMonth] = useState<{ year: number; month: number }>(() => {
-    const d = new Date();
-    return { year: d.getFullYear(), month: d.getMonth() };
-  });
-  const calendarTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [internalFilter, setInternalFilter] = useState<LetterboxFilter>('all');
+  const [internalDateKey, setInternalDateKey] = useState<string | null>(null);
+  const letterboxFilter = controlledFilter ?? internalFilter;
+  const setLetterboxFilter = onLetterboxFilterChange ?? setInternalFilter;
+  const selectedDateKey = controlledDateKey !== undefined ? controlledDateKey : internalDateKey;
+  const setSelectedDateKey = onSelectedDateKeyChange ?? setInternalDateKey;
   const seenIdsRef = useRef<Set<string> | null>(null);
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -177,23 +155,6 @@ export const LetterGridView = React.memo(function LetterGridView({
     return map;
   }, [baseList, mode]);
 
-  const calendarCells = useMemo(() => {
-    const firstWeekday = new Date(viewMonth.year, viewMonth.month, 1).getDay();
-    const daysInMonth = new Date(viewMonth.year, viewMonth.month + 1, 0).getDate();
-    const cells: Array<{ key: string; day: number; count: number } | null> = [];
-    for (let i = 0; i < firstWeekday; i += 1) {
-      cells.push(null);
-    }
-    const mStr = String(viewMonth.month + 1).padStart(2, '0');
-    for (let day = 1; day <= daysInMonth; day += 1) {
-      const key = `${viewMonth.year}-${mStr}-${String(day).padStart(2, '0')}`;
-      cells.push({ key, day, count: letterCountsByDate.get(key) ?? 0 });
-    }
-    return cells;
-  }, [letterCountsByDate, viewMonth]);
-
-  const todayKey = toDateKey(Date.now());
-
   const list = useMemo(() => {
     let filtered = baseList;
     if (mode === 'letterbox') {
@@ -258,17 +219,28 @@ export const LetterGridView = React.memo(function LetterGridView({
 
   const hasActiveFilter = letterboxFilter !== 'all' || selectedDateKey !== null;
 
-  function stepMonth(delta: number) {
-    setViewMonth((prev) => {
-      const next = new Date(prev.year, prev.month + delta, 1);
-      return { year: next.getFullYear(), month: next.getMonth() };
-    });
-  }
-
   return (
     <>
       {error && (
         <InlineErrorBanner message={error} onRetry={onRetry} retrying={refreshing} />
+      )}
+      {mode === 'letterbox' && baseList.length > 0 && (
+        <div className="filter-bar letterbox-filter-bar is-compact-mobile">
+          <span className="letterbox-mobile-summary">
+            {hasActiveFilter
+              ? `${list.length} of ${baseList.length} letters`
+              : `${baseList.length} ${baseList.length === 1 ? 'letter' : 'letters'}`}
+          </span>
+          <LetterboxFilterControl
+            filter={letterboxFilter}
+            onFilterChange={setLetterboxFilter}
+            counts={letterboxCounts}
+            selectedDateKey={selectedDateKey}
+            onDateChange={setSelectedDateKey}
+            letterCountsByDate={letterCountsByDate}
+            defaultMonthMs={baseList[0]?.arrivesAtMs}
+          />
+        </div>
       )}
       {mode === 'letterbox' && guestPassUrl && onCopyGuestCoupon && (
         <GuestPassStrip
@@ -277,167 +249,36 @@ export const LetterGridView = React.memo(function LetterGridView({
           onResetGuestDesk={onResetGuestDesk}
         />
       )}
-      {mode === 'letterbox' && baseList.length > 0 && (
-        <div className="filter-bar letterbox-filter-bar">
-          <div className="letterbox-filter-pills" role="tablist" aria-label="Filter letterbox">
-            {(
-              [
-                { id: 'all', label: 'All', count: letterboxCounts.all, Icon: LetterboxIcon },
-                { id: 'unread', label: 'Unread', count: letterboxCounts.unread, Icon: UnreadMailIcon },
-                { id: 'contacts', label: 'Contacts', count: letterboxCounts.contacts, Icon: ContactCheckIcon },
-                { id: 'anonymous', label: 'Anonymous', count: letterboxCounts.anonymous, Icon: AnonymousMailIcon },
-              ] as const
-            ).map((item) => {
-              const Icon = item.Icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={letterboxFilter === item.id}
-                  aria-label={`${item.label} (${item.count})`}
-                  title={`${item.label} (${item.count})`}
-                  className={`letterbox-filter-pill${letterboxFilter === item.id ? ' active' : ''}`}
-                  onClick={() => setLetterboxFilter(item.id)}
-                >
-                  <Icon className="letterbox-filter-ico" />
-                  <span className="letterbox-filter-label">{item.label}</span>
-                  <span className="letterbox-filter-count">{item.count}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="letterbox-toolbar-actions">
-            <div className="popover-anchor letterbox-cal-anchor">
-            <button
-              ref={calendarTriggerRef}
-              type="button"
-              className={`letterbox-cal-trigger${selectedDateKey || calendarOpen ? ' active' : ''}`}
-              aria-label={selectedDateKey ? `Filter by date: ${formatDateBadge(selectedDateKey)}` : 'Filter by date'}
-              title={selectedDateKey ? `Filter by date: ${formatDateBadge(selectedDateKey)}` : 'Filter by date'}
-              aria-expanded={calendarOpen}
-              aria-haspopup="dialog"
-              onClick={() => {
-                if (!calendarOpen) {
-                  if (selectedDateKey) {
-                    const [y, m] = selectedDateKey.split('-').map(Number);
-                    if (y && m) setViewMonth({ year: y, month: m - 1 });
-                  } else if (baseList[0]) {
-                    const d = new Date(baseList[0].arrivesAtMs);
-                    setViewMonth({ year: d.getFullYear(), month: d.getMonth() });
-                  }
-                }
-                setCalendarOpen((v) => !v);
-              }}
-            >
-              <CalendarIcon className="letterbox-filter-ico" />
-              <span className="letterbox-cal-label">
-                {selectedDateKey ? formatDateBadge(selectedDateKey) : 'Date'}
-              </span>
-            </button>
-
-            <Popover
-              open={calendarOpen}
-              onClose={() => setCalendarOpen(false)}
-              title="Filter by Date"
-              align="right"
-              triggerRef={calendarTriggerRef}
-              alwaysPopover
-              footer={
-                <div className="letterbox-cal-footer">
-                  <button
-                    type="button"
-                    className="notif-mini-btn"
-                    onClick={() => {
-                      const d = new Date();
-                      setViewMonth({ year: d.getFullYear(), month: d.getMonth() });
-                    }}
-                  >
-                    Today
-                  </button>
-                  {selectedDateKey && (
-                    <button
-                      type="button"
-                      className="notif-mini-btn"
-                      onClick={() => {
-                        setSelectedDateKey(null);
-                        setCalendarOpen(false);
-                      }}
-                    >
-                      Clear date
-                    </button>
-                  )}
-                </div>
-              }
-            >
-              <div className="letterbox-cal-wrap">
-                <div className="letterbox-cal-nav">
-                  <button
-                    type="button"
-                    className="notif-mini-btn letterbox-cal-step"
-                    aria-label="Previous month"
-                    onClick={() => stepMonth(-1)}
-                  >
-                    <ArrowLeftIcon className="btn-svg-ico btn-ico-xs" />
-                  </button>
-                  <span className="letterbox-cal-month">
-                    {MONTH_NAMES[viewMonth.month]} {viewMonth.year}
-                  </span>
-                  <button
-                    type="button"
-                    className="notif-mini-btn letterbox-cal-step"
-                    aria-label="Next month"
-                    onClick={() => stepMonth(1)}
-                  >
-                    <ArrowRightIcon className="btn-svg-ico btn-ico-xs" />
-                  </button>
-                </div>
-
-                <div className="letterbox-cal-grid" role="grid" aria-label="Arrival dates">
-                  {WEEKDAYS.map((wd) => (
-                    <div key={wd} className="letterbox-cal-weekday" aria-hidden="true">
-                      {wd}
-                    </div>
-                  ))}
-                  {calendarCells.map((cell, idx) =>
-                    cell ? (
-                      <button
-                        key={cell.key}
-                        type="button"
-                        className={`letterbox-cal-day${selectedDateKey === cell.key ? ' selected' : ''}${
-                          cell.count > 0 ? ' has-mail' : ''
-                        }${cell.key === todayKey ? ' is-today' : ''}`}
-                        aria-pressed={selectedDateKey === cell.key}
-                        aria-label={`${formatDateBadge(cell.key)}${cell.count > 0 ? `, ${cell.count} letters` : ''}`}
-                        onClick={() => {
-                          setSelectedDateKey((prev) => (prev === cell.key ? null : cell.key));
-                          setCalendarOpen(false);
-                        }}
-                      >
-                        <span>{cell.day}</span>
-                        {cell.count > 0 && <span className="letterbox-cal-dot" aria-hidden="true" />}
-                      </button>
-                    ) : (
-                      <div key={`empty-${idx}`} className="letterbox-cal-empty" aria-hidden="true" />
-                    )
-                  )}
-                </div>
-
-              </div>
-            </Popover>
-            </div>
-          </div>
-        </div>
-      )}
 
       {mode === 'keepsakes' && (
-        <div className="filter-bar keepsakes-filter-bar">
-          <div className="keepsakes-search-wrap">
+        <header className="keepsakes-subpage-bar">
+          <div className="keepsakes-subpage-left">
+            {onBackToProfile ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="subpage-back-btn"
+                aria-label="Back to Profile"
+                leftIcon={<ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />}
+                onClick={onBackToProfile}
+              >
+                <span className="subpage-back-label">Profile</span>
+              </Button>
+            ) : null}
+            <div className="keepsakes-subpage-heading">
+              <h1 className="keepsakes-subpage-title">Keepsakes</h1>
+              <span id="keepsakeCountLabel" className="keepsakes-subpage-meta">
+                {list.length} archived
+              </span>
+            </div>
+          </div>
+
+          <div className="keepsakes-compact-search-wrap">
             <input
               id="keepsakeSearch"
               type="search"
-              className="keepsakes-search-input"
+              className="keepsakes-compact-search"
+              aria-label="Search keepsakes"
               placeholder="Search keepsakes..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -445,7 +286,7 @@ export const LetterGridView = React.memo(function LetterGridView({
             {query.trim().length > 0 ? (
               <button
                 type="button"
-                className="keepsakes-search-clear"
+                className="keepsakes-compact-clear"
                 aria-label="Clear search"
                 onClick={() => setQuery('')}
               >
@@ -453,10 +294,7 @@ export const LetterGridView = React.memo(function LetterGridView({
               </button>
             ) : null}
           </div>
-          <span id="keepsakeCountLabel" className="keepsakes-count-label">
-            {list.length} archived
-          </span>
-        </div>
+        </header>
       )}
 
       {loading && baseList.length === 0 ? (

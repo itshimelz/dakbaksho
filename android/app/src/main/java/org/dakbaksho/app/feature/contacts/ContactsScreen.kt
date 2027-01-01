@@ -119,27 +119,22 @@ fun ContactsContent(
         state.contacts.size,
         state.incomingRequests.size,
         state.outgoingRequests.size,
-        palette.isDark,
     ) {
-        val defaultAccent = if (palette.isDark) palette.brass else palette.waxRed
         listOf(
             ArchivalTabItem(
                 value = ContactsTab.CONTACTS,
                 label = ContactsTab.CONTACTS.label,
                 count = state.contacts.size,
-                accentColor = defaultAccent,
             ),
             ArchivalTabItem(
                 value = ContactsTab.REQUESTS,
                 label = ContactsTab.REQUESTS.label,
                 count = state.incomingRequests.size,
-                accentColor = defaultAccent,
             ),
             ArchivalTabItem(
                 value = ContactsTab.SENT,
                 label = ContactsTab.SENT.label,
                 count = state.outgoingRequests.size,
-                accentColor = defaultAccent,
             ),
         )
     }

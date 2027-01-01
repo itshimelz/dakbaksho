@@ -10,6 +10,7 @@ export interface FcmPushPayload {
     | 'contact'
     | 'sealed_link_opened'
     | 'sealed_link_frozen'
+    | 'announcement'
     | 'test';
   count?: number;
   timestamp?: number;

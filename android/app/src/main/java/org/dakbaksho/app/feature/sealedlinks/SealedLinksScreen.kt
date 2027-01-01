@@ -41,6 +41,8 @@ import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
+import org.dakbaksho.app.core.ui.ArchivalAlert
+import org.dakbaksho.app.core.ui.ArchivalAlertTone
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalCard
@@ -108,22 +110,12 @@ fun SealedLinksContent(
     }
 
     val counts = state.counts
-    val filterItems = remember(counts, palette.isDark) {
-        val allAccent = if (palette.isDark) palette.brass else palette.waxRed
-        val openedAccent = if (palette.isDark) palette.pineText else palette.waxPine
+    val filterItems = remember(counts) {
         SealedLinkFilter.entries.map { filter ->
-            val accent = when (filter) {
-                SealedLinkFilter.ALL -> allAccent
-                SealedLinkFilter.SEALED -> palette.warningAccent
-                SealedLinkFilter.OPENED -> openedAccent
-                SealedLinkFilter.REPLIED -> palette.infoBlue
-                SealedLinkFilter.REVOKED -> palette.dangerText
-            }
             ArchivalTabItem(
                 value = filter,
                 label = filter.label,
                 count = counts.countFor(filter),
-                accentColor = accent,
             )
         }
     }
@@ -167,22 +159,22 @@ fun SealedLinksContent(
                         .padding(top = 12.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        ArchivalIconButton(
-                            icon = ArchivalIcons.ArrowLeft,
-                            contentDescription = "Back to Profile",
-                            onClick = onBackToProfile,
-                            iconTint = palette.inkPrimary,
-                            bordered = true,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            ArchivalIconButton(
+                                icon = ArchivalIcons.ArrowLeft,
+                                contentDescription = "Back to Profile",
+                                onClick = onBackToProfile,
+                                iconTint = palette.inkPrimary,
+                                bordered = true,
+                            )
                             Text(
                                 text = "Sealed Links",
                                 fontFamily = ArchivalSerifFontFamily,
@@ -192,29 +184,30 @@ fun SealedLinksContent(
                                 color = palette.inkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
-                            state.quota?.let { quota ->
-                                Text(
-                                    text = if (quota.isExempt) {
-                                        "Unlimited (Admin)"
-                                    } else {
-                                        "${quota.remainingToday}/${quota.dailyLimit} today · ${quota.remainingThisMonth}/${quota.monthlyLimit} month · Resets 00:00 UTC"
-                                    },
-                                    fontFamily = SpecialEliteFontFamily,
-                                    fontSize = 10.5.sp,
-                                    letterSpacing = 0.4.sp,
-                                    color = palette.inkMuted,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            ArchivalButton(
+                                text = "New Link",
+                                onClick = onNewLink,
+                                leadingIcon = ArchivalIcons.Link,
+                                variant = ArchivalButtonVariant.PRIMARY,
+                            )
                         }
-                        ArchivalButton(
-                            text = "New Link",
-                            onClick = onNewLink,
-                            leadingIcon = ArchivalIcons.Link,
-                            variant = ArchivalButtonVariant.PRIMARY,
-                        )
+                        state.quota?.let { quota ->
+                            Text(
+                                text = if (quota.isExempt) {
+                                    "Unlimited (Admin)"
+                                } else {
+                                    "${quota.remainingToday}/${quota.dailyLimit} today · ${quota.remainingThisMonth}/${quota.monthlyLimit} month · Resets 00:00 UTC"
+                                },
+                                fontFamily = SpecialEliteFontFamily,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.3.sp,
+                                color = palette.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
 
                     if (state.items.isNotEmpty()) {
@@ -227,28 +220,18 @@ fun SealedLinksContent(
                     }
 
                     if (!state.errorMessage.isNullOrBlank()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(palette.dangerBgTint, RectangleShape)
-                                .border(1.dp, palette.dangerBorder, RectangleShape)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = state.errorMessage,
-                                fontFamily = ArchivalSerifFontFamily,
-                                fontSize = 12.5.sp,
-                                color = palette.dangerText,
-                                modifier = Modifier.weight(1f),
-                            )
-                            ArchivalButton(
-                                text = "Retry",
-                                onClick = onRetry,
-                                variant = ArchivalButtonVariant.SECONDARY,
-                            )
-                        }
+                        ArchivalAlert(
+                            message = state.errorMessage,
+                            tone = ArchivalAlertTone.DANGER,
+                            action = {
+                                ArchivalButton(
+                                    text = "Retry",
+                                    onClick = onRetry,
+                                    variant = ArchivalButtonVariant.SECONDARY,
+                                    compact = true,
+                                )
+                            },
+                        )
                     }
                 }
             }

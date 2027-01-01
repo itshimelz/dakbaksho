@@ -1,41 +1,51 @@
 'use client';
 
 import React from 'react';
-import type { ButtonSize, ButtonVariant } from './Button';
+import { buttonVariants, type ButtonSize, type ButtonSurface, type ButtonVariant } from './Button';
 
 export interface IconButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
   'aria-label': string;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  surface?: ButtonSurface;
   active?: boolean;
+  loading?: boolean;
 }
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   {
-    variant = 'secondary',
+    variant = 'outline',
     size = 'md',
+    surface = 'auto',
     active = false,
+    loading = false,
     type = 'button',
-    className = '',
+    disabled = false,
+    className,
     children,
     ...rest
   },
   ref
 ) {
-  const classes = [
-    'ui-icon-btn',
-    `ui-icon-btn--${variant}`,
-    `ui-icon-btn--${size}`,
-    active ? 'is-active' : '',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
-
   return (
-    <button ref={ref} type={type} className={classes} {...rest}>
-      {children}
+    <button
+      ref={ref}
+      type={type}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={buttonVariants({
+        variant,
+        size,
+        surface,
+        active,
+        loading,
+        iconOnly: true,
+        className,
+      })}
+      {...rest}
+    >
+      {loading ? <span className="ui-btn-spinner" aria-hidden="true" /> : children}
     </button>
   );
 });

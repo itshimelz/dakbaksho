@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckIcon, CopyIcon, ShieldLockIcon } from '@/components/icons/PostalIcons';
+import { ShieldLockIcon } from '@/components/icons/PostalIcons';
+import { Button } from '@/components/ui/primitives';
 
 export const GuestPassStrip = React.memo(function GuestPassStrip({
   guestPassUrl,
   onCopyGuestCoupon,
-  onResetGuestDesk,
 }: {
   guestPassUrl: string;
   onCopyGuestCoupon: (url: string) => void;
@@ -40,31 +40,16 @@ export const GuestPassStrip = React.memo(function GuestPassStrip({
         </span>
       </div>
       <div className="guest-pass-strip-actions">
-        <button
-          type="button"
-          className={`guest-pass-btn primary${copied ? ' copied' : ''}`}
+        <Button
+          variant={copied ? 'pine' : 'outline'}
+          size="xs"
+          className="guest-pass-action-btn"
           onClick={handleCopy}
           title="Copy your Private Desk link"
         >
-          {copied ? (
-            <CheckIcon className="btn-svg-ico btn-ico-xs" />
-          ) : (
-            <CopyIcon className="btn-svg-ico btn-ico-xs" />
-          )}
-          <span>{copied ? 'Copied' : 'Copy Link'}</span>
-        </button>
-        {onResetGuestDesk && (
-          <button
-            type="button"
-            className="guest-pass-btn secondary"
-            onClick={onResetGuestDesk}
-            title="Start a new Private Desk"
-            aria-label="Start a new Private Desk"
-          >
-            <span className="guest-pass-label-full">New Desk</span>
-            <span className="guest-pass-label-short">New</span>
-          </button>
-        )}
+          {copied ? 'Copied' : 'Copy Link'}
+        </Button>
+
       </div>
     </div>
   );

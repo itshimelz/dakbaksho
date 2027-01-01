@@ -96,9 +96,7 @@ fun DakbakshoShellContent(
             .background(palette.deskBg),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             webContent()
 
@@ -109,7 +107,13 @@ fun DakbakshoShellContent(
                     showChrome -> navBarBottom + 65.dp
                     else -> navBarBottom
                 }
-                nativeContentSlot(contentTopPadding, contentBottomPadding)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
+                ) {
+                    nativeContentSlot(contentTopPadding, contentBottomPadding)
+                }
             }
 
             if (state.hasLoadError) {

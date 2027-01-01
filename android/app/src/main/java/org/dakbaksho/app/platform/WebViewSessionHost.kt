@@ -63,6 +63,18 @@ class WebViewSessionHost(
     private var lastStatusBarDp: Int = 0
     private var lastNavBarDp: Int = 0
     private var isKeyboardOpen: Boolean = false
+    private var lastImeBottomDp: Int = 0
+    private var pendingImeSyncRunnable: Runnable? = null
+    private var isDarkTheme: Boolean = false
+
+    private fun resolvePageBackgroundColor(): Int =
+        Color.parseColor(if (isDarkTheme) COLOR_GASLAMP_PAGE_BG else COLOR_DAYLIGHT_PAGE_BG)
+
+    fun setThemeDark(dark: Boolean) {
+        if (isDarkTheme == dark) return
+        isDarkTheme = dark
+        webView?.setBackgroundColor(resolvePageBackgroundColor())
+    }
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
@@ -165,34 +177,84 @@ class WebViewSessionHost(
         evaluateOnWebView(wv, script)
     }
 
+    private fun isStaleSealedUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val incomingIsSealed = DeskDestination.extractUrlPath(url).startsWith("/l/")
+        val expectedIsSealed = DeskDestination.extractUrlPath(lastKnownUrl).startsWith("/l/")
+        return incomingIsSealed && !expectedIsSealed
+    }
+
+    private fun isNativeScreenActive(): Boolean {
+        val state = viewModel.uiState.value
+        return state.showNativeTransit || state.showNativeContacts || state.showNativeSealedLinks
+    }
+
     fun syncToDestination(destination: DeskDestination, isPop: Boolean) {
         val targetUrl = destination.toUrl(BuildConfig.APP_URL)
         lastKnownUrl = targetUrl
         navCoordinator.markProgrammaticNav(destination)
 
         val wv = webView ?: return
+        val currentUrlIsSealed = !wv.url.isNullOrBlank() &&
+            DeskDestination.extractUrlPath(wv.url.orEmpty()).startsWith("/l/")
+        if (isPop || currentUrlIsSealed) {
+            wv.stopLoading()
+            cancelLoadWatchdog()
+        }
+
         val state = viewModel.uiState.value
         when (destination) {
             is DeskDestination.Tab -> {
-                // Native-owned tabs render in Compose; avoid mounting duplicate React views
-                // and firing duplicate /api/sync or /api/contacts fetches in the hidden WebView.
                 if (destination.tab == DeskTab.TRANSIT || destination.tab == DeskTab.CONTACTS) {
+                    if (isPop && currentUrlIsSealed && wv.canGoBack()) {
+                        val history = wv.copyBackForwardList()
+                        val previous = if (history.currentIndex > 0) {
+                            history.getItemAtIndex(history.currentIndex - 1)
+                        } else {
+                            null
+                        }
+                        if (previous?.url != null && !DeskDestination.extractUrlPath(previous.url).startsWith("/l/")) {
+                            wv.goBack()
+                        }
+                    }
                     return
                 }
                 val isCurrentlyDeskShell = DeskDestination.isDeskShellUrl(wv.url)
-                if (state.pageLoadedOnce && !state.hasLoadError && state.webBridgeSynced && isCurrentlyDeskShell) {
+                if (state.pageLoadedOnce && !state.hasLoadError && state.webBridgeSynced && isCurrentlyDeskShell && !currentUrlIsSealed) {
                     val payload = JSONObject()
                         .put("type", "navigate_tab")
                         .put("tab", destination.tab.routeKey)
                         .put("path", destination.tab.path)
                         .toString()
                     dispatchNativeAction(payload)
+                } else if (isPop && wv.canGoBack()) {
+                    val history = wv.copyBackForwardList()
+                    val previous = if (history.currentIndex > 0) {
+                        history.getItemAtIndex(history.currentIndex - 1)
+                    } else {
+                        null
+                    }
+                    if (previous?.url == targetUrl) {
+                        wv.goBack()
+                    } else {
+                        wv.loadUrl(targetUrl)
+                    }
                 } else {
                     wv.loadUrl(targetUrl)
                 }
             }
             DeskDestination.SealedLinks -> {
-                Unit
+                if (isPop && currentUrlIsSealed && wv.canGoBack()) {
+                    val history = wv.copyBackForwardList()
+                    val previous = if (history.currentIndex > 0) {
+                        history.getItemAtIndex(history.currentIndex - 1)
+                    } else {
+                        null
+                    }
+                    if (previous?.url != null && !DeskDestination.extractUrlPath(previous.url).startsWith("/l/")) {
+                        wv.goBack()
+                    }
+                }
             }
             is DeskDestination.WebRoute -> {
                 if (isPop && wv.canGoBack()) {
@@ -298,13 +360,14 @@ class WebViewSessionHost(
         mainHandler.removeCallbacks(loadWatchdogRunnable)
     }
 
-    private fun syncKeyboardStateToWeb(open: Boolean) {
+    private fun syncKeyboardStateToWeb(open: Boolean, imeBottomDp: Int) {
         val wv = webView ?: return
+        val script =
+            "(function(){var d=document.documentElement;" +
+                "d.classList.toggle('keyboard-open',$open);" +
+                "d.style.setProperty('--native-ime-bottom','${imeBottomDp}px');})();"
         wv.post {
-            wv.evaluateJavascript(
-                "document.documentElement.classList.toggle('keyboard-open',$open);",
-                null,
-            )
+            wv.evaluateJavascript(script, null)
         }
     }
 
@@ -336,7 +399,7 @@ class WebViewSessionHost(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            setBackgroundColor(Color.parseColor(COLOR_DESK_BG))
+            setBackgroundColor(resolvePageBackgroundColor())
             overScrollMode = WebView.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -344,11 +407,20 @@ class WebViewSessionHost(
                 setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             }
 
-            ViewCompat.setOnApplyWindowInsetsListener(this) { _, windowInsets ->
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
                 val imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
-                if (isKeyboardOpen != imeVisible) {
+                val imeBottomPx = windowInsets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                val density = view.resources.displayMetrics.density.coerceAtLeast(1f)
+                val imeBottomDp = if (imeVisible) (imeBottomPx / density).toInt().coerceAtLeast(0) else 0
+                if (isKeyboardOpen != imeVisible || lastImeBottomDp != imeBottomDp) {
                     isKeyboardOpen = imeVisible
-                    syncKeyboardStateToWeb(imeVisible)
+                    lastImeBottomDp = imeBottomDp
+                    pendingImeSyncRunnable?.let { mainHandler.removeCallbacks(it) }
+                    val task = Runnable {
+                        syncKeyboardStateToWeb(isKeyboardOpen, lastImeBottomDp)
+                    }
+                    pendingImeSyncRunnable = task
+                    mainHandler.postDelayed(task, if (imeVisible) 90L else 40L)
                 }
                 windowInsets
             }
@@ -393,7 +465,7 @@ class WebViewSessionHost(
                 context = activity.applicationContext,
                 hostView = { webView },
                 launchActivity = launchActivitySafely,
-                onThemeChange = viewModel::onThemeFromBridge,
+                onThemeChange = { dark -> setThemeDark(dark); viewModel.onThemeFromBridge(dark) },
                 onRequestNotificationPermission = onRequestNotificationPermission,
                 onCheckForUpdate = { appUpdater.checkForUpdate(silent = false) },
                 onDownloadAndInstallUpdate = { url -> appUpdater.downloadAndInstall(url) },
@@ -440,12 +512,14 @@ class WebViewSessionHost(
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    if (isStaleSealedUrl(url) || isNativeScreenActive()) {
+                        if (isStaleSealedUrl(url)) {
+                            view?.stopLoading()
+                        }
+                        return
+                    }
                     viewModel.onPageStarted(url)
-                    val isSealedViewer = !url.isNullOrBlank() &&
-                        DeskDestination.extractUrlPath(url).startsWith("/l/")
-                    view?.setBackgroundColor(
-                        Color.parseColor(if (isSealedViewer) COLOR_SEALED_PARCHMENT_BG else COLOR_DESK_BG),
-                    )
+                    view?.setBackgroundColor(resolvePageBackgroundColor())
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
                     }
@@ -459,6 +533,9 @@ class WebViewSessionHost(
                 override fun onPageFinished(view: WebView?, url: String?) {
                     cancelLoadWatchdog()
                     onInitialPageReady()
+                    if (isStaleSealedUrl(url) || isNativeScreenActive()) {
+                        return
+                    }
                     viewModel.onPageFinished(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
@@ -467,9 +544,7 @@ class WebViewSessionHost(
                     val isDeskRoute = ShellViewModel.isDeskShellUrl(url)
                     val isSealedViewer = !url.isNullOrBlank() &&
                         DeskDestination.extractUrlPath(url).startsWith("/l/")
-                    view?.setBackgroundColor(
-                        Color.parseColor(if (isSealedViewer) COLOR_SEALED_PARCHMENT_BG else COLOR_DESK_BG),
-                    )
+                    view?.setBackgroundColor(resolvePageBackgroundColor())
                     view?.evaluateJavascript(
                         "(function(){var d=document.documentElement;d.classList.add('android-webview');d.classList.toggle('sealed-viewer-route',$isSealedViewer);d.classList.toggle('keyboard-open',$isKeyboardOpen);if(window.DakbakshoNative){if(window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()){d.classList.toggle('android-native-chrome',$isDeskRoute);}window.DakbakshoNative.setTheme(document.body.classList.contains('gaslamp-mode'));}})()",
                         null,
@@ -480,6 +555,9 @@ class WebViewSessionHost(
 
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                     super.doUpdateVisitedHistory(view, url, isReload)
+                    if (isStaleSealedUrl(url) || isNativeScreenActive()) {
+                        return
+                    }
                     if (!isReload && !url.isNullOrBlank() && url.startsWith("https://")) {
                         navCoordinator.onWebRouteObserved(url)
                     }
@@ -565,8 +643,8 @@ class WebViewSessionHost(
     }
 
     companion object {
-        private const val COLOR_SEALED_PARCHMENT_BG = "#DEC9A2"
-        private const val COLOR_DESK_BG = "#16100C"
+        private const val COLOR_DAYLIGHT_PAGE_BG = "#EFE6D3"
+        private const val COLOR_GASLAMP_PAGE_BG = "#16110D"
         private const val PAGE_LOAD_WATCHDOG_MS = 14000L
         private const val BACK_EVAL_TIMEOUT_MS = 350L
         private val cookieFlushExecutor = Executors.newSingleThreadExecutor()

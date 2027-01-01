@@ -19,11 +19,8 @@
 }
 
 body.gaslamp-mode {
-  background-image:
-    radial-gradient(ellipse 78% 64% at 50% 34%, rgba(175, 142, 75, 0.085) 0%, rgba(175, 142, 75, 0.02) 48%, transparent 74%),
-    linear-gradient(to right, rgba(255, 236, 198, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 236, 198, 0.028) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px, 28px 28px;
+  background-color: #16110D;
+  background-image: none;
 }
 
 .letter-sheet,
@@ -45,11 +42,7 @@ body.gaslamp-mode {
   z-index: 2;
 }
 
-body.gaslamp-mode .letter-sheet::after,
-body.gaslamp-mode .postcard-sheet::after {
-  opacity: 0.05;
-  mix-blend-mode: overlay;
-}
+
 
 .empty-ledger,
 .auth-gate-card {

@@ -41,7 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -337,8 +337,8 @@ fun ArchivalDateTimeBottomSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.parchmentAlt, RectangleShape)
-                    .border(1.dp, sectionBorder, RectangleShape)
+                    .background(palette.parchmentAlt, RoundedCornerShape(5.dp))
+                    .border(1.dp, sectionBorder, RoundedCornerShape(5.dp))
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -400,8 +400,8 @@ fun ArchivalDateTimeBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, sectionBorder, RectangleShape)
+                    .background(palette.surfaceElevated, RoundedCornerShape(5.dp))
+                    .border(1.dp, sectionBorder, RoundedCornerShape(5.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -511,11 +511,11 @@ fun ArchivalDateTimeBottomSheet(
                                                         disabled -> palette.surfaceElevated.copy(alpha = 0f)
                                                         else -> palette.surfaceElevated
                                                     },
-                                                    RectangleShape,
+                                                    RoundedCornerShape(5.dp),
                                                 )
                                                 .then(
                                                     if (!selected && isToday) {
-                                                        Modifier.border(1.dp, controlBorder, RectangleShape)
+                                                        Modifier.border(1.dp, controlBorder, RoundedCornerShape(5.dp))
                                                     } else {
                                                         Modifier
                                                     },
@@ -563,8 +563,8 @@ fun ArchivalDateTimeBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(palette.surfaceElevated, RectangleShape)
-                    .border(1.dp, sectionBorder, RectangleShape)
+                    .background(palette.surfaceElevated, RoundedCornerShape(5.dp))
+                    .border(1.dp, sectionBorder, RoundedCornerShape(5.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -619,7 +619,7 @@ fun ArchivalDateTimeBottomSheet(
                     Row(
                         modifier = Modifier
                             .height(40.dp)
-                            .border(1.dp, controlBorder, RectangleShape),
+                            .border(1.dp, controlBorder, RoundedCornerShape(5.dp)),
                     ) {
                         PeriodToggleButton(
                             label = "AM",
@@ -666,8 +666,8 @@ private fun CalendarNavButton(
         modifier = Modifier
             .size(36.dp)
             .alpha(if (enabled) 1f else 0.35f)
-            .background(palette.parchmentAlt, RectangleShape)
-            .border(1.dp, palette.ruleLight, RectangleShape)
+            .background(palette.parchmentAlt, RoundedCornerShape(5.dp))
+            .border(1.dp, palette.ruleLight, RoundedCornerShape(5.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -694,8 +694,8 @@ private fun TimeStepperBox(
     Row(
         modifier = modifier
             .height(40.dp)
-            .background(palette.parchment, RectangleShape)
-            .border(1.dp, borderColor, RectangleShape),
+            .background(palette.parchment, RoundedCornerShape(5.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(5.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -754,7 +754,7 @@ private fun PeriodToggleButton(
             .fillMaxHeight()
             .defaultMinSize(minWidth = 38.dp)
             .height(IntrinsicSize.Min)
-            .background(if (active) palette.waxRed else palette.parchmentAlt, RectangleShape)
+            .background(if (active) palette.waxRed else palette.parchmentAlt, RoundedCornerShape(5.dp))
             .clickable(role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

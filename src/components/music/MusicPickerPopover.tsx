@@ -103,7 +103,7 @@ export function MusicPickerPopover({
             error?: string;
           };
           if (!res.ok) {
-            setError(data.error || 'Could not search songs right now.');
+            setError(data.error || 'Search unavailable.');
             setResults([]);
             return;
           }
@@ -111,7 +111,7 @@ export function MusicPickerPopover({
         })
         .catch((err: unknown) => {
           if (err instanceof DOMException && err.name === 'AbortError') return;
-          setError('Could not search songs right now.');
+          setError('Search unavailable.');
         })
         .finally(() => {
           setLoading(false);
@@ -181,7 +181,7 @@ export function MusicPickerPopover({
         onClick={onToggle}
       >
         <MusicNoteIcon className="btn-svg-ico btn-ico-sm" />
-        <span>{selectedTrack ? 'Music attached' : 'Music'}</span>
+        <span>{selectedTrack ? 'Song' : 'Music'}</span>
         <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
       </button>
 
@@ -191,7 +191,7 @@ export function MusicPickerPopover({
           stopPreview();
           onClose();
         }}
-        title="Attach a song (30s preview)"
+        title="Music"
         align="right"
         triggerRef={triggerRef}
         alwaysPopover
@@ -227,25 +227,23 @@ export function MusicPickerPopover({
           <input
             type="search"
             className="panel-input music-picker-input"
-            placeholder="Search song or artist (e.g. Rabindra Sangeet, Arctic Monkeys)"
+            placeholder="Search song or artist..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoFocus={open && !isMobile}
           />
 
-          {loading && <p className="music-picker-status">Searching catalog...</p>}
+          {loading && <p className="music-picker-status">Searching...</p>}
           {error && (
             <p className="music-picker-status is-error" role="alert">
               {error}
             </p>
           )}
           {!loading && !error && query.trim().length >= 2 && results.length === 0 && (
-            <p className="music-picker-status">No matching songs found.</p>
+            <p className="music-picker-status">No songs found.</p>
           )}
           {!loading && !error && query.trim().length < 2 && (
-            <p className="music-picker-status">
-              Type a song or artist to attach a 30-second Gramophone clip to this letter.
-            </p>
+            <p className="music-picker-status">30s audio preview</p>
           )}
 
           {results.length > 0 && (

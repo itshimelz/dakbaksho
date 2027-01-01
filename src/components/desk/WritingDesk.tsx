@@ -48,13 +48,9 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   AtlasIcon,
-  CheckIcon,
   ChevronDownIcon,
   ClockIcon,
-  ContactCheckIcon,
-  CopyIcon,
   CornerFiligreeSvg,
-  QuillIcon,
   SealLinkIcon,
   StampSealIcon,
   StationeryIcon,
@@ -65,6 +61,7 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
+import { hasNativeBottomSheets, openNativePickerSheet } from '@/lib/native-bridge';
 import { SealedLinkFormPanel } from '@/components/desk/sealed-link/SealedLinkFormPanel';
 import { SealedLinkPreviewCard } from '@/components/desk/sealed-link/SealedLinkPreviewCard';
 import { SealedLinkResultModal } from '@/components/desk/sealed-link/SealedLinkResultModal';
@@ -72,6 +69,7 @@ import { useSealedLinkDispatch } from '@/components/desk/sealed-link/useSealedLi
 import { MusicPickerPopover } from '@/components/music/MusicPickerPopover';
 import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
 import { InfoTip } from '@/components/ui/InfoTip';
+import { Button } from '@/components/ui/primitives';
 import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { countWords } from '@/lib/atlas/atlas-engine';
@@ -330,8 +328,6 @@ export const WritingDesk = React.memo(function WritingDesk({
   nameVisibility = 'ONLY_ME',
   savedDefaultTheme,
   postalLocation,
-  focusMode = false,
-  onToggleFocusMode,
   onPreviewAtlas,
   onRequestDispatch,
   onOpenSharedLinks,
@@ -354,8 +350,6 @@ export const WritingDesk = React.memo(function WritingDesk({
   nameVisibility?: NameVisibility;
   savedDefaultTheme?: StationeryTheme;
   postalLocation: PostalLocationState;
-  focusMode?: boolean;
-  onToggleFocusMode?: () => void;
   onPreviewAtlas: () => void;
   onRequestDispatch: (letter: LetterRecord) => void;
   onOpenSharedLinks?: () => void;
@@ -1358,15 +1352,6 @@ export const WritingDesk = React.memo(function WritingDesk({
 
       <div id="deskGrid" className="desk-grid" data-mobile-pane={mobilePane}>
         <section id="deskWritePane" aria-label="Letter Composition Desk">
-          {replyLabel && (
-            <div id="replyContextBar" className="reply-context-bar visible" role="status">
-              <span id="replyContextLabel">{replyLabel}</span>
-              <button type="button" id="clearReplyContextBtn" className="popover-close" onClick={onClearReply}>
-                Clear
-              </button>
-            </div>
-          )}
-
           <div className="desk-toolbar">
             <div className="popover-group">
               <div className="popover-anchor">
@@ -1564,19 +1549,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                 onSelectTrack={(track) => onDraftChange({ attachedTrack: track })}
               />
             </div>
-            {onToggleFocusMode && (
-              <button
-                type="button"
-                id="deskFocusToggleBtn"
-                className={`desk-focus-toggle${focusMode ? ' active' : ''}`}
-                aria-pressed={focusMode}
-                title={focusMode ? 'Exit focus writing mode (Esc)' : 'Distraction-free focus writing mode'}
-                onClick={onToggleFocusMode}
-              >
-                <span className="desk-focus-dot" aria-hidden="true" />
-                <span>{focusMode ? 'Exit focus' : 'Focus'}</span>
-              </button>
-            )}
           </div>
 
           {draft.attachedTrack && (
@@ -1585,6 +1557,21 @@ export const WritingDesk = React.memo(function WritingDesk({
               compact
               onRemove={() => onDraftChange({ attachedTrack: null })}
             />
+          )}
+
+          {replyLabel && (
+            <div id="replyContextBar" className="reply-context-bar visible" role="status">
+              <span id="replyContextLabel" className="reply-context-label">{replyLabel}</span>
+              <Button
+                variant="ghost"
+                size="xs"
+                id="clearReplyContextBtn"
+                className="reply-context-clear-btn"
+                onClick={onClearReply}
+              >
+                Clear
+              </Button>
+            </div>
           )}
 
           <div className="letter-sheet-frame">
@@ -1787,16 +1774,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                     }
                   />
                 </div>
-                <div className="signoff-left-group">
-                  <img
-                    className="desk-pen-art"
-                    src="/assets/images/fountain-pen-inkwell.webp"
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    aria-hidden="true"
-                  />
-                </div>
               </div>
             </div>
           </div>
@@ -1863,31 +1840,32 @@ export const WritingDesk = React.memo(function WritingDesk({
           </div>
 
           <div className="desk-step1-actions">
-            <button
-              type="button"
+            <Button
               id="mobileGoDispatchBtn"
+              variant="wax"
+              size="lg"
               className="mobile-next-dispatch-btn"
+              rightIcon={<ArrowRightIcon className="btn-svg-ico btn-ico-sm" />}
               onClick={() => {
                 setDispatchChannel('postal');
                 setMobilePane('dispatch');
               }}
             >
-              <span>Continue to dispatch</span>
-              <ArrowRightIcon className="btn-svg-ico btn-ico-sm" />
-            </button>
+              Continue to dispatch
+            </Button>
             {canCreateSealedLink && (
-              <button
-                type="button"
+              <Button
                 id="mobileSealLinkBtn"
+                variant="outline"
+                size="lg"
                 className="desk-seal-link-trigger"
                 onClick={() => {
                   setDispatchChannel('sealed_link');
                   setMobilePane('dispatch');
                 }}
               >
-                <SealLinkIcon className="btn-svg-ico btn-ico-sm" />
-                <span>Seal link</span>
-              </button>
+                Seal link
+              </Button>
             )}
           </div>
         </section>
@@ -1993,7 +1971,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                       sealedLink.clearSealedError();
                     }}
                   >
-                    <StampSealIcon className="btn-svg-ico btn-ico-xs" />
                     <span>Postal Mail</span>
                   </button>
                   <button
@@ -2011,7 +1988,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                       sealedLink.clearSealedError();
                     }}
                   >
-                    <SealLinkIcon className="btn-svg-ico btn-ico-xs" />
                     <span>Sealed Link</span>
                   </button>
                 </div>
@@ -2066,7 +2042,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                           } catch {}
                         }}
                       >
-                        <CopyIcon className="btn-svg-ico btn-ico-xs" />
                         <span>Paste</span>
                       </button>
                     )}
@@ -2077,9 +2052,37 @@ export const WritingDesk = React.memo(function WritingDesk({
                       type="button"
                       className={`popover-trigger contacts-popover-trigger${openPopover === 'address' ? ' open' : ''}`}
                       aria-expanded={openPopover === 'address'}
-                      onClick={() => setOpenPopover(openPopover === 'address' ? null : 'address')}
+                      onClick={() => {
+                        if (hasNativeBottomSheets() && contacts.length > 0) {
+                          void openNativePickerSheet({
+                            title: 'Contacts',
+                            searchPlaceholder: 'Search name, city, or PO Box...',
+                            selectedId: draft.recipientIdentifier.trim(),
+                            searchable: true,
+                            options: contacts.map((c) => ({
+                              id: c.poBox,
+                              label: c.name,
+                              subtitle: `${getCityById(c.city).name} · ${c.poBox}`,
+                            })),
+                          }).then((pickedPoBox) => {
+                            if (!pickedPoBox) return;
+                            const chosen = contacts.find((c) => c.poBox === pickedPoBox);
+                            if (!chosen) return;
+                            autoFilledRecipientNameRef.current = chosen.name;
+                            onDraftChange({
+                              recipientName: chosen.name,
+                              recipientCity: chosen.city,
+                              recipientIdentifier: chosen.poBox,
+                            });
+                            setShowRecipientName(false);
+                            setOpenPopover(null);
+                            setAddressBookQuery('');
+                          });
+                          return;
+                        }
+                        setOpenPopover(openPopover === 'address' ? null : 'address');
+                      }}
                     >
-                      <ContactCheckIcon className="btn-svg-ico btn-ico-xs" />
                       <span>Contacts</span>
                       <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
                     </button>
@@ -2395,7 +2398,7 @@ export const WritingDesk = React.memo(function WritingDesk({
                                     <InfoTip
                                       align="left"
                                       label="How postage is calculated"
-                                      text="Transit time, carrier, and tariff are calculated from great-circle distance using 1886 postal routes."
+                                      text="Transit time, carrier, and tariff are calculated from great-circle distance using classic postal routes."
                                     />
                                   </span>
                                   <span className={`dispatch-tag dispatch-tag-nowrap${useExpress ? ' is-express' : ''}`}>
@@ -2505,11 +2508,6 @@ export const WritingDesk = React.memo(function WritingDesk({
                           aria-expanded={senderExpanded}
                           onClick={() => setShowSenderDetails((v) => !v)}
                         >
-                          {senderExpanded ? (
-                            <CheckIcon className="btn-svg-ico btn-ico-xs" />
-                          ) : (
-                            <QuillIcon className="btn-svg-ico btn-ico-xs" />
-                          )}
                           <span>{senderExpanded ? 'Done' : 'Edit'}</span>
                           <ChevronDownIcon
                             className={`btn-svg-ico btn-ico-xs dispatch-disclosure-chevron${senderExpanded ? ' is-open' : ''}`}
@@ -2793,50 +2791,55 @@ export const WritingDesk = React.memo(function WritingDesk({
                 )}
 
                 {effectiveChannel === 'sealed_link' ? (
-                  <button
-                    type="button"
+                  <Button
                     id="createSealedLinkBtn"
+                    variant="wax"
+                    size="lg"
+                    fullWidth
                     className="primary-dispatch-btn"
-                    disabled={sealedLink.sealedSubmitting || !sealedLink.sealedQuota?.canCreate}
+                    loading={sealedLink.sealedSubmitting}
+                    loadingText="Sealing link..."
+                    disabled={!sealedLink.sealedQuota?.canCreate}
+                    leftIcon={<SealLinkIcon className="btn-svg-ico btn-ico-sm" />}
                     onClick={() => {
                       void sealedLink.handleCreateSealedLink();
                     }}
                   >
-                    <SealLinkIcon className="btn-svg-ico btn-ico-sm" />
-                    <span>
-                      {sealedLink.sealedSubmitting
-                        ? 'Sealing link...'
-                        : sealedLink.quotaError
-                          ? 'Quota unavailable'
-                          : !sealedLink.sealedQuota
-                            ? 'Checking quota...'
-                            : !sealedLink.sealedQuota.canCreate
-                              ? 'Sealed link limit reached'
-                              : 'Seal & create link'}
-                    </span>
-                  </button>
+                    {sealedLink.quotaError
+                      ? 'Quota unavailable'
+                      : !sealedLink.sealedQuota
+                        ? 'Checking quota...'
+                        : !sealedLink.sealedQuota.canCreate
+                          ? 'Sealed link limit reached'
+                          : 'Seal & create link'}
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
+                  <Button
                     id="dispatchBtn"
+                    variant="wax"
+                    size="lg"
+                    fullWidth
                     className="primary-dispatch-btn"
-                    disabled={submitting}
+                    loading={submitting}
+                    loadingText="Sealing & posting..."
+                    leftIcon={<StampSealIcon className="btn-svg-ico btn-ico-sm" />}
                     onClick={() => {
                       void handleDispatch();
                     }}
                   >
-                    <StampSealIcon className="btn-svg-ico btn-ico-sm" />
-                    <span>{submitting ? 'Sealing & posting...' : 'Fold, seal & dispatch'}</span>
-                  </button>
+                    Fold, seal &amp; dispatch
+                  </Button>
                 )}
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                    fullWidth
                   className="dispatch-back-btn"
+                  leftIcon={<ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />}
                   onClick={() => setMobilePane('write')}
                 >
-                  <ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>Back to letter</span>
-                </button>
+                  Back to letter
+                </Button>
                 {!isSignedIn && (
                   <TurnstileWidget
                     siteKey={turnstileSiteKey}

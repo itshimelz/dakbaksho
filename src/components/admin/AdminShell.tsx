@@ -11,7 +11,7 @@ interface AdminNavItem {
   label: string;
   exact?: boolean;
   permission?: AdminPermission;
-  icon: 'overview' | 'insights' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas';
+  icon: 'overview' | 'insights' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas' | 'broadcasts';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
@@ -21,6 +21,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/moderation', label: 'Safety & Word Filter', permission: 'moderation:read', icon: 'moderation' },
   { href: '/admin/prompts', label: 'Postal Prompts', permission: 'content:read', icon: 'prompts' },
   { href: '/admin/atlas', label: 'Atlas & Stamps', permission: 'content:read', icon: 'atlas' },
+  { href: '/admin/broadcasts', label: 'Push Broadcasts', permission: 'system:read', icon: 'broadcasts' },
   { href: '/admin/releases', label: 'Android Releases', permission: 'system:read', icon: 'releases' },
   { href: '/admin/health', label: 'DB & System Health', permission: 'system:read', icon: 'health' },
 ];
@@ -43,8 +44,18 @@ export function AdminShell({
       <aside className="admin-sidebar" aria-label="Admin control navigation">
         <div>
           <div className="admin-brand">
-            <span className="admin-brand-eyebrow">Dakbaksho Control</span>
-            <h1 className="admin-brand-title">Postmaster Ledger</h1>
+            <div className="admin-brand-lockup">
+              <img
+                src="/assets/images/pillar-postbox.webp?v=2"
+                alt=""
+                aria-hidden="true"
+                className="admin-brand-crest"
+              />
+              <div className="admin-brand-copy">
+                <span className="admin-brand-eyebrow">Dakbaksho Control</span>
+                <h1 className="admin-brand-title">Postmaster Ledger</h1>
+              </div>
+            </div>
           </div>
 
           <nav className="admin-nav">
@@ -102,6 +113,11 @@ export function AdminShell({
                       <rect x="5.5" y="2.5" width="9" height="15" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
                       <path d="M8.5 14.75H11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                       <path d="M10 6V10.5M10 10.5L8 8.75M10 10.5L12 8.75" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : item.icon === 'broadcasts' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <path d="M10 3.2C7.3 3.2 5.4 5.2 5.4 7.8V11.2L3.8 13.6H16.2L14.6 11.2V7.8C14.6 5.2 12.7 3.2 10 3.2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                      <path d="M8.2 15.8C8.6 16.6 9.2 17 10 17C10.8 17 11.4 16.6 11.8 15.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                     </svg>
                   ) : item.icon === 'moderation' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

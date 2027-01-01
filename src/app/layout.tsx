@@ -214,9 +214,11 @@ export const metadata: Metadata = {
       'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
     images: [
       {
-        url: '/og-image.jpg',
+        url: `${APP_URL}/og-image.jpg`,
+        secureUrl: `${APP_URL}/og-image.jpg`,
         width: 1024,
         height: 1024,
+        type: 'image/jpeg',
         alt: 'Dakbaksho — Slow letters across distance & time.',
       },
     ],
@@ -228,7 +230,7 @@ export const metadata: Metadata = {
     title: 'Dakbaksho — Vintage Letter Post',
     description:
       'Compose, stamp, wax-seal, and dispatch authentic 1886 correspondence across 64 Bangladesh districts, upazila post offices, and 15 global postal hubs.',
-    images: ['/og-image.jpg'],
+    images: [`${APP_URL}/og-image.jpg`],
   },
   appleWebApp: {
     capable: true,
@@ -256,12 +258,12 @@ export const viewport: Viewport = {
   ],
 };
 
-const PREPAINT_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;var norm=(location.pathname||'/').replace(/\\/+$/,'')||'/';var isShell=norm==='/'||norm==='/transit'||norm==='/letterbox'||norm==='/atlas'||norm==='/keepsakes'||norm==='/collection'||norm==='/contacts'||norm==='/profile'||norm==='/profile/edit'||norm==='/profile/shared'||norm==='/settings';if(window.DakbakshoNative||/DakbakshoAndroid\\//i.test(navigator.userAgent)){d.classList.add('android-webview');}if(window.DakbakshoNative&&window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()&&isShell){d.classList.add('android-native-chrome');}var p=location.pathname||'/';var isDesk=p==='/'||p==='/transit'||p==='/letterbox'||p==='/keepsakes'||p==='/atlas';var seen=false;try{seen=sessionStorage.getItem('vintage_post_1886_intro_seen_v1')==='1';}catch(e){}var auto=/[?&]autostart=1(&|$)/.test(location.search);var red=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(isDesk&&!seen&&!auto&&!red){d.setAttribute('data-intro-pending','1');window.setTimeout(function(){d.removeAttribute('data-intro-pending');},2200);}}catch(e){}})();`;
+const PREPAINT_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;var norm=(location.pathname||'/').replace(/\\/+$/,'')||'/';var isShell=norm==='/'||norm==='/transit'||norm==='/letterbox'||norm==='/atlas'||norm==='/keepsakes'||norm==='/collection'||norm==='/contacts'||norm==='/profile'||norm==='/profile/edit'||norm==='/profile/shared'||norm==='/settings';if(window.DakbakshoNative||/DakbakshoAndroid\\//i.test(navigator.userAgent)){d.classList.add('android-webview');}if(window.DakbakshoNative&&window.DakbakshoNative.hasNativeChrome&&window.DakbakshoNative.hasNativeChrome()&&isShell){d.classList.add('android-native-chrome');}var p=location.pathname||'/';var isDesk=p==='/'||p==='/transit'||p==='/letterbox'||p==='/keepsakes'||p==='/atlas';var seen=false;try{seen=localStorage.getItem('vintage_post_1886_intro_seen_v1')==='1';}catch(e){}var auto=/[?&]autostart=1(&|$)/.test(location.search);var red=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;var isMahogany=true;try{var pr=JSON.parse(localStorage.getItem('vintage_post_1886_prefs_v1')||'{}');if(pr&&pr.gaslampEnabled===false){isMahogany=false;}}catch(e){}d.classList.toggle('gaslamp-mode',isMahogany);if(document.body){document.body.classList.toggle('gaslamp-mode',isMahogany);}if(isDesk&&!seen&&!auto&&!red){d.setAttribute('data-intro-pending','1');window.setTimeout(function(){d.removeAttribute('data-intro-pending');},2200);}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={FONT_VARIABLES}>
-      <body>
+    <html lang="en" className={`${FONT_VARIABLES} gaslamp-mode`}>
+      <body className="gaslamp-mode">
         <script
           dangerouslySetInnerHTML={{ __html: PREPAINT_BOOTSTRAP_SCRIPT }}
         />

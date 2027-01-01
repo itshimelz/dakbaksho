@@ -10,10 +10,10 @@ import {
   lookupContactStats,
 } from '@/lib/postal/profile-utils';
 import {
+  ArrowLeftIcon,
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
-  QuillIcon,
 } from '@/components/icons/PostalIcons';
 import { AddContactModal } from '@/components/contacts/AddContactModal';
 import {
@@ -22,8 +22,6 @@ import {
   Card,
   EmptyState,
   IconButton,
-  SectionHeader,
-  SegmentedControl,
   TextInput,
   type SegmentedOption,
 } from '@/components/ui/primitives';
@@ -47,7 +45,7 @@ type FriendAvatarTone = 'crimson' | 'pine' | 'indigo' | 'ochre';
 
 const FRIEND_AVATAR_TONES: readonly FriendAvatarTone[] = ['crimson', 'pine', 'indigo', 'ochre'];
 
-const SORT_OPTIONS: ReadonlyArray<SegmentedOption<ContactSortMode>> = [
+const SORT_OPTIONS: ReadonlyArray<{ value: ContactSortMode; label: string }> = [
   { value: 'recent', label: 'Recent' },
   { value: 'letters', label: 'Most mail' },
   { value: 'alpha', label: 'A–Z' },
@@ -210,55 +208,96 @@ export const ContactsView = React.memo(function ContactsView({
 
   return (
     <div id="contactsSection" className="profile-shell contacts-page-shell">
-      <Card as="section" variant="sheet" padding="md" className="contacts-sheet">
-        <SectionHeader
-          title="Contacts"
-          meta={
-            contactRequests.length > 0
-              ? `${contacts.length} mutual · ${contactRequests.length} incoming`
-              : `${contacts.length} mutual`
-          }
-          actions={
-            <Button variant="primary" size="sm" onClick={() => setAddModalOpen(true)}>
-              Add Contact
-            </Button>
-          }
-        />
+      <header className="contacts-subpage-bar">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="subpage-back-btn"
+          aria-label="Back to Profile"
+          leftIcon={<ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />}
+          onClick={onOpenProfile}
+        >
+          <span className="subpage-back-label">Profile</span>
+        </Button>
 
-        <div className="contacts-tab-strip">
-          <SegmentedControl
-            options={tabOptions}
-            value={activeTab}
-            onChange={setActiveTab}
-            ariaLabel="Contacts sections"
-            size="md"
-            fullWidth
-          />
+        <div className="contacts-subpage-heading">
+          <h1 className="contacts-subpage-title">Contacts</h1>
+          <span className="contacts-subpage-meta">
+            {contactRequests.length > 0
+              ? `${contacts.length} mutual · ${contactRequests.length} incoming`
+              : `${contacts.length} mutual`}
+          </span>
+        </div>
+
+        <Button
+          variant="primary"
+          size="sm"
+          className="contacts-add-btn"
+          onClick={() => setAddModalOpen(true)}
+        >
+          Add Contact
+        </Button>
+      </header>
+
+      <section className="contacts-ledger" aria-label="Contacts directory">
+        <div className="contacts-toolbar-bar">
+          <div className="contacts-underline-tabs" role="tablist" aria-label="Contacts sections">
+            {tabOptions.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === opt.value}
+                className={`contacts-underline-tab${activeTab === opt.value ? ' is-active' : ''}`}
+                onClick={() => setActiveTab(opt.value)}
+              >
+                <span>{opt.label}</span>
+                <span className="contacts-tab-count">{opt.count}</span>
+              </button>
+            ))}
+          </div>
+
+          {activeTab === 'contacts' && contacts.length > 0 && (
+            <div className="contacts-inline-controls">
+              <div className="contacts-compact-search-wrap">
+                <input
+                  type="search"
+                  className="contacts-compact-search"
+                  aria-label="Search contacts"
+                  placeholder="Search contacts..."
+                  value={contactSearch}
+                  onChange={(e) => setContactSearch(e.target.value)}
+                />
+                {contactSearch.trim().length > 0 && (
+                  <button
+                    type="button"
+                    className="contacts-compact-clear"
+                    aria-label="Clear search"
+                    onClick={() => setContactSearch('')}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="contacts-compact-sort" role="group" aria-label="Sort contacts">
+                {SORT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`contacts-sort-btn${contactSort === opt.value ? ' is-active' : ''}`}
+                    aria-pressed={contactSort === opt.value}
+                    onClick={() => setContactSort(opt.value)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {activeTab === 'contacts' && (
           <div className="contacts-tab-panel" role="region" aria-label="Mutual contacts">
-            {contacts.length > 0 && (
-              <div className="contacts-controls-bar">
-                <div className="contacts-search-field">
-                  <TextInput
-                    type="search"
-                    aria-label="Search contacts"
-                    placeholder="Search name, city, address, or note..."
-                    value={contactSearch}
-                    onChange={(e) => setContactSearch(e.target.value)}
-                  />
-                </div>
-                <SegmentedControl
-                  options={SORT_OPTIONS}
-                  value={contactSort}
-                  onChange={setContactSort}
-                  ariaLabel="Sort contacts"
-                  size="sm"
-                  className="contacts-sort-segmented"
-                />
-              </div>
-            )}
 
             {contacts.length === 0 ? (
               <EmptyState
@@ -345,7 +384,6 @@ export const ContactsView = React.memo(function ContactsView({
                           <Button
                             variant="primary"
                             size="sm"
-                            leftIcon={<QuillIcon className="btn-svg-ico btn-ico-xs" />}
                             onClick={() => onComposeToContact(c)}
                           >
                             Write
@@ -582,7 +620,7 @@ export const ContactsView = React.memo(function ContactsView({
             )}
           </div>
         )}
-      </Card>
+      </section>
 
       <AddContactModal
         open={addModalOpen}

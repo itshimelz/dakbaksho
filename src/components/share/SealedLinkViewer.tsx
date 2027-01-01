@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { VolumeOffIcon, VolumeOnIcon } from '@/components/icons/PostalIcons';
 import { UnsealRitual } from '@/components/rituals/UnsealRitual';
 import { SealedCountdown } from '@/components/share/SealedCountdown';
 import { SealedErrorView } from '@/components/share/SealedErrorView';
@@ -40,15 +39,6 @@ function formatUtcDateLabel(ms: number): string {
   } catch {
     return new Date(ms).toISOString().slice(0, 10);
   }
-}
-
-function resolveNewYearEdition(serverNowMs: number): number | null {
-  const now = new Date(serverNowMs);
-  const month = now.getUTCMonth();
-  const day = now.getUTCDate();
-  if (month === 11 && day >= 28) return now.getUTCFullYear() + 1;
-  if (month === 0 && day <= 7) return now.getUTCFullYear();
-  return null;
 }
 
 function toEnvelopeRecord(data: PublicSealedLinkPayload): LetterRecord {
@@ -112,7 +102,6 @@ export function SealedLinkViewer({
     isSenderPreview,
     soundEnabled,
     remainingMs,
-    toggleSound,
     requestOpen,
     completeOpen,
   } = useSealedLinkState(initialState, initialPayload);
@@ -210,28 +199,9 @@ export function SealedLinkViewer({
     : !isPublic && payload.alreadyOpened
       ? 'Tap to view again'
       : 'Tap to open';
-  const newYearEdition = resolveNewYearEdition(payload.serverNowMs);
-
   return (
-    <main className={`sealed-stage${isOpened ? ' is-opened' : ''}${newYearEdition ? ' is-new-year' : ''}`}>
-      <SealedLedgerBackdrop newYearEdition={newYearEdition} calm={isOpened} />
-
-      {!isOpened ? (
-        <button
-          type="button"
-          className="sealed-sound-toggle sealed-sound-floating"
-          aria-pressed={soundEnabled}
-          aria-label={soundEnabled ? 'Mute envelope sounds' : 'Unmute envelope sounds'}
-          onClick={toggleSound}
-        >
-          {soundEnabled ? (
-            <VolumeOnIcon className="btn-svg-ico btn-ico-xs" />
-          ) : (
-            <VolumeOffIcon className="btn-svg-ico btn-ico-xs" />
-          )}
-          <span>{soundEnabled ? 'Sound On' : 'Muted'}</span>
-        </button>
-      ) : null}
+    <main className={`sealed-stage${isOpened ? ' is-opened' : ''}`}>
+      <SealedLedgerBackdrop calm={isOpened} />
 
       <div className="sealed-stage-inner">
         {!isOpened ? (
@@ -276,8 +246,6 @@ export function SealedLinkViewer({
             senderInitials={senderInitials}
             displayDate={displayDate}
             isSenderPreview={isSenderPreview}
-            soundEnabled={soundEnabled}
-            onToggleSound={toggleSound}
           />
         )}
       </div>

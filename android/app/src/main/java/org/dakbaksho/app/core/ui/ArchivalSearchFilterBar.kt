@@ -33,6 +33,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -87,6 +90,8 @@ import java.util.Locale
 private val ArchivalEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val ArchivalEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 private val FilterStampPlatformStyle = PlatformTextStyle(includeFontPadding = false)
+private val SearchControlShape = RoundedCornerShape(6.dp)
+private val FilterChipShape = RoundedCornerShape(2.dp)
 
 @Immutable
 data class ArchivalFilterOption<T>(
@@ -408,16 +413,9 @@ fun ArchivalSearchField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 44.dp)
-                    .background(surfaceColor)
-                    .drawBehind {
-                        val strokePx = borderWidth.toPx()
-                        drawRect(
-                            color = borderColor,
-                            topLeft = Offset(strokePx / 2f, strokePx / 2f),
-                            size = Size(size.width - strokePx, size.height - strokePx),
-                            style = Stroke(width = strokePx),
-                        )
-                    }
+                    .clip(SearchControlShape)
+                    .background(surfaceColor, SearchControlShape)
+                    .border(borderWidth, borderColor, SearchControlShape)
                     .padding(start = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -571,16 +569,9 @@ fun ArchivalFilterToggleButton(
             .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .widthIn(max = 152.dp)
             .alpha(if (enabled) 1f else 0.52f)
-            .background(bgColor)
-            .drawBehind {
-                val strokePx = borderWidth.toPx()
-                drawRect(
-                    color = borderColor,
-                    topLeft = Offset(strokePx / 2f, strokePx / 2f),
-                    size = Size(size.width - strokePx, size.height - strokePx),
-                    style = Stroke(width = strokePx),
-                )
-            }
+            .clip(SearchControlShape)
+            .background(bgColor, SearchControlShape)
+            .border(borderWidth, borderColor, SearchControlShape)
             .onFocusChanged { isFocused = it.isFocused }
             .clickable(
                 enabled = enabled,
@@ -656,27 +647,36 @@ fun ArchivalFilterChip(
     val palette = DakbakshoColors.current
     var isFocused by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val accent = if (palette.isDark) palette.brass else palette.waxRed
+    val accent = palette.waxRed
     val focusAccent = if (palette.isDark) palette.brass else palette.inkPrimary
 
     val bgColor by animateColorAsState(
         targetValue = when {
-            selected && palette.isDark -> palette.brass.copy(alpha = 0.22f)
-            selected -> palette.inkPrimary
-            else -> Color.Transparent
+            selected -> palette.waxRed
+            palette.isDark -> Color(0xFF241D16)
+            else -> palette.parchmentAlt
         },
-        animationSpec = tween(durationMillis = 180, easing = ArchivalEaseOut),
+        animationSpec = tween(durationMillis = 160, easing = ArchivalEaseOut),
         label = "filterChipBg",
     )
     val borderColor by animateColorAsState(
         targetValue = when {
             isFocused -> focusAccent
-            selected && palette.isDark -> palette.brass
-            selected -> palette.inkPrimary
+            selected -> palette.waxRedDark
+            palette.isDark -> Color(0xFF4A3D30)
             else -> palette.ruleLight
         },
-        animationSpec = tween(durationMillis = 180, easing = ArchivalEaseOut),
+        animationSpec = tween(durationMillis = 160, easing = ArchivalEaseOut),
         label = "filterChipBorder",
+    )
+    val ledgeColor by animateColorAsState(
+        targetValue = when {
+            selected -> palette.waxRedDark
+            palette.isDark -> Color(0xFF0E0B09)
+            else -> palette.ruleDark
+        },
+        animationSpec = tween(durationMillis = 160, easing = ArchivalEaseOut),
+        label = "filterChipLedge",
     )
     val borderWidth by animateDpAsState(
         targetValue = if (isFocused) 2.dp else 1.dp,
@@ -685,20 +685,19 @@ fun ArchivalFilterChip(
     )
     val fgColor by animateColorAsState(
         targetValue = when {
-            selected && palette.isDark -> palette.inkPrimary
-            selected -> palette.parchment
+            selected -> palette.onWax
+            palette.isDark -> Color(0xFFDDD0BC)
             else -> palette.inkSecondary
         },
-        animationSpec = tween(durationMillis = 180, easing = ArchivalEaseOut),
+        animationSpec = tween(durationMillis = 160, easing = ArchivalEaseOut),
         label = "filterChipFg",
     )
     val iconColor by animateColorAsState(
         targetValue = when {
-            selected && palette.isDark -> palette.brass
-            selected -> palette.parchment
+            selected -> palette.onWax
             else -> palette.inkMuted
         },
-        animationSpec = tween(durationMillis = 180, easing = ArchivalEaseOut),
+        animationSpec = tween(durationMillis = 160, easing = ArchivalEaseOut),
         label = "filterChipIcon",
     )
     val a11yLabel = if (count != null) "$label ($count)" else label
@@ -724,14 +723,15 @@ fun ArchivalFilterChip(
         Row(
             modifier = Modifier
                 .defaultMinSize(minHeight = 32.dp)
-                .background(bgColor)
+                .clip(FilterChipShape)
+                .background(bgColor, FilterChipShape)
+                .border(borderWidth, borderColor, FilterChipShape)
                 .drawBehind {
-                    val strokePx = borderWidth.toPx()
+                    val ledgePx = 2.dp.toPx()
                     drawRect(
-                        color = borderColor,
-                        topLeft = Offset(strokePx / 2f, strokePx / 2f),
-                        size = Size(size.width - strokePx, size.height - strokePx),
-                        style = Stroke(width = strokePx),
+                        color = ledgeColor,
+                        topLeft = Offset(0f, size.height - ledgePx),
+                        size = Size(size.width, ledgePx),
                     )
                 }
                 .padding(horizontal = 10.dp, vertical = 6.dp),

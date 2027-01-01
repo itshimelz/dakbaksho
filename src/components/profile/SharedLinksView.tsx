@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import '@/app/styles/shared-links.css';
 import { ArrowLeftIcon, SealLinkIcon } from '@/components/icons/PostalIcons';
 import { Button } from '@/components/ui/primitives';
+import { SkeletonLine } from '@/components/ui/AsyncPrimitives';
 import type { SharedLinkListItem } from '@/lib/postal/shared-link-types';
 import type { DeskUser } from '@/types/desk';
 import { RevokeSharedLinkModal } from './shared/RevokeSharedLinkModal';
@@ -161,8 +162,19 @@ export function SharedLinksView({ user, onBackToProfile, onOpenDesk, onToast }: 
         ) : null}
 
         {s.loading ? (
-          <div className="shared-links-empty-inner" aria-busy="true">
-            <p className="shared-links-subtitle">Loading…</p>
+          <div className="shared-links-skeleton-list" aria-busy="true" aria-label="Loading sealed links">
+            {Array.from({ length: 3 }, (_, idx) => (
+              <div key={idx} className="skel-ledger-row">
+                <div className="skel-stack skel-grow">
+                  <SkeletonLine width="42%" height={14} />
+                  <SkeletonLine width="64%" height={10} />
+                </div>
+                <div className="skel-row">
+                  <SkeletonLine width={72} height={28} />
+                  <SkeletonLine width={64} height={28} />
+                </div>
+              </div>
+            ))}
           </div>
         ) : s.error ? (
           <div className="shared-links-empty-inner">

@@ -235,28 +235,6 @@
       color: var(--ink-muted);
     }
 
-    .era-clock-dial-cell {
-      width: 40px;
-      padding: 0;
-      background-color: var(--parchment-alt);
-      color: var(--ink-primary);
-      flex-shrink: 0;
-    }
-
-    .analog-dial {
-      width: 26px;
-      height: 26px;
-      display: block;
-    }
-
-    .analog-second-hand {
-      stroke: var(--wax-red, #86201D);
-    }
-
-    .analog-pivot-dot {
-      fill: var(--parchment);
-    }
-
     body.gaslamp-mode .era-clock {
       border-color: var(--rule-dark);
       background-color: var(--surface-paper);
@@ -266,8 +244,7 @@
       border-right-color: var(--rule-light);
     }
 
-    body.gaslamp-mode .era-clock-day,
-    body.gaslamp-mode .era-clock-dial-cell {
+    body.gaslamp-mode .era-clock-day {
       background-color: var(--surface-cream);
     }
 
@@ -1176,8 +1153,6 @@
     .vintage-select-menu {
       width: max(100%, 144px);
       min-width: 144px;
-      outline: 1px solid var(--rule-light);
-      outline-offset: -4px;
     }
 
     .vintage-select-menu .dropdown-item {
@@ -1559,9 +1534,7 @@
       position: relative;
       z-index: 2;
       background-color: var(--parchment);
-      border: 2px solid var(--ink-primary);
-      outline: 1.5px solid var(--brass);
-      outline-offset: -8px;
+      border: 1.5px solid var(--ink-primary);
       padding: 28px 34px 24px;
       max-width: min(440px, calc(100vw - 36px));
       text-align: center;
@@ -1892,37 +1865,6 @@
     .primary-dispatch-btn:hover {
       background-color: var(--wax-red-dark);
       transform: translateY(-2px);
-    }
-
-    /* Almanac Preview Bar (In Transit) */
-    .almanac-bar {
-      background-color: var(--parchment-alt);
-      border: 2px solid var(--ink-primary);
-      padding: 12px 16px;
-      margin-bottom: 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .almanac-info {
-      font-size: 0.92rem;
-      color: var(--ink-primary);
-    }
-
-    .almanac-info strong {
-      font-family: var(--font-stamp);
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .almanac-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
     }
 
     /* REAL VINTAGE FOLDED ENVELOPE CARDS */
@@ -2528,39 +2470,6 @@
       gap: 6px;
     }
 
-    .seg-group {
-      display: inline-flex;
-      border: 1px solid var(--ink-primary);
-      background-color: var(--parchment);
-    }
-
-    .seg-btn {
-      font-family: var(--font-stamp);
-      font-size: 0.68rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      background-color: transparent;
-      color: var(--ink-primary);
-      border: none;
-      border-right: 1px solid var(--ink-primary);
-      padding: 6px 9px;
-      cursor: pointer;
-      transition: background-color 0.12s ease, color 0.12s ease;
-    }
-
-    .seg-btn:last-child {
-      border-right: none;
-    }
-
-    .seg-btn:hover {
-      background-color: var(--envelope-kraft);
-    }
-
-    .seg-btn.active {
-      background-color: var(--ink-primary);
-      color: var(--parchment);
-    }
-
     .atlas-route-select {
       min-width: 172px;
       max-width: 225px;
@@ -2743,18 +2652,6 @@
         min-width: 0;
       }
 
-      .seg-group {
-        flex: 1 1 auto;
-        display: flex;
-      }
-
-      .seg-btn {
-        flex: 1 1 0;
-        padding: 7px 6px;
-        font-size: 0.65rem;
-        text-align: center;
-      }
-
       .atlas-stage {
         height: 320px;
       }
@@ -2762,22 +2659,6 @@
       .atlas-compass {
         width: 44px;
         height: 44px;
-      }
-
-      .almanac-bar {
-        flex-direction: column;
-        align-items: stretch;
-        padding: 10px 12px;
-      }
-
-      .almanac-actions {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 6px;
-      }
-
-      .almanac-actions .icon-btn {
-        justify-content: center;
       }
     }
 
@@ -3022,31 +2903,25 @@
 
     /* Gaslamp Evening Mode (Warm Candlelit Palette, Zero Shadows) */
     body.gaslamp-mode {
-      --desk-bg: #130E0A;
-      --desk-surface: #201710;
-      --desk-border: #473424;
-      --parchment: #E6D3B1;
-      --parchment-alt: #DAC59F;
-      --envelope-kraft: #CEB78E;
-      --envelope-flap: #C1A87C;
-      --envelope-inner: #B2976A;
-      --ink-primary: #1C130C;
-      --ink-secondary: #483628;
-      --ink-muted: #634E3B;
-      --rule-light: #AE9670;
-      --rule-dark: #392A1D;
-      --wax-red: #912420;
-      --brass: #C29A4C;
+      --desk-bg: #16110D;
+      --desk-surface: #1E1713;
+      --desk-border: rgba(236, 222, 198, 0.22);
+      --parchment: #251D18;
+      --parchment-alt: #1B1410;
+      --envelope-kraft: #2D231D;
+      --envelope-flap: #352921;
+      --envelope-inner: #1E1713;
+      --ink-primary: #F5EEE0;
+      --ink-secondary: #B9AA96;
+      --ink-muted: #8C7B69;
+      --rule-light: rgba(236, 222, 198, 0.14);
+      --rule-dark: rgba(236, 222, 198, 0.28);
+      --wax-red: #9B2824;
+      --wax-red-dark: #691715;
+      --brass: #AF8E4B;
     }
 
-    body.gaslamp-mode .letter-sheet.stock-cream { background-color: #E6D6B7; }
-    body.gaslamp-mode .letter-sheet.stock-parchment { background-color: #DBC7A2; }
-    body.gaslamp-mode .letter-sheet.stock-foreign { background-color: #E2D5BC; }
-    body.gaslamp-mode .letter-sheet.stock-botanical { background-color: #DDD2B6; }
-    body.gaslamp-mode .letter-sheet.stock-aged {
-      background-color: #CBB082;
-      box-shadow: inset 0 0 46px rgba(74, 44, 16, 0.44), inset 0 0 14px rgba(56, 32, 12, 0.3), 0 12px 30px rgba(8, 5, 2, 0.45);
-    }
+
     body.gaslamp-mode .atlas-stage { background-color: #D2C09E; }
 
     /* Address Book Popover List */
@@ -4001,15 +3876,6 @@
         padding: 0 9px;
       }
 
-      .era-clock-dial-cell {
-        width: 36px;
-      }
-
-      .analog-dial {
-        width: 24px;
-        height: 24px;
-      }
-
       .era-date {
         font-size: 0.8rem;
       }
@@ -4312,25 +4178,6 @@
 
       .telemetry-value {
         font-size: 0.88rem;
-      }
-
-      /* Mobile Almanac & Lists */
-      .almanac-bar {
-        padding: 10px;
-        gap: 8px;
-      }
-
-      .almanac-actions {
-        width: 100%;
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 6px;
-      }
-
-      .almanac-actions .icon-btn {
-        justify-content: center;
-        padding: 7px 6px;
-        font-size: 0.66rem;
       }
 
       /* Mobile Red Pillar Mailbox & Toast clearance above Bottom Tab Bar */
@@ -5707,17 +5554,6 @@
       margin: 4px 0;
     }
 
-    .desk-menu-social-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 4px;
-    }
-
-    .desk-menu-social-link {
-      justify-content: center;
-      font-size: 0.72rem;
-    }
-
     .brand-crest {
       width: 48px;
       height: 48px;
@@ -5935,11 +5771,7 @@
       background-blend-mode: multiply, normal, normal, normal;
       box-shadow: inset 0 0 24px rgba(108, 68, 28, 0.28), inset 0 0 6px rgba(78, 46, 18, 0.18);
     }
-    body.gaslamp-mode .real-envelope.stock-cream, body.gaslamp-mode .stack-letter-card.stock-cream { background-color: #E6D6B7; }
-    body.gaslamp-mode .real-envelope.stock-parchment, body.gaslamp-mode .stack-letter-card.stock-parchment { background-color: #DBC7A2; }
-    body.gaslamp-mode .real-envelope.stock-foreign, body.gaslamp-mode .stack-letter-card.stock-foreign { background-color: #E2D5BC; }
-    body.gaslamp-mode .real-envelope.stock-botanical, body.gaslamp-mode .stack-letter-card.stock-botanical { background-color: #DDD2B6; }
-    body.gaslamp-mode .real-envelope.stock-aged, body.gaslamp-mode .stack-letter-card.stock-aged { background-color: #CBB082; }
+
 
     /* Reader Modal: No Internal Scrollbar, Single-Row Toolbar & Page-Turn Sheet */
     #readerModal {
@@ -6285,34 +6117,37 @@
       transform: translateY(1px) scale(0.984);
     }
 
-    /* Primary Wax-Crimson Engraved Ticket Buttons (Always Solid, High Contrast) */
+    /* Primary Wax-Crimson Letterpress Cut Buttons (Zero Inner Strokes) */
     .dispatch-btn,
     .stack-btn-primary,
     .mobile-next-dispatch-btn,
     .icon-btn.btn-crimson {
-      background-color: var(--wax-red);
-      color: #FAF4E6;
-      border: 1.5px solid #4A1110;
-      outline: 1px solid rgba(250, 244, 230, 0.28);
-      outline-offset: -4px;
-      transition: background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                  border-color 0.18s ease,
-                  transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      background-color: var(--dk-wax, #86201D);
+      color: #FAF4E8;
+      border: 1px solid var(--dk-wax, #86201D);
+      border-bottom: 3px solid var(--dk-wax-ledge, #4D100E);
+      border-radius: 2px;
+      clip-path: var(--dk-chamfer);
+      transition: background-color 0.16s ease,
+                  border-color 0.16s ease,
+                  transform 0.1s ease;
     }
     .dispatch-btn:hover,
     .stack-btn-primary:hover,
     .mobile-next-dispatch-btn:hover,
     .icon-btn.btn-crimson:hover {
-      background-color: var(--wax-red-dark);
-      border-color: #380B0A;
+      background-color: var(--dk-wax-hover, #9B2824);
+      border-color: var(--dk-wax-hover, #9B2824);
+      border-bottom-color: var(--dk-wax-ledge, #4D100E);
       color: #FFFFFF;
     }
     .dispatch-btn:active,
     .stack-btn-primary:active,
     .mobile-next-dispatch-btn:active,
     .icon-btn.btn-crimson:active {
-      transform: translateY(1px) scale(0.985);
-      background-color: #4E1110;
+      transform: translateY(1.5px);
+      border-bottom-width: 1px;
+      background-color: var(--dk-wax-press, #691715);
       color: #FFFFFF;
     }
 
@@ -6490,10 +6325,6 @@
       min-height: 40px;
     }
 
-    .seg-group {
-      flex-wrap: wrap;
-    }
-
     @media (max-width: 1024px) {
       .clock-and-tools {
         justify-content: flex-end;
@@ -6606,16 +6437,6 @@
         width: 100%;
       }
 
-      .seg-group {
-        width: 100%;
-      }
-
-      .seg-btn {
-        flex: 1 1 auto;
-        justify-content: center;
-        min-height: 42px;
-      }
-
       .incoming-alert-banner .icon-btn {
         min-height: 40px;
         flex: 1 1 auto;
@@ -6680,9 +6501,7 @@
     .masthead {
       background-color: var(--parchment);
       background-image: linear-gradient(180deg, rgba(255, 250, 238, 0.55) 0%, rgba(237, 227, 203, 0.35) 100%);
-      border: 2px solid var(--ink-primary);
-      outline: 1px solid rgba(175, 142, 75, 0.55);
-      outline-offset: -5px;
+      border: 1.5px solid var(--ink-primary);
       padding: 13px 18px;
       margin-bottom: 16px;
     }
@@ -6708,8 +6527,6 @@
       padding: 3px;
       background-color: var(--parchment);
       border: 1.5px solid var(--ink-primary);
-      outline: 1px solid var(--brass);
-      outline-offset: -4px;
       overflow: hidden;
     }
 
@@ -6842,9 +6659,7 @@
       gap: 18px;
       align-items: stretch;
       background-color: var(--parchment);
-      border: 2px solid var(--ink-primary);
-      outline: 1px solid var(--rule-light);
-      outline-offset: -6px;
+      border: 1.5px solid var(--ink-primary);
       padding: 14px;
       margin-bottom: 16px;
     }
@@ -7004,7 +6819,6 @@
         width: 34px;
         height: 34px;
         padding: 2px;
-        outline-offset: -3px;
       }
 
       .desk-pen-art {
@@ -8175,20 +7989,6 @@
       border-color: var(--wax-red);
     }
 
-    /* Compact Density Mode */
-    body.compact-mode .app-shell {
-      padding-top: 10px;
-    }
-
-    body.compact-mode .registry-inner,
-    body.compact-mode .album-card {
-      padding: 12px;
-    }
-
-    body.compact-mode .envelope-grid {
-      gap: 10px;
-    }
-
     /* =====================================================================
        IMPECCABLE MOBILE TOP NAV & ZERO-OVERLAP SPACE-SAVING LAYOUT
        ===================================================================== */
@@ -8892,12 +8692,6 @@
         width: auto !important;
       }
 
-      .atlas-dim-seg .seg-btn {
-        min-height: 34px !important;
-        padding: 5px 10px !important;
-        font-size: 0.64rem !important;
-      }
-
       .atlas-play-compact,
       .atlas-more-btn {
         display: inline-flex !important;
@@ -9186,8 +8980,6 @@
 .policy-card.active {
   border-color: var(--wax-red);
   background-color: var(--parchment-alt);
-  outline: 1px solid var(--wax-red);
-  outline-offset: -4px;
 }
 
 .cap-select {
@@ -9487,8 +9279,6 @@
       background-color: var(--parchment);
       color: var(--ink-primary);
       border: 1px solid var(--rule-dark);
-      outline: 1px solid var(--rule-light);
-      outline-offset: -4px;
       font-family: var(--font-stamp);
       font-size: 0.64rem;
       letter-spacing: 0.1em;
@@ -12716,8 +12506,6 @@
       background-color: var(--parchment);
       color: var(--ink-primary);
       border: 1.5px solid var(--ink-primary);
-      outline: 1px solid var(--rule-light);
-      outline-offset: -4px;
       box-shadow: 0 10px 26px rgba(15, 10, 8, 0.28);
       font-family: var(--font-body);
       font-size: 0.8rem;
@@ -15698,10 +15486,7 @@
       background-position: 0 0, 0 0;
     }
 
-    body.gaslamp-mode .letter-sheet.stock-lined {
-      background-color: #E5D8BD;
-      background-image: none;
-    }
+
 
     body.gaslamp-mode #letterSheet.letter-sheet.stock-lined .vintage-textarea,
     body.gaslamp-mode #readerModal .letter-sheet.stock-lined .reader-clean-body {
@@ -17748,17 +17533,10 @@ html.android-webview #unsealModal.unseal-modal-backdrop {
   bottom: 10px;
   right: 10px;
   padding: 0;
-  cursor: pointer;
-  pointer-events: auto;
+  pointer-events: none;
   background-color: rgba(247, 240, 226, 0.9);
   border: 1px solid var(--ink-primary);
   border-radius: 50%;
-  transition: transform 0.14s ease, background-color 0.14s ease;
-}
-
-.atlas-v2-compass.atlas-compass:hover {
-  background-color: var(--parchment);
-  transform: scale(1.04);
 }
 
 .atlas-v2-chips.atlas-intransit-strip {
