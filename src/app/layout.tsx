@@ -216,10 +216,10 @@ export const metadata: Metadata = {
       {
         url: `${APP_URL}/og-image.jpg`,
         secureUrl: `${APP_URL}/og-image.jpg`,
-        width: 1024,
-        height: 1024,
+        width: 1200,
+        height: 630,
         type: 'image/jpeg',
-        alt: 'Dakbaksho — Slow letters across distance & time.',
+        alt: 'Dakbaksho — Vintage Letter Post. Sealed slow-mail correspondence.',
       },
     ],
   },

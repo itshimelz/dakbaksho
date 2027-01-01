@@ -10,6 +10,7 @@ import { getInitials } from '@/lib/postal/transit';
 import { getReceivingPolicyMeta } from '@/lib/postal/profile-utils';
 import type { PostcardRenderSpec } from '@/lib/postal/postcard-renderer';
 import { PublicPostcardFlip } from '@/components/profile/PublicPostcardFlip';
+import { DEFAULT_OG_IMAGE_URL, OG_APP_URL, buildDefaultOgImage } from '@/lib/seo/og';
 import type { FrameStyleId, InkColorId, LetterFontId, PaperStockId } from '@/types/postal';
 
 export const dynamic = 'force-dynamic';
@@ -71,12 +72,19 @@ export async function generateMetadata({
       robots: { index: false, follow: false },
     };
   }
+  const isPrivateName = row.nameVisibility === 'ONLY_ME';
   const city = getCityById(row.homeCitySlug || 'dhaka');
-  const displayName = row.nameVisibility === 'ONLY_ME' ? 'PO Box Correspondent' : row.name;
+  const displayName = isPrivateName ? 'PO Box Correspondent' : row.name;
   const visibleHandle = row.handle && !row.hideHandle ? formatPostalEmail(row.handle) : null;
   const addressLabel = visibleHandle ? `${visibleHandle} · ${row.poBoxCode}` : row.poBoxCode;
-  const description = `Write a slow letter to ${displayName} (${addressLabel}) in ${city.name} via Dakbaksho.`;
+  const description = isPrivateName
+    ? `Send a slow letter to Dakbaksho PO Box ${row.poBoxCode}.`
+    : `Write a slow letter to ${displayName} (${addressLabel}) in ${city.name} via Dakbaksho.`;
   const canonicalPath = `/u/${encodeURIComponent(row.poBoxCode)}`;
+  const canonicalUrl = `${OG_APP_URL}${canonicalPath}`;
+  const ogTitle = isPrivateName
+    ? `PO Box ${row.poBoxCode} — Dakbaksho Calling Card`
+    : `${displayName} — Dakbaksho Calling Card`;
   return {
     title: `${displayName} (${row.poBoxCode})`,
     description,
@@ -85,14 +93,18 @@ export async function generateMetadata({
     },
     openGraph: {
       type: 'profile',
-      title: `${displayName} — Dakbaksho Calling Card`,
+      siteName: 'Dakbaksho',
+      locale: 'en_US',
+      title: ogTitle,
       description,
-      url: canonicalPath,
+      url: canonicalUrl,
+      images: [buildDefaultOgImage(ogTitle)],
     },
     twitter: {
       card: 'summary_large_image',
-      title: `${displayName} — Dakbaksho Calling Card`,
+      title: ogTitle,
       description,
+      images: [DEFAULT_OG_IMAGE_URL],
     },
   };
 }

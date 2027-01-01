@@ -6,6 +6,7 @@ import {
   SHARED_LINK_DAILY_LIMIT,
   SHARED_LINK_MONTHLY_LIMIT,
 } from '@/lib/postal/shared-link-types';
+import { DEFAULT_OG_IMAGE_URL, buildDefaultOgImage } from '@/lib/seo/og';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -15,10 +16,21 @@ export const metadata: Metadata = {
     canonical: '/terms',
   },
   openGraph: {
+    siteName: 'Dakbaksho',
+    locale: 'en_US',
+    type: 'website',
     title: 'Terms of Service — Dakbaksho',
     description:
       'Terms governing accounts, postal handles, sealed share links, acceptable correspondence, encryption responsibility, and service limits on Dakbaksho.',
     url: '/terms',
+    images: [buildDefaultOgImage('Terms of Service — Dakbaksho')],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Terms of Service — Dakbaksho',
+    description:
+      'Terms governing accounts, postal handles, sealed share links, acceptable correspondence, encryption responsibility, and service limits on Dakbaksho.',
+    images: [DEFAULT_OG_IMAGE_URL],
   },
 };
 

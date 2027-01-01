@@ -36,6 +36,12 @@ async function resolveViewerContext(slug: string): Promise<{
   return { claimToken, viewerUserId };
 }
 
+import {
+  DEFAULT_OG_IMAGE_URL,
+  OG_APP_URL,
+  buildDefaultOgImage,
+} from '@/lib/seo/og';
+
 export async function generateMetadata({
   params,
 }: {
@@ -46,60 +52,64 @@ export async function generateMetadata({
   const result = await loadSealedLink(slug, claimToken, viewerUserId);
 
   const shareUrl = buildShareUrl(slug);
-  const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || 'https://dakbaksho.org').replace(/\/+$/, '');
-  const fallbackOgUrl = `${appOrigin}/og-image.jpg`;
-
-  if (result.status === 'claimed' || result.status === 'frozen') {
-    const title = 'Private Sealed Letter · Dakbaksho';
-    const description = 'A personal wax-sealed letter on Dakbaksho.';
-    return {
-      title,
-      description,
-      robots: { index: false, follow: false },
-      openGraph: {
-        title,
-        description,
-        url: shareUrl,
-        siteName: 'Dakbaksho',
-        type: 'website',
-        images: [{ url: fallbackOgUrl, secureUrl: fallbackOgUrl, width: 1024, height: 1024, type: 'image/jpeg', alt: 'Dakbaksho' }],
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title,
-        description,
-        images: [fallbackOgUrl],
-      },
-    };
-  }
+  const robots = { index: false, follow: false, nocache: true, noarchive: true };
 
   if (result.status !== 'ok') {
-    return {
-      title: 'Sealed Letter · Dakbaksho',
-      robots: { index: false, follow: false },
-    };
-  }
-
-  if (result.payload.alreadyOpened) {
-    const title = 'Sealed Letter · Dakbaksho';
-    const description = 'A personal wax-sealed letter on Dakbaksho.';
+    const title =
+      result.status === 'revoked'
+        ? 'Sealed Letter Unavailable · Dakbaksho'
+        : 'Private Sealed Letter · Dakbaksho';
+    const description =
+      result.status === 'revoked'
+        ? 'This sealed Dakbaksho letter link is no longer active.'
+        : 'A personal wax-sealed letter on Dakbaksho.';
     return {
       title,
       description,
-      robots: { index: false, follow: false },
+      robots,
       openGraph: {
         title,
         description,
         url: shareUrl,
         siteName: 'Dakbaksho',
+        locale: 'en_US',
         type: 'website',
-        images: [{ url: fallbackOgUrl, secureUrl: fallbackOgUrl, width: 1024, height: 1024, type: 'image/jpeg', alt: 'Dakbaksho' }],
+        images: [buildDefaultOgImage(title)],
       },
       twitter: {
         card: 'summary_large_image',
         title,
         description,
-        images: [fallbackOgUrl],
+        images: [DEFAULT_OG_IMAGE_URL],
+      },
+    };
+  }
+
+  const isPublic = result.payload.accessMode === 'PUBLIC';
+
+  if (!isPublic) {
+    const title = 'Private Sealed Letter · Dakbaksho';
+    const description = result.payload.locked
+      ? 'A private 1-to-1 wax-sealed letter is waiting to unlock on Dakbaksho.'
+      : 'A private 1-to-1 wax-sealed letter on Dakbaksho. Open the link to view.';
+    return {
+      title,
+      description,
+      robots,
+      openGraph: {
+        title,
+        description,
+        url: shareUrl,
+        siteName: 'Dakbaksho',
+        locale: 'en_US',
+        type: 'website',
+        images: [buildDefaultOgImage(title)],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title,
+        description,
+        images: [DEFAULT_OG_IMAGE_URL],
       },
     };
   }
@@ -110,21 +120,21 @@ export async function generateMetadata({
     : '';
   const title = `A sealed letter from ${sender}${recipientPart}`;
   const description = result.payload.locked
-    ? 'A wax-sealed Dakbaksho letter is waiting for its seal to unlock.'
-    : 'Break the wax seal to read this personal Dakbaksho letter.';
-  const ogImageUrl = `${appOrigin}/api/share/${encodeURIComponent(slug)}/og`;
+    ? 'A public wax-sealed Dakbaksho letter is waiting for its seal to unlock.'
+    : 'Break the wax seal to read this public Dakbaksho letter.';
+  const ogImageUrl = `${OG_APP_URL}/api/share/${encodeURIComponent(slug)}/og`;
 
   return {
     title,
     description,
-    robots: { index: false, follow: false },
+    robots,
     openGraph: {
       title,
       description,
       url: shareUrl,
       siteName: 'Dakbaksho',
       locale: 'en_US',
-      type: 'website',
+      type: 'article',
       images: [
         {
           url: ogImageUrl,

@@ -6,6 +6,7 @@ import {
   SHARED_LINK_DAILY_LIMIT,
   SHARED_LINK_MONTHLY_LIMIT,
 } from '@/lib/postal/shared-link-types';
+import { DEFAULT_OG_IMAGE_URL, buildDefaultOgImage } from '@/lib/seo/og';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -15,10 +16,21 @@ export const metadata: Metadata = {
     canonical: '/privacy',
   },
   openGraph: {
+    siteName: 'Dakbaksho',
+    locale: 'en_US',
+    type: 'website',
     title: 'Privacy Policy — Dakbaksho',
     description:
       'How Dakbaksho handles correspondence, end-to-end encryption, sealed share links, guest sessions, and your personal data.',
     url: '/privacy',
+    images: [buildDefaultOgImage('Privacy Policy — Dakbaksho')],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Privacy Policy — Dakbaksho',
+    description:
+      'How Dakbaksho handles correspondence, end-to-end encryption, sealed share links, guest sessions, and your personal data.',
+    images: [DEFAULT_OG_IMAGE_URL],
   },
 };
 

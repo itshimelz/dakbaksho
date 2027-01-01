@@ -4,6 +4,7 @@ import { ContactDirectory, type ContactChannel } from '@/components/legal/Contac
 import { LegalFolioShell } from '@/components/legal/LegalFolioShell';
 import { SOCIAL_LINKS } from '@/lib/constants/social';
 import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
+import { DEFAULT_OG_IMAGE_URL, buildDefaultOgImage } from '@/lib/seo/og';
 
 export const metadata: Metadata = {
   title: 'Contact',
@@ -13,10 +14,21 @@ export const metadata: Metadata = {
     canonical: '/contact',
   },
   openGraph: {
+    siteName: 'Dakbaksho',
+    locale: 'en_US',
+    type: 'website',
     title: 'Contact — Dakbaksho',
     description:
       'Reach the Dakbaksho desk for support, feedback, press inquiries, abuse reports, or privacy and account deletion requests.',
     url: '/contact',
+    images: [buildDefaultOgImage('Contact — Dakbaksho')],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Contact — Dakbaksho',
+    description:
+      'Reach the Dakbaksho desk for support, feedback, press inquiries, abuse reports, or privacy and account deletion requests.',
+    images: [DEFAULT_OG_IMAGE_URL],
   },
 };
 

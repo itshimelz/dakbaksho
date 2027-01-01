@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalFolioShell, type LegalTocItem } from '@/components/legal/LegalFolioShell';
 import { POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
+import { DEFAULT_OG_IMAGE_URL, buildDefaultOgImage } from '@/lib/seo/og';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -11,10 +12,21 @@ export const metadata: Metadata = {
     canonical: '/about',
   },
   openGraph: {
+    siteName: 'Dakbaksho',
+    locale: 'en_US',
+    type: 'website',
     title: 'About — Dakbaksho',
     description:
       'The story and craft behind Dakbaksho: slow correspondence, distance-calculated transit, wax seals, and encrypted letters.',
     url: '/about',
+    images: [buildDefaultOgImage('About — Dakbaksho')],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'About — Dakbaksho',
+    description:
+      'The story and craft behind Dakbaksho: slow correspondence, distance-calculated transit, wax seals, and encrypted letters.',
+    images: [DEFAULT_OG_IMAGE_URL],
   },
 };
 

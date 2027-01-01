@@ -379,15 +379,16 @@ export async function GET(
 
   const isPublic = row.accessMode === 'PUBLIC';
 
-  if (!isPublic && (row.openedAt !== null || row.claimedTokenHash !== null)) {
+  if (!isPublic) {
+    const isOpened = row.openedAt !== null || row.claimedTokenHash !== null;
     return renderCard({
       senderName: '',
       poBox: 'DAKBAKSHO · 1886',
       cityLabel: 'SEALED',
       recipientLabel: '',
-      waxColor: '#5B4B3F',
+      waxColor: isOpened ? '#5B4B3F' : '#86201D',
       headlineOverride: 'Private Sealed Letter',
-      footerLabel: 'THIS 1-TO-1 SEAL HAS BEEN OPENED',
+      footerLabel: '1-TO-1 WAX-SEALED CORRESPONDENCE',
       status: 200,
       cacheControl: OG_PUBLIC_CACHE,
     });
