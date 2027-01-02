@@ -352,7 +352,8 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
               />
             </svg>
             <div id="wordCountDisplay" className={`word-count${wordLimitState}`}>
-              {wordCount} / {MAX_LETTER_WORDS} words
+              {wordCount} / {MAX_LETTER_WORDS}
+              <span className="word-count-unit"> words</span>
               {wordCount > 0 && (
                 <span className="word-read-time">
                   {` · ~${Math.max(1, Math.ceil(wordCount / 180))} min read`}
@@ -399,7 +400,10 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
                 disabled={isUsingDefaultTheme}
                 onClick={onApplyDefaultTheme}
               >
-                {isUsingDefaultTheme ? 'Default style' : 'Use default'}
+                <span className="desk-status-full-label">
+                  {isUsingDefaultTheme ? 'Default style' : 'Use default'}
+                </span>
+                <span className="desk-status-short-label">Default</span>
               </button>
             )}
           </div>

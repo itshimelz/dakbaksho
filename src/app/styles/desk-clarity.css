@@ -1029,16 +1029,54 @@ body.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn:hover {
 .desk-mobile-utils {
   display: none;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
+.desk-status-short-label {
+  display: none;
+}
+
 .desk-tool-btn--compact {
-  height: 24px;
-  padding: 0 7px;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
   font-size: 0.56rem;
   letter-spacing: 0.05em;
-  border-radius: 3px;
+  color: var(--fg-secondary);
+}
+
+.desk-tool-btn--compact:hover,
+.desk-tool-btn--compact:active {
+  background: rgba(36, 28, 24, 0.07);
+  color: var(--fg-primary);
+}
+
+html.gaslamp-mode .desk-tool-btn--compact:hover,
+body.gaslamp-mode .desk-tool-btn--compact:hover,
+html.gaslamp-mode .desk-tool-btn--compact:active,
+body.gaslamp-mode .desk-tool-btn--compact:active {
+  background: rgba(235, 220, 195, 0.1);
+  color: var(--fg-primary);
+}
+
+.desk-tool-btn--compact.desk-tool-btn--clear {
+  color: rgba(140, 45, 35, 0.88);
+}
+
+html.gaslamp-mode .desk-tool-btn--compact.desk-tool-btn--clear,
+body.gaslamp-mode .desk-tool-btn--compact.desk-tool-btn--clear {
+  color: rgba(230, 138, 130, 0.9);
+}
+
+.desk-tool-btn--compact:focus-visible {
+  outline: 1.5px solid var(--focus-ring, var(--wax-red));
+  outline-offset: 0;
+  border: none;
 }
 
 .desk-tool-btn {
@@ -1189,12 +1227,52 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   #view-desk .desk-status-actions {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
+    gap: 2px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 
   #view-desk .desk-mobile-utils {
     display: inline-flex;
+  }
+
+  #view-desk .desk-status-full-label,
+  #view-desk .desk-sheet-statusbar .word-count-unit {
+    display: none;
+  }
+
+  #view-desk .desk-status-short-label {
+    display: inline;
+  }
+
+  #view-desk .desk-sheet-statusbar .desk-default-chip {
+    min-height: 28px;
+    height: auto;
+    padding: 4px 6px;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    box-shadow: none;
+    font-size: 0.56rem;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #view-desk .desk-sheet-statusbar .desk-mobile-utils + .desk-default-chip {
+    margin-inline-start: 2px;
+    padding-inline-start: 7px;
+    border-inline-start: 1px solid var(--line-subtle);
+  }
+
+  #view-desk .desk-sheet-statusbar .desk-default-chip:hover:not(:disabled),
+  #view-desk .desk-sheet-statusbar .desk-default-chip:active:not(:disabled) {
+    background: rgba(36, 28, 24, 0.07);
+  }
+
+  html.gaslamp-mode #view-desk .desk-sheet-statusbar .desk-default-chip:hover:not(:disabled),
+  body.gaslamp-mode #view-desk .desk-sheet-statusbar .desk-default-chip:hover:not(:disabled) {
+    background: rgba(235, 220, 195, 0.1);
   }
 
   #view-desk .desk-toolbar .popover-trigger {
@@ -1209,10 +1287,24 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   }
 
   #view-desk .desk-sheet-statusbar {
-    margin-top: 10px;
-    padding: 8px 10px;
-    flex-wrap: wrap;
-    row-gap: 6px;
+    margin-top: 8px;
+    padding: 6px 2px;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  #view-desk .desk-sheet-statusbar .desk-status-meta {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  #view-desk .desk-sheet-statusbar .draft-pill {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
