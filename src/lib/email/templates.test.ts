@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildPasswordResetEmail,
+  buildVerificationEmail,
+  buildWelcomeEmail,
+  escapeHtml,
+  sanitizeEmailUrl,
+} from '@/lib/email/templates';
+
+test('escapeHtml neutralizes HTML and attribute characters', () => {
+  assert.equal(
+    escapeHtml('<script>"test"&\'x\'</script>'),
+    '&lt;script&gt;&quot;test&quot;&amp;&#39;x&#39;&lt;/script&gt;'
+  );
+});
+
+test('sanitizeEmailUrl allows http/https and blocks javascript/data URLs', () => {
+  assert.equal(
+    sanitizeEmailUrl('https://dakbaksho.org/api/auth/verify-email?token=abc'),
+    'https://dakbaksho.org/api/auth/verify-email?token=abc'
+  );
+  assert.equal(sanitizeEmailUrl('javascript:alert(1)'), 'https://dakbaksho.org');
+  assert.equal(sanitizeEmailUrl('data:text/html,hi'), 'https://dakbaksho.org');
+  assert.equal(sanitizeEmailUrl('not-a-url'), 'https://dakbaksho.org');
+});
+
+test('buildVerificationEmail escapes name and includes CTA and plain-text link', () => {
+  const url = 'https://dakbaksho.org/api/auth/verify-email?token=tok_123';
+  const msg = buildVerificationEmail({ name: 'Rahat <b>', verificationUrl: url });
+  assert.ok(msg.subject.length > 0);
+  assert.ok(msg.html.includes('Rahat &lt;b&gt;'));
+  assert.ok(msg.html.includes(url));
+  assert.ok(msg.text.includes(url));
+});
+
+test('buildPasswordResetEmail rejects unsafe URLs and preserves plain-text fallback', () => {
+  const msg = buildPasswordResetEmail({ name: null, resetUrl: 'javascript:evil()' });
+  assert.ok(!msg.html.includes('javascript:'));
+  assert.ok(msg.html.includes('https://dakbaksho.org'));
+  assert.ok(msg.text.includes('বন্ধু'));
+});
+
+test('buildWelcomeEmail includes PO Box callout when provided', () => {
+  const msg = buildWelcomeEmail({
+    name: 'Nadia',
+    poBoxCode: 'BD-1209-CD5G6',
+    appUrl: 'https://dakbaksho.org',
+  });
+  assert.ok(msg.html.includes('BD-1209-CD5G6'));
+  assert.ok(msg.text.includes('BD-1209-CD5G6'));
+  assert.ok(msg.html.includes('dakbaksho.org'));
+});

@@ -1,0 +1,391 @@
+export interface EmailMessage {
+  subject: string;
+  html: string;
+  text: string;
+}
+
+interface DakbakshoEmailLayoutOptions {
+  subject: string;
+  preheader: string;
+  kicker: string;
+  titleLine: string;
+  highlightLine: string;
+  greetingName?: string | null;
+  paragraphs: string[];
+  calloutLabel?: string;
+  calloutValue?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  secondaryNote?: string;
+  legalNote: string;
+}
+
+const DEFAULT_APP_URL = 'https://dakbaksho.org';
+
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+export function sanitizeEmailUrl(raw: string | undefined): string {
+  if (!raw) return DEFAULT_APP_URL;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return DEFAULT_APP_URL;
+  }
+  return DEFAULT_APP_URL;
+}
+
+function normalizeGreetingName(name?: string | null): string {
+  const cleaned = typeof name === 'string' ? name.trim() : '';
+  return cleaned.length > 0 ? cleaned.slice(0, 80) : 'বন্ধু';
+}
+
+function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessage {
+  const safeName = escapeHtml(normalizeGreetingName(options.greetingName));
+  const safeTitle = escapeHtml(options.subject);
+  const safePreheader = escapeHtml(options.preheader);
+  const safeKicker = escapeHtml(options.kicker);
+  const safeTitleLine = escapeHtml(options.titleLine);
+  const safeHighlight = escapeHtml(options.highlightLine);
+  const safeLegal = escapeHtml(options.legalNote);
+  const safeCtaUrl = options.ctaUrl ? sanitizeEmailUrl(options.ctaUrl) : '';
+  const escapedCtaUrl = escapeHtml(safeCtaUrl);
+  const safeCtaLabel = options.ctaLabel ? escapeHtml(options.ctaLabel) : '';
+
+  const paragraphsHtml = options.paragraphs
+    .map(
+      (paragraph) =>
+        `<p style="margin:0 0 16px 0;">${escapeHtml(paragraph)}</p>`
+    )
+    .join('\n              ');
+
+  const calloutHtml =
+    options.calloutLabel && options.calloutValue
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:4px 0 20px 0; border-collapse:collapse;">
+                <tr>
+                  <td bgcolor="#FAF8F3" style="padding:14px 18px; background-color:#FAF8F3; border:1px solid #E8E1D3; border-left:3px solid #C41E1E;">
+                    <div style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:12px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#7A7367; margin-bottom:4px;">${escapeHtml(options.calloutLabel)}</div>
+                    <div style="font-family:'Courier New',Courier,monospace; font-size:18px; font-weight:700; letter-spacing:0.08em; color:#111111;">${escapeHtml(options.calloutValue)}</div>
+                  </td>
+                </tr>
+              </table>`
+      : '';
+
+  const ctaHtml =
+    safeCtaLabel && safeCtaUrl
+      ? `<tr>
+            <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:4px 36px 26px 36px; background-color:#FFFFFF;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td align="center" bgcolor="#C41E1E" style="background-color:#C41E1E; border-radius:3px;">
+                    <a href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:13px 26px; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:16px; font-weight:600; color:#FFFFFF; text-decoration:none; border:1px solid #C41E1E; border-radius:3px; mso-padding-alt:0;">
+                      <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%; mso-text-raise:24pt;">&nbsp;</i><![endif]-->
+                      <span style="mso-text-raise:12pt;">${safeCtaLabel}</span>
+                      <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%;">&nbsp;</i><![endif]-->
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:14px 0 0 0; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:13px; line-height:1.6; color:#5A554C; word-break:break-all;">
+                বাটন কাজ না করলে এই লিংকটি ব্রাউজারে খুলুন:<br />
+                <a href="${escapedCtaUrl}" target="_blank" style="color:#1F4E52; text-decoration:underline;">${escapedCtaUrl}</a>
+              </p>
+              ${
+                options.secondaryNote
+                  ? `<p style="margin:14px 0 0 0; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:14px; line-height:1.65; color:#555555;">${escapeHtml(options.secondaryNote)}</p>`
+                  : ''
+              }
+            </td>
+          </tr>`
+      : '';
+
+  const html = `<!DOCTYPE html>
+<html lang="bn" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="x-apple-disable-message-reformatting" />
+  <meta name="format-detection" content="telephone=no,address=no,email=no,date=no,url=no" />
+  <title>${safeTitle}</title>
+  <!--[if mso]>
+  <noscript>
+    <xml>
+      <o:OfficeDocumentSettings>
+        <o:AllowPNG/>
+        <o:PixelsPerInch>96</o:PixelsPerInch>
+      </o:OfficeDocumentSettings>
+    </xml>
+  </noscript>
+  <![endif]-->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@600;700&display=swap" rel="stylesheet" />
+  <style type="text/css">
+    html, body {
+      margin: 0 auto !important;
+      padding: 0 !important;
+      width: 100% !important;
+      background-color: #FAF8F3 !important;
+      overflow-x: hidden !important;
+    }
+    * {
+      -ms-text-size-adjust: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+    table, td {
+      mso-table-lspace: 0pt !important;
+      mso-table-rspace: 0pt !important;
+      border-collapse: collapse !important;
+    }
+    a {
+      text-decoration: none;
+    }
+    @media only screen and (max-width: 620px) {
+      .outer-pad {
+        padding: 14px 8px 24px 8px !important;
+      }
+      .email-container {
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .mobile-pad {
+        padding-left: 20px !important;
+        padding-right: 20px !important;
+      }
+      .hero-title {
+        font-size: 25px !important;
+        line-height: 1.28 !important;
+      }
+      .hero-highlight {
+        font-size: 23px !important;
+        line-height: 1.3 !important;
+        padding: 5px 12px 7px 12px !important;
+      }
+      .stack-col {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+      }
+      .stack-col-right {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+        padding-top: 14px !important;
+      }
+    }
+  </style>
+</head>
+<body bgcolor="#FAF8F3" width="100%" style="margin:0; padding:0 !important; background-color:#FAF8F3; font-family:'Hind Siliguri','Noto Sans Bengali',-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif; color:#1A1A1A; -webkit-font-smoothing:antialiased;">
+  <div style="display:none; font-size:1px; color:#FAF8F3; line-height:1px; max-height:0px; max-width:0px; opacity:0; overflow:hidden; mso-hide:all;">
+    ${safePreheader}&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+  </div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FAF8F3" style="background-color:#FAF8F3; width:100%; margin:0; padding:0; border-collapse:collapse;">
+    <tr>
+      <td class="outer-pad" align="center" valign="top" style="padding:28px 12px 36px 12px;">
+        <!--[if mso]>
+        <table role="presentation" align="center" width="600" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+        <td width="600">
+        <![endif]-->
+        <table role="presentation" class="email-container" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:100%; max-width:600px; margin:0 auto; background-color:#FFFFFF; border:1px solid #E8E1D3; border-collapse:collapse;">
+          <tr>
+            <td bgcolor="#C41E1E" height="5" style="background-color:#C41E1E; height:5px; line-height:5px; font-size:1px;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td class="mobile-pad" bgcolor="#FAF8F3" style="padding:24px 36px 18px 36px; background-color:#FAF8F3; border-bottom:1px solid #ECE5D8;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td align="left" valign="middle" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:14px; font-weight:600; color:#C41E1E; line-height:1.2;">
+                    <span style="color:#C41E1E; font-weight:700;">&#8212;</span>&nbsp;${safeKicker}
+                  </td>
+                  <td align="right" valign="middle">
+                    <table role="presentation" align="right" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                      <tr>
+                        <td align="center" valign="middle" bgcolor="#C41E1E" width="24" height="20" style="background-color:#C41E1E; color:#FFFFFF; font-family:Arial,sans-serif; font-size:13px; line-height:20px; width:24px; height:20px; border-radius:3px;">&#9993;</td>
+                        <td width="8" style="width:8px; font-size:1px; line-height:1px;">&nbsp;</td>
+                        <td valign="middle" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:21px; font-weight:700; color:#111111; line-height:1; white-space:nowrap;">ডাকবাক্স</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:30px 36px 14px 36px; background-color:#FFFFFF; word-wrap:break-word; overflow-wrap:break-word;">
+              <div class="hero-title" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:31px; font-weight:700; line-height:1.26; color:#111111; margin:0 0 10px 0;">${safeTitleLine}</div>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td class="hero-highlight" bgcolor="#C41E1E" style="background-color:#C41E1E; color:#FFFFFF; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:29px; font-weight:700; line-height:1.26; padding:6px 15px 8px 15px;">${safeHighlight}</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:14px 36px 12px 36px; background-color:#FFFFFF; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:16px; line-height:1.78; color:#2B2B2B; word-wrap:break-word; overflow-wrap:break-word;">
+              <p style="margin:0 0 16px 0; font-weight:600; color:#111111;">প্রিয় ${safeName},</p>
+              ${paragraphsHtml}
+              ${calloutHtml}
+            </td>
+          </tr>
+          ${ctaHtml}
+          <tr>
+            <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:0 36px; background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
+                <tr>
+                  <td width="25%" height="2" bgcolor="#C41E1E" style="width:25%; height:2px; background-color:#C41E1E; font-size:1px; line-height:2px;">&nbsp;</td>
+                  <td width="25%" height="2" bgcolor="#1F4E52" style="width:25%; height:2px; background-color:#1F4E52; font-size:1px; line-height:2px;">&nbsp;</td>
+                  <td width="25%" height="2" bgcolor="#4D6B53" style="width:25%; height:2px; background-color:#4D6B53; font-size:1px; line-height:2px;">&nbsp;</td>
+                  <td width="25%" height="2" bgcolor="#7C4D1E" style="width:25%; height:2px; background-color:#7C4D1E; font-size:1px; line-height:2px;">&nbsp;</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td class="mobile-pad" bgcolor="#FAF8F3" style="padding:24px 36px 26px 36px; background-color:#FAF8F3;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
+                <tr>
+                  <td class="stack-col" align="left" valign="bottom">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                      <tr>
+                        <td style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:18px; font-weight:700; line-height:1.3; padding-bottom:5px; border-bottom:2px solid #C41E1E;">
+                          <span style="color:#111111;">মনের কথা, </span><span style="color:#C41E1E;">ডাকবাক্সে</span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding-top:8px; font-family:'Hind Siliguri',Arial,sans-serif; font-size:13px; color:#333333;">
+                          <a href="${DEFAULT_APP_URL}" target="_blank" style="color:#1F4E52; text-decoration:none; font-weight:600;">dakbaksho.org</a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td class="stack-col-right" align="right" valign="bottom" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:13px; line-height:1.6; color:#5A554C;">
+                    শুভেচ্ছান্তে,<br />
+                    <strong style="color:#111111;">ডাকবাক্স টিম</strong><br />
+                    ঢাকা, বাংলাদেশ
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" class="email-container" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:600px; margin:0 auto; border-collapse:collapse;">
+          <tr>
+            <td align="center" style="padding:16px 16px 0 16px; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:12px; line-height:1.6; color:#7A7367; word-wrap:break-word; overflow-wrap:break-word;">${safeLegal}</td>
+          </tr>
+        </table>
+        <!--[if mso]>
+        </td>
+        </tr>
+        </table>
+        <![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const textLines: string[] = [
+    `${options.titleLine} ${options.highlightLine}`,
+    '',
+    `প্রিয় ${normalizeGreetingName(options.greetingName)},`,
+    '',
+    ...options.paragraphs,
+  ];
+  if (options.calloutLabel && options.calloutValue) {
+    textLines.push('', `${options.calloutLabel}: ${options.calloutValue}`);
+  }
+  if (safeCtaLabel && safeCtaUrl) {
+    textLines.push('', `${options.ctaLabel}: ${safeCtaUrl}`);
+  }
+  if (options.secondaryNote) {
+    textLines.push('', options.secondaryNote);
+  }
+  textLines.push('', 'শুভেচ্ছান্তে,', 'ডাকবাক্স টিম', DEFAULT_APP_URL, '', options.legalNote);
+
+  return {
+    subject: options.subject,
+    html,
+    text: textLines.join('\n'),
+  };
+}
+
+export function buildVerificationEmail(params: {
+  name?: string | null;
+  verificationUrl: string;
+}): EmailMessage {
+  return renderDakbakshoEmail({
+    subject: 'ডাকবাক্সে আপনার ইমেইল যাচাই করুন',
+    preheader: 'আপনার ডাকবাক্স অ্যাকাউন্টটি সক্রিয় করতে নিচের লিংকে ক্লিক করুন।',
+    kicker: 'ইমেইল যাচাই',
+    titleLine: 'আপনার ইমেইল',
+    highlightLine: 'যাচাই করুন',
+    greetingName: params.name,
+    paragraphs: [
+      'ডাকবাক্সে অ্যাকাউন্ট খোলার জন্য ধন্যবাদ। আপনার ডাকবাক্স নিরাপদ রাখতে এবং পূর্ণ ব্যবহার শুরু করতে নিচের বাটনে ক্লিক করে ইমেইল ঠিকানাটি যাচাই করুন।',
+    ],
+    ctaLabel: 'ইমেইল যাচাই করুন →',
+    ctaUrl: params.verificationUrl,
+    secondaryNote:
+      'আপনি যদি এই অ্যাকাউন্টটি না খুলে থাকেন, তবে এই ইমেইলটি নিশ্চিন্তে উপেক্ষা করতে পারেন।',
+    legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় যাচাইকরণ বার্তা।',
+  });
+}
+
+export function buildPasswordResetEmail(params: {
+  name?: string | null;
+  resetUrl: string;
+}): EmailMessage {
+  return renderDakbakshoEmail({
+    subject: 'ডাকবাক্স পাসওয়ার্ড রিসেট করুন',
+    preheader: 'নতুন পাসওয়ার্ড সেট করতে নিচের নিরাপদ লিংকটি ব্যবহার করুন।',
+    kicker: 'নিরাপত্তা',
+    titleLine: 'পাসওয়ার্ড',
+    highlightLine: 'রিসেট করুন',
+    greetingName: params.name,
+    paragraphs: [
+      'আপনার ডাকবাক্স অ্যাকাউন্টের পাসওয়ার্ড পরিবর্তনের একটি অনুরোধ আমরা পেয়েছি। নতুন পাসওয়ার্ড সেট করতে নিচের বাটনে ক্লিক করুন।',
+    ],
+    ctaLabel: 'নতুন পাসওয়ার্ড সেট করুন →',
+    ctaUrl: params.resetUrl,
+    secondaryNote:
+      'আপনি যদি এই অনুরোধ না করে থাকেন, তবে কিছুই করতে হবে না—আপনার বর্তমান পাসওয়ার্ডটি অপরিবর্তিত থাকবে।',
+    legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় নিরাপত্তা বার্তা।',
+  });
+}
+
+export function buildWelcomeEmail(params: {
+  name?: string | null;
+  poBoxCode?: string | null;
+  appUrl?: string;
+}): EmailMessage {
+  const poBox = params.poBoxCode?.trim() || '';
+  return renderDakbakshoEmail({
+    subject: 'ডাকবাক্সে আপনাকে স্বাগতম',
+    preheader: 'আপনার ব্যক্তিগত ডাকবাক্স প্রস্তুত। আজই প্রথম চিঠি পাঠান।',
+    kicker: 'স্বাগতম',
+    titleLine: 'ডাকবাক্সে আপনাকে',
+    highlightLine: 'আন্তরিক স্বাগতম',
+    greetingName: params.name,
+    paragraphs: [
+      'ডাকবাক্সের পরিবারের সাথে যুক্ত হওয়ার জন্য আপনাকে আন্তরিক ধন্যবাদ। দ্রুতগতির এই ডিজিটাল সময়ে আমরা পুরোনো চিঠির সেই শান্ত, আন্তরিক অনুভূতিকে ফিরিয়ে আনতে চাই—যেখানে প্রতিটি শব্দের পেছনে থাকে একটুখানি সময় আর যত্ন।',
+    ],
+    calloutLabel: poBox ? 'আপনার পিও বক্স ঠিকানা' : undefined,
+    calloutValue: poBox || undefined,
+    ctaLabel: 'আপনার প্রথম চিঠি লিখুন →',
+    ctaUrl: params.appUrl || DEFAULT_APP_URL,
+    secondaryNote:
+      'শুরু করতে কোনো অসুবিধা হলে সরাসরি এই ইমেইলে উত্তর দিন—আমরা সবসময় আপনার পাশে আছি।',
+    legalNote: 'আপনি dakbaksho.org-এ যুক্ত হওয়ায় এই স্বাগতম বার্তাটি পেয়েছেন।',
+  });
+}

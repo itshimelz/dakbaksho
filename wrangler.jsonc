@@ -17,6 +17,8 @@
     "BETTER_AUTH_URL": "https://dakbaksho.org",
     "NEXT_PUBLIC_POSTAL_DOMAIN": "dakbaksho.org",
     "NEXT_PUBLIC_SUPABASE_URL": "https://ahmcydnyaestcwwyarzc.supabase.co",
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_K0jWseVKFVoJ2KEF77VXxg_Us7bE5JA"
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_K0jWseVKFVoJ2KEF77VXxg_Us7bE5JA",
+    "RESEND_FROM_EMAIL": "Dakbaksho <no-reply@mail.dakbaksho.org>",
+    "RESEND_REPLY_TO": "support@dakbaksho.org"
   }
 }

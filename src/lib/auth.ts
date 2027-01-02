@@ -9,6 +9,12 @@ import { isDisposableEmail } from '@/lib/postal/handles';
 import { hashEmailLookup } from '@/lib/security/crypto';
 import { formatMonogram } from '@/lib/postal/transit';
 import { checkNameModeration } from '@/lib/security/moderation-store';
+import { isResendConfigured, sendResendEmail } from '@/lib/email/resend';
+import {
+  buildPasswordResetEmail,
+  buildVerificationEmail,
+  buildWelcomeEmail,
+} from '@/lib/email/templates';
 
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const SESSION_TTL_DAYS = 14;
@@ -43,6 +49,31 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 10,
     maxPasswordLength: 128,
+    requireEmailVerification: process.env.REQUIRE_VERIFIED_EMAIL === 'true',
+    sendResetPassword: async ({ user, url }) => {
+      if (!isResendConfigured()) return;
+      const email = buildPasswordResetEmail({ name: user.name, resetUrl: url });
+      await sendResendEmail({
+        to: user.email,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+      });
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      if (!isResendConfigured()) return;
+      const email = buildVerificationEmail({ name: user.name, verificationUrl: url });
+      await sendResendEmail({
+        to: user.email,
+        subject: email.subject,
+        html: email.html,
+        text: email.text,
+      });
+    },
   },
   socialProviders:
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -143,6 +174,29 @@ export const auth = betterAuth({
                 .where(eq(schema.userMailboxCounters.userId, user.id));
             }
           });
+
+          if (isResendConfigured()) {
+            try {
+              const appUrl =
+                process.env.NEXT_PUBLIC_APP_URL ||
+                process.env.BETTER_AUTH_URL ||
+                'https://dakbaksho.org';
+              const welcome = buildWelcomeEmail({
+                name: user.name,
+                poBoxCode: (user as { poBoxCode?: string | null }).poBoxCode ?? null,
+                appUrl,
+              });
+              await sendResendEmail({
+                to: user.email,
+                subject: welcome.subject,
+                html: welcome.html,
+                text: welcome.text,
+                idempotencyKey: `welcome-${user.id}`,
+              });
+            } catch {
+              return;
+            }
+          }
         },
       },
       update: {
