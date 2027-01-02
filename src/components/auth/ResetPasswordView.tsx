@@ -53,11 +53,15 @@ export function ResetPasswordView({ token, errorCode }: ResetPasswordViewProps) 
       });
       const data = (await res.json().catch(() => null)) as { message?: string } | null;
       if (!res.ok) {
+        const fallback =
+          res.status === 429
+            ? 'Too many reset attempts. Please wait a moment and try again.'
+            : res.status >= 500
+              ? 'Password reset service is temporarily unavailable. Please try again shortly.'
+              : 'Could not reset password. Your link may have expired—please request a new one.';
         setStatus({
           tone: 'err',
-          text:
-            data?.message ||
-            'Could not reset password. Your link may have expired—please request a new one.',
+          text: data?.message || fallback,
         });
         return;
       }

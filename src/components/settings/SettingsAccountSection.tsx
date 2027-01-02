@@ -58,7 +58,13 @@ export function SettingsAccountSection({
       });
       const data = (await res.json().catch(() => null)) as { message?: string } | null;
       if (!res.ok) {
-        onToast(data?.message || 'Could not send verification link.');
+        const fallback =
+          res.status === 429
+            ? 'Too many verification requests. Please wait a minute and try again.'
+            : res.status >= 500
+              ? 'Email service is temporarily unavailable. Please try again shortly.'
+              : 'Could not send verification link.';
+        onToast(data?.message || fallback);
         return;
       }
       setVerifyCooldown(60);

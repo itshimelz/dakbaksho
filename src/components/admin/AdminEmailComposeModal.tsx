@@ -59,6 +59,8 @@ export function AdminEmailComposeModal({
   const [singleQuery, setSingleQuery] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupResult, setLookupResult] = useState<AdminEmailLookupResult | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [metaError, setMetaError] = useState<string | null>(null);
   const [emailsText, setEmailsText] = useState('');
   const [segment, setSegment] = useState<AdminEmailSegment>('verified_users');
   const [subject, setSubject] = useState(initialPreset.subject);
@@ -70,6 +72,7 @@ export function AdminEmailComposeModal({
   const [ctaUrl, setCtaUrl] = useState(initialPreset.ctaUrl);
   const [mobilePane, setMobilePane] = useState<'compose' | 'preview'>('compose');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [meta, setMeta] = useState<QuotaMeta | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,16 +81,34 @@ export function AdminEmailComposeModal({
     if (!open) {
       iframeInitializedRef.current = false;
       setConfirmOpen(false);
+      setConfirmError(null);
       return;
     }
     setError(null);
+    setMetaError(null);
     let active = true;
     void fetch('/api/admin/email/send', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: QuotaMeta | null) => {
-        if (active && data) setMeta(data);
+      .then(async (res) => {
+        const data = (await res.json().catch(() => null)) as
+          | (QuotaMeta & { error?: string })
+          | null;
+        if (!active) return;
+        if (!res.ok || !data?.segmentCounts) {
+          setMetaError(
+            data?.error ||
+              (res.status === 401 || res.status === 403
+                ? 'Session expired or missing permission to load email quota.'
+                : `Could not load segment counts (HTTP ${res.status}).`)
+          );
+          return;
+        }
+        setMeta(data);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) {
+          setMetaError('Network error loading segment counts and remaining quota.');
+        }
+      });
     return () => {
       active = false;
     };
@@ -111,28 +132,46 @@ export function AdminEmailComposeModal({
     if (!open || mode !== 'single') {
       setLookupLoading(false);
       setLookupResult(null);
+      setLookupError(null);
       return;
     }
     const query = singleQuery.trim();
     if (query.length < 2) {
       setLookupLoading(false);
       setLookupResult(null);
+      setLookupError(null);
       return;
     }
 
     let active = true;
     setLookupLoading(true);
+    setLookupError(null);
     const timer = window.setTimeout(() => {
       void fetch(`/api/admin/email/send?lookup=${encodeURIComponent(query)}`, {
         cache: 'no-store',
       })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: { lookup?: AdminEmailLookupResult } | null) => {
+        .then(async (res) => {
+          const data = (await res.json().catch(() => null)) as
+            | { lookup?: AdminEmailLookupResult; error?: string }
+            | null;
           if (!active) return;
+          if (!res.ok) {
+            setLookupResult(null);
+            setLookupError(
+              data?.error ||
+                (res.status === 401 || res.status === 403
+                  ? 'Session expired or missing permission to search users.'
+                  : `Could not look up correspondent (HTTP ${res.status}).`)
+            );
+            return;
+          }
           setLookupResult(data?.lookup ?? null);
         })
         .catch(() => {
-          if (active) setLookupResult(null);
+          if (active) {
+            setLookupResult(null);
+            setLookupError('Network error looking up correspondent.');
+          }
         })
         .finally(() => {
           if (active) setLookupLoading(false);
@@ -250,6 +289,7 @@ export function AdminEmailComposeModal({
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setConfirmError(null);
 
     if (estimatedRecipients <= 0) {
       setError('Add at least one valid recipient before sending.');
@@ -263,12 +303,23 @@ export function AdminEmailComposeModal({
       setError('Enter both a subject (3+ chars) and message body (5+ chars).');
       return;
     }
+    const trimmedUrl = ctaUrl.trim();
+    if (
+      ctaLabel.trim() &&
+      trimmedUrl &&
+      !trimmedUrl.startsWith('https://') &&
+      !trimmedUrl.startsWith('http://')
+    ) {
+      setError('Button URL must start with https:// or http://.');
+      return;
+    }
     setConfirmOpen(true);
   };
 
   const handleConfirmSend = async () => {
     setSending(true);
     setError(null);
+    setConfirmError(null);
     try {
       const res = await fetch('/api/admin/email/send', {
         method: 'POST',
@@ -298,8 +349,19 @@ export function AdminEmailComposeModal({
           }
         | null;
       if (!res.ok || !data?.ok || !data.snapshot) {
-        setConfirmOpen(false);
-        setError(data?.error || 'Could not send email.');
+        const fallback =
+          res.status === 401 || res.status === 403
+            ? 'Session expired or missing system:write permission.'
+            : res.status === 503
+              ? 'RESEND_API_KEY is not configured on this server.'
+              : res.status === 429
+                ? 'Rate limit or daily quota reached. Wait before sending again.'
+                : res.status === 502
+                  ? 'Resend failed to accept this email. Check domain verification and API key.'
+                  : `Could not send email (HTTP ${res.status}).`;
+        const message = data?.error || fallback;
+        setConfirmError(message);
+        setError(message);
         return;
       }
       const skipNote = data.skippedCount ? ` (${data.skippedCount} skipped)` : '';
@@ -310,8 +372,9 @@ export function AdminEmailComposeModal({
       );
       onClose();
     } catch {
-      setConfirmOpen(false);
-      setError('Network error while sending email.');
+      const message = 'Network error while sending email. Check your connection and try again.';
+      setConfirmError(message);
+      setError(message);
     } finally {
       setSending(false);
     }
@@ -517,6 +580,12 @@ export function AdminEmailComposeModal({
                       {lookupResult.error}
                     </p>
                   )}
+
+                  {!lookupLoading && lookupError && (
+                    <p className="admin-compose-lookup-err" role="alert">
+                      {lookupError}
+                    </p>
+                  )}
                 </div>
               ) : mode === 'list' ? (
                 <label className="admin-broadcast-field">
@@ -646,6 +715,12 @@ export function AdminEmailComposeModal({
                 </label>
               </div>
             </section>
+
+            {metaError && (
+              <div className="admin-alert" role="alert">
+                {metaError}
+              </div>
+            )}
 
             {error && (
               <div className="admin-alert" role="alert">
@@ -850,6 +925,12 @@ export function AdminEmailComposeModal({
                 )}
               </div>
             </div>
+
+            {confirmError && (
+              <div className="admin-mail-confirm-err" role="alert">
+                {confirmError}
+              </div>
+            )}
 
             <footer className="admin-mail-confirm-foot">
               <Button

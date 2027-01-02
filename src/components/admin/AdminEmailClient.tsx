@@ -106,7 +106,13 @@ export function AdminEmailClient({
         | { snapshot?: EmailAdminSnapshot; error?: string }
         | null;
       if (!res.ok || !data?.snapshot) {
-        setNotice({ tone: 'err', text: data?.error || 'Could not refresh email stats.' });
+        const fallback =
+          res.status === 401 || res.status === 403
+            ? 'Session expired or missing permission to view email controls.'
+            : res.status === 429
+              ? 'Too many refresh requests. Please wait a moment.'
+              : `Could not refresh email stats (HTTP ${res.status}).`;
+        setNotice({ tone: 'err', text: data?.error || fallback });
         return;
       }
       syncForm(data.snapshot);
@@ -143,7 +149,13 @@ export function AdminEmailClient({
         | { snapshot?: EmailAdminSnapshot; error?: string }
         | null;
       if (!res.ok || !data?.snapshot) {
-        setNotice({ tone: 'err', text: data?.error || 'Failed to save email controls.' });
+        const fallback =
+          res.status === 401 || res.status === 403
+            ? 'Session expired or missing system:write permission.'
+            : res.status === 429
+              ? 'Too many updates. Please wait a moment and try again.'
+              : `Failed to save email controls (HTTP ${res.status}).`;
+        setNotice({ tone: 'err', text: data?.error || fallback });
         return;
       }
       syncForm(data.snapshot);
@@ -168,7 +180,15 @@ export function AdminEmailClient({
         syncForm(data.snapshot);
       }
       if (!res.ok) {
-        setNotice({ tone: 'err', text: data?.error || 'Could not send test email.' });
+        const fallback =
+          res.status === 401 || res.status === 403
+            ? 'Session expired or missing permission to send test mail.'
+            : res.status === 503
+              ? 'RESEND_API_KEY is missing on this server.'
+              : res.status === 429
+                ? 'Cooldown or daily quota reached. Wait before sending another test email.'
+                : `Could not send test email (HTTP ${res.status}).`;
+        setNotice({ tone: 'err', text: data?.error || fallback });
         return;
       }
       setNotice({ tone: 'ok', text: `Test email sent to ${adminEmail}.` });

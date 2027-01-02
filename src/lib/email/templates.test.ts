@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { formatResendHttpError } from '@/lib/email/resend';
 import {
   ADMIN_EMAIL_TEMPLATE_IDS,
   ADMIN_EMAIL_TEMPLATE_PRESETS,
@@ -134,4 +135,39 @@ test('all email templates render the red pillar box crest instead of the envelop
     }
     assert.ok(!preset.body.includes('ডাকবাক্স'));
   }
+});
+
+test('formatResendHttpError returns clear actionable diagnostics', () => {
+  assert.match(
+    formatResendHttpError(401, { message: 'API key is invalid' }, 'err'),
+    /RESEND_API_KEY/
+  );
+  assert.match(
+    formatResendHttpError(
+      403,
+      { message: 'You can only send testing emails to your own email address.' },
+      'err'
+    ),
+    /sandbox restriction/i
+  );
+  assert.match(
+    formatResendHttpError(
+      403,
+      { message: 'The dakbaksho.org domain is not verified.' },
+      'err'
+    ),
+    /not verified/i
+  );
+  assert.match(
+    formatResendHttpError(429, { name: 'daily_quota_exceeded' }, 'err'),
+    /00:00 UTC/
+  );
+  assert.match(
+    formatResendHttpError(422, { message: 'Invalid from field' }, 'err'),
+    /Invalid from field/
+  );
+  assert.match(
+    formatResendHttpError(503, null, 'err'),
+    /temporarily unavailable/i
+  );
 });

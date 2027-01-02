@@ -491,7 +491,10 @@ export async function sendGuardedEmail(input: {
     return {
       ok: false,
       status: 'failed',
-      error: 'Could not send email right now. Please try again shortly.',
+      error:
+        input.purpose === 'admin_test'
+          ? result.message
+          : 'Could not send email right now. Please try again shortly.',
     };
   }
 
@@ -826,6 +829,14 @@ export async function resolveAdminEmailRecipients(input: {
   return { recipients: Array.from(unique.values()), skipped };
 }
 
+export type AdminBatchFailureReason =
+  | 'missing_key'
+  | 'disabled'
+  | 'validation'
+  | 'quota'
+  | 'http_error'
+  | 'network_error';
+
 export async function sendAdminOnDemandEmails(input: {
   mode: 'single' | 'list' | 'segment';
   singleQuery?: string;
@@ -844,13 +855,30 @@ export async function sendAdminOnDemandEmails(input: {
   ok: boolean;
   sentCount: number;
   skippedCount: number;
+  reason?: AdminBatchFailureReason;
   error?: string;
 }> {
   if (!isResendConfigured()) {
-    return { ok: false, sentCount: 0, skippedCount: 0, error: 'RESEND_API_KEY is not configured.' };
+    return {
+      ok: false,
+      sentCount: 0,
+      skippedCount: 0,
+      reason: 'missing_key',
+      error: 'RESEND_API_KEY is not configured on this server. Set it in Altare environment variables.',
+    };
   }
 
   const settings = await getEmailControlSettings({ bypassCache: true });
+  if (!settings.emailSendingEnabled) {
+    return {
+      ok: false,
+      sentCount: 0,
+      skippedCount: 0,
+      reason: 'disabled',
+      error: 'Email sending master switch is OFF. Re-enable it in Email & Auth Controls before sending.',
+    };
+  }
+
   const resolved = await resolveAdminEmailRecipients({
     mode: input.mode,
     singleQuery: input.singleQuery,
@@ -864,6 +892,7 @@ export async function sendAdminOnDemandEmails(input: {
       ok: false,
       sentCount: 0,
       skippedCount: resolved.skipped,
+      reason: 'validation',
       error: resolved.error || 'No recipients resolved.',
     };
   }
@@ -880,9 +909,10 @@ export async function sendAdminOnDemandEmails(input: {
       ok: false,
       sentCount: 0,
       skippedCount: resolved.skipped,
+      reason: 'quota',
       error:
         resolved.recipients.length === 1
-          ? `Daily cap reached (${sentToday}/${settings.dailySendCap}).`
+          ? `Daily cap reached (${sentToday}/${settings.dailySendCap}). Try again after 00:00 UTC or raise the cap.`
           : `Insufficient headroom: ${resolved.recipients.length} selected, ${allowedBudget} available after reserving ${AUTH_RESERVE_BUFFER} emails for auth verification/reset.`,
     };
   }
@@ -925,6 +955,7 @@ export async function sendAdminOnDemandEmails(input: {
       ok: false,
       sentCount: 0,
       skippedCount: resolved.skipped,
+      reason: batchResult.reason === 'network_error' ? 'network_error' : 'http_error',
       error: batchResult.message,
     };
   }

@@ -41,8 +41,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const snapshot = await getEmailAdminSnapshot();
-  return withCacheControl(NextResponse.json({ snapshot }), CACHE_CONTROL.privateNoStore);
+  try {
+    const snapshot = await getEmailAdminSnapshot();
+    return withCacheControl(NextResponse.json({ snapshot }), CACHE_CONTROL.privateNoStore);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Database error.';
+    return withCacheControl(
+      NextResponse.json({ error: `Could not load email controls: ${detail}` }, { status: 500 }),
+      CACHE_CONTROL.privateNoStore
+    );
+  }
 }
 
 export async function PATCH(request: NextRequest) {
@@ -62,8 +70,13 @@ export async function PATCH(request: NextRequest) {
   const rawBody = await request.json().catch(() => null);
   const parsed = patchSettingsSchema.safeParse(rawBody);
   if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = issue?.path.join('.') || 'settings';
     return withCacheControl(
-      NextResponse.json({ error: 'Invalid email control settings payload.' }, { status: 400 }),
+      NextResponse.json(
+        { error: `Invalid ${field}: ${issue?.message || 'check the entered value.'}` },
+        { status: 400 }
+      ),
       CACHE_CONTROL.privateNoStore
     );
   }
@@ -73,31 +86,39 @@ export async function PATCH(request: NextRequest) {
       ? parseBlockedDomainsInput(parsed.data.blockedDomains)
       : undefined;
 
-  const updated = await updateEmailControlSettings(
-    {
-      ...parsed.data,
-      blockedDomains,
-    },
-    authResult.principal.userId
-  );
+  try {
+    const updated = await updateEmailControlSettings(
+      {
+        ...parsed.data,
+        blockedDomains,
+      },
+      authResult.principal.userId
+    );
 
-  await recordAdminAuditLog({
-    actor: authResult.principal,
-    action: 'email_controls.update',
-    targetType: 'email_controls',
-    targetId: 'default',
-    summary: `Updated email controls (sending=${updated.emailSendingEnabled}, cap=${updated.dailySendCap}/day, requireVerified=${updated.requireVerifiedEmail})`,
-    metadata: {
-      dailySendCap: updated.dailySendCap,
-      cooldownSeconds: updated.cooldownSeconds,
-      hourlyPerEmailCap: updated.hourlyPerEmailCap,
-      hourlyPerIpCap: updated.hourlyPerIpCap,
-      blockedDomainsCount: updated.blockedDomains.length,
-    },
-  });
+    await recordAdminAuditLog({
+      actor: authResult.principal,
+      action: 'email_controls.update',
+      targetType: 'email_controls',
+      targetId: 'default',
+      summary: `Updated email controls (sending=${updated.emailSendingEnabled}, cap=${updated.dailySendCap}/day, requireVerified=${updated.requireVerifiedEmail})`,
+      metadata: {
+        dailySendCap: updated.dailySendCap,
+        cooldownSeconds: updated.cooldownSeconds,
+        hourlyPerEmailCap: updated.hourlyPerEmailCap,
+        hourlyPerIpCap: updated.hourlyPerIpCap,
+        blockedDomainsCount: updated.blockedDomains.length,
+      },
+    });
 
-  const snapshot = await getEmailAdminSnapshot();
-  return withCacheControl(NextResponse.json({ snapshot }), CACHE_CONTROL.privateNoStore);
+    const snapshot = await getEmailAdminSnapshot();
+    return withCacheControl(NextResponse.json({ snapshot }), CACHE_CONTROL.privateNoStore);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Database error.';
+    return withCacheControl(
+      NextResponse.json({ error: `Could not save email controls: ${detail}` }, { status: 500 }),
+      CACHE_CONTROL.privateNoStore
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -142,8 +163,19 @@ export async function POST(request: NextRequest) {
 
   const snapshot = await getEmailAdminSnapshot();
   if (!result.ok) {
+    const status =
+      result.status === 'blocked_missing_key'
+        ? 503
+        : result.status === 'blocked_quota' || result.status === 'blocked_cooldown'
+          ? 429
+          : result.status === 'failed'
+            ? 502
+            : 400;
     return withCacheControl(
-      NextResponse.json({ error: result.error || 'Failed to send test email.', snapshot }, { status: 400 }),
+      NextResponse.json(
+        { error: result.error || 'Failed to send test email.', snapshot },
+        { status }
+      ),
       CACHE_CONTROL.privateNoStore
     );
   }

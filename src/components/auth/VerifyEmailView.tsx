@@ -62,9 +62,15 @@ export function VerifyEmailView({
       });
       const data = (await res.json().catch(() => null)) as { message?: string } | null;
       if (!res.ok) {
+        const fallback =
+          res.status === 429
+            ? 'Too many verification requests. Please wait a minute and try again.'
+            : res.status >= 500
+              ? 'Email service is temporarily unavailable. Please try again shortly.'
+              : 'Unable to send verification email right now.';
         setStatus({
           tone: 'err',
-          text: data?.message || 'Unable to send verification email right now.',
+          text: data?.message || fallback,
         });
         return;
       }

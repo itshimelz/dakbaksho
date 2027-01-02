@@ -45,6 +45,51 @@ function normalizeRecipients(to: string | string[]): string[] {
   return raw.map((item) => item.trim()).filter((item) => item.length > 3 && item.includes('@'));
 }
 
+export function formatResendHttpError(
+  status: number,
+  json: { message?: string; name?: string; statusCode?: number } | null,
+  fallbackLabel: string
+): string {
+  const detail = json?.message?.trim() || json?.name?.trim() || '';
+  const lower = detail.toLowerCase();
+
+  if (status === 401 || lower.includes('api key is invalid')) {
+    return `Resend API key is invalid or revoked (HTTP ${status}). Update RESEND_API_KEY in Altare environment variables.`;
+  }
+  if (lower.includes('only send testing emails to your own email address')) {
+    return 'Resend sandbox restriction: verify dakbaksho.org in Resend Domains to send to other recipients.';
+  }
+  if (lower.includes('domain') && (lower.includes('not verified') || lower.includes('verify'))) {
+    return `Sender domain is not verified in Resend (HTTP ${status}). Verify dakbaksho.org in Resend Domains.${detail ? ` (${detail})` : ''}`;
+  }
+  if (status === 403) {
+    return `Resend rejected this request (HTTP 403). Check API key permissions and verified sender domain.${detail ? ` (${detail})` : ''}`;
+  }
+  if (lower.includes('daily_quota') || lower.includes('daily quota') || lower.includes('quota')) {
+    return `Resend daily sending quota exceeded (HTTP ${status}). Resets at 00:00 UTC.${detail ? ` (${detail})` : ''}`;
+  }
+  if (status === 429) {
+    return `Resend rate limit reached (HTTP 429). Wait a moment and try again.${detail ? ` (${detail})` : ''}`;
+  }
+  if (status === 422) {
+    return `Resend rejected the email payload (HTTP 422): ${detail || 'check sender and recipient email addresses.'}`;
+  }
+  if (status >= 500) {
+    return `Resend service is temporarily unavailable (HTTP ${status}). Please try again shortly.`;
+  }
+  return detail ? `Resend error (HTTP ${status}): ${detail}` : `${fallbackLabel} (HTTP ${status}).`;
+}
+
+function formatResendNetworkError(err: unknown, fallbackLabel: string): string {
+  if (err instanceof Error) {
+    if (err.name === 'TimeoutError' || err.name === 'AbortError') {
+      return `Resend request timed out after ${REQUEST_TIMEOUT_MS / 1000}s. Check connectivity or try again.`;
+    }
+    return `${fallbackLabel}: ${err.message}`;
+  }
+  return `${fallbackLabel}.`;
+}
+
 export async function sendResendEmail(input: ResendEmailInput): Promise<ResendSendResult> {
   const apiKey = readEnv('RESEND_API_KEY');
   if (!apiKey) {
@@ -104,7 +149,7 @@ export async function sendResendEmail(input: ResendEmailInput): Promise<ResendSe
         ok: false,
         reason: 'http_error',
         status: response.status,
-        message: json?.message || json?.name || `Resend returned HTTP ${response.status}.`,
+        message: formatResendHttpError(response.status, json, 'Resend returned an error'),
       };
     }
 
@@ -116,7 +161,7 @@ export async function sendResendEmail(input: ResendEmailInput): Promise<ResendSe
     return {
       ok: false,
       reason: 'network_error',
-      message: err instanceof Error ? err.message : 'Network error sending email.',
+      message: formatResendNetworkError(err, 'Network error sending email'),
     };
   }
 }
@@ -188,7 +233,7 @@ export async function sendResendBatch(
     });
 
     const json = (await response.json().catch(() => null)) as
-      | { data?: Array<{ id?: string }>; message?: string; name?: string }
+      | { data?: Array<{ id?: string }>; message?: string; name?: string; statusCode?: number }
       | null;
 
     if (!response.ok) {
@@ -196,7 +241,7 @@ export async function sendResendBatch(
         ok: false,
         reason: 'http_error',
         status: response.status,
-        message: json?.message || json?.name || `Resend batch returned HTTP ${response.status}.`,
+        message: formatResendHttpError(response.status, json, 'Resend batch returned an error'),
       };
     }
 
@@ -209,7 +254,7 @@ export async function sendResendBatch(
     return {
       ok: false,
       reason: 'network_error',
-      message: err instanceof Error ? err.message : 'Network error sending batch email.',
+      message: formatResendNetworkError(err, 'Network error sending batch email'),
     };
   }
 }

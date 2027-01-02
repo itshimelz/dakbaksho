@@ -3630,6 +3630,19 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
   font-weight: 600;
 }
 
+.admin-mail-confirm-err {
+  margin: 0;
+  padding-block: 0.65rem;
+  padding-inline: 1.25rem;
+  border-top: 1px solid var(--admin-err-border);
+  background: var(--admin-err-bg);
+  color: var(--admin-err-ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+
 .admin-mail-confirm-foot {
   display: flex;
   align-items: center;
@@ -3663,6 +3676,7 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
 
   .admin-mail-confirm-head,
   .admin-mail-confirm-body-wrap,
+  .admin-mail-confirm-err,
   .admin-mail-confirm-foot {
     padding-inline: 1rem;
   }
