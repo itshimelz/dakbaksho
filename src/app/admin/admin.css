@@ -3625,7 +3625,7 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
   padding: 0.5rem 1.05rem;
   border: 1px solid var(--dk-wax, #86201D);
   border-bottom: 3px solid var(--dk-wax-ledge, #4D100E);
-  border-radius: 2px;
+  border-radius: 0;
   background: var(--dk-wax, #86201D);
   color: #FAF4E8;
   font-family: var(--font-stamp);
