@@ -6,10 +6,6 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { getCityById } from '@/lib/constants/cities';
 import {
-  FONT_MAP,
-  FRAME_MAP,
-  INK_MAP,
-  PAPER_MAP,
   SEAL_MAP,
   WAX_COLORS,
 } from '@/lib/constants/stationery';
@@ -221,10 +217,6 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
     item.status === 'LOCKED' && !isLockedNow ? 'SEALED' : item.status;
 
   const cityName = getCityById(item.senderCitySlug)?.name || item.senderCitySlug;
-  const paperMeta = PAPER_MAP[item.stationery.paper];
-  const frameMeta = FRAME_MAP[item.stationery.frame];
-  const inkMeta = INK_MAP[item.stationery.ink];
-  const fontMeta = FONT_MAP[item.stationery.font];
   const sealMeta = SEAL_MAP[item.stationery.seal];
   const stampMeta = getStampById(item.stationery.stamp);
   const waxHex = item.stationery.waxColor || '#7A1F1F';
@@ -409,50 +401,6 @@ export function SharedLinkDetailsPanel({ item, nowMs }: SharedLinkDetailsPanelPr
               </div>
 
               <dl className="shared-spec-list">
-                <div className="shared-spec-row">
-                  <dt>Paper</dt>
-                  <dd>
-                    <span
-                      className="shared-spec-paper-chip"
-                      style={
-                        {
-                          '--chip-bg': paperMeta?.bgHex ?? '#F5EFE0',
-                          '--chip-gaslamp-bg': paperMeta?.gaslampHex ?? '#E6D6B7',
-                          '--chip-tex': paperMeta ? `url('${paperMeta.textureUrl}')` : 'none',
-                        } as React.CSSProperties
-                      }
-                      aria-hidden="true"
-                    />
-                    <span>{paperMeta?.label ?? item.stationery.paper}</span>
-                  </dd>
-                </div>
-
-                <div className="shared-spec-row">
-                  <dt>Border</dt>
-                  <dd>
-                    <span>{frameMeta?.label ?? item.stationery.frame}</span>
-                  </dd>
-                </div>
-
-                <div className="shared-spec-row">
-                  <dt>Ink</dt>
-                  <dd>
-                    <span
-                      className="shared-spec-color-dot"
-                      style={{ backgroundColor: inkMeta?.hex ?? '#2B1F17' }}
-                      aria-hidden="true"
-                    />
-                    <span>{inkMeta?.label ?? item.stationery.ink}</span>
-                  </dd>
-                </div>
-
-                <div className="shared-spec-row">
-                  <dt>Font</dt>
-                  <dd>
-                    <span>{fontMeta?.label ?? item.stationery.font}</span>
-                  </dd>
-                </div>
-
                 <div className="shared-spec-row">
                   <dt>Stamp</dt>
                   <dd>

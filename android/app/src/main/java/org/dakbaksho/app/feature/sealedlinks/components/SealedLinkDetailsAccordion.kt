@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -46,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
-import org.dakbaksho.app.core.theme.letterFontSpec
 import org.dakbaksho.app.core.ui.ArchivalBadge
 import org.dakbaksho.app.core.ui.ArchivalIcons
 import org.dakbaksho.app.core.ui.DashedHorizontalRule
@@ -54,8 +51,6 @@ import org.dakbaksho.app.core.ui.PostageStampGraphic
 import org.dakbaksho.app.core.ui.StampRegistry
 import org.dakbaksho.app.core.ui.WaxSealGraphic
 import org.dakbaksho.app.core.ui.archivalInitials
-import org.dakbaksho.app.core.ui.stationeryInkColor
-import org.dakbaksho.app.core.ui.stationeryPaperColor
 import org.dakbaksho.app.domain.model.SharedLinkItem
 import org.dakbaksho.app.domain.model.SharedLinkStatus
 
@@ -98,10 +93,7 @@ internal fun SealedLinkDetailsAccordion(
     val effectiveStatus = item.effectiveStatus(nowMs)
     val isLockedNow = item.isLockedAt(nowMs)
     val cityName = remember(item.senderCitySlug) { prettyCityLabel(item.senderCitySlug) }
-    val paperBg = stationeryPaperColor(item.stationery.paper, palette.isDark)
-    val textInk = stationeryInkColor(item.stationery.ink)
     val stampMeta = remember(item.stationery.stamp) { StampRegistry.resolve(item.stationery.stamp) }
-    val fontSpec = remember(item.stationery.font) { letterFontSpec(item.stationery.font) }
     val initials = remember(item.senderDisplayName) { archivalInitials(item.senderDisplayName) }
 
     val neutralTone = if (palette.isDark) palette.inkSecondary else Color(0xFF4A3B31)
@@ -596,57 +588,6 @@ internal fun SealedLinkDetailsAccordion(
                     )
                     DashedHorizontalRule(color = palette.inkPrimary.copy(alpha = 0.18f))
                     Spacer(modifier = Modifier.height(6.dp))
-
-                    SpecRowWithVisual(
-                        label = "Paper",
-                        value = paperLabel(item.stationery.paper),
-                        dividerColor = rowRuleColor,
-                        showDivider = true,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .background(paperBg, RectangleShape)
-                                .border(1.dp, Color(0xFF241C18).copy(alpha = 0.38f), RectangleShape),
-                        )
-                    }
-
-                    SpecRowWithVisual(
-                        label = "Border",
-                        value = frameLabel(item.stationery.frame),
-                        dividerColor = rowRuleColor,
-                        showDivider = true,
-                    )
-
-                    SpecRowWithVisual(
-                        label = "Ink",
-                        value = inkLabel(item.stationery.ink),
-                        dividerColor = rowRuleColor,
-                        showDivider = true,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(textInk)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (palette.isDark) {
-                                        palette.inkPrimary.copy(alpha = 0.55f)
-                                    } else {
-                                        Color(0xFF241C18).copy(alpha = 0.28f)
-                                    },
-                                    shape = CircleShape,
-                                ),
-                        )
-                    }
-
-                    SpecRowWithVisual(
-                        label = "Type",
-                        value = fontSpec.label,
-                        dividerColor = rowRuleColor,
-                        showDivider = true,
-                    )
 
                     SpecRowWithVisual(
                         label = "Stamp",

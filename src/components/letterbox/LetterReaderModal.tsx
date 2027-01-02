@@ -9,7 +9,6 @@ import {
   isDestinationHidden,
   isOriginHidden,
 } from '@/lib/postal/addressing';
-import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   format1886Date,
   formatDurationMs,
@@ -467,10 +466,6 @@ export function LetterReaderModal({
   const destHidden = isDestinationHidden(letter);
   const origin = getCityById(letter.senderCity);
   const dest = getCityById(letter.recipientCity);
-  const pMeta = PAPER_MAP[letter.paper];
-  const fMeta = FRAME_MAP[letter.frame];
-  const iMeta = INK_MAP[letter.ink];
-  const fnMeta = FONT_MAP[letter.font] ?? FONT_MAP['font-literary'];
   const originShort = origin.name.split(' (')[0];
   const destShort = dest.name.split(' (')[0];
   const sealInitials =
@@ -586,19 +581,6 @@ export function LetterReaderModal({
                 <div className="reader-detail-cell">
                   <span className="field-caption">Arrived</span>
                   <div className="reader-detail-value">{formatPostalDateTime(letter.arrivesAtMs)}</div>
-                </div>
-                <div className="reader-detail-cell">
-                  <span className="field-caption">Stationery</span>
-                  <div className="reader-detail-value">
-                    {pMeta.label} · {fMeta.label}
-                  </div>
-                </div>
-                <div className="reader-detail-cell">
-                  <span className="field-caption">Ink &amp; Script</span>
-                  <div className="reader-detail-value">
-                    <span className="colophon-swatch" style={{ background: iMeta.hex }} />{' '}
-                    {iMeta.label} · {fnMeta.label}
-                  </div>
                 </div>
               </div>
               </div>

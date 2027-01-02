@@ -15,7 +15,6 @@ import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
 import { getCityById } from '@/lib/constants/cities';
-import { FONT_MAP, FRAME_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
   registerNativeBackHandler,
   setNativeReaderEdgeGestures,
@@ -125,10 +124,6 @@ export function SealedLetterView({
   const originShort = useMemo(() => origin.name.split(' (')[0], [origin.name]);
   const datelineOrigin = `${originShort}, ${origin.region}`;
   const datelineDate = useMemo(() => format1886Date(exportRecord.sentAtMs), [exportRecord.sentAtMs]);
-  const pMeta = PAPER_MAP[exportRecord.paper];
-  const fMeta = FRAME_MAP[exportRecord.frame];
-  const iMeta = INK_MAP[exportRecord.ink];
-  const fnMeta = FONT_MAP[exportRecord.font] ?? FONT_MAP['font-literary'];
 
   const handleFolioSizeChange = useCallback((next: { width: number; height: number }) => {
     setFolioSize((prev) =>
@@ -416,19 +411,6 @@ export function SealedLetterView({
                 <span className="field-caption">Posted</span>
                 <div className="reader-detail-value">
                   {formatPostalDateTime(exportRecord.sentAtMs)}
-                </div>
-              </div>
-              <div className="reader-detail-cell">
-                <span className="field-caption">Stationery</span>
-                <div className="reader-detail-value">
-                  {pMeta.label} · {fMeta.label}
-                </div>
-              </div>
-              <div className="reader-detail-cell">
-                <span className="field-caption">Ink &amp; Script</span>
-                <div className="reader-detail-value">
-                  <span className="colophon-swatch" style={{ background: iMeta.hex }} />{' '}
-                  {iMeta.label} · {fnMeta.label}
                 </div>
               </div>
             </div>
