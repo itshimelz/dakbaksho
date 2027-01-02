@@ -10,6 +10,7 @@ import {
   type AdminPollIntervalMs,
 } from '@/lib/admin/use-admin-queries';
 import { RefreshIcon } from '@/components/icons/PostalIcons';
+import { AdminCopyValue } from './AdminCopyValue';
 import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
 import { AdminInfoTip, AdminTooltip } from './AdminTooltip';
 import { AdminSealedQuotaCard } from './AdminSealedQuotaCard';
@@ -183,9 +184,14 @@ export function AdminOverviewClient({
         accessorFn: (row) => row.poBoxCode,
         header: 'PO Box / Handle',
         cell: ({ row }) => (
-          <span className="admin-mono admin-nowrap">
-            {row.original.poBoxCode}
-            {row.original.handle ? ` · @${row.original.handle}` : ''}
+          <span className="admin-copy-pair admin-mono admin-nowrap">
+            <AdminCopyValue value={row.original.poBoxCode} label="PO Box" />
+            {row.original.handle && (
+              <>
+                <span className="admin-copy-sep" aria-hidden="true">·</span>
+                <AdminCopyValue value={`@${row.original.handle}`} label="handle" />
+              </>
+            )}
           </span>
         ),
       },

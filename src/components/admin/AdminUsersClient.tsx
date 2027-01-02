@@ -15,6 +15,7 @@ import type {
   AdminUserVerifiedFilter,
   ListAdminUsersResult,
 } from '@/lib/admin/users';
+import { AdminCopyValue } from './AdminCopyValue';
 import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
 import { AdminInfoTip } from './AdminTooltip';
 
@@ -176,7 +177,11 @@ export function AdminUsersClient({
                 {isSelf && <span className="admin-tag">You</span>}
                 {!user.emailVerified && <span className="admin-tag warn">Unverified</span>}
               </span>
-              <span className="admin-mod-note">{user.email}</span>
+              <AdminCopyValue
+                value={user.email}
+                label="email"
+                className="admin-mod-note"
+              />
             </div>
           );
         },
@@ -189,10 +194,19 @@ export function AdminUsersClient({
           const user = row.original;
           return (
             <div className="admin-mod-term-cell admin-mono admin-nowrap">
-              <span>{user.poBoxCode}</span>
-              <span className="admin-mod-note">
-                {user.handle ? `@${user.handle}` : 'No handle'}
-                {user.aliasCount > 0 ? ` · ${user.aliasCount} alias` : ''}
+              <AdminCopyValue value={user.poBoxCode} label="PO Box" />
+              <span className="admin-copy-pair admin-mod-note">
+                {user.handle ? (
+                  <AdminCopyValue value={`@${user.handle}`} label="handle" />
+                ) : (
+                  <span>No handle</span>
+                )}
+                {user.aliasCount > 0 && (
+                  <>
+                    <span className="admin-copy-sep" aria-hidden="true">·</span>
+                    <span>{user.aliasCount} alias</span>
+                  </>
+                )}
               </span>
             </div>
           );
