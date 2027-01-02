@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import '@/app/styles/desk-clarity.css';
 import '@/app/styles/guest-coupon.css';
@@ -8,20 +8,17 @@ import {
   DeskWalkthrough,
   hasSeenDeskWalkthrough,
 } from '@/components/desk/DeskWalkthrough';
+import { DeskToolbar } from '@/components/desk/DeskToolbar';
+import { DeskPaperSheet } from '@/components/desk/DeskPaperSheet';
+import { DeskRecipientForm } from '@/components/desk/DeskRecipientForm';
+import { DeskPostcardPreview } from '@/components/desk/DeskPostcardPreview';
 import { getCityById } from '@/lib/constants/cities';
-import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
 import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
   FONT_MAP,
-  FRAMES,
-  INK_MAP,
-  INKS,
   isSameStationeryTheme,
   MAX_LETTER_WORDS,
-  PAPERS,
-  SEALS,
   type StationeryTheme,
-  WAX_COLORS,
 } from '@/lib/constants/stationery';
 import { playVintageSound } from '@/lib/audio/vintage-sound';
 import {
@@ -33,64 +30,13 @@ import {
   getInitials,
   hasNonAscii,
 } from '@/lib/postal/transit';
-import {
-  domToInlineMarkup,
-  getFormatCommandFromKeyEvent,
-  inlineMarkupToSafeHtml,
-  stripInlineFormat,
-} from '@/lib/postal/inline-format';
+import { stripInlineFormat } from '@/lib/postal/inline-format';
 import { pickPostcardVariant, POSTCARD_THEMES } from '@/lib/postal/postcard-variants';
-import { PostcardCancelWaves } from '@/components/postal/PostcardEmblem';
 import { getDefaultPostcardNote, pickRandomPostcardNote } from '@/lib/postal/postcard-notes';
 import { pickRandomPostcardNote as pickRandomDeskNote } from '@/lib/constants/random-notes';
 import { usePostalPrompts } from '@/lib/queries/use-postal-prompts';
-import type { RandomPostcardNote } from '@/types/random-notes';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  AtlasIcon,
-  ChevronDownIcon,
-  ClockIcon,
-  CornerFiligreeSvg,
-  SealLinkIcon,
-  StampSealIcon,
-  StationeryIcon,
-} from '@/components/icons/PostalIcons';
-import { getStampById } from '@/lib/stamps';
-import { StampPicker } from '@/components/postal/StampPicker';
-import { StampSvg } from '@/components/postal/StampSvg';
-import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
-import { FontPicker } from '@/components/ui/FontPicker';
-import { Popover } from '@/components/ui/Popover';
-import { hasNativeBottomSheets, openNativePickerSheet } from '@/lib/native-bridge';
+import type { RandomNoteLanguage, RandomPostcardNote } from '@/types/random-notes';
 import { useSealedLinkDispatch } from '@/components/desk/sealed-link/useSealedLinkDispatch';
-
-const SealedLinkFormPanel = dynamic(
-  () =>
-    import('@/components/desk/sealed-link/SealedLinkFormPanel').then(
-      (m) => m.SealedLinkFormPanel
-    ),
-  { ssr: false }
-);
-const SealedLinkPreviewCard = dynamic(
-  () =>
-    import('@/components/desk/sealed-link/SealedLinkPreviewCard').then(
-      (m) => m.SealedLinkPreviewCard
-    ),
-  { ssr: false }
-);
-const SealedLinkResultModal = dynamic(
-  () =>
-    import('@/components/desk/sealed-link/SealedLinkResultModal').then(
-      (m) => m.SealedLinkResultModal
-    ),
-  { ssr: false }
-);
-import { MusicPickerPopover } from '@/components/music/MusicPickerPopover';
-import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
-import { InfoTip } from '@/components/ui/InfoTip';
-import { Button } from '@/components/ui/primitives';
-import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { countWords } from '@/lib/atlas/atlas-engine';
 import {
@@ -105,7 +51,15 @@ import {
 import { getGuestDeskToken, guestAuthHeaders } from '@/lib/postal/guest-desk';
 import { encryptLetterForPair } from '@/lib/security/e2ee';
 import type { DeskContact, DeskDraft } from '@/types/desk';
-import type { LetterRecord, NameVisibility } from '@/types/postal';
+import type { AttachedMusicTrack, LetterRecord, NameVisibility } from '@/types/postal';
+
+const SealedLinkResultModal = dynamic(
+  () =>
+    import('@/components/desk/sealed-link/SealedLinkResultModal').then(
+      (m) => m.SealedLinkResultModal
+    ),
+  { ssr: false }
+);
 
 interface ResolvedAddressData {
   displayName?: string | null;
@@ -327,16 +281,6 @@ async function fetchAddressResolution(
   };
 }
 
-const CONTACT_AVATAR_TONES = ['crimson', 'pine', 'indigo', 'ochre'] as const;
-
-function getContactAvatarTone(seed: string): (typeof CONTACT_AVATAR_TONES)[number] {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return CONTACT_AVATAR_TONES[hash % CONTACT_AVATAR_TONES.length];
-}
-
 export const WritingDesk = React.memo(function WritingDesk({
   draft,
   onDraftChange,
@@ -386,8 +330,6 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [mobilePane, setMobilePane] = useState<'write' | 'dispatch'>('write');
   const [dispatchChannel, setDispatchChannel] = useState<'postal' | 'sealed_link'>('postal');
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
-  const postalTabRef = useRef<HTMLButtonElement | null>(null);
-  const sealedTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (hasSeenDeskWalkthrough()) {
@@ -430,6 +372,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       setDispatchChannel('postal');
     }
   }, [canCreateSealedLink, dispatchChannel]);
+
   const deskRootRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -469,6 +412,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     window.addEventListener('keydown', handleDeskArrowNav);
     return () => window.removeEventListener('keydown', handleDeskArrowNav);
   }, [mobilePane, openPopover]);
+
   const [draftPill, setDraftPill] = useState('Draft Saved');
   const [submitting, setSubmitting] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
@@ -477,9 +421,6 @@ export const WritingDesk = React.memo(function WritingDesk({
     tone: 'idle' | 'checking' | 'ok' | 'warn' | 'err';
     label: string;
   }>({ tone: 'idle', label: '' });
-  const [showRecipientName, setShowRecipientName] = useState(false);
-  const [showPostalDetails, setShowPostalDetails] = useState(false);
-  const [showSenderDetails, setShowSenderDetails] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -577,8 +518,8 @@ export const WritingDesk = React.memo(function WritingDesk({
       window.removeEventListener('focus', onActive);
     };
   }, [isSignedIn, fetchDispatchChallenge]);
+
   const [isMutualContact, setIsMutualContact] = useState(false);
-  const [addressBookQuery, setAddressBookQuery] = useState('');
   const [verifiedAddress, setVerifiedAddress] = useState<{
     lookupValue: string;
     isPostalEmail: boolean;
@@ -593,42 +534,18 @@ export const WritingDesk = React.memo(function WritingDesk({
   draftRef.current = draft;
   const onDraftChangeRef = useRef(onDraftChange);
   onDraftChangeRef.current = onDraftChange;
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+  const savedDefaultThemeRef = useRef(savedDefaultTheme);
+  savedDefaultThemeRef.current = savedDefaultTheme;
   const verifiedAddressRef = useRef(verifiedAddress);
   verifiedAddressRef.current = verifiedAddress;
   const lastRetryNonceRef = useRef<number>(0);
-  const stationeryTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const stampTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const addressTriggerRef = useRef<HTMLButtonElement | null>(null);
   const bodyEditorRef = useRef<HTMLDivElement | null>(null);
   const lastSyncedBodyRef = useRef<string | null>(null);
   const lastValidBodyHtmlRef = useRef<string>('');
 
   const wordCount = useMemo(() => countWords(stripInlineFormat(draft.body)), [draft.body]);
-
-  useEffect(() => {
-    const el = bodyEditorRef.current;
-    if (!el) return;
-    if (lastSyncedBodyRef.current === draft.body) return;
-    const html = inlineMarkupToSafeHtml(draft.body);
-    el.innerHTML = html;
-    lastSyncedBodyRef.current = draft.body;
-    lastValidBodyHtmlRef.current = html;
-  }, [draft.body]);
-  const wordRatio = Math.min(1, wordCount / MAX_LETTER_WORDS);
-  const wordRingCircumference = 2 * Math.PI * 6.5;
-  const wordRingDashOffset = wordRingCircumference * (1 - wordRatio);
-  const wordLimitState =
-    wordCount >= MAX_LETTER_WORDS
-      ? ' at-limit'
-      : wordCount >= Math.floor(MAX_LETTER_WORDS * 0.9)
-        ? ' near-limit'
-        : '';
-  const wordRingState =
-    wordCount >= Math.floor(MAX_LETTER_WORDS * 0.95)
-      ? ' is-danger'
-      : wordCount >= Math.floor(MAX_LETTER_WORDS * 0.75)
-        ? ' is-warn'
-        : ' is-ok';
   const isCouponReply = Boolean(draft.replyViaCoupon && draft.replyToId);
   const canUseExpress =
     isMutualContact && !draft.anonymous && !isCouponReply && Boolean(draft.recipientCity);
@@ -760,7 +677,7 @@ export const WritingDesk = React.memo(function WritingDesk({
     onResetBodyEditor: handleResetBodyEditor,
     onResetTurnstile: handleResetTurnstile,
   });
-  const promptLang = selectedFontLang === 'bn' ? 'bn' : 'en';
+  const promptLang: RandomNoteLanguage = selectedFontLang === 'bn' ? 'bn' : 'en';
   const { data: randomPromptsPool } = usePostalPrompts(promptLang);
 
   const trimmedPlainBody = stripInlineFormat(draft.body).trim();
@@ -775,13 +692,14 @@ export const WritingDesk = React.memo(function WritingDesk({
     setFallbackPostcardNote((prev) => pickRandomPostcardNote(selectedFontLang, prev));
   }, [selectedFontLang]);
 
+  const deferredBody = useDeferredValue(draft.body);
   const previewBodySnippet = useMemo(() => {
-    const plain = stripInlineFormat(draft.body).replace(/\s+/g, ' ').trim();
+    const plain = stripInlineFormat(deferredBody).replace(/\s+/g, ' ').trim();
     if (!plain) {
       return fallbackPostcardNote;
     }
     return plain.length > 170 ? `${plain.slice(0, 167).trimEnd()}…` : plain;
-  }, [draft.body, fallbackPostcardNote]);
+  }, [deferredBody, fallbackPostcardNote]);
   const previewSalutation = draft.salutation.trim()
     ? draft.salutation.trim()
     : selectedFontLang === 'bn'
@@ -791,23 +709,16 @@ export const WritingDesk = React.memo(function WritingDesk({
       : draft.recipientName.trim()
         ? `Dear ${draft.recipientName.trim()},`
         : 'Dear Correspondent,';
+  const toolbarSealInitials = draft.anonymous
+    ? activeSenderDisplay
+      ? getInitials(activeSenderDisplay)
+      : 'AN'
+    : getInitials(draft.senderName || 'G');
   const previewSealInitials = draft.anonymous
     ? activeSenderDisplay
       ? getInitials(activeSenderDisplay)
       : 'AN'
     : getInitials(activeSenderDisplay || 'G');
-  const filteredContacts = useMemo(() => {
-    const q = addressBookQuery.trim().toLowerCase();
-    if (!q) return contacts;
-    return contacts.filter((c) => {
-      const cityName = getCityById(c.city).name.toLowerCase();
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.poBox.toLowerCase().includes(q) ||
-        cityName.includes(q)
-      );
-    });
-  }, [contacts, addressBookQuery]);
   const todayLabel = useMemo(() => format1886Date(Date.now()), []);
   const arrivalLabel = useMemo(() => {
     if (!transit) return '';
@@ -817,6 +728,12 @@ export const WritingDesk = React.memo(function WritingDesk({
     const mm = String(d.getMinutes()).padStart(2, '0');
     return `${format1886Date(targetMs)} · ${hh}:${mm}`;
   }, [transit]);
+
+  const outgoingPendingKey = outgoingPendingAddresses.join('\n');
+  const stableOutgoingPendingAddresses = useMemo(
+    () => (outgoingPendingKey ? outgoingPendingKey.split('\n') : []),
+    [outgoingPendingKey]
+  );
 
   useEffect(() => {
     setDraftPill('Drafting...');
@@ -1045,10 +962,13 @@ export const WritingDesk = React.memo(function WritingDesk({
     );
   }, [draft.anonymous, verifiedAddress]);
 
-  function pickStyle(patch: Partial<DeskDraft>, sound: 'paper' | 'stamp' = 'paper') {
-    onDraftChange(patch);
-    playVintageSound(sound, soundEnabled);
-  }
+  const pickStyle = useCallback(
+    (patch: Partial<DeskDraft>, sound: 'paper' | 'stamp' = 'paper') => {
+      onDraftChangeRef.current(patch);
+      playVintageSound(sound, soundEnabledRef.current);
+    },
+    []
+  );
 
   useEffect(() => {
     setDispatchError(null);
@@ -1217,7 +1137,7 @@ export const WritingDesk = React.memo(function WritingDesk({
       recipientCity: isHiddenCouponDestination ? UNDISCLOSED_ORIGIN_SLUG : effectiveRecipientCity,
       recipientPoBoxCode: draft.recipientIdentifier || undefined,
       salutation: effectiveSalutation,
-      body: draft.body, 
+      body: draft.body,
       closing: effectiveClosing,
       paper: draft.paper,
       frame: draft.frame,
@@ -1301,7 +1221,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         ...basePayload,
         encryptionVersion: 0,
         salutation: effectiveSalutation,
-        body: draft.body, 
+        body: draft.body,
         closing: effectiveClosing,
       };
 
@@ -1334,7 +1254,7 @@ export const WritingDesk = React.memo(function WritingDesk({
               }
             }
             const envelope = await encryptLetterForPair(
-              { salutation: effectiveSalutation, body: draft.body,  closing: effectiveClosing },
+              { salutation: effectiveSalutation, body: draft.body, closing: effectiveClosing },
               recipientPub,
               senderPub
             );
@@ -1436,6 +1356,182 @@ export const WritingDesk = React.memo(function WritingDesk({
     }
   }
 
+  const dispatchRef = useRef(handleDispatch);
+  dispatchRef.current = handleDispatch;
+  const createSealedLinkRef = useRef(sealedLink.handleCreateSealedLink);
+  createSealedLinkRef.current = sealedLink.handleCreateSealedLink;
+
+  const handleDispatchClick = useCallback(() => {
+    void dispatchRef.current();
+  }, []);
+
+  const handleCreateSealedLinkClick = useCallback(() => {
+    void createSealedLinkRef.current();
+  }, []);
+
+  const handleToggleToolbarPopover = useCallback((target: 'stationery' | 'stamp' | 'music') => {
+    setOpenPopover((prev) => (prev === target ? null : target));
+  }, []);
+
+  const handleToggleAddressPopover = useCallback(() => {
+    setOpenPopover((prev) => (prev === 'address' ? null : 'address'));
+  }, []);
+
+  const handleClosePopover = useCallback(() => {
+    setOpenPopover(null);
+  }, []);
+
+  const handleSelectTrack = useCallback((track: AttachedMusicTrack | null) => {
+    onDraftChangeRef.current({ attachedTrack: track });
+  }, []);
+
+  const handleRemoveTrack = useCallback(() => {
+    onDraftChangeRef.current({ attachedTrack: null });
+  }, []);
+
+  const randomNoteStateRef = useRef({
+    canInsertRandomNote,
+    promptLang,
+    activeRandomNoteId: activeRandomNote?.id ?? null,
+    randomPromptsPool,
+  });
+  randomNoteStateRef.current = {
+    canInsertRandomNote,
+    promptLang,
+    activeRandomNoteId: activeRandomNote?.id ?? null,
+    randomPromptsPool,
+  };
+
+  const handleInsertRandomNote = useCallback(() => {
+    const {
+      canInsertRandomNote: canInsert,
+      promptLang: lang,
+      activeRandomNoteId,
+      randomPromptsPool: pool,
+    } = randomNoteStateRef.current;
+    if (!canInsert) return;
+    const nextNote = pickRandomDeskNote(lang, activeRandomNoteId, pool);
+    setActiveRandomNote(nextNote);
+    onDraftChangeRef.current({ body: nextNote.body });
+  }, []);
+
+  const handleClearBody = useCallback(() => {
+    setActiveRandomNote(null);
+    onDraftChangeRef.current({ body: '' });
+    bodyEditorRef.current?.focus();
+  }, []);
+
+  const handleSalutationChange = useCallback((value: string) => {
+    onDraftChangeRef.current({ salutation: value });
+  }, []);
+
+  const handleBodyChange = useCallback((value: string) => {
+    onDraftChangeRef.current({ body: value });
+  }, []);
+
+  const handleClosingChange = useCallback((value: string) => {
+    onDraftChangeRef.current({ closing: value });
+  }, []);
+
+  const draftAnonymousRef = useRef(draft.anonymous);
+  draftAnonymousRef.current = draft.anonymous;
+
+  const handleSenderSignatureChange = useCallback((value: string) => {
+    if (draftAnonymousRef.current) {
+      onDraftChangeRef.current({ anonymousAlias: value });
+    } else {
+      onDraftChangeRef.current({ senderName: value });
+    }
+  }, []);
+
+  const handleApplyDefaultTheme = useCallback(() => {
+    if (savedDefaultThemeRef.current) {
+      pickStyle(savedDefaultThemeRef.current, 'paper');
+    }
+  }, [pickStyle]);
+
+  const handleContinuePostal = useCallback(() => {
+    setDispatchChannel('postal');
+    setMobilePane('dispatch');
+  }, []);
+
+  const handleContinueSealedLink = useCallback(() => {
+    setDispatchChannel('sealed_link');
+    setMobilePane('dispatch');
+  }, []);
+
+  const handleCtrlEnterDispatch = useCallback(() => {
+    setMobilePane('dispatch');
+  }, []);
+
+  const handleBackToWrite = useCallback(() => {
+    setMobilePane('write');
+  }, []);
+
+  const clearSealedError = sealedLink.clearSealedError;
+  const handleSelectChannel = useCallback(
+    (channel: 'postal' | 'sealed_link') => {
+      setDispatchChannel(channel);
+      setDispatchError(null);
+      clearSealedError();
+    },
+    [clearSealedError]
+  );
+
+  const handleRetryVerify = useCallback(() => {
+    setVerifyNonce((n) => n + 1);
+  }, []);
+
+  const handleSelectContact = useCallback((contact: DeskContact) => {
+    autoFilledRecipientNameRef.current = contact.name;
+    onDraftChangeRef.current({
+      recipientName: contact.name,
+      recipientCity: contact.city,
+      recipientIdentifier: contact.poBox,
+    });
+  }, []);
+
+  const handleRecipientIdentifierChange = useCallback((value: string) => {
+    onDraftChangeRef.current({ recipientIdentifier: value });
+  }, []);
+
+  const handleRecipientNameChange = useCallback((value: string) => {
+    autoFilledRecipientNameRef.current = null;
+    onDraftChangeRef.current({ recipientName: value });
+  }, []);
+
+  const handleExpressDeliveryChange = useCallback((checked: boolean) => {
+    onDraftChangeRef.current({ expressDelivery: checked });
+  }, []);
+
+  const handleAnonymousChange = useCallback((checked: boolean) => {
+    onDraftChangeRef.current({ anonymous: checked });
+  }, []);
+
+  const handleAnonymousAliasChange = useCallback((value: string) => {
+    onDraftChangeRef.current({ anonymousAlias: value });
+  }, []);
+
+  const handleSenderCityChange = useCallback((cityId: string) => {
+    onDraftChangeRef.current({ senderCity: cityId });
+  }, []);
+
+  const handleCloseWalkthrough = useCallback(() => {
+    setWalkthroughOpen(false);
+  }, []);
+
+  const toolbarOpenPopover =
+    openPopover === 'stationery' || openPopover === 'stamp' || openPopover === 'music'
+      ? openPopover
+      : null;
+
+  const destCityLabel = dest ? `${dest.name} · ${dest.postCode}` : null;
+  const transitMetaLabel = transit ? `${transit.carrier} · ${transit.postage}` : null;
+  const readyLineText =
+    dest && transit
+      ? `${draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
+      : 'Enter a verified recipient address to post';
+
   return (
     <main ref={deskRootRef} id="view-desk" className="view-panel active view-panel-contents">
       <nav
@@ -1494,1501 +1590,190 @@ export const WritingDesk = React.memo(function WritingDesk({
 
       <div id="deskGrid" className="desk-grid" data-mobile-pane={mobilePane}>
         <section id="deskWritePane" aria-label="Letter Composition Desk">
-          <div className="desk-toolbar">
-            <div className="popover-group">
-              <div className="popover-anchor">
-                <button
-                  ref={stationeryTriggerRef}
-                  type="button"
-                  className={`popover-trigger${openPopover === 'stationery' ? ' open' : ''}`}
-                  aria-expanded={openPopover === 'stationery'}
-                  onClick={() => setOpenPopover(openPopover === 'stationery' ? null : 'stationery')}
-                >
-                  <StationeryIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>Paper</span>
-                  <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
-                </button>
-                <Popover
-                  open={openPopover === 'stationery'}
-                  onClose={() => setOpenPopover(null)}
-                  title="Stationery & script"
-                  triggerRef={stationeryTriggerRef}
-                  alwaysPopover
-                >
-                  <div className="style-popover-stack">
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Paper stock</span>
-                      <div className="style-swatch-grid">
-                        {PAPERS.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            className={`choice-chip style-chip-preview${draft.paper === p.id ? ' active' : ''}`}
-                            aria-pressed={draft.paper === p.id}
-                            onClick={() => pickStyle({ paper: p.id })}
-                          >
-                            <span className={`mini-paper-swatch preview-${p.id}`} aria-hidden="true" />
-                            <span className="style-chip-label">{p.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Border style</span>
-                      <div className="style-swatch-grid">
-                        {FRAMES.map((f) => (
-                          <button
-                            key={f.id}
-                            type="button"
-                            className={`choice-chip style-chip-preview${draft.frame === f.id ? ' active' : ''}`}
-                            aria-pressed={draft.frame === f.id}
-                            onClick={() => pickStyle({ frame: f.id })}
-                          >
-                            <span className={`mini-frame-swatch preview-${f.id}`} aria-hidden="true" />
-                            <span className="style-chip-label">{f.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Fountain ink</span>
-                      <div className="style-swatch-grid">
-                        {INKS.map((i) => (
-                          <button
-                            key={i.id}
-                            type="button"
-                            className={`choice-chip style-chip-preview${draft.ink === i.id ? ' active' : ''}`}
-                            aria-pressed={draft.ink === i.id}
-                            onClick={() => pickStyle({ ink: i.id })}
-                          >
-                            <span
-                              className="mini-ink-swatch"
-                              style={{ backgroundColor: i.hex }}
-                              aria-hidden="true"
-                            >
-                              Aa
-                            </span>
-                            <span className="style-chip-label">{i.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Letter script (English &amp; বাংলা)</span>
-                      <FontPicker
-                        compact
-                        value={draft.font}
-                        onChange={(font) => pickStyle({ font })}
-                      />
-                    </div>
-                  </div>
-                </Popover>
-              </div>
+          <DeskToolbar
+            paper={draft.paper}
+            frame={draft.frame}
+            ink={draft.ink}
+            font={draft.font}
+            stamp={draft.stamp}
+            seal={draft.seal}
+            waxColor={draft.waxColor}
+            attachedTrack={draft.attachedTrack ?? null}
+            sealInitials={toolbarSealInitials}
+            openPopover={toolbarOpenPopover}
+            canInsertRandomNote={canInsertRandomNote}
+            isBodyEmpty={isBodyEmpty}
+            selectedFontLang={selectedFontLang}
+            onTogglePopover={handleToggleToolbarPopover}
+            onClosePopover={handleClosePopover}
+            onPickStyle={pickStyle}
+            onSelectTrack={handleSelectTrack}
+            onInsertRandomNote={handleInsertRandomNote}
+            onClearBody={handleClearBody}
+          />
 
-              <div className="popover-anchor">
-                <button
-                  ref={stampTriggerRef}
-                  type="button"
-                  className={`popover-trigger${openPopover === 'stamp' ? ' open' : ''}`}
-                  aria-expanded={openPopover === 'stamp'}
-                  onClick={() => setOpenPopover(openPopover === 'stamp' ? null : 'stamp')}
-                >
-                  <StampSealIcon className="btn-svg-ico btn-ico-sm" />
-                  <span>Stamp</span>
-                  <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
-                </button>
-                <Popover
-                  open={openPopover === 'stamp'}
-                  onClose={() => setOpenPopover(null)}
-                  title="Stamp & wax seal"
-                  triggerRef={stampTriggerRef}
-                  alwaysPopover
-                >
-                  <div className="style-popover-stack">
-                    <div className="style-live-strip" aria-label="Selected stamp and wax seal preview">
-                      <span className="style-live-label">Preview</span>
-                      <div className="style-live-marks">
-                        <StampSvg stampId={draft.stamp} size={32} />
-                        <WaxSealSvg
-                          sealId={draft.seal}
-                          initials={
-                            draft.anonymous
-                              ? activeSenderDisplay
-                                ? getInitials(activeSenderDisplay)
-                                : 'AN'
-                              : getInitials(draft.senderName || 'G')
-                          }
-                          size={30}
-                          color={draft.waxColor}
-                        />
-                      </div>
-                    </div>
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Stamp</span>
-                      <StampPicker
-                        value={draft.stamp}
-                        onSelect={(stamp) => pickStyle({ stamp }, 'stamp')}
-                      />
-                    </div>
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Wax seal emblem</span>
-                      <div className="seal-grid">
-                        {SEALS.map((se) => (
-                          <button
-                            key={se.id}
-                            type="button"
-                            className={`seal-btn${draft.seal === se.id ? ' active' : ''}`}
-                            aria-pressed={draft.seal === se.id}
-                            onClick={() => pickStyle({ seal: se.id }, 'stamp')}
-                          >
-                            <WaxSealSvg
-                              sealId={se.id}
-                              initials={
-                                draft.anonymous
-                                  ? activeSenderDisplay
-                                    ? getInitials(activeSenderDisplay)
-                                    : 'AN'
-                                  : getInitials(draft.senderName || 'G')
-                              }
-                              size={28}
-                              color={draft.waxColor}
-                            />
-                            <span className="stamp-caption">{se.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="popover-section style-group-box">
-                      <span className="field-caption">Sealing wax color</span>
-                      <div className="style-swatch-grid">
-                        {WAX_COLORS.map((w) => (
-                          <button
-                            key={w.id}
-                            type="button"
-                            className={`choice-chip style-chip-preview${draft.waxColor === w.id ? ' active' : ''}`}
-                            aria-pressed={draft.waxColor === w.id}
-                            onClick={() => pickStyle({ waxColor: w.id }, 'stamp')}
-                          >
-                            <span
-                              className="mini-wax-swatch"
-                              style={{ backgroundColor: w.id }}
-                              aria-hidden="true"
-                            />
-                            <span className="style-chip-label">{w.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </Popover>
-              </div>
-
-              <MusicPickerPopover
-                open={openPopover === 'music'}
-                onToggle={() => setOpenPopover(openPopover === 'music' ? null : 'music')}
-                onClose={() => setOpenPopover(null)}
-                selectedTrack={draft.attachedTrack ?? null}
-                onSelectTrack={(track) => onDraftChange({ attachedTrack: track })}
-              />
-            </div>
-            {(canInsertRandomNote || !isBodyEmpty) && (
-              <div className="desk-toolbar-utils">
-                {canInsertRandomNote && (
-                  <button
-                    type="button"
-                    className="desk-tool-btn"
-                    title={
-                      selectedFontLang === 'bn'
-                        ? 'Insert a random short Bengali postcard note'
-                        : 'Insert a random short English postcard note'
-                    }
-                    onClick={() => {
-                      if (!canInsertRandomNote) return;
-                      const nextNote = pickRandomDeskNote(
-                        promptLang,
-                        activeRandomNote?.id ?? null,
-                        randomPromptsPool
-                      );
-                      setActiveRandomNote(nextNote);
-                      onDraftChange({ body: nextNote.body });
-                    }}
-                  >
-                    Random
-                  </button>
-                )}
-                {!isBodyEmpty && (
-                  <button
-                    type="button"
-                    className="desk-tool-btn desk-tool-btn--clear"
-                    onClick={() => {
-                      setActiveRandomNote(null);
-                      onDraftChange({ body: '' });
-                      bodyEditorRef.current?.focus();
-                    }}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {replyLabel && (
-            <div id="replyContextBar" className="reply-context-bar visible" role="status">
-              <span id="replyContextLabel" className="reply-context-label">{replyLabel}</span>
-              <Button
-                variant="ghost"
-                size="xs"
-                id="clearReplyContextBtn"
-                className="reply-context-clear-btn"
-                onClick={onClearReply}
-              >
-                Clear
-              </Button>
-            </div>
-          )}
-
-          <div className="letter-sheet-frame">
-            {draft.attachedTrack && (
-              <LetterGramophoneBar
-                track={draft.attachedTrack}
-                compact
-                attached
-                paperStock={draft.paper}
-                onRemove={() => onDraftChange({ attachedTrack: null })}
-              />
-            )}
-            <div
-              id="letterSheet"
-              className={`letter-sheet ${draft.paper} ${draft.frame} ${draft.ink} ${draft.font}`}
-            >
-              <div className="sheet-corner-ornament tl" aria-hidden="true">
-                <CornerFiligreeSvg />
-              </div>
-              <div className="sheet-corner-ornament tr" aria-hidden="true">
-                <CornerFiligreeSvg />
-              </div>
-              <div className="sheet-corner-ornament bl" aria-hidden="true">
-                <CornerFiligreeSvg />
-              </div>
-              <div className="sheet-corner-ornament br" aria-hidden="true">
-                <CornerFiligreeSvg />
-              </div>
-              <img
-                className="letter-watermark-art"
-                src="/assets/images/brass-posthorn-crest.webp"
-                alt=""
-                aria-hidden="true"
-              />
-              <div className="letter-crease-top" aria-hidden="true" />
-              <div className="letter-crease-bottom" aria-hidden="true" />
-
-              <div className="letterhead-crest">
-                <span
-                  id="letterheadMonogram"
-                  className={`letterhead-monogram${monogramIsIndic ? ' letterhead-monogram--indic' : ''}`}
-                >
-                  {monogram}
-                </span>
-              </div>
-
-              <div className="letter-dateline">
-                <span id="sheetOriginPreview" className="sheet-origin-label">
-                  {draft.anonymous
-                    ? 'Origin hidden · Anonymous'
-                    : `${origin.name}, ${origin.region}`}
-                </span>
-                <span id="sheetDatePreview" className="sheet-date-label">
-                  {todayLabel}
-                </span>
-              </div>
-
-              <div>
-                <label htmlFor="letterSalutation" className="sr-only">
-                  Salutation
-                </label>
-                <input
-                  id="letterSalutation"
-                  type="text"
-                  className="vintage-input salutation-input"
-                  value={draft.salutation}
-                  onChange={(e) => onDraftChange({ salutation: e.target.value })}
-                  placeholder={FONT_MAP[draft.font]?.lang === 'bn' ? 'প্রিয় সুহৃদ,' : 'My Dearest Friend,'}
-                />
-              </div>
-
-              <div className="letter-body-field">
-                <label htmlFor="letterBody" className="sr-only">
-                  Correspondence
-                </label>
-                <div
-                  id="letterBody"
-                  ref={bodyEditorRef}
-                  role="textbox"
-                  aria-multiline="true"
-                  aria-label="Correspondence"
-                  contentEditable
-                  suppressContentEditableWarning
-                  className="vintage-textarea letter-rich-editor"
-                  data-placeholder={
-                    FONT_MAP[draft.font]?.lang === 'bn'
-                      ? 'এখানে আপনার চিঠি লিখুন...'
-                      : 'Write your letter here...'
-                  }
-                  data-empty={!stripInlineFormat(draft.body) ? 'true' : 'false'}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && stripInlineFormat(draft.body).trim()) {
-                      e.preventDefault();
-                      setMobilePane('dispatch');
-                      return;
-                    }
-                    const cmd = getFormatCommandFromKeyEvent(e);
-                    if (cmd) {
-                      e.preventDefault();
-                      document.execCommand(cmd, false);
-                      const el = bodyEditorRef.current;
-                      if (el) {
-                        const next = domToInlineMarkup(el);
-                        lastSyncedBodyRef.current = next;
-                        lastValidBodyHtmlRef.current = el.innerHTML;
-                        onDraftChange({ body: next });
-                      }
-                    }
-                  }}
-                  onBeforeInput={(e) => {
-                    const inputType = (e.nativeEvent as InputEvent).inputType;
-                    if (inputType === 'createLink' || inputType === 'insertImage') {
-                      e.preventDefault();
-                    }
-                  }}
-                  onPaste={(e) => {
-                    e.preventDefault();
-                    const plain = e.clipboardData.getData('text/plain');
-                    if (!plain) return;
-                    document.execCommand('insertText', false, plain);
-                  }}
-                  onInput={(e) => {
-                    const el = e.currentTarget;
-                    const next = domToInlineMarkup(el);
-                    if (countWords(stripInlineFormat(next)) > MAX_LETTER_WORDS) {
-                      el.innerHTML = lastValidBodyHtmlRef.current;
-                      return;
-                    }
-                    lastSyncedBodyRef.current = next;
-                    lastValidBodyHtmlRef.current = el.innerHTML;
-                    onDraftChange({ body: next });
-                  }}
-                />
-              </div>
-
-              <div className="letter-signoff-block">
-                <div className="signoff-right">
-                  <label htmlFor="letterClosing" className="sr-only">
-                    Closing
-                  </label>
-                  <input
-                    id="letterClosing"
-                    type="text"
-                    className="vintage-input closing-input"
-                    value={draft.closing}
-                    onChange={(e) => onDraftChange({ closing: e.target.value })}
-                    placeholder={FONT_MAP[draft.font]?.lang === 'bn' ? 'ইতি আপনার,' : 'Yours faithfully,'}
-                  />
-                  <input
-                    id="signaturePreview"
-                    type="text"
-                    autoComplete="off"
-                    maxLength={80}
-                    aria-label={draft.anonymous ? 'Pen name signature' : 'Sender signature'}
-                    className="vintage-input signature-preview signature-inline-input"
-                    value={draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName}
-                    onChange={(e) =>
-                      draft.anonymous
-                        ? onDraftChange({ anonymousAlias: e.target.value })
-                        : onDraftChange({ senderName: e.target.value })
-                    }
-                    placeholder={
-                      draft.anonymous
-                        ? DEFAULT_ANONYMOUS_SENDER_NAME
-                        : defaultSignedInSenderName || publicSenderAddress || 'Your name (optional)'
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="desk-sheet-statusbar">
-            <div className="desk-status-meta">
-              <span id="draftStatusPill" className="draft-pill">
-                {draftPill}
-              </span>
-              <span className="desk-status-sep" aria-hidden="true">·</span>
-              <div className="word-limit-wrap desk-status-words">
-                <svg
-                  className={`word-limit-ring${wordRingState}${wordCount === 0 ? ' is-empty' : ''}`}
-                  viewBox="0 0 18 18"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <circle
-                    className="word-limit-ring-track"
-                    cx="9"
-                    cy="9"
-                    r="6.5"
-                    strokeWidth="2.2"
-                  />
-                  <circle
-                    id="wordLimitFill"
-                    className="word-limit-ring-fill"
-                    cx="9"
-                    cy="9"
-                    r="6.5"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeDasharray={wordRingCircumference.toFixed(2)}
-                    strokeDashoffset={wordRingDashOffset.toFixed(2)}
-                    transform="rotate(-90 9 9)"
-                  />
-                </svg>
-                <div id="wordCountDisplay" className={`word-count${wordLimitState}`}>
-                  {wordCount} / {MAX_LETTER_WORDS} words
-                  {wordCount > 0 && (
-                    <span className="word-read-time">
-                      {` · ~${Math.max(1, Math.ceil(wordCount / 180))} min read`}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            {savedDefaultTheme && (
-              <div className="desk-status-actions">
-                <button
-                  type="button"
-                  id="useDefaultThemeBtn"
-                  className={`desk-default-chip${isUsingDefaultTheme ? ' is-default' : ''}`}
-                  aria-pressed={isUsingDefaultTheme}
-                  disabled={isUsingDefaultTheme}
-                  onClick={() => pickStyle(savedDefaultTheme, 'paper')}
-                >
-                  {isUsingDefaultTheme ? 'Default style' : 'Use default'}
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="desk-step1-actions">
-            <Button
-              id="mobileGoDispatchBtn"
-              variant="wax"
-              size="lg"
-              className="mobile-next-dispatch-btn"
-              rightIcon={<ArrowRightIcon className="btn-svg-ico btn-ico-sm" />}
-              onClick={() => {
-                setDispatchChannel('postal');
-                setMobilePane('dispatch');
-              }}
-            >
-              Continue to dispatch
-            </Button>
-            {canCreateSealedLink && (
-              <Button
-                id="mobileSealLinkBtn"
-                variant="outline"
-                size="lg"
-                className="desk-seal-link-trigger"
-                onClick={() => {
-                  setDispatchChannel('sealed_link');
-                  setMobilePane('dispatch');
-                }}
-              >
-                Seal link
-              </Button>
-            )}
-          </div>
+          <DeskPaperSheet
+            replyLabel={replyLabel}
+            onClearReply={onClearReply}
+            paper={draft.paper}
+            frame={draft.frame}
+            ink={draft.ink}
+            font={draft.font}
+            attachedTrack={draft.attachedTrack ?? null}
+            onRemoveTrack={handleRemoveTrack}
+            monogram={monogram}
+            monogramIsIndic={monogramIsIndic}
+            anonymous={draft.anonymous}
+            originLabel={
+              draft.anonymous
+                ? 'Origin hidden · Anonymous'
+                : `${origin.name}, ${origin.region}`
+            }
+            todayLabel={todayLabel}
+            salutation={draft.salutation}
+            body={draft.body}
+            closing={draft.closing}
+            senderSignatureValue={
+              draft.anonymous ? (draft.anonymousAlias ?? '') : draft.senderName
+            }
+            senderSignaturePlaceholder={
+              defaultSignedInSenderName || publicSenderAddress || 'Your name (optional)'
+            }
+            onSalutationChange={handleSalutationChange}
+            onBodyChange={handleBodyChange}
+            onClosingChange={handleClosingChange}
+            onSenderSignatureChange={handleSenderSignatureChange}
+            bodyEditorRef={bodyEditorRef}
+            lastSyncedBodyRef={lastSyncedBodyRef}
+            lastValidBodyHtmlRef={lastValidBodyHtmlRef}
+            draftPill={draftPill}
+            wordCount={wordCount}
+            hasSavedDefaultTheme={Boolean(savedDefaultTheme)}
+            isUsingDefaultTheme={isUsingDefaultTheme}
+            onApplyDefaultTheme={handleApplyDefaultTheme}
+            canCreateSealedLink={canCreateSealedLink}
+            onContinuePostal={handleContinuePostal}
+            onContinueSealedLink={handleContinueSealedLink}
+            onCtrlEnterDispatch={handleCtrlEnterDispatch}
+          />
         </section>
 
         <aside id="deskDispatchPane" className="side-panel" aria-label="Envelope Addressing and Postal Dispatch">
           <div className="dispatch-stage-grid">
-            <div className="dispatch-form-col">
-              <div className="postcard-sheet">
-            <div className="postcard-header">
-              <div className="postcard-title-group">
-                <h2 className="postcard-heading">Envelope &amp; dispatch</h2>
-              </div>
-              <svg className="desk-env-postmark postcard-cancel-art" viewBox="0 0 74 46" fill="none" aria-hidden="true">
-                <circle cx="22" cy="23" r="19" stroke="currentColor" strokeWidth="1.2" />
-                <circle cx="22" cy="23" r="14.5" stroke="currentColor" strokeWidth="0.7" strokeDasharray="2 1.5" />
-                <text
-                  x="22"
-                  y="19"
-                  textAnchor="middle"
-                  fontFamily="monospace"
-                  fontSize="5.6"
-                  fontWeight="700"
-                  fill="currentColor"
-                >
-                  {origin.name.split(' ')[0].slice(0, 8).toUpperCase()}
-                </text>
-                <text
-                  x="22"
-                  y="28.5"
-                  textAnchor="middle"
-                  fontFamily="monospace"
-                  fontSize="6.4"
-                  fontWeight="700"
-                  fill="currentColor"
-                >
-                  {new Date().getFullYear()}
-                </text>
-                <path
-                  d="M41 13Q49 10 56 13T72 13M42 19Q50 16 57 19T73 19M42 25Q50 22 57 25T73 25M41 31Q49 28 56 31T72 31"
-                  stroke="currentColor"
-                  strokeWidth="1"
-                />
-              </svg>
-              <div className="postcard-stamp-box" aria-hidden="true">
-                <StampSvg stampId={draft.stamp} size={38} />
-              </div>
-            </div>
+            <DeskRecipientForm
+              stamp={draft.stamp}
+              font={draft.font}
+              origin={origin}
+              dest={dest}
+              transit={transit}
+              standardTransit={standardTransit}
+              expressPreview={expressPreview}
+              arrivalLabel={arrivalLabel}
+              canUseExpress={canUseExpress}
+              useExpress={useExpress}
+              isCouponReply={isCouponReply}
+              isHiddenCouponDestination={isHiddenCouponDestination}
+              hasReplyToId={Boolean(draft.replyToId)}
+              replyLabel={replyLabel}
+              isSignedIn={isSignedIn}
+              userPoBox={userPoBox}
+              publicSenderAddress={publicSenderAddress}
+              activeSenderDisplay={activeSenderDisplay}
+              canCreateSealedLink={canCreateSealedLink}
+              effectiveChannel={effectiveChannel}
+              onSelectChannel={handleSelectChannel}
+              contacts={contacts}
+              outgoingPendingAddresses={stableOutgoingPendingAddresses}
+              recipientIdentifier={draft.recipientIdentifier}
+              recipientName={draft.recipientName}
+              anonymous={draft.anonymous}
+              anonymousAlias={draft.anonymousAlias ?? ''}
+              senderCity={draft.senderCity}
+              isSelfRecipient={isSelfRecipient}
+              isMutualContact={isMutualContact}
+              addressStatus={addressStatus}
+              onRetryVerify={handleRetryVerify}
+              openAddressPopover={openPopover === 'address'}
+              onToggleAddressPopover={handleToggleAddressPopover}
+              onCloseAddressPopover={handleClosePopover}
+              onRequestContactByAddress={onRequestContactByAddress}
+              onSelectContact={handleSelectContact}
+              onRecipientIdentifierChange={handleRecipientIdentifierChange}
+              onRecipientNameChange={handleRecipientNameChange}
+              onExpressDeliveryChange={handleExpressDeliveryChange}
+              onAnonymousChange={handleAnonymousChange}
+              onAnonymousAliasChange={handleAnonymousAliasChange}
+              onSenderCityChange={handleSenderCityChange}
+              onPreviewAtlas={onPreviewAtlas}
+              postalLocation={postalLocation}
+              honeypot={honeypot}
+              onHoneypotChange={setHoneypot}
+              sealedQuota={sealedLink.sealedQuota}
+              quotaLoading={sealedLink.quotaLoading}
+              quotaError={sealedLink.quotaError}
+              onRetryQuota={sealedLink.retryQuota}
+              sealedRecipientLabel={sealedLink.sealedRecipientLabel}
+              onSealedRecipientLabelChange={sealedLink.setSealedRecipientLabel}
+              sealedAccessMode={sealedLink.sealedAccessMode}
+              onSealedAccessModeChange={sealedLink.setSealedAccessMode}
+              sealedHoldEnabled={sealedLink.sealedHoldEnabled}
+              onSealedHoldEnabledChange={sealedLink.setSealedHoldEnabled}
+              sealedUnlockLocal={sealedLink.sealedUnlockLocal}
+              onSealedUnlockLocalChange={sealedLink.setSealedUnlockLocal}
+              minUnlockLocal={sealedLink.minUnlockLocal}
+              maxUnlockLocal={sealedLink.maxUnlockLocal}
+            />
 
-            <div
-              className="postcard-body dispatch-disclosure-body"
-              style={
-                {
-                  '--dispatch-stamp-tint': getStampById(draft.stamp).color,
-                } as React.CSSProperties
+            <DeskPostcardPreview
+              effectiveChannel={effectiveChannel}
+              paper={draft.paper}
+              frame={draft.frame}
+              ink={draft.ink}
+              font={draft.font}
+              stamp={draft.stamp}
+              seal={draft.seal}
+              waxColor={draft.waxColor}
+              attachedTrack={draft.attachedTrack ?? null}
+              senderName={draft.senderName}
+              senderCity={draft.senderCity}
+              recipientName={draft.recipientName}
+              recipientIdentifier={draft.recipientIdentifier}
+              anonymous={draft.anonymous}
+              useExpress={useExpress}
+              previewThemeId={previewTheme.id}
+              previewRubberLabel={previewRubberLabel}
+              previewSealInitials={previewSealInitials}
+              previewSenderText={previewSenderText}
+              previewShortDate={previewShortDate}
+              previewSlashDate={previewSlashDate}
+              previewSalutation={previewSalutation}
+              bodySnippet={previewBodySnippet}
+              originCityName={origin.name}
+              destCityLabel={destCityLabel}
+              transitMetaLabel={transitMetaLabel}
+              readyLineText={readyLineText}
+              sealedSenderDisplayName={
+                draft.senderName.trim() || userName || publicSenderAddress
               }
-            >
-              {canCreateSealedLink && (
-                <div
-                  className="dispatch-channel-tabs"
-                  data-active={effectiveChannel}
-                  role="tablist"
-                  aria-label="Dispatch method"
-                  onKeyDown={(e) => {
-                    if (
-                      e.key !== 'ArrowLeft' &&
-                      e.key !== 'ArrowRight' &&
-                      e.key !== 'Home' &&
-                      e.key !== 'End'
-                    ) {
-                      return;
-                    }
-                    e.preventDefault();
-                    const nextChannel =
-                      e.key === 'Home'
-                        ? 'postal'
-                        : e.key === 'End'
-                          ? 'sealed_link'
-                          : effectiveChannel === 'postal'
-                            ? 'sealed_link'
-                            : 'postal';
-                    setDispatchChannel(nextChannel);
-                    setDispatchError(null);
-                    sealedLink.clearSealedError();
-                    if (nextChannel === 'postal') {
-                      postalTabRef.current?.focus();
-                    } else {
-                      sealedTabRef.current?.focus();
-                    }
-                  }}
-                >
-                  <button
-                    ref={postalTabRef}
-                    id="dispatch-tab-postal"
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveChannel === 'postal'}
-                    aria-controls="dispatch-panel-postal"
-                    tabIndex={effectiveChannel === 'postal' ? 0 : -1}
-                    className={`dispatch-channel-tab${effectiveChannel === 'postal' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setDispatchChannel('postal');
-                      setDispatchError(null);
-                      sealedLink.clearSealedError();
-                    }}
-                  >
-                    <span>Postal Mail</span>
-                  </button>
-                  <button
-                    ref={sealedTabRef}
-                    id="dispatch-tab-sealed-link"
-                    type="button"
-                    role="tab"
-                    aria-selected={effectiveChannel === 'sealed_link'}
-                    aria-controls="dispatch-panel-sealed-link"
-                    tabIndex={effectiveChannel === 'sealed_link' ? 0 : -1}
-                    className={`dispatch-channel-tab${effectiveChannel === 'sealed_link' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setDispatchChannel('sealed_link');
-                      setDispatchError(null);
-                      sealedLink.clearSealedError();
-                    }}
-                  >
-                    <span>Sealed Link</span>
-                  </button>
-                </div>
-              )}
-
-              {effectiveChannel === 'sealed_link' ? (
-                <SealedLinkFormPanel
-                  id="dispatch-panel-sealed-link"
-                  labelledBy="dispatch-tab-sealed-link"
-                  quota={sealedLink.sealedQuota}
-                  quotaLoading={sealedLink.quotaLoading}
-                  quotaError={sealedLink.quotaError}
-                  onRetryQuota={sealedLink.retryQuota}
-                  recipientLabel={sealedLink.sealedRecipientLabel}
-                  onRecipientLabelChange={sealedLink.setSealedRecipientLabel}
-                  accessMode={sealedLink.sealedAccessMode}
-                  onAccessModeChange={sealedLink.setSealedAccessMode}
-                  holdEnabled={sealedLink.sealedHoldEnabled}
-                  onHoldEnabledChange={sealedLink.setSealedHoldEnabled}
-                  unlockLocal={sealedLink.sealedUnlockLocal}
-                  onUnlockLocalChange={sealedLink.setSealedUnlockLocal}
-                  minUnlockLocal={sealedLink.minUnlockLocal}
-                  maxUnlockLocal={sealedLink.maxUnlockLocal}
-                  inputFontFamily={(FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily}
-                  userPoBox={userPoBox}
-                />
-              ) : (
-                <div
-                  id="dispatch-panel-postal"
-                  className="dispatch-channel-panel-enter"
-                  role={canCreateSealedLink ? 'tabpanel' : undefined}
-                  aria-labelledby={canCreateSealedLink ? 'dispatch-tab-postal' : undefined}
-                >
-              <div className="dispatch-section dispatch-section-recipient">
-                <div className="postcard-to-header">
-                  {isCouponReply ? (
-                    <span className="route-party-badge to-badge">To</span>
-                  ) : (
-                    <label htmlFor="recipientIdentifier" className="route-party-badge to-badge">
-                      To
-                    </label>
-                  )}
-                  <div className="postcard-to-actions">
-                    {!isCouponReply && (
-                      <button
-                        type="button"
-                        className="icon-btn compact-chip-btn"
-                        onClick={async () => {
-                          try {
-                            const clip = (await navigator.clipboard.readText()).trim();
-                            if (clip) onDraftChange({ recipientIdentifier: clip });
-                          } catch {}
-                        }}
-                      >
-                        <span>Paste</span>
-                      </button>
-                    )}
-                    {isSignedIn && (
-                    <div className="popover-anchor">
-                    <button
-                      ref={addressTriggerRef}
-                      type="button"
-                      className={`popover-trigger contacts-popover-trigger${openPopover === 'address' ? ' open' : ''}`}
-                      aria-expanded={openPopover === 'address'}
-                      onClick={() => {
-                        if (hasNativeBottomSheets() && contacts.length > 0) {
-                          void openNativePickerSheet({
-                            title: 'Contacts',
-                            searchPlaceholder: 'Search name, city, or PO Box...',
-                            selectedId: draft.recipientIdentifier.trim(),
-                            searchable: true,
-                            options: contacts.map((c) => ({
-                              id: c.poBox,
-                              label: c.name,
-                              subtitle: `${getCityById(c.city).name} · ${c.poBox}`,
-                            })),
-                          }).then((pickedPoBox) => {
-                            if (!pickedPoBox) return;
-                            const chosen = contacts.find((c) => c.poBox === pickedPoBox);
-                            if (!chosen) return;
-                            autoFilledRecipientNameRef.current = chosen.name;
-                            onDraftChange({
-                              recipientName: chosen.name,
-                              recipientCity: chosen.city,
-                              recipientIdentifier: chosen.poBox,
-                            });
-                            setShowRecipientName(false);
-                            setOpenPopover(null);
-                            setAddressBookQuery('');
-                          });
-                          return;
-                        }
-                        setOpenPopover(openPopover === 'address' ? null : 'address');
-                      }}
-                    >
-                      <span>Contacts</span>
-                      <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
-                    </button>
-                    <Popover
-                      open={openPopover === 'address'}
-                      onClose={() => {
-                        setOpenPopover(null);
-                        setAddressBookQuery('');
-                      }}
-                      title="Contacts"
-                      align="right"
-                      triggerRef={addressTriggerRef}
-                      alwaysPopover
-                      footer={(() => {
-                        const rawIdent = draft.recipientIdentifier.trim();
-                        const parsedIdent = rawIdent ? parsePostalAddress(rawIdent) : null;
-                        const isValidAddr =
-                          parsedIdent?.kind === 'po_box' || parsedIdent?.kind === 'postal_email';
-                        const normAddr = rawIdent.toLowerCase();
-                        const isPendingOut = outgoingPendingAddresses.some(
-                          (addr) => addr.trim().toLowerCase() === normAddr
-                        );
-                        const btnDisabled =
-                          !isSignedIn ||
-                          !isValidAddr ||
-                          isSelfRecipient ||
-                          isMutualContact ||
-                          isPendingOut;
-                        const btnLabel = !isSignedIn
-                          ? 'Sign in to add contacts'
-                          : isMutualContact
-                            ? 'Already a contact'
-                            : isPendingOut
-                              ? 'Request pending'
-                              : '+ Send contact request';
-                        return (
-                          <button
-                            type="button"
-                            id="saveCurrentContactBtn"
-                            className="icon-btn desk-full-btn"
-                            disabled={btnDisabled}
-                            title={
-                              isMutualContact
-                                ? 'Already in your Contacts'
-                                : isPendingOut
-                                  ? 'Contact request waiting for approval'
-                                  : isValidAddr
-                                    ? 'Send a contact request to this address'
-                                    : 'Enter a valid PO Box code or @dakbaksho.org handle first'
-                            }
-                            onClick={() => {
-                              if (btnDisabled) return;
-                              void onRequestContactByAddress(rawIdent);
-                              setOpenPopover(null);
-                            }}
-                          >
-                            {btnLabel}
-                          </button>
-                        );
-                      })()}
-                    >
-                      <div className="ab-popover-body">
-                        {contacts.length >= 4 && (
-                          <div className="ab-search-sticky">
-                            <input
-                              type="search"
-                              className="panel-input ab-search-input"
-                              aria-label="Search contacts"
-                              placeholder="Search name, city, or PO Box..."
-                              value={addressBookQuery}
-                              onChange={(e) => setAddressBookQuery(e.target.value)}
-                            />
-                          </div>
-                        )}
-                        <div id="addressBookList" className="address-book-list">
-                        {contacts.length === 0 ? (
-                          <div className="ab-empty">
-                            No contacts yet. Enter a recipient address below and send a contact request.
-                          </div>
-                        ) : filteredContacts.length === 0 ? (
-                          <div className="ab-empty">
-                            No matches for &ldquo;{addressBookQuery.trim()}&rdquo;.
-                          </div>
-                        ) : (
-                          filteredContacts.map((c) => {
-                            const tone = getContactAvatarTone(`${c.name}-${c.poBox}`);
-                            const avatarInitials = getInitials(c.name);
-                            return (
-                              <button
-                                key={`${c.name}-${c.poBox}`}
-                                type="button"
-                                className="address-book-item"
-                                onClick={() => {
-                                  autoFilledRecipientNameRef.current = c.name;
-                                  onDraftChange({
-                                    recipientName: c.name,
-                                    recipientCity: c.city,
-                                    recipientIdentifier: c.poBox,
-                                  });
-                                  setShowRecipientName(false);
-                                  setOpenPopover(null);
-                                  setAddressBookQuery('');
-                                }}
-                              >
-                                <span
-                                  className={`ab-avatar tone-${tone}${hasNonAscii(avatarInitials) ? ' is-indic' : ''}`}
-                                  aria-hidden="true"
-                                >
-                                  {avatarInitials}
-                                </span>
-                                <span className="ab-main">
-                                  <span className="ab-name">{c.name}</span>
-                                  <span className="ab-meta">
-                                    <span>{getCityById(c.city).name}</span>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="ab-code">{c.poBox}</span>
-                                  </span>
-                                </span>
-                                <ArrowRightIcon className="ab-select-arrow btn-svg-ico btn-ico-xs" />
-                              </button>
-                            );
-                          })
-                        )}
-                        </div>
-                      </div>
-                    </Popover>
-                    </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="postcard-address-lines">
-                  <div>
-                    {isCouponReply ? (
-                      <div className="anon-notice-box coupon-reply-notice" role="status">
-                        <strong>Private reply.</strong> Sender identity stays hidden.
-                      </div>
-                    ) : (
-                      <>
-                        <input
-                          id="recipientIdentifier"
-                          type="text"
-                          autoComplete="off"
-                          autoCapitalize="none"
-                          autoCorrect="off"
-                          spellCheck={false}
-                          className="postcard-line-input"
-                          placeholder={`BD-1000-8842A or name@${POSTAL_EMAIL_DOMAIN}`}
-                          value={draft.recipientIdentifier}
-                          onChange={(e) => onDraftChange({ recipientIdentifier: e.target.value })}
-                        />
-                        {replyLabel && !draft.recipientIdentifier.trim() && (
-                          <div className="addr-resolve-pill tone-warn" role="status">
-                            No return address — enter a PO Box or handle to reply.
-                          </div>
-                        )}
-                        {addressStatus.tone !== 'idle' && (
-                          <div className={`addr-resolve-pill tone-${addressStatus.tone} addr-status-row`} role="status">
-                            <span>
-                              {addressStatus.tone === 'ok' && dest
-                                ? `${addressStatus.label} · ${dest.name} (${dest.postCode})`
-                                : addressStatus.label}
-                            </span>
-                            {addressStatus.tone === 'err' && !isSelfRecipient && (
-                              <button
-                                type="button"
-                                className="addr-retry-btn"
-                                onClick={() => setVerifyNonce((n) => n + 1)}
-                              >
-                                Retry
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {(() => {
-                    const recipientNameOpen = showRecipientName;
-                    const currentRecipientName = draft.recipientName.trim();
-                    return (
-                      <div className="dispatch-optional-field">
-                        {!recipientNameOpen && (
-                          <button
-                            type="button"
-                            className="dispatch-inline-add-btn"
-                            aria-expanded={false}
-                            onClick={() => setShowRecipientName(true)}
-                          >
-                            <span>
-                              {currentRecipientName
-                                ? `Recipient: ${currentRecipientName} · Edit`
-                                : '+ Add recipient name'}
-                            </span>
-                          </button>
-                        )}
-                        <div
-                          className={`dispatch-collapse${recipientNameOpen ? ' is-open' : ''}`}
-                          aria-hidden={!recipientNameOpen}
-                        >
-                          <div className="dispatch-collapse-inner">
-                            <div className="dispatch-optional-field-body">
-                              <div className="field-caption-row">
-                                <label htmlFor="recipientName" className="field-caption caption-flush">
-                                  Recipient name
-                                </label>
-                                <button
-                                  type="button"
-                                  className="dispatch-inline-link-btn"
-                                  onClick={() => setShowRecipientName(false)}
-                                >
-                                  Done
-                                </button>
-                              </div>
-                              <input
-                                id="recipientName"
-                                type="text"
-                                autoComplete="off"
-                                tabIndex={recipientNameOpen ? 0 : -1}
-                                className="postcard-line-input"
-                                style={{
-                                  fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
-                                }}
-                                value={draft.recipientName}
-                                onChange={(e) => {
-                                  autoFilledRecipientNameRef.current = null;
-                                  onDraftChange({ recipientName: e.target.value });
-                                }}
-                                placeholder="e.g. Rina Rahman"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {(() => {
-                const routeReady = Boolean(
-                  dest && transit && (addressStatus.tone === 'ok' || isCouponReply || Boolean(draft.replyToId))
-                );
-                return (
-                  <div
-                    className={`dispatch-collapse dispatch-route-reveal${routeReady ? ' is-open' : ''}`}
-                    aria-hidden={!routeReady}
-                  >
-                    <div className="dispatch-collapse-inner">
-                      {dest && transit && (
-                        <div className="dispatch-section dispatch-section-route" aria-live="polite">
-                          <div className="dispatch-route-summary-bar">
-                            <div className="dispatch-route-summary-copy">
-                              <div className="dispatch-route-summary-main">
-                                <span>{draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]}</span>
-                                <span className="dispatch-route-arrow" aria-hidden="true"> → </span>
-                                <span>{dest.name.split(' (')[0]}</span>
-                                <span className="dispatch-route-dot" aria-hidden="true"> · </span>
-                                <span>{formatDurationMinutes(transit.totalMinutes)}</span>
-                              </div>
-                              <div className="dispatch-route-summary-meta">
-                                <span>{transit.carrier}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{transit.postage}</span>
-                                <span className="postage-paid-chip">Paid</span>
-                                {useExpress && <span className="dispatch-tag dispatch-tag-nowrap is-express">Express</span>}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              className="dispatch-disclosure-btn"
-                              aria-expanded={showPostalDetails}
-                              tabIndex={routeReady ? 0 : -1}
-                              onClick={() => setShowPostalDetails((v) => !v)}
-                            >
-                              <ClockIcon className="btn-svg-ico btn-ico-xs" />
-                              <span>{showPostalDetails ? 'Hide' : 'Details'}</span>
-                              <ChevronDownIcon
-                                className={`btn-svg-ico btn-ico-xs dispatch-disclosure-chevron${showPostalDetails ? ' is-open' : ''}`}
-                              />
-                            </button>
-                          </div>
-
-                          {canUseExpress && expressPreview && standardTransit && (
-                            <label className={`express-toggle-row dispatch-express-flat${useExpress ? ' active' : ''}`}>
-                              <div className="express-toggle-copy">
-                                <span className="express-toggle-title">Express delivery · Contacts only</span>
-                                <span className="express-toggle-desc">
-                                  Arrives in {formatDurationMinutes(expressPreview.totalMinutes)} instead of{' '}
-                                  {formatDurationMinutes(standardTransit.totalMinutes)}
-                                </span>
-                              </div>
-                              <input
-                                type="checkbox"
-                                className="vintage-switch"
-                                checked={useExpress}
-                                tabIndex={routeReady ? 0 : -1}
-                                onChange={(e) => onDraftChange({ expressDelivery: e.target.checked })}
-                              />
-                            </label>
-                          )}
-
-                          <div
-                            className={`dispatch-collapse${showPostalDetails ? ' is-open' : ''}`}
-                            aria-hidden={!showPostalDetails}
-                          >
-                            <div className="dispatch-collapse-inner">
-                              <div className="dispatch-route-ledger">
-                                <div className="dispatch-ledger-head">
-                                  <span className="field-caption-inline">
-                                    <span className="field-caption caption-flush">Postal Estimate</span>
-                                    <InfoTip
-                                      align="left"
-                                      label="How postage is calculated"
-                                      text="Transit time, carrier, and tariff are calculated from great-circle distance using classic postal routes."
-                                    />
-                                  </span>
-                                  <span className={`dispatch-tag dispatch-tag-nowrap${useExpress ? ' is-express' : ''}`}>
-                                    {useExpress ? 'Express' : 'Auto'}
-                                  </span>
-                                </div>
-                                <div className="dispatch-row">
-                                  <span className="dispatch-label">Route</span>
-                                  <span className="dispatch-value">
-                                    <span id="routeStripFromCity">
-                                      {draft.anonymous ? 'Origin hidden' : `${origin.name.split(' (')[0]} (${origin.postCode})`}
-                                    </span>
-                                    {' → '}
-                                    <span id="routeStripToCity">
-                                      {`${dest.name.split(' (')[0]} (${dest.postCode})`}
-                                    </span>
-                                  </span>
-                                </div>
-                                <div className="dispatch-row">
-                                  <span className="dispatch-label">Distance</span>
-                                  <span id="calcDistance" className="dispatch-value">
-                                    {draft.anonymous
-                                      ? 'Private Route'
-                                      : `${transit.distanceKm.toLocaleString()} km (${transit.leagues} leagues)`}
-                                  </span>
-                                </div>
-                                <div className="dispatch-row">
-                                  <span className="dispatch-label">Carrier</span>
-                                  <span id="calcCarrier" className="dispatch-value">
-                                    {transit.carrier}
-                                  </span>
-                                </div>
-                                <div className="dispatch-row">
-                                  <span className="dispatch-label">Transit &amp; Arrival</span>
-                                  <span id="calcArrival" className="dispatch-value">
-                                    {`${formatDurationMinutes(transit.totalMinutes)} · ${arrivalLabel}`}
-                                  </span>
-                                </div>
-                                <div className="dispatch-row">
-                                  <span className="dispatch-label">Postage</span>
-                                  <span className="dispatch-value">
-                                    <span id="calcPostage">{transit.postage}</span>
-                                    <span className="postage-paid-chip">Paid</span>
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  id="previewOnAtlasBtn"
-                                  className="icon-btn desk-full-btn preview-atlas-btn"
-                                  disabled={draft.anonymous || isHiddenCouponDestination}
-                                  tabIndex={routeReady && showPostalDetails ? 0 : -1}
-                                  onClick={onPreviewAtlas}
-                                >
-                                  <AtlasIcon className="btn-svg-ico btn-ico-sm" />
-                                  <span>
-                                    {draft.anonymous
-                                      ? 'Route Atlas unavailable for anonymous mail'
-                                      : isHiddenCouponDestination
-                                        ? 'Route Atlas unavailable for hidden-city mail'
-                                        : 'Preview on Route Atlas'}
-                                  </span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {(() => {
-                const senderExpanded = showSenderDetails;
-                const senderSummary = draft.anonymous
-                  ? draft.anonymousAlias?.trim()
-                    ? `${draft.anonymousAlias.trim()} · Origin hidden`
-                    : 'Anonymous · Origin hidden'
-                  : [
-                      activeSenderDisplay || null,
-                      `${origin.name.split(' (')[0]} (${origin.postCode})`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ');
-                return (
-                  <div className="dispatch-section dispatch-section-sender">
-                    <div className="dispatch-sender-bar">
-                      <div className="dispatch-sender-bar-main">
-                        <span className="route-party-badge">From</span>
-                        <span className="dispatch-sender-summary" title={senderSummary}>
-                          {senderSummary}
-                        </span>
-                      </div>
-                      <div className="dispatch-sender-bar-actions">
-                        <label className="dispatch-anon-inline-toggle">
-                          <input
-                            type="checkbox"
-                            className="vintage-checkbox"
-                            checked={draft.anonymous}
-                            onChange={(e) => onDraftChange({ anonymous: e.target.checked })}
-                          />
-                          <span>{isSignedIn ? 'Anonymous' : 'Hide city'}</span>
-                        </label>
-                        <button
-                          type="button"
-                          className="dispatch-disclosure-btn"
-                          aria-expanded={senderExpanded}
-                          onClick={() => setShowSenderDetails((v) => !v)}
-                        >
-                          <span>{senderExpanded ? 'Done' : 'Edit'}</span>
-                          <ChevronDownIcon
-                            className={`btn-svg-ico btn-ico-xs dispatch-disclosure-chevron${senderExpanded ? ' is-open' : ''}`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-
-                    <input
-                      type="text"
-                      tabIndex={-1}
-                      autoComplete="off"
-                      aria-hidden="true"
-                      value={honeypot}
-                      onChange={(e) => setHoneypot(e.target.value)}
-                      className="sr-honeypot"
-                    />
-
-                    <div
-                      className={`dispatch-collapse${senderExpanded ? ' is-open' : ''}`}
-                      aria-hidden={!senderExpanded}
-                    >
-                      <div className="dispatch-collapse-inner">
-                        <div className="dispatch-sender-drawer">
-                          <div className="desk-anonymous-row dispatch-anon-info-row">
-                            <span className="field-caption caption-flush">Sender &amp; privacy details</span>
-                            <InfoTip
-                              align="right"
-                              label="About anonymous mail"
-                              text={
-                                isSignedIn
-                                  ? `Hides your name, @${POSTAL_EMAIL_DOMAIN} handle, and PO Box. Replies still arrive privately in your Letterbox.`
-                                  : 'Hides your name and origin. After posting, you will receive a private link to check for replies.'
-                              }
-                            />
-                          </div>
-                          <div className={`postcard-sender-fields${draft.anonymous ? '' : ' is-single'}`}>
-                            {draft.anonymous ? (
-                              <>
-                                <div>
-                                  <label htmlFor="senderName" className="field-caption">
-                                    Pen Name (Optional)
-                                  </label>
-                                  <input
-                                    id="senderName"
-                                    type="text"
-                                    autoComplete="off"
-                                    tabIndex={senderExpanded ? 0 : -1}
-                                    className="postcard-line-input"
-                                    style={{
-                                      fontFamily: (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
-                                    }}
-                                    value={draft.anonymousAlias ?? ''}
-                                    onChange={(e) => onDraftChange({ anonymousAlias: e.target.value })}
-                                    placeholder="Optional alias"
-                                  />
-                                </div>
-                                <div>
-                                  <div className="anon-origin-sealed-box" role="status">
-                                    <div className="anon-origin-sealed-head">
-                                      <span className="field-caption caption-flush">
-                                        Origin post office
-                                      </span>
-                                      <span className="anon-origin-sealed-tag">Hidden</span>
-                                    </div>
-                                    <div className="anon-origin-sealed-title">Origin hidden</div>
-                                    <p className="anon-origin-sealed-desc">
-                                      Hidden from the recipient and envelope. Used only to estimate transit time.
-                                    </p>
-                                  </div>
-                                </div>
-                              </>
-                            ) : (
-                              <div>
-                                <LocationPostOfficeField
-                                  label="Origin Post Office"
-                                  cityId={draft.senderCity}
-                                  location={postalLocation}
-                                  onManualSelect={(cityId) => onDraftChange({ senderCity: cityId })}
-                                  compact
-                                />
-                              </div>
-                            )}
-                          </div>
-                          {isSignedIn && publicSenderAddress && !draft.anonymous && (
-                            <div className="addr-resolve-pill tone-ok desk-top-gap">
-                              From: {publicSenderAddress}
-                            </div>
-                          )}
-                          {!isSignedIn && (
-                            <div className="guest-desk-coupon-note" role="note">
-                              No account needed · After posting, you will get a private link saved on this device to track delivery and read replies.
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-                </div>
-              )}
-            </div>
-          </div>
-            </div>
-
-            <div className="dispatch-preview-col">
-              {effectiveChannel === 'sealed_link' ? (
-                <SealedLinkPreviewCard
-                  draft={draft}
-                  senderDisplayName={draft.senderName.trim() || userName || publicSenderAddress}
-                  senderPoBox={userPoBox}
-                  originCityName={origin.name}
-                  sealInitials={previewSealInitials}
-                  recipientLabel={sealedLink.sealedRecipientLabel}
-                  accessMode={sealedLink.sealedAccessMode}
-                  holdEnabled={sealedLink.sealedHoldEnabled}
-                  unlockLocal={sealedLink.sealedUnlockLocal}
-                />
-              ) : (
-              <div className="dispatch-preview-wrap dispatch-channel-panel-enter">
-                <div className="dispatch-preview-caption">
-                  <span>Preview</span>
-                  {(useExpress || draft.anonymous) && (
-                    <span className={`dispatch-preview-badge${useExpress ? ' is-express' : ''}`}>
-                      {useExpress ? 'Express' : 'Anonymous'}
-                    </span>
-                  )}
-                </div>
-
-                <article
-                  className={`desk-postcard-preview postcard-card pc-ref-layout pc-theme-${previewTheme.id} pc-paper-${draft.paper} pc-ink-${draft.ink}`}
-                  style={
-                    {
-                      '--letter-font': (FONT_MAP[draft.font] ?? FONT_MAP['font-literary']).cssFamily,
-                      '--pc-ink-color': INK_MAP[draft.ink]?.hex ?? '#2B1F17',
-                      '--pc-wax-color': draft.waxColor || '#8C2D23',
-                    } as React.CSSProperties
-                  }
-                  aria-label="Live envelope preview"
-                  data-pc-theme={previewTheme.id}
-                  data-pc-paper={draft.paper}
-                  data-pc-ink={draft.ink}
-                >
-                  <div className="pc-ref-top">
-                    <div id="previewSealSlot" className="pc-ref-seal">
-                      <WaxSealSvg
-                        sealId={draft.seal}
-                        initials={previewSealInitials}
-                        size={44}
-                        color={draft.waxColor}
-                      />
-                    </div>
-
-                    <div className="pc-ref-title-block">
-                      <div className="pc-ref-title">POST CARD</div>
-                      <div className="pc-ref-subtitle">
-                        {useExpress
-                          ? 'Express dispatch on its way today.'
-                          : draft.anonymous
-                            ? 'A sealed note sent with origin hidden.'
-                            : 'Sending mail your way on this lovely day.'}
-                      </div>
-                    </div>
-
-                    <div className="pc-ref-postage">
-                      <div className="postmark-circle pc-postmark pc-ref-postmark">
-                        <span id="postmarkCityLabel">
-                          {draft.anonymous ? 'PRIVATE' : origin.name.split(' ')[0]}
-                        </span>
-                        <span>{previewShortDate}</span>
-                      </div>
-                      <div id="previewStampSlot" className="pc-ref-stamp-main">
-                        <StampSvg stampId={draft.stamp} size={36} />
-                      </div>
-                      <div className="pc-ref-waves" aria-hidden="true">
-                        <PostcardCancelWaves />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pc-ref-body">
-                    <div className="pc-ref-address-col">
-                      <div className="pc-ref-section-label">ADDRESS</div>
-
-                      <div className="pc-ref-field">
-                        <span className="pc-ref-field-key">To:</span>
-                        <span
-                          id="previewToName"
-                          className={`pc-ref-field-val${
-                            draft.recipientName && hasNonAscii(draft.recipientName) ? ' is-indic' : ''
-                          }`}
-                        >
-                          {draft.recipientName.trim() || draft.recipientIdentifier.trim() || 'Recipient'}
-                        </span>
-                      </div>
-
-                      <div className="pc-ref-field">
-                        <span className="pc-ref-field-key">From:</span>
-                        <span
-                          id="previewReturnName"
-                          className={`pc-ref-field-val${hasNonAscii(previewSenderText) ? ' is-indic' : ''}`}
-                        >
-                          {previewSenderText}
-                        </span>
-                      </div>
-
-                      <div className="pc-ref-field">
-                        <span className="pc-ref-field-key">Date:</span>
-                        <span className="pc-ref-field-val is-date">{previewSlashDate}</span>
-                      </div>
-
-                      {dest && (
-                        <div id="previewToCity" className="pc-ref-meta-line">
-                          {dest.name} · {dest.postCode}
-                        </div>
-                      )}
-                      {transit && (
-                        <div id="previewReturnCity" className="pc-ref-meta-line is-muted">
-                          {transit.carrier} · {transit.postage}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pc-ref-message-col">
-                      <div className={`pc-ref-salutation${hasNonAscii(previewSalutation) ? ' is-indic' : ''}`}>
-                        {previewSalutation}
-                      </div>
-                      <p className={`pc-ref-message-text${hasNonAscii(previewBodySnippet) ? ' is-indic' : ''}`}>
-                        {previewBodySnippet}
-                      </p>
-                      <svg
-                        className="pc-ref-flourish"
-                        viewBox="0 0 180 24"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M6 12C48 7 122 5 168 6C116 11 58 14 26 16C76 16 132 14 174 13"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          opacity="0.72"
-                        />
-                      </svg>
-                    </div>
-                  </div>
-
-                  <div className="pc-ref-footer">
-                    <span className="pc-ref-carrier-tag" id="previewCarrierTag">
-                      {useExpress ? 'EXPRESS' : draft.anonymous ? 'ANONYMOUS' : previewRubberLabel}
-                    </span>
-                    {draft.attachedTrack && (
-                      <div
-                        className="pc-ref-song-badge"
-                        title={`Attached music: ${draft.attachedTrack.title} — ${draft.attachedTrack.artist}`}
-                      >
-                        <span className="pc-ref-song-note" aria-hidden="true">♪</span>
-                        <span className="pc-ref-song-title">
-                          {draft.attachedTrack.title}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </article>
-              </div>
-              )}
-
-              <div className="dispatch-actions-stack">
-                {(effectiveChannel === 'sealed_link' ? sealedLink.sealedError : dispatchError) ? (
-                  <div className="addr-resolve-pill tone-err dispatch-error-pill" role="alert">
-                    {effectiveChannel === 'sealed_link' ? sealedLink.sealedError : dispatchError}
-                  </div>
-                ) : effectiveChannel === 'sealed_link' ? null : (
-                  <div className="dispatch-ready-line">
-                    {dest && transit
-                      ? `${draft.anonymous ? 'Origin hidden' : origin.name.split(' (')[0]} → ${dest.name.split(' (')[0]} · ${formatDurationMinutes(transit.totalMinutes)}`
-                      : 'Enter a verified recipient address to post'}
-                  </div>
-                )}
-
-                {effectiveChannel === 'sealed_link' ? (
-                  <Button
-                    id="createSealedLinkBtn"
-                    variant="wax"
-                    size="lg"
-                    fullWidth
-                    className="primary-dispatch-btn"
-                    loading={sealedLink.sealedSubmitting}
-                    loadingText="Sealing link..."
-                    disabled={!sealedLink.sealedQuota?.canCreate}
-                    leftIcon={<SealLinkIcon className="btn-svg-ico btn-ico-sm" />}
-                    onClick={() => {
-                      void sealedLink.handleCreateSealedLink();
-                    }}
-                  >
-                    {sealedLink.quotaError
-                      ? 'Quota unavailable'
-                      : !sealedLink.sealedQuota
-                        ? 'Checking quota...'
-                        : !sealedLink.sealedQuota.canCreate
-                          ? 'Sealed link limit reached'
-                          : 'Seal & create link'}
-                  </Button>
-                ) : (
-                  <Button
-                    id="dispatchBtn"
-                    variant="wax"
-                    size="lg"
-                    fullWidth
-                    className="primary-dispatch-btn"
-                    loading={submitting}
-                    loadingText="Sealing & posting..."
-                    leftIcon={<StampSealIcon className="btn-svg-ico btn-ico-sm" />}
-                    onClick={() => {
-                      void handleDispatch();
-                    }}
-                  >
-                    Fold, seal &amp; dispatch
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                    fullWidth
-                  className="dispatch-back-btn"
-                  leftIcon={<ArrowLeftIcon className="btn-svg-ico btn-ico-sm" />}
-                  onClick={() => setMobilePane('write')}
-                >
-                  Back to letter
-                </Button>
-                {!isSignedIn && (
-                  <TurnstileWidget
-                    siteKey={turnstileSiteKey}
-                    onToken={setTurnstileToken}
-                    resetKey={turnstileResetKey}
-                  />
-                )}
-              </div>
-            </div>
+              userPoBox={userPoBox}
+              sealedRecipientLabel={sealedLink.sealedRecipientLabel}
+              sealedAccessMode={sealedLink.sealedAccessMode}
+              sealedHoldEnabled={sealedLink.sealedHoldEnabled}
+              sealedUnlockLocal={sealedLink.sealedUnlockLocal}
+              sealedQuota={sealedLink.sealedQuota}
+              quotaError={sealedLink.quotaError}
+              sealedSubmitting={sealedLink.sealedSubmitting}
+              sealedError={sealedLink.sealedError}
+              submitting={submitting}
+              dispatchError={dispatchError}
+              isSignedIn={isSignedIn}
+              turnstileSiteKey={turnstileSiteKey}
+              turnstileResetKey={turnstileResetKey}
+              onTurnstileToken={setTurnstileToken}
+              onCreateSealedLink={handleCreateSealedLinkClick}
+              onDispatch={handleDispatchClick}
+              onBackToWrite={handleBackToWrite}
+            />
           </div>
         </aside>
       </div>
@@ -3004,7 +1789,7 @@ export const WritingDesk = React.memo(function WritingDesk({
         open={walkthroughOpen}
         canCreateSealedLink={canCreateSealedLink}
         onPaneChange={setMobilePane}
-        onClose={() => setWalkthroughOpen(false)}
+        onClose={handleCloseWalkthrough}
       />
     </main>
   );
