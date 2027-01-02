@@ -454,7 +454,6 @@ export function SealedLetterView({
         onPageChange={setPageIdx}
         onFolioSizeChange={handleFolioSizeChange}
         preferredHeight={preferredFolioHeight}
-        fitContainerHeight
         activeSheetRef={sheetRef}
         renderSheet={renderLetterSheet}
       />

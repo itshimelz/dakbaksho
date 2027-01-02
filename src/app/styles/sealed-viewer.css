@@ -669,8 +669,26 @@ body:has(.sealed-stage) {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: center;
+  justify-content: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   gap: 10px;
+}
+
+#readerModal.sealed-reader-host::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (min-width: 721px) {
+  #readerModal.sealed-reader-host::before,
+  #readerModal.sealed-reader-host::after {
+    content: '';
+    flex: 1 0 0;
+  }
 }
 
 #readerModal.sealed-reader-host > .smooth-collapse,
@@ -683,8 +701,7 @@ body:has(.sealed-stage) {
 }
 
 #readerModal.sealed-reader-host .reader-flipbook-stage {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
   padding: 2px 0 4px;
 }
 
