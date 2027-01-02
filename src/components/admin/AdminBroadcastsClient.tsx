@@ -410,9 +410,9 @@ export function AdminBroadcastsClient({
             ))}
           </div>
 
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <label style={{ display: 'grid', gap: 4 }}>
+          <div className="admin-broadcast-grid">
+            <div className="admin-broadcast-row-2col">
+              <label className="admin-broadcast-field">
                 <span className="admin-mini-label">Category</span>
                 <select
                   className="admin-input"
@@ -426,7 +426,7 @@ export function AdminBroadcastsClient({
                 </select>
               </label>
 
-              <label style={{ display: 'grid', gap: 4 }}>
+              <label className="admin-broadcast-field">
                 <span className="admin-mini-label">Target Audience</span>
                 <select
                   className="admin-input"
@@ -443,7 +443,7 @@ export function AdminBroadcastsClient({
               </label>
             </div>
 
-            <label style={{ display: 'grid', gap: 4 }}>
+            <label className="admin-broadcast-field">
               <span className="admin-mini-label">
                 Notification Title ({title.trim().length}/90)
               </span>
@@ -457,7 +457,7 @@ export function AdminBroadcastsClient({
               />
             </label>
 
-            <label style={{ display: 'grid', gap: 4 }}>
+            <label className="admin-broadcast-field">
               <span className="admin-mini-label">
                 Message Body ({body.trim().length}/240)
               </span>
@@ -471,7 +471,7 @@ export function AdminBroadcastsClient({
               />
             </label>
 
-            <label style={{ display: 'grid', gap: 4 }}>
+            <label className="admin-broadcast-field">
               <span className="admin-mini-label">Tap Destination Path (internal route)</span>
               <input
                 type="text"
@@ -484,9 +484,8 @@ export function AdminBroadcastsClient({
 
             {feedback ? (
               <div
-                role="status"
-                className={feedback.tone === 'err' ? 'admin-health-err' : 'admin-health-ok'}
-                style={{ fontSize: '0.88rem', padding: '8px 10px', border: '1px solid currentColor' }}
+                role={feedback.tone === 'err' ? 'alert' : 'status'}
+                className={`admin-alert${feedback.tone === 'ok' ? ' is-ok' : ''}`}
               >
                 {feedback.text}
               </div>
@@ -499,7 +498,7 @@ export function AdminBroadcastsClient({
                 disabled={!canSend || sending || !snapshot.pushConfigured}
                 onClick={() => dispatchBroadcast('self')}
               >
-                Send Test to Myself
+                Send test to myself
               </Button>
               <Button
                 variant="primary"
@@ -510,8 +509,8 @@ export function AdminBroadcastsClient({
                 {sending
                   ? 'Sending…'
                   : audience === 'self'
-                    ? 'Send to My Devices'
-                    : `Broadcast to ${formatNumber(selectedAudience?.uniqueUsers ?? 0)} Users`}
+                    ? 'Send to my devices'
+                    : `Broadcast to ${formatNumber(selectedAudience?.uniqueUsers ?? 0)} users`}
               </Button>
             </div>
           </div>
@@ -523,25 +522,15 @@ export function AdminBroadcastsClient({
             <span className="admin-panel-meta">{category}</span>
           </div>
 
-          <div
-            style={{
-              padding: '14px 16px',
-              border: '1px solid var(--admin-rule)',
-              borderRadius: 6,
-              background: 'var(--admin-bg)',
-              display: 'grid',
-              gap: 6,
-              marginBottom: 16,
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', opacity: 0.7 }}>
+          <div className="admin-broadcast-preview">
+            <div className="admin-broadcast-preview-head">
               <span className="admin-mono">DAKBAKSHO · NOW</span>
               <span className="admin-mono">{url.trim() || '/'}</span>
             </div>
-            <strong style={{ fontSize: '0.96rem' }}>
+            <strong className="admin-broadcast-preview-title">
               {title.trim() || 'Your notification title appears here'}
             </strong>
-            <span style={{ fontSize: '0.86rem', lineHeight: 1.45, opacity: 0.88 }}>
+            <span className="admin-broadcast-preview-body">
               {body.trim() || 'Write a short message for your subscribers.'}
             </span>
           </div>

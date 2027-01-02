@@ -66,10 +66,10 @@ export function AdminSealedQuotaCard() {
   async function runReset(scope: 'ALL' | 'USER') {
     if (scope === 'ALL') {
       const confirmed = await confirm({
-        title: 'Reset All Sealed Link Limits?',
+        title: 'Reset all sealed link limits?',
         message:
-          'Reset daily and monthly sealed link limits for ALL users immediately? Existing sealed links will remain untouched.',
-        confirmLabel: 'Reset All Limits',
+          'Reset daily and monthly sealed link limits for all users immediately? Existing sealed links will remain untouched.',
+        confirmLabel: 'Reset all limits',
         tone: 'danger',
       });
       if (!confirmed) return;
@@ -132,7 +132,7 @@ export function AdminSealedQuotaCard() {
       <div className="admin-panel-head">
         <div>
           <h2 className="admin-panel-title">Sealed Link Limits &amp; On-Demand Reset</h2>
-          <p className="admin-panel-meta" style={{ marginTop: 4 }}>
+          <p className="admin-panel-meta admin-quota-meta">
             Standard cap: {SHARED_LINK_DAILY_LIMIT}/day · {SHARED_LINK_MONTHLY_LIMIT}/month · Auto-resets
             00:00 UTC (daily &amp; 1st of month) · Admins exempt
           </p>
@@ -146,95 +146,59 @@ export function AdminSealedQuotaCard() {
 
       {feedback ? (
         <div
-          className={feedback.tone === 'error' ? 'admin-alert' : 'admin-kv-row'}
+          className={`admin-alert admin-quota-feedback${feedback.tone === 'ok' ? ' is-ok' : ''}`}
           role={feedback.tone === 'error' ? 'alert' : 'status'}
-          style={
-            feedback.tone === 'ok'
-              ? {
-                  marginBottom: 12,
-                  padding: '8px 12px',
-                  borderRadius: 6,
-                  border: '1px solid rgba(46, 125, 82, 0.35)',
-                  background: 'rgba(46, 125, 82, 0.08)',
-                }
-              : { marginBottom: 12 }
-          }
         >
           {feedback.text}
         </div>
       ) : null}
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 10,
-          alignItems: 'center',
-          marginBottom: recentResets.length > 0 ? 12 : 0,
-        }}
-      >
-        <input
-          type="text"
-          value={targetQuery}
-          onChange={(e) => setTargetQuery(e.target.value)}
-          placeholder="User ID, email, PO Box, or @handle"
-          aria-label="Target user for single-user quota reset"
-          style={{
-            flex: '1 1 220px',
-            minHeight: 36,
-            padding: '6px 10px',
-            borderRadius: 6,
-            border: '1px solid rgba(128, 112, 92, 0.35)',
-            background: 'transparent',
-            color: 'inherit',
-            fontSize: 13,
-          }}
-        />
-        <input
-          type="text"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="Optional audit note"
-          aria-label="Optional reason for quota reset"
-          maxLength={240}
-          style={{
-            flex: '1 1 180px',
-            minHeight: 36,
-            padding: '6px 10px',
-            borderRadius: 6,
-            border: '1px solid rgba(128, 112, 92, 0.35)',
-            background: 'transparent',
-            color: 'inherit',
-            fontSize: 13,
-          }}
-        />
+      <div className="admin-quota-form">
+        <label className="admin-quota-field">
+          <span className="admin-mini-label">Correspondent</span>
+          <input
+            type="text"
+            className="admin-input"
+            value={targetQuery}
+            onChange={(e) => setTargetQuery(e.target.value)}
+            placeholder="User ID, email, PO Box, or @handle"
+          />
+        </label>
+        <label className="admin-quota-field">
+          <span className="admin-mini-label">Audit Note (optional)</span>
+          <input
+            type="text"
+            className="admin-input"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Reason for manual reset"
+            maxLength={240}
+          />
+        </label>
         <button
           type="button"
           className="admin-btn"
           disabled={submitting !== null}
           onClick={() => void runReset('USER')}
         >
-          {submitting === 'USER' ? 'Resetting…' : 'Reset User Limit'}
+          {submitting === 'USER' ? 'Resetting…' : 'Reset user limit'}
         </button>
         <button
           type="button"
-          className="admin-btn"
+          className="admin-btn admin-btn-danger"
           disabled={submitting !== null}
           onClick={() => void runReset('ALL')}
-          style={{
-            borderColor: 'rgba(139, 38, 53, 0.55)',
-          }}
         >
-          {submitting === 'ALL' ? 'Resetting All…' : 'Reset All Users'}
+          {submitting === 'ALL' ? 'Resetting all…' : 'Reset all users'}
         </button>
       </div>
 
       {recentResets.length > 0 ? (
-        <div className="admin-kv-list" aria-label="Recent quota resets">
+        <div className="admin-kv-list admin-quota-history" aria-label="Recent quota resets">
           {recentResets.slice(0, 3).map((entry) => (
             <div key={entry.resetId} className="admin-kv-row">
               <span className="admin-kv-key">
-                {entry.scope === 'ALL' ? 'All Users Reset' : `User Reset (${entry.targetUserId})`}
+                {entry.scope === 'ALL' ? 'All users reset' : `User reset (${entry.targetUserId})`}
                 {entry.reason ? ` — ${entry.reason}` : ''}
               </span>
               <span className="admin-kv-val">{formatUtcTimestamp(entry.resetAtMs)}</span>

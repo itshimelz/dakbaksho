@@ -43,7 +43,7 @@ function formatDateTime(iso: string): string {
 
 function formatCityLabel(slug: string): string {
   return slug
-    .split('-')
+    .split(/[_-]+/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');

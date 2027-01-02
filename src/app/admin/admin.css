@@ -51,7 +51,7 @@ body.gaslamp-mode .admin-root {
   --bg-popover: #281F19;
   --fg-primary: #F5EEE0;
   --fg-secondary: #B9AA96;
-  --fg-muted: #8C7B69;
+  --fg-muted: #A69582;
   --line-subtle: rgba(236, 222, 198, 0.12);
   --line-strong: rgba(236, 222, 198, 0.28);
   --input-bg: #18120E;
@@ -108,7 +108,7 @@ body.gaslamp-mode .admin-root {
 .admin-sidebar {
   background: var(--admin-sidebar);
   color: var(--admin-sidebar-ink);
-  border-right: 1px solid var(--admin-sidebar-border);
+  border-inline-end: 1px solid var(--admin-sidebar-border);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2764,7 +2764,7 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
   }
 
   .admin-bar-day {
-    font-size: 0.54rem;
+    font-size: 0.625rem;
   }
 
   .admin-pulse-bars {
@@ -2780,7 +2780,7 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
   }
 
   .admin-kv-val {
-    text-align: right;
+    text-align: end;
   }
 
   .admin-mod-row {
@@ -2851,5 +2851,196 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
     content: "";
     position: absolute;
     inset: -12px;
+  }
+}
+
+.admin-page-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-page-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+}
+
+.admin-section-title {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--fg-primary);
+}
+
+.admin-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--admin-rule);
+  border-radius: 4px;
+  font-family: var(--font-stamp);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--admin-bg);
+  color: var(--fg-secondary);
+}
+
+.admin-status-pill.is-ok {
+  border-color: var(--admin-ok-border);
+  background: var(--admin-ok-bg);
+  color: var(--admin-ok-ink);
+}
+
+.admin-status-pill.is-warn {
+  border-color: var(--admin-warn-border);
+  background: var(--admin-warn-bg);
+  color: var(--admin-warn-ink);
+}
+
+.admin-status-pill.is-bad {
+  border-color: var(--admin-err-border);
+  background: var(--admin-err-bg);
+  color: var(--admin-err-ink);
+}
+
+.admin-alert.is-ok {
+  border-color: var(--admin-ok-border);
+  background: var(--admin-ok-bg);
+  color: var(--admin-ok-ink);
+}
+
+.admin-btn-danger {
+  border-color: var(--admin-err-border);
+  background: var(--admin-err-bg);
+  color: var(--admin-err-ink);
+}
+
+.admin-btn-danger:hover:not(:disabled) {
+  border-color: var(--admin-err-ink);
+}
+
+.admin-quota-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) auto auto;
+  gap: 0.65rem;
+  align-items: end;
+}
+
+.admin-quota-field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.admin-quota-meta {
+  margin-top: 0.25rem;
+}
+
+.admin-quota-feedback {
+  margin-bottom: 0.75rem;
+}
+
+.admin-quota-history {
+  margin-top: 0.85rem;
+}
+
+.admin-email-toggle-row {
+  cursor: pointer;
+  min-height: 40px;
+  gap: 0.75rem;
+}
+
+.admin-email-toggle-row.is-readonly {
+  cursor: default;
+}
+
+.admin-email-toggle-row input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--admin-accent);
+  cursor: inherit;
+  flex-shrink: 0;
+}
+
+.admin-email-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.admin-broadcast-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-broadcast-row-2col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.65rem;
+}
+
+.admin-broadcast-field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.admin-broadcast-preview {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--admin-rule);
+  border-radius: 6px;
+  background: var(--admin-bg);
+  display: grid;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+}
+
+.admin-broadcast-preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--fg-muted);
+}
+
+.admin-broadcast-preview-title {
+  font-size: 0.96rem;
+  color: var(--fg-primary);
+}
+
+.admin-broadcast-preview-body {
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: var(--fg-secondary);
+}
+
+@media (max-width: 960px) {
+  .admin-quota-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .admin-root input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .admin-root textarea,
+  .admin-root select,
+  .admin-input,
+  .admin-mod-input,
+  .admin-mod-select,
+  .admin-mod-textarea {
+    font-size: 16px;
+  }
+
+  .admin-quota-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-email-toggle-row {
+    min-height: 44px;
   }
 }

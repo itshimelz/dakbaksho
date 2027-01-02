@@ -262,7 +262,7 @@ export function AdminEmailClient({
 
       {notice && (
         <div
-          className={`admin-alert ${notice.tone === 'err' ? 'admin-health-bad' : 'admin-health-ok'}`}
+          className={`admin-alert${notice.tone === 'ok' ? ' is-ok' : ''}`}
           role={notice.tone === 'err' ? 'alert' : 'status'}
         >
           {notice.text}
@@ -323,7 +323,7 @@ export function AdminEmailClient({
         <h2 className="admin-section-title">Sending &amp; Verification Policy</h2>
         <form className="admin-page-stack" onSubmit={handleSave}>
           <div className="admin-kv-list">
-            <label className="admin-kv-row" style={{ cursor: canEdit ? 'pointer' : 'default' }}>
+            <label className={`admin-kv-row admin-email-toggle-row${canEdit ? '' : ' is-readonly'}`}>
               <span className="admin-kv-key">Automated email sending (master switch)</span>
               <input
                 type="checkbox"
@@ -332,7 +332,7 @@ export function AdminEmailClient({
                 onChange={(e) => setEmailSendingEnabled(e.target.checked)}
               />
             </label>
-            <label className="admin-kv-row" style={{ cursor: canEdit ? 'pointer' : 'default' }}>
+            <label className={`admin-kv-row admin-email-toggle-row${canEdit ? '' : ' is-readonly'}`}>
               <span className="admin-kv-key">Email verification on sign-up</span>
               <input
                 type="checkbox"
@@ -341,7 +341,7 @@ export function AdminEmailClient({
                 onChange={(e) => setVerificationEnabled(e.target.checked)}
               />
             </label>
-            <label className="admin-kv-row" style={{ cursor: canEdit ? 'pointer' : 'default' }}>
+            <label className={`admin-kv-row admin-email-toggle-row${canEdit ? '' : ' is-readonly'}`}>
               <span className="admin-kv-key">Password reset emails</span>
               <input
                 type="checkbox"
@@ -350,7 +350,7 @@ export function AdminEmailClient({
                 onChange={(e) => setPasswordResetEnabled(e.target.checked)}
               />
             </label>
-            <label className="admin-kv-row" style={{ cursor: canEdit ? 'pointer' : 'default' }}>
+            <label className={`admin-kv-row admin-email-toggle-row${canEdit ? '' : ' is-readonly'}`}>
               <span className="admin-kv-key">Welcome email after registration</span>
               <input
                 type="checkbox"
@@ -359,7 +359,7 @@ export function AdminEmailClient({
                 onChange={(e) => setWelcomeEnabled(e.target.checked)}
               />
             </label>
-            <label className="admin-kv-row" style={{ cursor: canEdit ? 'pointer' : 'default' }}>
+            <label className={`admin-kv-row admin-email-toggle-row${canEdit ? '' : ' is-readonly'}`}>
               <span className="admin-kv-key">
                 Require verified email before sign-in (admins exempt)
               </span>
@@ -372,14 +372,8 @@ export function AdminEmailClient({
             </label>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: '12px',
-            }}
-          >
-            <label className="admin-page-stack" style={{ gap: '6px' }}>
+          <div className="admin-email-grid">
+            <label className="admin-broadcast-field">
               <span className="admin-kpi-label">Daily Send Cap (1–100)</span>
               <input
                 type="number"
@@ -391,7 +385,7 @@ export function AdminEmailClient({
                 onChange={(e) => setDailySendCap(e.target.value)}
               />
             </label>
-            <label className="admin-page-stack" style={{ gap: '6px' }}>
+            <label className="admin-broadcast-field">
               <span className="admin-kpi-label">Cooldown (seconds, 30–600)</span>
               <input
                 type="number"
@@ -403,7 +397,7 @@ export function AdminEmailClient({
                 onChange={(e) => setCooldownSeconds(e.target.value)}
               />
             </label>
-            <label className="admin-page-stack" style={{ gap: '6px' }}>
+            <label className="admin-broadcast-field">
               <span className="admin-kpi-label">Max / Email / Hour (1–10)</span>
               <input
                 type="number"
@@ -415,7 +409,7 @@ export function AdminEmailClient({
                 onChange={(e) => setHourlyPerEmailCap(e.target.value)}
               />
             </label>
-            <label className="admin-page-stack" style={{ gap: '6px' }}>
+            <label className="admin-broadcast-field">
               <span className="admin-kpi-label">Max / IP / Hour (1–30)</span>
               <input
                 type="number"
@@ -429,7 +423,7 @@ export function AdminEmailClient({
             </label>
           </div>
 
-          <label className="admin-page-stack" style={{ gap: '6px' }}>
+          <label className="admin-broadcast-field">
             <span className="admin-kpi-label">
               Additional Blocked Signup Domains (one per line)
             </span>
