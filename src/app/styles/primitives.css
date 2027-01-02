@@ -7895,7 +7895,7 @@ body.gaslamp-mode .env-music-pill {
     height: 16px !important;
     padding: 1px 4px !important;
     margin: 0 !important;
-    border-radius: 999px !important;
+    border-radius: 4px !important;
     border: none !important;
     box-shadow: none !important;
     box-sizing: border-box !important;
@@ -8800,7 +8800,7 @@ html.gaslamp-mode .postcard-card.pc-ink-ink-charcoal .stack-card-sender {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border-radius: 999px !important;
+    border-radius: 4px !important;
     border: none !important;
     background-color: #EDE3CB !important;
     color: #534438 !important;

@@ -2465,16 +2465,6 @@ function PostalDeskAppInner({
                 }
               }}
             >
-              <div className="brand-crest" aria-hidden="true">
-                <img
-                  className="brand-crest-art"
-                  src="/assets/images/pillar-postbox.webp?v=2"
-                  alt=""
-                  width={40}
-                  height={40}
-                  decoding="async"
-                />
-              </div>
               <div>
                 <h1 className="brand-title">Dakbaksho</h1>
               </div>

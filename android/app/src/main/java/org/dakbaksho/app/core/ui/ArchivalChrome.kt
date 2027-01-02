@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -99,13 +98,6 @@ fun ArchivalTopBar(
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painter = painterResource(R.drawable.pillar_postbox),
-                    contentDescription = "Dakbaksho",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(width = 30.dp, height = 36.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "DAKBAKSHO",
                     style = MaterialTheme.typography.titleLarge,
