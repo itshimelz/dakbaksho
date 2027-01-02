@@ -7,6 +7,7 @@ import { Button, IconButton } from '@/components/ui/primitives';
 import type { AdminEmailSegment, EmailAdminSnapshot } from '@/lib/email/controls';
 import {
   ADMIN_EMAIL_TEMPLATE_PRESETS,
+  EMAIL_PILLAR_BOX_URL,
   buildAdminCustomEmail,
   type AdminEmailTemplateId,
 } from '@/lib/email/templates';
@@ -54,6 +55,7 @@ export function AdminEmailComposeModal({
   const [meta, setMeta] = useState<QuotaMeta | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewCrestDataUrl, setPreviewCrestDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -79,6 +81,27 @@ export function AdminEmailComposeModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, sending, onClose]);
 
+  useEffect(() => {
+    if (!open || previewCrestDataUrl) return;
+    let active = true;
+    void fetch('/assets/images/pillar-postbox-email.png')
+      .then((res) => (res.ok ? res.blob() : null))
+      .then((blob) => {
+        if (!active || !blob) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (active && typeof reader.result === 'string') {
+            setPreviewCrestDataUrl(reader.result);
+          }
+        };
+        reader.readAsDataURL(blob);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [open, previewCrestDataUrl]);
+
   const parsedListCount = useMemo(() => {
     const tokens = emailsText
       .split(/[\s,;]+/)
@@ -94,7 +117,7 @@ export function AdminEmailComposeModal({
   }, [mode, singleQuery, parsedListCount, meta, segment]);
 
   const previewHtml = useMemo(() => {
-    return buildAdminCustomEmail({
+    const html = buildAdminCustomEmail({
       templateId,
       subject,
       kicker,
@@ -105,7 +128,20 @@ export function AdminEmailComposeModal({
       ctaLabel,
       ctaUrl,
     }).html;
-  }, [templateId, subject, kicker, titleLine, highlightLine, body, ctaLabel, ctaUrl]);
+    return previewCrestDataUrl
+      ? html.replaceAll(EMAIL_PILLAR_BOX_URL, previewCrestDataUrl)
+      : html;
+  }, [
+    templateId,
+    subject,
+    kicker,
+    titleLine,
+    highlightLine,
+    body,
+    ctaLabel,
+    ctaUrl,
+    previewCrestDataUrl,
+  ]);
 
   if (!open) return null;
 

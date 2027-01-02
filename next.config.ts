@@ -38,6 +38,23 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/assets/images/pillar-postbox-email.png',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+          {
+            key: 'Cross-Origin-Resource-Policy',
+            value: 'cross-origin',
+          },
+          {
+            key: 'Access-Control-Allow-Origin',
+            value: '*',
+          },
+        ],
+      },
+      {
         source: '/sw.js',
         headers: [
           {
