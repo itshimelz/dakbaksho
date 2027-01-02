@@ -1048,7 +1048,7 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-fill {
   border-radius: 999px;
   background-color: var(--dk-wax);
   border: none;
-  box-shadow: 0 0 0 2px var(--bg-card-inset, var(--bg-card));
+  box-shadow: 0 0 0 2px var(--bg-page);
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition: transform 0.12s ease, background-color 0.14s ease;
@@ -5803,13 +5803,14 @@ body.gaslamp-mode .blocked-remove-btn:hover:not(:disabled) {
   transform: translateY(1px);
 }
 
-/* 2. Route Atlas V2: Exact Canvas Cards, Single Crisp Borders, Segmented Controls & Theme Parity */
+/* 2. Route Atlas V2: Flat Borderless Layout Across All Viewports */
 .atlas-shell.atlas-v2,
-body.gaslamp-mode .atlas-shell.atlas-v2 {
-  background-color: var(--bg-card) !important;
-  border: 1px solid var(--line-subtle) !important;
-  border-radius: 6px !important;
-  padding: 12px !important;
+body.gaslamp-mode .atlas-shell.atlas-v2,
+html.gaslamp-mode .atlas-shell.atlas-v2 {
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
   gap: 10px !important;
   box-shadow: none !important;
   color: var(--fg-primary) !important;
@@ -5817,10 +5818,10 @@ body.gaslamp-mode .atlas-shell.atlas-v2 {
 
 .atlas-v2-toolbar.atlas-controls,
 body.gaslamp-mode .atlas-v2-toolbar.atlas-controls {
-  background-color: var(--bg-card-inset) !important;
-  border: 1px solid var(--line-subtle) !important;
-  border-radius: 5px !important;
-  padding: 8px 10px !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 4px 0 !important;
   box-shadow: none !important;
 }
 
@@ -5967,10 +5968,12 @@ body.gaslamp-mode .atlas-v2-chips .atlas-intransit-chip.active {
 }
 
 .atlas-summary-card,
-body.gaslamp-mode .atlas-summary-card {
-  background-color: var(--bg-card-inset) !important;
-  border: 1px solid var(--line-subtle) !important;
-  border-radius: 5px !important;
+body.gaslamp-mode .atlas-summary-card,
+html.gaslamp-mode .atlas-summary-card {
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 8px 0 4px !important;
   color: var(--fg-primary) !important;
   box-shadow: none !important;
   gap: 10px !important;
@@ -6066,7 +6069,7 @@ body.gaslamp-mode .atlas-timeline-item.is-done .atlas-timeline-rail::before {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  background-color: var(--bg-card-inset);
+  background-color: var(--bg-page);
   border: 1.5px solid var(--line-strong);
   color: transparent;
 }
@@ -6094,7 +6097,7 @@ body.gaslamp-mode .atlas-timeline-item.is-done .atlas-timeline-node {
   width: 14px;
   height: 14px;
   background-color: var(--dk-wax);
-  border: 3px solid var(--bg-card-inset);
+  border: 3px solid var(--bg-page);
   outline: 1.5px solid var(--dk-wax);
 }
 
@@ -6194,38 +6197,6 @@ body.gaslamp-mode .atlas-timeline-item.is-active .atlas-timeline-pct {
 }
 
 @media (max-width: 720px) {
-  .atlas-shell.atlas-v2,
-  body.gaslamp-mode .atlas-shell.atlas-v2,
-  html.gaslamp-mode .atlas-shell.atlas-v2 {
-    background-color: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-    gap: 10px !important;
-  }
-
-  .atlas-v2-toolbar.atlas-controls,
-  body.gaslamp-mode .atlas-v2-toolbar.atlas-controls {
-    background-color: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding: 4px 0 !important;
-    gap: 8px !important;
-  }
-
-  .atlas-summary-card,
-  body.gaslamp-mode .atlas-summary-card,
-  html.gaslamp-mode .atlas-summary-card {
-    background-color: transparent !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    padding: 6px 0 4px !important;
-    gap: 10px !important;
-  }
-
   .atlas-summary-head {
     flex-wrap: wrap;
     align-items: baseline;
@@ -6257,15 +6228,6 @@ body.gaslamp-mode .atlas-timeline-item.is-active .atlas-timeline-pct {
     width: 14px;
     height: 14px;
     left: calc(7px + (100% - 14px) * (var(--slider-pct, 0) / 100));
-    box-shadow: 0 0 0 2px var(--bg-page);
-  }
-
-  .atlas-timeline-node {
-    background-color: var(--bg-page);
-  }
-
-  .atlas-timeline-item.is-active .atlas-timeline-node {
-    border-color: var(--bg-page);
   }
 
   .atlas-timeline-btn {
