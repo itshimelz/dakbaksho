@@ -75,7 +75,7 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
     options.calloutLabel && options.calloutValue
       ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; margin:4px 0 20px 0; border-collapse:collapse;">
                 <tr>
-                  <td bgcolor="#FAF8F3" style="padding:14px 18px; background-color:#FAF8F3; border:1px solid #E8E1D3; border-left:3px solid #86201D;">
+                  <td bgcolor="#FAF8F3" style="padding:14px 18px; background-color:#FAF8F3; border:1px solid #E8E1D3; border-left:3px solid #C41E1E;">
                     <div style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:12px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:#7A7367; margin-bottom:4px;">${escapeHtml(options.calloutLabel)}</div>
                     <div style="font-family:'Courier New',Courier,monospace; font-size:18px; font-weight:700; letter-spacing:0.08em; color:#111111;">${escapeHtml(options.calloutValue)}</div>
                   </td>
@@ -89,8 +89,8 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
             <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:4px 36px 26px 36px; background-color:#FFFFFF;">
               <table role="presentation" class="cta-table" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                 <tr>
-                  <td align="center" bgcolor="#86201D" style="background-color:#86201D; border:1px solid #86201D; border-bottom:3px solid #4D100E; border-radius:2px;">
-                    <a class="cta-btn" href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:12px 24px; font-family:'Hind Siliguri','Noto Sans Bengali','Courier New',Courier,Arial,sans-serif; font-size:14px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#FAF4E8; text-decoration:none; border-radius:2px; mso-padding-alt:0;">
+                  <td align="center" bgcolor="#C41E1E" style="background-color:#C41E1E; border-radius:3px;">
+                    <a class="cta-btn" href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:13px 26px; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:16px; font-weight:600; color:#FFFFFF; text-decoration:none; border:1px solid #C41E1E; border-radius:3px; mso-padding-alt:0;">
                       <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%; mso-text-raise:24pt;">&nbsp;</i><![endif]-->
                       <span style="mso-text-raise:12pt;">${safeCtaLabel}</span>
                       <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%;">&nbsp;</i><![endif]-->
@@ -208,14 +208,14 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
         <![endif]-->
         <table role="presentation" class="email-container" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:100%; max-width:600px; margin:0 auto; background-color:#FFFFFF; border:1px solid #E8E1D3; border-collapse:collapse;">
           <tr>
-            <td bgcolor="#86201D" height="5" style="background-color:#86201D; height:5px; line-height:5px; font-size:1px;">&nbsp;</td>
+            <td bgcolor="#C41E1E" height="5" style="background-color:#C41E1E; height:5px; line-height:5px; font-size:1px;">&nbsp;</td>
           </tr>
           <tr>
             <td class="mobile-pad" bgcolor="#FAF8F3" style="padding:24px 36px 18px 36px; background-color:#FAF8F3; border-bottom:1px solid #ECE5D8;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                 <tr>
-                  <td align="left" valign="middle" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:14px; font-weight:600; color:#86201D; line-height:1.2;">
-                    <span style="color:#86201D; font-weight:700;">&#8212;</span>&nbsp;${safeKicker}
+                  <td align="left" valign="middle" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:14px; font-weight:600; color:#C41E1E; line-height:1.2;">
+                    <span style="color:#C41E1E; font-weight:700;">&#8212;</span>&nbsp;${safeKicker}
                   </td>
                   <td align="right" valign="middle">
                     <table role="presentation" align="right" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
@@ -237,7 +237,7 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
               <div class="hero-title" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:31px; font-weight:700; line-height:1.26; color:#111111; margin:0 0 10px 0;">${safeTitleLine}</div>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                 <tr>
-                  <td class="hero-highlight" bgcolor="#86201D" style="background-color:#86201D; color:#FAF4E8; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:29px; font-weight:700; line-height:1.26; padding:6px 15px 8px 15px;">${safeHighlight}</td>
+                  <td class="hero-highlight" bgcolor="#C41E1E" style="background-color:#C41E1E; color:#FFFFFF; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:29px; font-weight:700; line-height:1.26; padding:6px 15px 8px 15px;">${safeHighlight}</td>
                 </tr>
               </table>
             </td>
@@ -254,7 +254,7 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
             <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:0 36px; background-color:#FFFFFF;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; border-collapse:collapse;">
                 <tr>
-                  <td width="25%" height="2" bgcolor="#86201D" style="width:25%; height:2px; background-color:#86201D; font-size:1px; line-height:2px;">&nbsp;</td>
+                  <td width="25%" height="2" bgcolor="#C41E1E" style="width:25%; height:2px; background-color:#C41E1E; font-size:1px; line-height:2px;">&nbsp;</td>
                   <td width="25%" height="2" bgcolor="#1F4E52" style="width:25%; height:2px; background-color:#1F4E52; font-size:1px; line-height:2px;">&nbsp;</td>
                   <td width="25%" height="2" bgcolor="#4D6B53" style="width:25%; height:2px; background-color:#4D6B53; font-size:1px; line-height:2px;">&nbsp;</td>
                   <td width="25%" height="2" bgcolor="#7C4D1E" style="width:25%; height:2px; background-color:#7C4D1E; font-size:1px; line-height:2px;">&nbsp;</td>
@@ -269,8 +269,8 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
                   <td class="stack-col" align="left" valign="bottom">
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                       <tr>
-                        <td style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:18px; font-weight:700; line-height:1.3; padding-bottom:5px; border-bottom:2px solid #86201D;">
-                          <span style="color:#111111;">মনের কথা, </span><span style="color:#86201D;">ডাকবাক্সে</span>
+                        <td style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:18px; font-weight:700; line-height:1.3; padding-bottom:5px; border-bottom:2px solid #C41E1E;">
+                          <span style="color:#111111;">মনের কথা, </span><span style="color:#C41E1E;">ডাকবাক্সে</span>
                         </td>
                       </tr>
                       <tr>

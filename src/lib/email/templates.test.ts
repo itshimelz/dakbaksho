@@ -139,11 +139,8 @@ test('all email templates render the red pillar box crest instead of the envelop
     name: 'Rahat',
     verificationUrl: 'https://dakbaksho.org/verify-email',
   });
-  assert.ok(styled.html.includes('#86201D'));
-  assert.ok(styled.html.includes('#4D100E'));
-  assert.ok(styled.html.includes('#FAF4E8'));
-  assert.ok(styled.html.includes('text-transform:uppercase'));
-  assert.ok(!styled.html.includes('#C41E1E'));
+  assert.ok(styled.html.includes('#C41E1E'));
+  assert.ok(styled.html.includes('#FFFFFF'));
 });
 
 test('formatResendHttpError returns clear actionable diagnostics', () => {
