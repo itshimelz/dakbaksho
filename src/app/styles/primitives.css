@@ -1641,11 +1641,20 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-thumb {
 }
 
 .masthead .brand-block {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  padding-block: 6px;
+  padding-inline: 4px;
   text-decoration: none;
   color: inherit;
   cursor: pointer;
+}
+
+.masthead .brand-title {
+  margin: 0;
+  line-height: 1;
+  display: block;
+  text-box: trim-both cap alphabetic;
 }
 
 .masthead .clock-and-tools {

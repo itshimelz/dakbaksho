@@ -2465,9 +2465,7 @@ function PostalDeskAppInner({
                 }
               }}
             >
-              <div>
-                <h1 className="brand-title">Dakbaksho</h1>
-              </div>
+              <h1 className="brand-title">Dakbaksho</h1>
             </Link>
             <div className="clock-and-tools">
               <div className="popover-anchor">
