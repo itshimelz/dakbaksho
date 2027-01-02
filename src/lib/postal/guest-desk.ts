@@ -30,8 +30,27 @@ export async function copyGuestDeskUrl(url: string): Promise<boolean> {
     await navigator.clipboard.writeText(url);
     return true;
   } catch {
-    window.prompt('Copy your private desk link:', url);
-    return false;
+    if (typeof document === 'undefined') return false;
+    let textarea: HTMLTextAreaElement | null = null;
+    try {
+      textarea = document.createElement('textarea');
+      textarea.value = url;
+      textarea.readOnly = true;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      textarea.style.pointerEvents = 'none';
+      document.body.appendChild(textarea);
+      textarea.select();
+      textarea.setSelectionRange(0, url.length);
+      const ok = document.execCommand('copy');
+      return ok;
+    } catch {
+      return false;
+    } finally {
+      if (textarea && textarea.parentNode) {
+        textarea.parentNode.removeChild(textarea);
+      }
+    }
   }
 }
 

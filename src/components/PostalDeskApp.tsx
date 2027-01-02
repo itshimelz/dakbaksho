@@ -238,6 +238,7 @@ import {
   isDestinationHidden,
   isOriginHidden,
   isRecalledWithinRetention,
+  RECALLED_RETENTION_MS,
   UNDISCLOSED_ORIGIN_SLUG,
 } from '@/lib/postal/addressing';
 import { formatPostalEmail, POSTAL_EMAIL_DOMAIN } from '@/lib/postal/handles';
@@ -391,6 +392,7 @@ function PostalDeskAppInner({
   const [ritualLetter, setRitualLetter] = useState<LetterRecord | null>(null);
   const [atlasLetterId, setAtlasLetterId] = useState<string | null>(null);
   const [issuedCoupon, setIssuedCoupon] = useState<{ token: string; url: string; recipientName?: string } | null>(null);
+  const couponUrlInputRef = useRef<HTMLInputElement | null>(null);
   const [guestToken, setGuestTokenState] = useState<string | null>(null);
   const [guestDeskId, setGuestDeskId] = useState<string | null>(null);
   const pendingCouponImportRef = useRef<string | null>(null);
@@ -1118,53 +1120,48 @@ function PostalDeskAppInner({
     return Number.isFinite(earliest) ? earliest : null;
   }, [buckets.inTransit]);
 
-  const hasShortDurationTransit = useMemo(
-    () => buckets.inTransit.some((l) => l.arrivesAtMs - l.sentAtMs <= 30 * 60 * 1000),
-    [buckets.inTransit]
-  );
-  const isNearArrival = nextArrivalMs !== null && nextArrivalMs - nowEra <= 10 * 60 * 1000;
-  const needsSecondTick = hasShortDurationTransit || isNearArrival;
+  const nextRecalledExpiryMs = useMemo(() => {
+    if (buckets.recalled.length === 0) return null;
+    let earliest = Number.POSITIVE_INFINITY;
+    for (const l of buckets.recalled) {
+      const expiresAtMs = (l.recalledAtMs ?? l.sentAtMs) + RECALLED_RETENTION_MS;
+      if (expiresAtMs < earliest) earliest = expiresAtMs;
+    }
+    return Number.isFinite(earliest) ? earliest : null;
+  }, [buckets.recalled]);
+
+  const nextBoundaryMs = useMemo(() => {
+    if (nextArrivalMs === null) return nextRecalledExpiryMs;
+    if (nextRecalledExpiryMs === null) return nextArrivalMs;
+    return Math.min(nextArrivalMs, nextRecalledExpiryMs);
+  }, [nextArrivalMs, nextRecalledExpiryMs]);
 
   useEffect(() => {
     if (!hasActiveTransit && !hasRecalledRetention) return;
-    const intervalMs = needsSecondTick ? 1000 : 30000;
-    const tick = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        setEraTick(Date.now());
+    const syncAtBoundary = () => {
+      const now = Date.now();
+      setEraTick(now);
+      if (nextArrivalMs !== null && now >= nextArrivalMs) {
+        void syncFromServer({ force: true });
       }
     };
-    let intervalId: number | null = null;
-    const alignMs = Math.max(50, intervalMs - (Date.now() % intervalMs));
-    const timeoutId = window.setTimeout(() => {
-      tick();
-      intervalId = window.setInterval(tick, intervalMs);
-    }, alignMs);
+    let timerId: number | null = null;
+    if (nextBoundaryMs !== null) {
+      const remainingMs = nextBoundaryMs - Date.now();
+      const delayMs = remainingMs <= 0 ? 50 : Math.min(remainingMs + 50, 60 * 60 * 1000);
+      timerId = window.setTimeout(syncAtBoundary, delayMs);
+    }
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        tick();
+        syncAtBoundary();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      window.clearTimeout(timeoutId);
-      if (intervalId !== null) window.clearInterval(intervalId);
+      if (timerId !== null) window.clearTimeout(timerId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [hasActiveTransit, hasRecalledRetention, needsSecondTick]);
-
-  useEffect(() => {
-    if (nextArrivalMs === null) return;
-    const remainingMs = nextArrivalMs - nowEra;
-    if (remainingMs > 60000) return;
-    const delayMs = Math.max(250, remainingMs + 50);
-    const timer = window.setTimeout(() => {
-      setEraTick(Date.now());
-      void syncFromServer({ force: true });
-    }, delayMs);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [nextArrivalMs, nowEra, syncFromServer]);
+  }, [hasActiveTransit, hasRecalledRetention, nextBoundaryMs, nextArrivalMs, syncFromServer]);
 
   const handleTrackOnAtlas = useCallback(
     (id: string) => {
@@ -2496,6 +2493,9 @@ function PostalDeskAppInner({
                   onFocus={prewarmAtlas}
                   onClick={() => {
                     setMenuOpen(false);
+                    if (!notifOpen) {
+                      setEraTick(Date.now());
+                    }
                     setNotifOpen((o) => !o);
                   }}
                 >
@@ -3113,6 +3113,7 @@ function PostalDeskAppInner({
             <TransitView
               letters={letters}
               eraMs={nowEra}
+              isVisible={activeTab === 'transit'}
               loading={syncInitialLoading}
               refreshing={syncFetching}
               error={syncError}
@@ -3129,7 +3130,13 @@ function PostalDeskAppInner({
               }
               onCopyGuestCoupon={async (url) => {
                 const copied = await copyGuestDeskUrl(url);
-                if (copied) showToast('Private desk link copied');
+                if (copied) {
+                  showToast('Private desk link copied');
+                } else if (guestToken) {
+                  setIssuedCoupon({ token: guestToken, url });
+                  showToast('Select and copy your private desk link below');
+                }
+                return copied;
               }}
               onResetGuestDesk={handleResetGuestDesk}
               filter={transitFilter}
@@ -3169,7 +3176,13 @@ function PostalDeskAppInner({
               }
               onCopyGuestCoupon={async (url) => {
                 const copied = await copyGuestDeskUrl(url);
-                if (copied) showToast('Private desk link copied');
+                if (copied) {
+                  showToast('Private desk link copied');
+                } else if (guestToken) {
+                  setIssuedCoupon({ token: guestToken, url });
+                  showToast('Select and copy your private desk link below');
+                }
+                return copied;
               }}
               onResetGuestDesk={handleResetGuestDesk}
             />
@@ -3211,7 +3224,6 @@ function PostalDeskAppInner({
                 letters={letters}
                 selectedLetterId={atlasLetterId}
                 draftRoute={draftRoute}
-                eraMs={nowEra}
                 gaslampEnabled={prefs.gaslampEnabled}
                 onSelectLetter={setAtlasLetterId}
               />
@@ -3885,7 +3897,13 @@ function PostalDeskAppInner({
               onClick={async () => {
                 if (!issuedCoupon) return;
                 const copied = await copyGuestDeskUrl(issuedCoupon.url);
-                if (copied) showToast('Private desk link copied');
+                if (copied) {
+                  showToast('Private desk link copied');
+                } else {
+                  couponUrlInputRef.current?.focus();
+                  couponUrlInputRef.current?.select();
+                  showToast('Select and copy the link above');
+                }
               }}
             >
               Copy link
@@ -3895,7 +3913,17 @@ function PostalDeskAppInner({
       >
         {issuedCoupon && (
           <div className="coupon-voucher-box">
-            <div className="coupon-url-text">{issuedCoupon.url}</div>
+            <input
+              ref={couponUrlInputRef}
+              type="text"
+              readOnly
+              value={issuedCoupon.url}
+              aria-label="Private desk link"
+              className="coupon-url-text"
+              style={{ width: '100%', outline: 'none', boxSizing: 'border-box' }}
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
+            />
             <p className="coupon-saved-note">Saved on this device.</p>
           </div>
         )}

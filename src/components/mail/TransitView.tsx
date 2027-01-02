@@ -36,6 +36,7 @@ export const TransitView = React.memo(function TransitView({
   onResetGuestDesk,
   filter: controlledFilter,
   onFilterChange: controlledOnFilterChange,
+  isVisible = true,
 }: {
   letters: LetterRecord[];
   eraMs: number;
@@ -53,6 +54,7 @@ export const TransitView = React.memo(function TransitView({
   onResetGuestDesk?: () => void;
   filter?: TransitFilter;
   onFilterChange?: (next: TransitFilter) => void;
+  isVisible?: boolean;
 }) {
   const [localFilter, setLocalFilter] = useState<TransitFilter>('all');
   const filter = controlledFilter ?? localFilter;
@@ -180,6 +182,7 @@ export const TransitView = React.memo(function TransitView({
                         eraMs={eraMs}
                         onTrack={onTrack}
                         onRecall={onRecall}
+                        isVisible={isVisible}
                       />
                     ))}
                   </div>
@@ -212,6 +215,7 @@ export const TransitView = React.memo(function TransitView({
                         eraMs={eraMs}
                         onTrack={onTrack}
                         onRecall={onRecall}
+                        isVisible={isVisible}
                       />
                     ))}
                   </div>
@@ -237,6 +241,7 @@ export const TransitView = React.memo(function TransitView({
                         letter={l}
                         mode="recalled"
                         eraMs={eraMs}
+                        isVisible={isVisible}
                       />
                     ))}
                   </div>
@@ -269,6 +274,7 @@ export const TransitView = React.memo(function TransitView({
                         letter={l}
                         mode="recalled"
                         eraMs={eraMs}
+                        isVisible={isVisible}
                       />
                     ))}
                   </div>
@@ -296,6 +302,7 @@ export const TransitView = React.memo(function TransitView({
                   eraMs={eraMs}
                   onTrack={onTrack}
                   onRecall={onRecall}
+                  isVisible={isVisible}
                 />
               ))}
             </div>

@@ -26,14 +26,11 @@ export function useSealedLinkState(
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSenderPreview, setIsSenderPreview] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
-  const [remainingMs, setRemainingMs] = useState<number>(() => {
-    if (!initialPayload?.unlockAtMs || !initialPayload.locked) return 0;
-    return Math.max(0, initialPayload.unlockAtMs - initialPayload.serverNowMs);
-  });
-
-  const serverSkewMsRef = useRef<number>(
+  const [serverSkewMs, setServerSkewMs] = useState<number>(() =>
     initialPayload ? Date.now() - initialPayload.serverNowMs : 0
   );
+
+  const serverSkewMsRef = useRef<number>(serverSkewMs);
   const retryAttemptRef = useRef<number>(0);
   const retryTimerRef = useRef<number | null>(null);
   const refreshInFlightRef = useRef<boolean>(false);
@@ -118,12 +115,13 @@ export function useSealedLinkState(
         const fresh = (await res.json()) as PublicSealedLinkPayload;
         if (!mountedRef.current) return;
 
-        serverSkewMsRef.current = Date.now() - fresh.serverNowMs;
+        const nextSkewMs = Date.now() - fresh.serverNowMs;
+        serverSkewMsRef.current = nextSkewMs;
+        setServerSkewMs(nextSkewMs);
         setPayload(fresh);
 
         if (!fresh.locked) {
           retryAttemptRef.current = 0;
-          setRemainingMs(0);
           setErrorMsg(null);
           setStage((prev) => (prev === 'LOCKED_COUNTDOWN' ? 'SEALED' : prev));
           return;
@@ -132,7 +130,6 @@ export function useSealedLinkState(
         const freshRemaining = fresh.unlockAtMs
           ? Math.max(0, fresh.unlockAtMs - fresh.serverNowMs)
           : 0;
-        setRemainingMs(freshRemaining);
         if (freshRemaining <= 0) {
           scheduleRetry();
         } else {
@@ -155,21 +152,50 @@ export function useSealedLinkState(
 
     const unlockAtMs = payload.unlockAtMs;
     const slug = payload.slug;
+    let timerId: number | null = null;
+    let cancelled = false;
 
-    const tick = () => {
-      const nowServerMs = Date.now() - serverSkewMsRef.current;
-      const rem = Math.max(0, unlockAtMs - nowServerMs);
-      setRemainingMs(rem);
-      if (rem <= 0 && !refreshInFlightRef.current && retryTimerRef.current === null) {
-        void refreshUnlockedPayload(slug);
+    const clearUnlockTimer = () => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
       }
     };
 
-    tick();
-    const id = window.setInterval(tick, 1000);
+    const scheduleOrUnlock = () => {
+      if (cancelled) return;
+      clearUnlockTimer();
+      const rem = unlockAtMs - (Date.now() - serverSkewMsRef.current);
+      if (rem <= 0) {
+        if (!refreshInFlightRef.current && retryTimerRef.current === null) {
+          void refreshUnlockedPayload(slug).then(() => {
+            if (!cancelled && retryTimerRef.current === null) {
+              scheduleOrUnlock();
+            }
+          });
+        }
+        return;
+      }
+      timerId = window.setTimeout(
+        scheduleOrUnlock,
+        Math.min(rem + 50, 60 * 60 * 1000)
+      );
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleOrUnlock();
+      }
+    };
+
+    scheduleOrUnlock();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
-      window.clearInterval(id);
+      cancelled = true;
+      clearUnlockTimer();
       clearRetryTimer();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [linkStatus, stage, payload?.unlockAtMs, payload?.slug, refreshUnlockedPayload, clearRetryTimer]);
 
@@ -218,7 +244,9 @@ export function useSealedLinkState(
           return null;
         }
         if (typeof body.serverNowMs === 'number') {
-          serverSkewMsRef.current = Date.now() - body.serverNowMs;
+          const nextSkewMs = Date.now() - body.serverNowMs;
+          serverSkewMsRef.current = nextSkewMs;
+          setServerSkewMs(nextSkewMs);
         }
         if (body.code === 'LOCKED' || typeof body.unlockAtMs === 'number') {
           const nextUnlockMs =
@@ -237,7 +265,6 @@ export function useSealedLinkState(
                 }
               : prev
           );
-          setRemainingMs(nextUnlockMs ? Math.max(0, nextUnlockMs - serverNow) : 0);
           setStage('LOCKED_COUNTDOWN');
           setErrorMsg(null);
           return null;
@@ -257,7 +284,9 @@ export function useSealedLinkState(
         return null;
       }
 
-      serverSkewMsRef.current = Date.now() - openData.serverNowMs;
+      const nextSkewMs = Date.now() - openData.serverNowMs;
+      serverSkewMsRef.current = nextSkewMs;
+      setServerSkewMs(nextSkewMs);
       setIsSenderPreview(Boolean(openData.senderPreview));
       const hydrated: PublicSealedLinkPayload = {
         ...payload,
@@ -305,7 +334,7 @@ export function useSealedLinkState(
     errorMsg,
     isSenderPreview,
     soundEnabled,
-    remainingMs,
+    serverSkewMs,
     toggleSound,
     requestOpen,
     completeOpen,

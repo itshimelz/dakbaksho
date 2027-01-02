@@ -31,6 +31,8 @@ import {
   ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { LetterShareModal } from '@/components/letterbox/LetterShareModal';
+import { CopyFallbackModal } from '@/components/ui/CopyFallbackModal';
+import { DispatchBannerStack } from '@/components/ui/DispatchBannerStack';
 import { IconButton } from '@/components/ui/primitives';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { FormattedLetterText } from '@/components/ui/FormattedLetterText';
@@ -89,6 +91,8 @@ export function LetterReaderModal({
   const [moreOpen, setMoreOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [requestingContact, setRequestingContact] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [decryptedContent, setDecryptedContent] = useState<PlaintextLetterContent | null>(null);
@@ -168,6 +172,17 @@ export function LetterReaderModal({
     }
     setClosing(false);
   }, [letter?.id]);
+
+  useEffect(() => {
+    setCopyFallbackText(null);
+    setExportError(null);
+  }, [letter?.id]);
+
+  useEffect(() => {
+    if (!exportError) return;
+    const timer = window.setTimeout(() => setExportError(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [exportError]);
 
   useEffect(() => {
     if (!letter || !isEncrypted || !wrappedKey || !letter.encryptedPayload || !letter.payloadIv) {
@@ -841,7 +856,7 @@ export function LetterReaderModal({
                       setCopiedText(true);
                       window.setTimeout(() => setCopiedText(false), 1800);
                     } catch {
-                      window.prompt('Copy letter text:', text);
+                      setCopyFallbackText(text);
                     }
                     setMoreOpen(false);
                   }}
@@ -866,8 +881,10 @@ export function LetterReaderModal({
                     try {
                       const res = await exportLetterAsPng(effectiveLetter, sheetRef.current);
                       if (!res.ok) {
-                        window.alert('Could not export letter as PNG. Please try again.');
+                        setExportError('Could not export letter as PNG. Please try again.');
                       }
+                    } catch {
+                      setExportError('Could not export letter as PNG. Please try again.');
                     } finally {
                       setExportingPng(false);
                     }
@@ -898,6 +915,28 @@ export function LetterReaderModal({
           letter={effectiveLetter}
           sheetRef={sheetRef}
           onClose={() => setShareOpen(false)}
+        />
+        <CopyFallbackModal
+          open={Boolean(copyFallbackText)}
+          title="Copy Letter Text"
+          subtitle="Clipboard access is unavailable. Select and copy the text below."
+          text={copyFallbackText ?? ''}
+          onClose={() => setCopyFallbackText(null)}
+        />
+        <DispatchBannerStack
+          items={
+            exportError
+              ? [
+                  {
+                    id: 'reader-export-error',
+                    tone: 'info',
+                    tag: 'Export',
+                    message: exportError,
+                    onDismiss: () => setExportError(null),
+                  },
+                ]
+              : []
+          }
         />
       </div>
     </div>,

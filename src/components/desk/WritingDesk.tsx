@@ -9,7 +9,9 @@ import {
   DeskWalkthrough,
   hasSeenDeskWalkthrough,
 } from '@/components/desk/DeskWalkthrough';
-import { getCityById } from '@/lib/constants/cities'; import { TurnstileWidget } from '@/components/profile/TurnstileWidget';import { solveBotChallenge } from '@/lib/security/bot-shield-client';
+import { getCityById } from '@/lib/constants/cities';
+import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
+import { solveBotChallenge } from '@/lib/security/bot-shield-client';
 import {
   FONT_MAP,
   FRAMES,
@@ -103,6 +105,13 @@ interface AddressCacheEntry {
   status: 'ok' | 'not_found';
   data?: ResolvedAddressData;
   verifiedAtMs: number;
+}
+
+interface DispatchChallenge {
+  token: string;
+  nonce: string;
+  difficulty: number;
+  minDwellMs: number;
 }
 
 const ADDRESS_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -453,7 +462,103 @@ export const WritingDesk = React.memo(function WritingDesk({
   const [showRecipientName, setShowRecipientName] = useState(false);
   const [showPostalDetails, setShowPostalDetails] = useState(false);
   const [showSenderDetails, setShowSenderDetails] = useState(false);
-  const [honeypot, setHoneypot] = useState(''); const [dispatchChallenge, setDispatchChallenge] = useState<{ token: string; nonce: string; difficulty: number; minDwellMs: number } | null>(null); const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null); const [turnstileToken, setTurnstileToken] = useState<string | null>(null); const [turnstileResetKey, setTurnstileResetKey] = useState(0); useEffect(() => { let cancelled = false; const load = () => { fetch('/api/security/challenge?purpose=dispatch', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelled && d) { setDispatchChallenge(d); setTurnstileSiteKey(d.turnstileSiteKey ?? null); } }).catch(() => {}); }; load(); const id = setInterval(load, 5 * 60 * 1000); return () => { cancelled = true; clearInterval(id); }; }, []);
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const dispatchChallengeRef = useRef<DispatchChallenge | null>(null);
+  const challengeFetchedAtRef = useRef<number>(0);
+  const challengeInFlightRef = useRef<Promise<DispatchChallenge | null> | null>(null);
+  const mountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const fetchDispatchChallenge = useCallback(async (): Promise<DispatchChallenge | null> => {
+    if (challengeInFlightRef.current) {
+      return challengeInFlightRef.current;
+    }
+
+    const request = (async () => {
+      try {
+        const res = await fetch('/api/security/challenge?purpose=dispatch', {
+          cache: 'no-store',
+        });
+        if (!res.ok) {
+          return null;
+        }
+        const d = (await res.json().catch(() => null)) as {
+          token?: unknown;
+          nonce?: unknown;
+          difficulty?: unknown;
+          minDwellMs?: unknown;
+          turnstileSiteKey?: unknown;
+        } | null;
+        if (
+          !mountedRef.current ||
+          !d ||
+          typeof d.token !== 'string' ||
+          typeof d.nonce !== 'string' ||
+          typeof d.difficulty !== 'number' ||
+          !Number.isFinite(d.difficulty) ||
+          typeof d.minDwellMs !== 'number' ||
+          !Number.isFinite(d.minDwellMs)
+        ) {
+          return null;
+        }
+        const challenge: DispatchChallenge = {
+          token: d.token,
+          nonce: d.nonce,
+          difficulty: d.difficulty,
+          minDwellMs: d.minDwellMs,
+        };
+        dispatchChallengeRef.current = challenge;
+        challengeFetchedAtRef.current = Date.now();
+        setTurnstileSiteKey(typeof d.turnstileSiteKey === 'string' ? d.turnstileSiteKey : null);
+        return challenge;
+      } catch {
+        return null;
+      } finally {
+        challengeInFlightRef.current = null;
+      }
+    })();
+
+    challengeInFlightRef.current = request;
+    return request;
+  }, []);
+
+  useEffect(() => {
+    if (isSignedIn) return;
+
+    const CHALLENGE_REFRESH_MIN_AGE_MS = 4 * 60 * 1000;
+    const CHALLENGE_POLL_INTERVAL_MS = 5 * 60 * 1000;
+
+    const refreshIfVisible = (minAgeMs: number) => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (!dispatchChallengeRef.current || Date.now() - challengeFetchedAtRef.current >= minAgeMs) {
+        void fetchDispatchChallenge();
+      }
+    };
+
+    refreshIfVisible(0);
+    const id = window.setInterval(
+      () => refreshIfVisible(CHALLENGE_REFRESH_MIN_AGE_MS),
+      CHALLENGE_POLL_INTERVAL_MS
+    );
+    const onActive = () => refreshIfVisible(CHALLENGE_REFRESH_MIN_AGE_MS);
+    document.addEventListener('visibilitychange', onActive);
+    window.addEventListener('focus', onActive);
+
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onActive);
+      window.removeEventListener('focus', onActive);
+    };
+  }, [isSignedIn, fetchDispatchChallenge]);
   const [isMutualContact, setIsMutualContact] = useState(false);
   const [addressBookQuery, setAddressBookQuery] = useState('');
   const [verifiedAddress, setVerifiedAddress] = useState<{
@@ -1122,7 +1227,18 @@ export const WritingDesk = React.memo(function WritingDesk({
     try {
       const ident = draft.recipientIdentifier.trim();
       const parsedRecipient = ident ? parsePostalAddress(ident) : null;
-      const challengeSolution = dispatchChallenge ? await solveBotChallenge(dispatchChallenge.nonce, dispatchChallenge.difficulty) : undefined; const basePayload = {
+      let activeChallenge: DispatchChallenge | null = null;
+      let challengeSolution: string | undefined;
+      if (!isSignedIn) {
+        activeChallenge = dispatchChallengeRef.current;
+        if (!activeChallenge || Date.now() - challengeFetchedAtRef.current >= 8 * 60 * 1000) {
+          activeChallenge = await fetchDispatchChallenge();
+        }
+        challengeSolution = activeChallenge
+          ? await solveBotChallenge(activeChallenge.nonce, activeChallenge.difficulty)
+          : undefined;
+      }
+      const basePayload = {
         clientDispatchId,
         anonymous: draft.anonymous,
         senderName: draft.anonymous ? (draft.anonymousAlias?.trim() ?? '') : letter.senderName,
@@ -1131,7 +1247,7 @@ export const WritingDesk = React.memo(function WritingDesk({
           ? {
               honeypot,
               formLoadedAtMs: formLoadedAtRef.current,
-              challengeToken: dispatchChallenge?.token,
+              challengeToken: activeChallenge?.token,
               challengeSolution,
               turnstileToken: turnstileToken ?? undefined,
               ...(getGuestDeskToken()
@@ -1288,8 +1404,13 @@ export const WritingDesk = React.memo(function WritingDesk({
       window.clearTimeout(timeoutId);
       setSubmitting(false);
       if (!isSignedIn) {
+        dispatchChallengeRef.current = null;
+        challengeFetchedAtRef.current = 0;
         setTurnstileToken(null);
         setTurnstileResetKey((k) => k + 1);
+        if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+          void fetchDispatchChallenge();
+        }
       }
     }
   }

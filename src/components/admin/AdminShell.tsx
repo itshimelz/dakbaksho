@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import type { AdminPermission, AdminPrincipal } from '@/lib/admin/rbac';
 import { useAdminPrefetch } from '@/lib/admin/use-admin-queries';
+import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
 
 interface AdminNavItem {
   href: string;
@@ -40,7 +41,8 @@ export function AdminShell({
   );
 
   return (
-    <div className="admin-root">
+    <ConfirmProvider>
+      <div className="admin-root">
       <aside className="admin-sidebar" aria-label="Admin control navigation">
         <div>
           <div className="admin-brand">
@@ -156,5 +158,6 @@ export function AdminShell({
 
       <main className="admin-main">{children}</main>
     </div>
+    </ConfirmProvider>
   );
 }

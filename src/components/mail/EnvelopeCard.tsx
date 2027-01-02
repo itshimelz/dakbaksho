@@ -17,6 +17,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onTrack,
   onRecall,
   isNew = false,
+  isVisible = true,
 }: {
   letter: LetterRecord;
   mode: EnvelopeCardMode;
@@ -26,6 +27,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
   isNew?: boolean;
+  isVisible?: boolean;
 }) {
   if (mode === 'letterbox' || mode === 'keepsakes') {
     return (
@@ -47,6 +49,7 @@ export const EnvelopeCard = React.memo(function EnvelopeCard({
       onTrack={onTrack}
       onRecall={onRecall}
       isNew={isNew}
+      isVisible={isVisible}
     />
   );
 });

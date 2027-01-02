@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import {
   SHARED_LINK_DAILY_LIMIT,
   SHARED_LINK_MONTHLY_LIMIT,
@@ -31,6 +32,7 @@ function formatUtcTimestamp(ms: number): string {
 }
 
 export function AdminSealedQuotaCard() {
+  const confirm = useConfirm();
   const [latestGlobalResetAtMs, setLatestGlobalResetAtMs] = useState<number | null>(null);
   const [recentResets, setRecentResets] = useState<QuotaResetEntry[]>([]);
   const [targetQuery, setTargetQuery] = useState('');
@@ -63,9 +65,13 @@ export function AdminSealedQuotaCard() {
 
   async function runReset(scope: 'ALL' | 'USER') {
     if (scope === 'ALL') {
-      const confirmed = window.confirm(
-        'Reset daily and monthly sealed link limits for ALL users immediately? Existing sealed links will remain untouched.'
-      );
+      const confirmed = await confirm({
+        title: 'Reset All Sealed Link Limits?',
+        message:
+          'Reset daily and monthly sealed link limits for ALL users immediately? Existing sealed links will remain untouched.',
+        confirmLabel: 'Reset All Limits',
+        tone: 'danger',
+      });
       if (!confirmed) return;
     } else if (!targetQuery.trim()) {
       setFeedback({

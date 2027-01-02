@@ -9,6 +9,7 @@ import {
   ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { IconButton } from '@/components/ui/primitives';
+import { CopyFallbackModal } from '@/components/ui/CopyFallbackModal';
 import { LetterFlipBook, type LetterFlipBookHandle } from '@/components/letterbox/LetterFlipBook';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
@@ -60,6 +61,7 @@ export function SealedLetterView({
   const [moreOpen, setMoreOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
+  const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
   const [exportingPng, setExportingPng] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [folioSize, setFolioSize] = useState<{ width: number; height: number } | null>(null);
@@ -267,7 +269,8 @@ export function SealedLetterView({
       setActionNotice('Copied letter text.');
       window.setTimeout(() => setCopiedText(false), 1800);
     } catch {
-      window.prompt('Copy letter text:', text);
+      setCopyFallbackText(text);
+      setActionNotice('Clipboard unavailable — select and copy below.');
     }
     setMoreOpen(false);
   }, [exportRecord]);
@@ -539,6 +542,13 @@ export function SealedLetterView({
           onClose={() => setShareOpen(false)}
         />
       ) : null}
+      <CopyFallbackModal
+        open={Boolean(copyFallbackText)}
+        title="Copy Letter Text"
+        subtitle="Clipboard access is unavailable. Select and copy the text below."
+        text={copyFallbackText ?? ''}
+        onClose={() => setCopyFallbackText(null)}
+      />
     </div>
   );
 }

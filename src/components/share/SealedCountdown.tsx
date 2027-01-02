@@ -1,18 +1,75 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatCountdownParts } from '@/lib/postal/shared-link-utils';
 
 interface SealedCountdownProps {
   unlockAtMs: number;
-  remainingMs: number;
+  serverSkewMs?: number;
+  initialServerNowMs?: number;
 }
 
 function pluralizeUnit(count: number, singular: string, plural: string): string {
   return count === 1 ? singular : plural;
 }
 
-export function SealedCountdown({ remainingMs }: SealedCountdownProps) {
+export const SealedCountdown = React.memo(function SealedCountdown({
+  unlockAtMs,
+  serverSkewMs = 0,
+  initialServerNowMs,
+}: SealedCountdownProps) {
+  const [remainingMs, setRemainingMs] = useState<number>(() =>
+    Math.max(0, unlockAtMs - (initialServerNowMs ?? Date.now() - serverSkewMs))
+  );
+
+  useEffect(() => {
+    let intervalId: number | null = null;
+
+    const clearCountdownInterval = () => {
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const syncRemaining = (): number => {
+      const rem = Math.max(0, unlockAtMs - (Date.now() - serverSkewMs));
+      setRemainingMs(rem);
+      if (rem <= 0) {
+        clearCountdownInterval();
+      }
+      return rem;
+    };
+
+    const startIfVisible = () => {
+      clearCountdownInterval();
+      if (document.visibilityState !== 'visible') return;
+      const rem = syncRemaining();
+      if (rem > 0) {
+        intervalId = window.setInterval(() => {
+          if (document.visibilityState !== 'visible') return;
+          syncRemaining();
+        }, 1000);
+      }
+    };
+
+    startIfVisible();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        startIfVisible();
+      } else {
+        clearCountdownInterval();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      clearCountdownInterval();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [unlockAtMs, serverSkewMs]);
+
   const countdown = formatCountdownParts(remainingMs);
   const pad = (n: number) => String(n).padStart(2, '0');
   const accessibleText = `${countdown.days} ${pluralizeUnit(countdown.days, 'day', 'days')}, ${countdown.hours} ${pluralizeUnit(countdown.hours, 'hour', 'hours')}, ${countdown.minutes} ${pluralizeUnit(countdown.minutes, 'minute', 'minutes')}, ${countdown.seconds} ${pluralizeUnit(countdown.seconds, 'second', 'seconds')} remaining`;
@@ -47,4 +104,4 @@ export function SealedCountdown({ remainingMs }: SealedCountdownProps) {
       </div>
     </div>
   );
-}
+});

@@ -6,17 +6,13 @@ import '@/app/styles/pull-to-refresh.css';
 import { getCityById } from '@/lib/constants/cities';
 import { FONT_MAP, INK_MAP, PAPER_MAP } from '@/lib/constants/stationery';
 import {
-  canRecallLetter,
-  formatRecalledRemaining,
   isDefaultAnonymousSenderName,
   isDestinationHidden,
   isOriginHidden,
 } from '@/lib/postal/addressing';
 import { pickPostcardVariant } from '@/lib/postal/postcard-variants';
 import {
-  computeTransitProgress,
   format1886ShortDate,
-  formatRemainingMs,
   getInitials,
 } from '@/lib/postal/transit';
 import type { LetterRecord } from '@/types/postal';
@@ -25,21 +21,23 @@ import { PostcardCancelWaves, PostcardEmblem } from '@/components/postal/Postcar
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { getPostmarkTiltDeg } from './LetterboxEnvelopeCard';
+import { TransitCardFooter, TransitCountdownProgress } from './TransitLiveMeta';
 
 export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
   letter,
   mode,
-  eraMs,
   onTrack,
   onRecall,
   isNew = false,
+  isVisible = true,
 }: {
   letter: LetterRecord;
   mode: 'transit' | 'recalled';
-  eraMs: number;
+  eraMs?: number;
   onTrack?: (id: string) => void;
   onRecall?: (letter: LetterRecord) => void;
   isNew?: boolean;
+  isVisible?: boolean;
 }) {
   const originHidden = isOriginHidden(letter);
   const destHidden = isDestinationHidden(letter);
@@ -71,15 +69,6 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
     : originShort.split(' ')[0].slice(0, 8);
   const postmarkShortDate = postmarkDate.replace(/\s+(\d{4})$/, '');
   const postmarkTiltDeg = getPostmarkTiltDeg(letter.id);
-
-  const progress = computeTransitProgress(letter.sentAtMs, letter.arrivesAtMs, eraMs);
-  const pct = progress.percent;
-  const remMs = progress.remainingMs;
-  const recallable =
-    mode === 'transit' &&
-    letter.direction === 'outgoing' &&
-    Boolean(onRecall) &&
-    canRecallLetter(letter.sentAtMs, Date.now(), letter.deliveryState);
 
   const paperMeta = PAPER_MAP[letter.paper];
   const inkHex = INK_MAP[letter.ink]?.hex ?? '#2B1F17';
@@ -120,15 +109,6 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
         : destHidden
           ? `${originShort} → Private destination`
           : `${originShort} → ${destShort} · ${letter.distanceKm.toLocaleString()} km`;
-
-  const statusDotColor =
-    mode === 'recalled'
-      ? 'rgba(43, 31, 23, 0.44)'
-      : recallable
-        ? '#8A5A12'
-        : isIncoming
-          ? '#254736'
-          : waxCol;
 
   return (
     <article
@@ -241,87 +221,26 @@ export const TransitEnvelopeCard = React.memo(function TransitEnvelopeCard({
         </div>
 
         {mode === 'transit' ? (
-          <div className="lbe-progress-box">
-            <div className="lbe-progress-top">
-              <span className="lbe-progress-pct-group">
-                <span className="lbe-progress-pct">{pct}%</span>
-                <span className="lbe-progress-route-sep" aria-hidden="true">·</span>
-                <span className="lbe-progress-route">{routeLabel}</span>
-              </span>
-              <span className="lbe-progress-rem">{formatRemainingMs(remMs)}</span>
-            </div>
-            <div className="env-route-strip lbe-route-strip">
-              <span className="env-route-node is-origin" aria-hidden="true" />
-              <div className="transit-bar-track env-bar-track">
-                <div
-                  className={`transit-bar-fill transit-bar-animated ${isIncoming ? 'incoming' : 'outgoing'}`}
-                  style={{ transform: `scaleX(${progress.ratio})` }}
-                />
-              </div>
-              <span
-                className={`env-route-marker${isIncoming ? ' is-incoming' : ''}`}
-                style={{ left: `calc(5px + ${Math.max(0, Math.min(100, pct)) / 100} * (100% - 10px))` }}
-                aria-hidden="true"
-              />
-              <span className="env-route-node is-dest" aria-hidden="true" />
-            </div>
-            <div className="lbe-progress-dates">
-              <span>Posted {format1886ShortDate(letter.sentAtMs)}</span>
-              <span>Due {format1886ShortDate(letter.arrivesAtMs)}</span>
-            </div>
-          </div>
+          <TransitCountdownProgress
+            sentAtMs={letter.sentAtMs}
+            arrivesAtMs={letter.arrivesAtMs}
+            routeLabel={routeLabel}
+            isIncoming={isIncoming}
+            active={isVisible}
+          />
         ) : null}
 
-        <div className="lbe-footer lbe-transit-footer">
-          <span
-            className={`lbe-status${mode === 'recalled' ? ' is-opened' : recallable ? ' is-recallable' : ' is-opened'}`}
-          >
-            <span
-              className="lbe-status-dot"
-              style={{ backgroundColor: statusDotColor }}
-              aria-hidden="true"
-            />
-            {mode === 'recalled'
-              ? 'Recalled before transit'
-              : recallable
-                ? 'Queued · Recallable'
-                : 'Sealed in transit'}
-          </span>
-
-          {mode === 'transit' ? (
-            <div className="lbe-transit-actions">
-              {recallable ? (
-                <button
-                  type="button"
-                  className="lbe-action-btn is-recall"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRecall?.(letter);
-                  }}
-                >
-                  Recall
-                </button>
-              ) : null}
-              {!originHidden && !destHidden ? (
-                <button
-                  type="button"
-                  className="lbe-action-btn"
-                  aria-label="Track on Route Atlas"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onTrack?.(letter.id);
-                  }}
-                >
-                  Track
-                </button>
-              ) : null}
-            </div>
-          ) : (
-            <span className="lbe-duration">
-              {formatRecalledRemaining(letter.sentAtMs, letter.recalledAtMs, eraMs)}
-            </span>
-          )}
-        </div>
+        <TransitCardFooter
+          letter={letter}
+          mode={mode}
+          isIncoming={isIncoming}
+          waxCol={waxCol}
+          originHidden={originHidden}
+          destHidden={destHidden}
+          active={isVisible}
+          onTrack={onTrack}
+          onRecall={onRecall}
+        />
 
         <div className={`lbe-frame-overlay ${frameClass}`} aria-hidden="true" />
       </div>

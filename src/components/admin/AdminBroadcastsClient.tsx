@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { RefreshIcon } from '@/components/icons/PostalIcons';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/primitives';
 import type {
   AdminBroadcastSnapshot,
@@ -134,6 +135,7 @@ export function AdminBroadcastsClient({
   initialSnapshot: AdminBroadcastSnapshot;
   canSend: boolean;
 }) {
+  const confirm = useConfirm();
   const [snapshot, setSnapshot] = useState<AdminBroadcastSnapshot>(initialSnapshot);
   const [refreshing, setRefreshing] = useState(false);
   const [sending, setSending] = useState(false);
@@ -261,11 +263,14 @@ export function AdminBroadcastsClient({
     }
 
     if (targetAudience !== 'self') {
-      const confirmed = window.confirm(
-        `Send "${cleanTitle}" to ${formatNumber(audMeta.uniqueUsers)} users (${formatNumber(
+      const confirmed = await confirm({
+        title: 'Send Push Broadcast?',
+        message: `Send "${cleanTitle}" to ${formatNumber(audMeta.uniqueUsers)} users (${formatNumber(
           audMeta.subscriptions
-        )} devices) in "${audMeta.label}"?`
-      );
+        )} devices) in "${audMeta.label}"?`,
+        confirmLabel: 'Send Broadcast',
+        tone: 'primary',
+      });
       if (!confirmed) return;
     }
 

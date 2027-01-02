@@ -9,7 +9,7 @@ export const GuestPassStrip = React.memo(function GuestPassStrip({
   onCopyGuestCoupon,
 }: {
   guestPassUrl: string;
-  onCopyGuestCoupon: (url: string) => void;
+  onCopyGuestCoupon: (url: string) => Promise<boolean> | boolean | void;
   onResetGuestDesk?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -20,9 +20,11 @@ export const GuestPassStrip = React.memo(function GuestPassStrip({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const handleCopy = useCallback(() => {
-    onCopyGuestCoupon(guestPassUrl);
-    setCopied(true);
+  const handleCopy = useCallback(async () => {
+    const result = await onCopyGuestCoupon(guestPassUrl);
+    if (result !== false) {
+      setCopied(true);
+    }
   }, [guestPassUrl, onCopyGuestCoupon]);
 
   return (

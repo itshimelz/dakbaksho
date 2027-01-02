@@ -101,7 +101,7 @@ export function SealedLinkViewer({
     errorMsg,
     isSenderPreview,
     soundEnabled,
-    remainingMs,
+    serverSkewMs,
     requestOpen,
     completeOpen,
   } = useSealedLinkState(initialState, initialPayload);
@@ -227,7 +227,11 @@ export function SealedLinkViewer({
               <>
                 {isLocked && payload.unlockAtMs ? (
                   <div className="sealed-countdown-wrap">
-                    <SealedCountdown unlockAtMs={payload.unlockAtMs} remainingMs={remainingMs} />
+                    <SealedCountdown
+                      unlockAtMs={payload.unlockAtMs}
+                      serverSkewMs={serverSkewMs}
+                      initialServerNowMs={payload.serverNowMs}
+                    />
                   </div>
                 ) : null}
                 {errorMsg ? (
