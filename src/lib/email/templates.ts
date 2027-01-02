@@ -344,7 +344,7 @@ export function buildVerificationEmail(params: {
     ctaUrl: params.verificationUrl,
     secondaryNote:
       'নিরাপত্তার স্বার্থে এই লিংকটি সীমিত সময়ের জন্য (২৪ ঘণ্টা) কার্যকর থাকবে। আপনি যদি এই অ্যাকাউন্টটি না খুলে থাকেন, তবে এই ইমেইলটি নিশ্চিন্তে উপেক্ষা করতে পারেন।',
-    legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় যাচাইকরণ বার্তা।',
+    legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় বার্তা—এই ইমেইলে উত্তর দেওয়া যাবে না।',
   });
 }
 
@@ -366,7 +366,7 @@ export function buildPasswordResetEmail(params: {
     ctaUrl: params.resetUrl,
     secondaryNote:
       'নিরাপত্তার স্বার্থে এই লিংকটি ১ ঘণ্টা পর্যন্ত কার্যকর থাকবে। আপনি যদি এই অনুরোধ না করে থাকেন, তবে কিছুই করতে হবে না—আপনার বর্তমান পাসওয়ার্ডটি অপরিবর্তিত থাকবে।',
-    legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় নিরাপত্তা বার্তা।',
+    legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় নিরাপত্তা বার্তা—এই ইমেইলে উত্তর দেওয়া যাবে না।',
   });
 }
 
@@ -391,7 +391,8 @@ export function buildWelcomeEmail(params: {
     ctaLabel: 'আপনার প্রথম চিঠি লিখুন →',
     ctaUrl: params.appUrl || DEFAULT_APP_URL,
     secondaryNote:
-      'শুরু করতে কোনো অসুবিধা হলে সরাসরি এই ইমেইলে উত্তর দিন—আমরা সবসময় আপনার পাশে আছি।',
-    legalNote: 'আপনি dakbaksho.org-এ যুক্ত হওয়ায় এই স্বাগতম বার্তাটি পেয়েছেন।',
+      'শুরু করতে যেকোনো সহায়তার জন্য সরাসরি dakbaksho.org ভিজিট করুন।',
+    legalNote:
+      'আপনি dakbaksho.org-এ যুক্ত হওয়ায় এই স্বয়ংক্রিয় স্বাগতম বার্তাটি পেয়েছেন—এই ইমেইলে উত্তর দেওয়া যাবে না।',
   });
 }

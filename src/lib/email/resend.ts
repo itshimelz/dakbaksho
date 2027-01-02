@@ -20,7 +20,6 @@ export type ResendSendResult =
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const DEFAULT_FROM_EMAIL = 'Dakbaksho <no-reply@mail.dakbaksho.org>';
-const DEFAULT_REPLY_TO = 'support@dakbaksho.org';
 const REQUEST_TIMEOUT_MS = 10_000;
 
 function readEnv(name: string): string {
@@ -36,8 +35,9 @@ export function getResendFromEmail(): string {
   return readEnv('RESEND_FROM_EMAIL') || DEFAULT_FROM_EMAIL;
 }
 
-export function getResendReplyTo(): string {
-  return readEnv('RESEND_REPLY_TO') || DEFAULT_REPLY_TO;
+export function getResendReplyTo(): string | null {
+  const configured = readEnv('RESEND_REPLY_TO');
+  return configured.length > 0 ? configured : null;
 }
 
 function normalizeRecipients(to: string | string[]): string[] {
@@ -78,8 +78,11 @@ export async function sendResendEmail(input: ResendEmailInput): Promise<ResendSe
     subject: input.subject,
     html: input.html,
     text: input.text,
-    reply_to: input.replyTo?.trim() || getResendReplyTo(),
   };
+  const replyTo = input.replyTo?.trim() || getResendReplyTo();
+  if (replyTo) {
+    body.reply_to = replyTo;
+  }
   if (input.headers && Object.keys(input.headers).length > 0) {
     body.headers = input.headers;
   }

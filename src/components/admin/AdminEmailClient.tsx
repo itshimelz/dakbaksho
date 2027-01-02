@@ -233,8 +233,8 @@ export function AdminEmailClient({
         <div>
           <h1 className="admin-page-title">Email &amp; Auth Controls</h1>
           <p className="admin-page-subtitle">
-            Automated transactional mail via Resend ({snapshot.fromEmail}). Replies route to{' '}
-            {snapshot.replyTo}.
+            Automated no-reply mail via Resend ({snapshot.fromEmail}).
+            {snapshot.replyTo ? ` Replies route to ${snapshot.replyTo}.` : ''}
           </p>
         </div>
         <div className="admin-head-actions">

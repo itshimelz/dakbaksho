@@ -55,7 +55,7 @@ export interface EmailDeliveryLogRow {
 export interface EmailAdminSnapshot {
   resendConfigured: boolean;
   fromEmail: string;
-  replyTo: string;
+  replyTo: string | null;
   settings: EmailControlSettingsData;
   todayStats: {
     sentTotal: number;

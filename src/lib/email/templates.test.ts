@@ -51,3 +51,17 @@ test('buildWelcomeEmail includes PO Box callout when provided', () => {
   assert.ok(msg.text.includes('BD-1209-CD5G6'));
   assert.ok(msg.html.includes('dakbaksho.org'));
 });
+
+test('automated email templates do not instruct users to reply', () => {
+  const samples = [
+    buildVerificationEmail({ name: 'A', verificationUrl: 'https://dakbaksho.org/verify' }),
+    buildPasswordResetEmail({ name: 'A', resetUrl: 'https://dakbaksho.org/reset' }),
+    buildWelcomeEmail({ name: 'A', poBoxCode: 'BD-1000-ABCDE' }),
+  ];
+  for (const msg of samples) {
+    assert.ok(!msg.html.includes('উত্তর দিন'));
+    assert.ok(!msg.text.includes('উত্তর দিন'));
+    assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
+    assert.ok(msg.text.includes('উত্তর দেওয়া যাবে না'));
+  }
+});
