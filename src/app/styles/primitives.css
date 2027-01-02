@@ -7770,43 +7770,67 @@ body.gaslamp-mode .env-music-pill {
 }
 
 /* =========================================================================
-   2. MOBILE ICON-ONLY BOTTOM NAV (STATE-AWARE FILLED / OUTLINE ICONS)
+   2. MOBILE BOTTOM NAV — MIRROR ANDROID ArchivalBottomNavBar (ICON + LABEL)
    ========================================================================= */
 
 .nav-bar .nav-tab-icon {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
 }
 
 .nav-bar .nav-tab-icon svg {
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
   display: block;
+}
+
+.nav-bar .nav-tab-label-short {
+  display: none;
 }
 
 @media (max-width: 720px) {
   .nav-bar {
-    border-top: 1px solid var(--line-subtle) !important;
+    background-color: #FBF7EE !important;
+    border-top: 1px solid rgba(33, 25, 20, 0.28) !important;
+    border-bottom: none !important;
+    padding: 0 0 env(safe-area-inset-bottom, 0px) !important;
+    gap: 0 !important;
+  }
+
+  html.gaslamp-mode .nav-bar,
+  body.gaslamp-mode .nav-bar {
+    background-color: #251D18 !important;
+    border-top-color: rgba(236, 222, 198, 0.28) !important;
   }
 
   .nav-bar .nav-tab {
     position: relative;
     display: inline-flex !important;
+    flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    min-height: 52px !important;
-    padding: 8px 4px !important;
-    color: var(--fg-muted) !important;
+    gap: 3px !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    padding: 2px 4px 0 !important;
+    margin: 0 !important;
+    color: #534438 !important;
     border: none !important;
     border-top: 2px solid transparent !important;
+    border-bottom: none !important;
     border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
     outline: none !important;
+  }
+
+  html.gaslamp-mode .nav-bar .nav-tab,
+  body.gaslamp-mode .nav-bar .nav-tab {
+    color: #B9AA96 !important;
   }
 
   .nav-bar .nav-tab:focus:not(:focus-visible) {
@@ -7820,8 +7844,16 @@ body.gaslamp-mode .env-music-pill {
   }
 
   .nav-bar .nav-tab.active {
-    color: var(--fg-primary) !important;
-    border-top: 2px solid var(--dk-wax) !important;
+    color: #211914 !important;
+    border-top: 2px solid #86201D !important;
+    border-bottom: none !important;
+  }
+
+  html.gaslamp-mode .nav-bar .nav-tab.active,
+  body.gaslamp-mode .nav-bar .nav-tab.active {
+    color: #F5EEE0 !important;
+    border-top: 2px solid #9C2E2B !important;
+    border-bottom: none !important;
   }
 
   .nav-bar .nav-tab-icon {
@@ -7829,19 +7861,53 @@ body.gaslamp-mode .env-music-pill {
   }
 
   .nav-bar .nav-tab-label {
+    display: inline-block !important;
+    font-family: var(--font-stamp), 'Special Elite', serif !important;
+    font-size: 10px !important;
+    font-weight: 400 !important;
+    line-height: 1.15 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    white-space: nowrap !important;
+    color: inherit !important;
+  }
+
+  .nav-bar .nav-tab.active .nav-tab-label {
+    font-weight: 700 !important;
+  }
+
+  .nav-bar .nav-tab-label-full {
     display: none !important;
+  }
+
+  .nav-bar .nav-tab-label-short {
+    display: inline !important;
   }
 
   .nav-bar .nav-tab .tab-badge {
     position: absolute !important;
-    top: 8px !important;
-    left: calc(50% + 7px) !important;
-    min-width: 16px !important;
+    top: 6px !important;
+    right: 8px !important;
+    left: auto !important;
+    bottom: auto !important;
+    min-width: 17px !important;
+    min-height: 16px !important;
     height: 16px !important;
-    padding: 0 4px !important;
+    padding: 1px 4px !important;
+    margin: 0 !important;
     border-radius: 999px !important;
-    font-size: 0.56rem !important;
-    line-height: 1 !important;
+    border: none !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    pointer-events: none !important;
+    background-color: #EDE3CB !important;
+    color: #534438 !important;
+    font-family: var(--font-stamp), 'Special Elite', serif !important;
+    font-size: 9.5px !important;
+    font-weight: 400 !important;
+    line-height: 10px !important;
+    letter-spacing: 0 !important;
+    font-variant-numeric: tabular-nums !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -7891,16 +7957,16 @@ body.gaslamp-mode .env-music-pill {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 22px !important;
-    height: 22px !important;
+    width: 18px !important;
+    height: 18px !important;
     visibility: visible !important;
     opacity: 1 !important;
   }
 
   .nav-bar .nav-tab .nav-tab-icon svg {
     display: block !important;
-    width: 21px !important;
-    height: 21px !important;
+    width: 18px !important;
+    height: 18px !important;
     visibility: visible !important;
     opacity: 1 !important;
     flex-shrink: 0 !important;
@@ -8704,41 +8770,44 @@ html.gaslamp-mode .postcard-card.pc-ink-ink-charcoal .stack-card-sender {
 }
 
 /* =========================================================================
-   4. MOBILE BOTTOM NAV — SINGLE TOP INDICATOR & COMPACT ARCHIVAL BADGE
+   4. MOBILE BOTTOM NAV — ANDROID ArchivalBottomNavBar INDICATOR & BADGES
    ========================================================================= */
 
 @media (max-width: 720px) {
-  .nav-bar .nav-tab.active,
-  html.gaslamp-mode .nav-bar .nav-tab.active,
-  body.gaslamp-mode .nav-bar .nav-tab.active {
-    border-top: 2px solid var(--dk-wax) !important;
+  .nav-bar .nav-tab.active {
+    border-top: 2px solid #86201D !important;
     border-bottom: none !important;
   }
 
-  .nav-bar .nav-tab .tab-badge,
-  html.gaslamp-mode .nav-bar .nav-tab .tab-badge,
-  body.gaslamp-mode .nav-bar .nav-tab .tab-badge {
+  html.gaslamp-mode .nav-bar .nav-tab.active,
+  body.gaslamp-mode .nav-bar .nav-tab.active {
+    border-top: 2px solid #9C2E2B !important;
+    border-bottom: none !important;
+  }
+
+  .nav-bar .nav-tab .tab-badge {
     position: absolute !important;
-    top: 7px !important;
-    left: calc(50% + 6px) !important;
-    right: auto !important;
+    top: 6px !important;
+    right: 8px !important;
+    left: auto !important;
     bottom: auto !important;
     width: auto !important;
-    min-width: 16px !important;
+    min-width: 17px !important;
+    min-height: 16px !important;
     height: 16px !important;
-    padding: 0 4px !important;
+    padding: 1px 4px !important;
     margin: 0 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    border-radius: 4px !important;
-    border: 1.5px solid var(--bg-card) !important;
-    background-color: var(--dk-brass) !important;
-    color: #16110D !important;
-    font-family: var(--font-stamp) !important;
-    font-size: 0.56rem !important;
-    font-weight: 700 !important;
-    line-height: 1 !important;
+    border-radius: 999px !important;
+    border: none !important;
+    background-color: #EDE3CB !important;
+    color: #534438 !important;
+    font-family: var(--font-stamp), 'Special Elite', serif !important;
+    font-size: 9.5px !important;
+    font-weight: 400 !important;
+    line-height: 10px !important;
     font-variant-numeric: tabular-nums !important;
     letter-spacing: 0 !important;
     box-shadow: none !important;
@@ -8746,15 +8815,24 @@ html.gaslamp-mode .postcard-card.pc-ink-ink-charcoal .stack-card-sender {
     pointer-events: none !important;
   }
 
+  html.gaslamp-mode .nav-bar .nav-tab .tab-badge,
+  body.gaslamp-mode .nav-bar .nav-tab .tab-badge {
+    background-color: #1E1713 !important;
+    color: #B9AA96 !important;
+  }
+
   .nav-bar .nav-tab .tab-badge.alert,
-  .nav-bar .nav-tab.active .tab-badge,
+  .nav-bar .nav-tab.active .tab-badge {
+    background-color: #86201D !important;
+    color: #FAF5EA !important;
+  }
+
   html.gaslamp-mode .nav-bar .nav-tab .tab-badge.alert,
   html.gaslamp-mode .nav-bar .nav-tab.active .tab-badge,
   body.gaslamp-mode .nav-bar .nav-tab .tab-badge.alert,
   body.gaslamp-mode .nav-bar .nav-tab.active .tab-badge {
-    background-color: var(--dk-wax) !important;
-    color: #FAF4E8 !important;
-    border-color: var(--bg-card) !important;
+    background-color: #9C2E2B !important;
+    color: #FAF5EA !important;
   }
 }
 

@@ -2933,21 +2933,16 @@ function PostalDeskAppInner({
             onClick={() => setActiveTab('desk')}
           >
             <span className="nav-tab-icon" aria-hidden="true">
-              {activeTab === 'desk' ? (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20.24 12.24a6 6 0 0 0-8.48-8.48L5 10.5V19h8.5z" fill="currentColor" />
-                  <path d="M16 8L3 21" stroke="currentColor" />
-                  <path d="M17.5 15H9" stroke="var(--bg-card)" strokeWidth="1.6" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20.24 12.24a6 6 0 0 0-8.48-8.48L5 10.5V19h8.5z" />
-                  <path d="M16 8L3 21" />
-                  <path d="M17.5 15H9" />
-                </svg>
-              )}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20.24 12.24a6 6 0 0 0-8.48-8.48L5 10.5V19h8.5z" />
+                <path d="M16 8L3 21" />
+                <path d="M17.5 15H9" />
+              </svg>
             </span>
-            <span className="nav-tab-label" data-short="Desk">Desk</span>
+            <span className="nav-tab-label">
+              <span className="nav-tab-label-full">Desk</span>
+              <span className="nav-tab-label-short">Write</span>
+            </span>
           </button>
           <button
             type="button"
@@ -2958,22 +2953,18 @@ function PostalDeskAppInner({
             onClick={() => setActiveTab('transit')}
           >
             <span className="nav-tab-icon" aria-hidden="true">
-              {activeTab === 'transit' ? (
-                <svg viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="9" fill="currentColor" />
-                  <path d="M12 7v5l3.5 2" stroke="var(--bg-card)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3.5 2" />
-                </svg>
-              )}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3.5 2" />
+              </svg>
             </span>
-            <span className="nav-tab-label" data-short="Transit">In Transit</span>
+            <span className="nav-tab-label">
+              <span className="nav-tab-label-full">In Transit</span>
+              <span className="nav-tab-label-short">Transit</span>
+            </span>
             {buckets.inTransit.length > 0 && (
               <span id="badgeTransit" className="tab-badge">
-                {buckets.inTransit.length}
+                {buckets.inTransit.length > 99 ? '99+' : buckets.inTransit.length}
               </span>
             )}
           </button>
@@ -2986,22 +2977,18 @@ function PostalDeskAppInner({
             onClick={() => setActiveTab('letterbox')}
           >
             <span className="nav-tab-icon" aria-hidden="true">
-              {activeTab === 'letterbox' ? (
-                <svg viewBox="0 0 24 24" fill="none">
-                  <rect x="3" y="6" width="18" height="12" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-                  <path d="M3 6.5L12 13l9-6.5" stroke="var(--bg-card)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 6h18v12H3z" />
-                  <path d="M3 6.5L12 13l9-6.5" />
-                </svg>
-              )}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18v12H3z" />
+                <path d="M3 6.5L12 13l9-6.5" />
+              </svg>
             </span>
-            <span className="nav-tab-label" data-short="Letterbox">Letterbox</span>
+            <span className="nav-tab-label">
+              <span className="nav-tab-label-full">Letterbox</span>
+              <span className="nav-tab-label-short">Letterbox</span>
+            </span>
             {sealedLetterboxCount > 0 && (
               <span id="badgeLetterbox" className="tab-badge alert">
-                {sealedLetterboxCount}
+                {sealedLetterboxCount > 99 ? '99+' : sealedLetterboxCount}
               </span>
             )}
           </button>
@@ -3016,23 +3003,17 @@ function PostalDeskAppInner({
             onClick={() => setActiveTab('atlas')}
           >
             <span className="nav-tab-icon" aria-hidden="true">
-              {activeTab === 'atlas' ? (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.22" />
-                  <path d="M3 12h18" />
-                  <path d="M12 3c2.5 3 3.8 6 3.8 9s-1.3 6-3.8 9" />
-                  <path d="M12 3c-2.5 3-3.8 6-3.8 9s1.3 6 3.8 9" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M3 12h18" />
-                  <path d="M12 3c2.5 3 3.8 6 3.8 9s-1.3 6-3.8 9" />
-                  <path d="M12 3c-2.5 3-3.8 6-3.8 9s1.3 6 3.8 9" />
-                </svg>
-              )}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18" />
+                <path d="M12 3c2.5 3 3.8 6 3.8 9s-1.3 6-3.8 9" />
+                <path d="M12 3c-2.5 3-3.8 6-3.8 9s1.3 6 3.8 9" />
+              </svg>
             </span>
-            <span className="nav-tab-label" data-short="Atlas">Route Atlas</span>
+            <span className="nav-tab-label">
+              <span className="nav-tab-label-full">Route Atlas</span>
+              <span className="nav-tab-label-short">Atlas</span>
+            </span>
           </button>
           {activeTab === 'transit' && (transitNavCounts.all > 0 || transitNavCounts.recalled > 0) && (
             <div className="nav-bar-right">
