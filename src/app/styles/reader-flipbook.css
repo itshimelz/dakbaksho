@@ -387,7 +387,17 @@ html.android-webview #readerModal.reader-sheet-backdrop {
   padding: 0;
   position: relative;
   z-index: 2;
+  box-sizing: border-box;
   touch-action: manipulation;
+}
+
+.reader-flipbook-header .gramophone-bar.is-attached,
+html.gaslamp-mode .reader-flipbook-header .gramophone-bar.is-attached,
+body.gaslamp-mode .reader-flipbook-header .gramophone-bar.is-attached {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
 }
 
 .reader-flipbook-shell.has-attached-header {
@@ -395,20 +405,10 @@ html.android-webview #readerModal.reader-sheet-backdrop {
 }
 
 .reader-flipbook-shell.has-attached-header .letter-sheet-frame,
-.reader-flipbook-shell.has-attached-header .reader-clean-sheet {
+.reader-flipbook-shell.has-attached-header .reader-clean-sheet,
+#readerModal .reader-flipbook-stage .reader-flipbook-shell.has-attached-header .letter-sheet.reader-clean-sheet {
   margin-top: 0;
-  border-top: none;
-}
-
-.shared-preview-letter-wrap:has(.gramophone-bar.is-attached) {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.shared-preview-letter-wrap:has(.gramophone-bar.is-attached) > .reader-clean-sheet {
-  margin-top: 0;
-  border-top: none;
+  border-top: none !important;
 }
 
 @media (max-width: 520px) {

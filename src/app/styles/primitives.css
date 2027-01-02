@@ -9008,9 +9008,9 @@ body.gaslamp-mode .guest-pass-strip-sub {
    2. EDGE-TO-EDGE GRAMOPHONE MUSIC BANNER INSIDE LETTER READER MODAL
    ========================================================================= */
 
-#readerModal .gramophone-bar,
-html.gaslamp-mode #readerModal .gramophone-bar,
-body.gaslamp-mode #readerModal .gramophone-bar {
+#readerModal .gramophone-bar:not(.is-attached),
+html.gaslamp-mode #readerModal .gramophone-bar:not(.is-attached),
+body.gaslamp-mode #readerModal .gramophone-bar:not(.is-attached) {
   align-self: stretch !important;
   width: calc(100% + 40px) !important;
   max-width: none !important;
@@ -9023,17 +9023,17 @@ body.gaslamp-mode #readerModal .gramophone-bar {
   box-sizing: border-box !important;
 }
 
-#readerModal .reader-details-panel + .gramophone-bar,
-html.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar,
-body.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar {
+#readerModal .reader-details-panel + .gramophone-bar:not(.is-attached),
+html.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar:not(.is-attached),
+body.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar:not(.is-attached) {
   margin-top: 0 !important;
   border-top: 1px solid var(--line-subtle) !important;
 }
 
 @media (max-width: 720px) {
-  #readerModal .gramophone-bar,
-  html.gaslamp-mode #readerModal .gramophone-bar,
-  body.gaslamp-mode #readerModal .gramophone-bar {
+  #readerModal .gramophone-bar:not(.is-attached),
+  html.gaslamp-mode #readerModal .gramophone-bar:not(.is-attached),
+  body.gaslamp-mode #readerModal .gramophone-bar:not(.is-attached) {
     width: calc(100% + 20px) !important;
     max-width: none !important;
     margin: -10px -10px 10px !important;
@@ -9041,9 +9041,9 @@ body.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar {
     border-radius: 0 !important;
   }
 
-  #readerModal .reader-details-panel + .gramophone-bar,
-  html.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar,
-  body.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar {
+  #readerModal .reader-details-panel + .gramophone-bar:not(.is-attached),
+  html.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar:not(.is-attached),
+  body.gaslamp-mode #readerModal .reader-details-panel + .gramophone-bar:not(.is-attached) {
     margin-top: 0 !important;
   }
 }
@@ -9392,9 +9392,9 @@ html.gaslamp-mode #notifList .notif-unread-dot {
   margin: -16px -20px 14px !important;
 }
 
-#readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar,
-html.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar,
-body.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar {
+#readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar:not(.is-attached),
+html.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar:not(.is-attached),
+body.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar:not(.is-attached) {
   margin-top: -14px !important;
 }
 
@@ -9433,9 +9433,9 @@ body.gaslamp-mode #readerModal .reader-details-drawer {
     margin: -10px -10px 10px !important;
   }
 
-  #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar,
-  html.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar,
-  body.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar {
+  #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar:not(.is-attached),
+  html.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar:not(.is-attached),
+  body.gaslamp-mode #readerModal .reader-scroll-body > .smooth-collapse.is-open + .gramophone-bar:not(.is-attached) {
     margin-top: -10px !important;
   }
 
