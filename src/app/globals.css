@@ -3364,30 +3364,6 @@
       z-index: 10;
     }
 
-    .atlas-zoom-btn {
-      width: 32px;
-      height: 30px;
-      background-color: var(--parchment);
-      color: var(--ink-primary);
-      border: none;
-      border-bottom: 1px solid var(--ink-primary);
-      font-family: var(--font-stamp);
-      font-size: 0.9rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .atlas-zoom-btn:last-child {
-      border-bottom: none;
-    }
-
-    .atlas-zoom-btn:hover {
-      background-color: var(--ink-primary);
-      color: var(--parchment);
-    }
-
     .atlas-tooltip {
       position: absolute;
       pointer-events: none;
@@ -3462,109 +3438,11 @@
       line-height: 1.2;
     }
 
-    .atlas-scrubber-input {
-      appearance: none;
-      -webkit-appearance: none;
-      flex: 1 1 200px;
-      background: transparent;
-      cursor: pointer;
-      height: 20px;
-      margin: 0;
-    }
-
-    .atlas-scrubber-input::-webkit-slider-runnable-track {
-      height: 6px;
-      background-color: var(--envelope-kraft);
-      border: 1px solid var(--ink-primary);
-      border-radius: 0;
-    }
-
-    .atlas-scrubber-input::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 16px;
-      margin-top: -6px;
-      background-color: var(--wax-red);
-      border: 1.5px solid var(--ink-primary);
-      border-radius: 0;
-      cursor: pointer;
-      transition: background-color 0.14s ease, transform 0.14s ease;
-    }
-
-    .atlas-scrubber-input::-webkit-slider-thumb:hover {
-      background-color: var(--wax-red-dark);
-    }
-
-    .atlas-scrubber-input::-moz-range-track {
-      height: 6px;
-      background-color: var(--envelope-kraft);
-      border: 1px solid var(--ink-primary);
-      border-radius: 0;
-    }
-
-    .atlas-scrubber-input::-moz-range-thumb {
-      width: 14px;
-      height: 16px;
-      background-color: var(--wax-red);
-      border: 1.5px solid var(--ink-primary);
-      border-radius: 0;
-      cursor: pointer;
-      transition: background-color 0.14s ease;
-    }
-
-    .atlas-scrubber-input::-moz-range-thumb:hover {
-      background-color: var(--wax-red-dark);
-    }
-
     .transit-log-card {
       margin-top: 12px;
       background-color: var(--parchment-alt);
       border: 1.5px solid var(--ink-primary);
       padding: 12px 14px;
-    }
-
-    .transit-log-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .log-step {
-      background-color: var(--parchment);
-      border: 1px solid var(--rule-light);
-      padding: 8px 10px;
-      font-size: 0.86rem;
-    }
-
-    .log-step.done {
-      border-color: var(--ink-primary);
-    }
-
-    .log-step.active {
-      border: 1.5px solid var(--wax-red);
-      background-color: var(--envelope-kraft);
-    }
-
-    .log-step-status {
-      font-family: var(--font-stamp);
-      font-size: 0.62rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--ink-muted);
-    }
-
-    .log-step.active .log-step-status {
-      color: var(--wax-red);
-    }
-
-    .log-step-title {
-      font-family: var(--font-display);
-      font-weight: 700;
-      font-size: 0.98rem;
-      line-height: 1.2;
-      margin-top: 2px;
     }
 
     /* Philatelist Stamp & Postmark Album */
@@ -8767,12 +8645,6 @@
         right: 6px !important;
       }
 
-      .atlas-zoom-btn {
-        width: 30px !important;
-        height: 30px !important;
-        font-size: 0.88rem !important;
-      }
-
       .atlas-intransit-strip {
         flex-wrap: nowrap !important;
         overflow-x: auto !important;
@@ -8802,14 +8674,6 @@
       .transit-log-card {
         margin-top: 8px !important;
         padding: 10px !important;
-      }
-
-      .transit-log-list {
-        gap: 6px !important;
-      }
-
-      .log-step {
-        padding: 8px 10px !important;
       }
 
       /* Scroll-Safe Letter Reader Modal (Root Parchment BG Never Breaks on Scroll) */
@@ -17506,27 +17370,6 @@ html.android-webview #unsealModal.unseal-modal-backdrop {
   gap: 4px;
 }
 
-.atlas-v2-controls-stack .atlas-zoom-btn {
-  width: 34px;
-  height: 34px;
-  font-size: 0.96rem;
-  background-color: rgba(247, 240, 226, 0.95);
-  border: 1px solid var(--ink-primary);
-  color: var(--ink-primary);
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.atlas-v2-controls-stack .atlas-zoom-btn.is-following {
-  background-color: var(--wax-crimson, #86201d);
-  border-color: var(--wax-crimson, #86201d);
-  color: #f7f0e2;
-}
-
-.atlas-v2-controls-stack .atlas-zoom-btn.is-recenter {
-  border-color: var(--wax-crimson, #86201d);
-  color: var(--wax-crimson, #86201d);
-}
-
 .atlas-v2-compass.atlas-compass {
   width: 44px;
   height: 44px;
@@ -17628,20 +17471,6 @@ html.android-webview #unsealModal.unseal-modal-backdrop {
   padding-top: 2px;
 }
 
-.atlas-summary-scrubber .atlas-scrubber-input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.atlas-summary-pct {
-  font-family: var(--font-stamp);
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: var(--ink-primary);
-  min-width: 34px;
-  text-align: right;
-}
-
 .atlas-summary-log-wrap {
   border-top: 1px dashed var(--rule-dark);
   padding-top: 7px;
@@ -17694,10 +17523,6 @@ html.android-webview #unsealModal.unseal-modal-backdrop {
   flex-shrink: 0;
 }
 
-.atlas-v2-log-list {
-  margin-top: 8px;
-}
-
 @media (max-width: 720px) {
   .atlas-shell.atlas-v2 {
     padding: 8px !important;
@@ -17745,12 +17570,6 @@ html.android-webview #unsealModal.unseal-modal-backdrop {
     top: 8px !important;
     right: 8px !important;
     gap: 4px !important;
-  }
-
-  .atlas-v2-controls-stack .atlas-zoom-btn {
-    width: 34px !important;
-    height: 34px !important;
-    font-size: 0.94rem !important;
   }
 
   .atlas-v2-compass.atlas-compass {

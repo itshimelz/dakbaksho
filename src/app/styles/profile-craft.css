@@ -4787,18 +4787,6 @@ body.gaslamp-mode .contact-row-drawer {
   margin-bottom: 4px;
 }
 
-.log-step-btn {
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-}
-
-.log-step-detail {
-  color: var(--ink-secondary);
-  font-size: 0.8rem;
-  margin-top: 3px;
-}
-
 .letter-body-head,
 .guest-handle-head {
   display: flex;

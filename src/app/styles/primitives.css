@@ -6087,11 +6087,9 @@ html.gaslamp-mode .atlas-summary-card {
 }
 
 .atlas-summary-route,
-.atlas-summary-pct,
 .atlas-log-toggle,
 .atlas-log-toggle-preview,
 body.gaslamp-mode .atlas-summary-route,
-body.gaslamp-mode .atlas-summary-pct,
 body.gaslamp-mode .atlas-log-toggle,
 body.gaslamp-mode .atlas-log-toggle-preview {
   color: var(--fg-primary) !important;

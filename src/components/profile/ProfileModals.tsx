@@ -2,12 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { POSTAL_EMAIL_DOMAIN, validateHandle } from '@/lib/postal/handles';
-import { SettingsIcon } from '@/components/icons/PostalIcons';
-import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField';
-import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
-import { Button, Field, TextArea, TextInput } from '@/components/ui/primitives';
+import { Button, Field, TextInput } from '@/components/ui/primitives';
 import type { DeskUser } from '@/types/desk';
 
 export function ClaimHandleModal({
@@ -134,110 +131,6 @@ export function ClaimHandleModal({
             {claimMsg.text}
           </div>
         )}
-      </form>
-    </ModalSheet>
-  );
-}
-
-export function EditProfileModal({
-  open,
-  user,
-  cityName,
-  postalLocation,
-  onClose,
-  onOpenSettings,
-  onSaveProfile,
-}: {
-  open: boolean;
-  user: DeskUser;
-  cityName: string;
-  postalLocation: PostalLocationState;
-  onClose: () => void;
-  onOpenSettings: () => void;
-  onSaveProfile: (patch: Partial<DeskUser>) => void;
-}) {
-  const [editName, setEditName] = useState(user.name);
-  const [editCity, setEditCity] = useState(user.homeCity);
-  const [editBio, setEditBio] = useState(user.bio);
-
-  useEffect(() => {
-    setEditName(user.name);
-    setEditCity(user.homeCity);
-    setEditBio(user.bio);
-  }, [user]);
-
-  return (
-    <ModalSheet
-      open={open}
-      onClose={onClose}
-      title="Edit Profile"
-      subtitle={cityName}
-      size="md"
-      footer={
-        <>
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<SettingsIcon />}
-            onClick={() => {
-              onClose();
-              onOpenSettings();
-            }}
-          >
-            Settings
-          </Button>
-          <Button type="submit" form="profileEditForm" variant="primary" size="sm">
-            Save changes
-          </Button>
-        </>
-      }
-    >
-      <form
-        id="profileEditForm"
-        className="modal-sheet-form-stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSaveProfile({
-            name: editName.trim() || user.name,
-            homeCity: editCity,
-            bio: editBio.trim(),
-          });
-          onClose();
-        }}
-      >
-        <div className="form-grid-2">
-          <Field label="Display Name" htmlFor="editProfileName">
-            <TextInput
-              id="editProfileName"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-            />
-          </Field>
-          <div className="profile-dropdown-wrap">
-            <LocationPostOfficeField
-              label="Home Post Office"
-              cityId={editCity}
-              location={postalLocation}
-              actionLabel="Update to Current GPS"
-              onUseDetected={(detected) => setEditCity(detected.id)}
-              onManualSelect={(cityId) => setEditCity(cityId)}
-              compact
-            />
-          </div>
-        </div>
-        <Field label="Short Bio" htmlFor="editProfileBio">
-          <TextArea
-            id="editProfileBio"
-            rows={2}
-            placeholder="A brief note about you (optional)"
-            value={editBio}
-            onChange={(e) => setEditBio(e.target.value)}
-          />
-        </Field>
-        <div className="profile-readonly-field" id="profileDisplayEmail">
-          <span className="field-caption">Account email (private)</span>
-          <div className="profile-readonly-value">{user.email}</div>
-        </div>
       </form>
     </ModalSheet>
   );
