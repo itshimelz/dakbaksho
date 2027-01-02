@@ -195,24 +195,6 @@
   gap: 4px;
 }
 
-.contacts-sort-btn {
-  padding: 5px 9px;
-  border: 1px solid var(--rule-light);
-  background-color: var(--surface-paper);
-  color: var(--ink-secondary);
-  font-family: var(--font-stamp);
-  font-size: 0.64rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.contacts-sort-btn.active {
-  border-color: var(--ink-primary);
-  background-color: var(--ink-primary);
-  color: var(--surface-paper);
-}
-
 .friend-card.is-pinned {
   border-color: var(--brass);
 }
@@ -281,6 +263,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.friend-note-form .ui-input {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .friend-note-input {
@@ -1236,10 +1223,6 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
-  }
-
-  .contacts-sort-btn {
-    text-align: center;
   }
 
   .postcard-flip-scene {
@@ -4423,8 +4406,8 @@ body.gaslamp-mode .edit-wax-option.is-active {
 .contact-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--rule-dark);
-  background-color: var(--surface-paper);
+  border: none;
+  background-color: transparent;
 }
 
 .contact-list-item {
@@ -4606,7 +4589,6 @@ body.gaslamp-mode .edit-wax-option.is-active {
   overflow-wrap: anywhere;
 }
 
-body.gaslamp-mode .contact-list,
 body.gaslamp-mode .contact-list-item,
 body.gaslamp-mode .contact-addr-pill {
   background-color: var(--surface-paper);
@@ -4662,7 +4644,7 @@ body.gaslamp-mode .contact-row-drawer {
   }
 
   .contact-row-drawer {
-    padding: 10px 10px 12px;
+    padding: 10px 12px 12px 12px;
   }
 
   .contact-drawer-top {
@@ -4696,6 +4678,18 @@ body.gaslamp-mode .contact-row-drawer {
 
   .contact-request-actions > * {
     flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .contact-request-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .contact-request-actions {
+    width: 100%;
+    padding-left: 0;
   }
 }
 

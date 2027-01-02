@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -30,17 +32,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.dakbaksho.app.core.theme.ArchivalSerifFontFamily
 import org.dakbaksho.app.core.theme.DakbakshoColors
 import org.dakbaksho.app.core.theme.DakbakshoTheme
+import org.dakbaksho.app.core.theme.SpecialEliteFontFamily
 import org.dakbaksho.app.core.ui.ArchivalButton
 import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalEmptyState
 import org.dakbaksho.app.core.ui.ArchivalFilterOption
+import org.dakbaksho.app.core.ui.ArchivalIconButton
+import org.dakbaksho.app.core.ui.ArchivalIcons
 import org.dakbaksho.app.core.ui.ArchivalSearchFilterBar
-import org.dakbaksho.app.core.ui.ArchivalSectionHeader
 import org.dakbaksho.app.core.ui.ArchivalTabBar
 import org.dakbaksho.app.core.ui.ArchivalTabItem
 import org.dakbaksho.app.core.ui.ArchivalTabLayout
@@ -83,6 +91,7 @@ fun ContactsContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     initialFilterExpanded: Boolean = false,
+    onBack: (() -> Unit)? = null,
 ) {
     val palette = DakbakshoColors.current
     var filterExpanded by rememberSaveable { mutableStateOf(initialFilterExpanded) }
@@ -206,17 +215,50 @@ fun ContactsContent(
                         .padding(top = 14.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    ArchivalSectionHeader(
-                        title = "Contacts",
-                        meta = headerMeta,
-                        actions = {
-                            ArchivalButton(
-                                text = "Add Contact",
-                                onClick = onOpenAddContactSheet,
-                                variant = ArchivalButtonVariant.PRIMARY,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (onBack != null) {
+                            ArchivalIconButton(
+                                icon = ArchivalIcons.ArrowLeft,
+                                contentDescription = "Back to Profile",
+                                onClick = onBack,
+                                iconTint = palette.inkPrimary,
+                                bordered = true,
                             )
-                        },
-                    )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Contacts",
+                                fontFamily = ArchivalSerifFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp,
+                                lineHeight = 23.sp,
+                                color = palette.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = headerMeta,
+                                fontFamily = SpecialEliteFontFamily,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.3.sp,
+                                color = palette.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        ArchivalButton(
+                            text = "Add Contact",
+                            onClick = onOpenAddContactSheet,
+                            variant = ArchivalButtonVariant.PRIMARY,
+                        )
+                    }
 
                     ArchivalTabBar(
                         items = tabItems,
@@ -550,6 +592,7 @@ private fun ContactsContentPreview() {
             onCancelRequest = {},
             onRemoveContactClick = {},
             onRetry = {},
+            onBack = {},
         )
     }
 }
@@ -595,6 +638,7 @@ private fun ContactsFilterExpandedPreview() {
             onCancelRequest = {},
             onRemoveContactClick = {},
             onRetry = {},
+            onBack = {},
         )
     }
 }
@@ -634,6 +678,7 @@ private fun ContactsRequestsPreview() {
             onCancelRequest = {},
             onRemoveContactClick = {},
             onRetry = {},
+            onBack = {},
         )
     }
 }

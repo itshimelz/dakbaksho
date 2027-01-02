@@ -402,6 +402,13 @@ class MainActivity : ComponentActivity() {
                                                         state = contactsUiState,
                                                         topPadding = topPadding,
                                                         bottomPadding = bottomPadding,
+                                                        onBack = {
+                                                            if (backStack.size > 1) {
+                                                                popBackStackAndSync(backStack)
+                                                            } else {
+                                                                viewModel.onSelectTab(DeskTab.PROFILE)
+                                                            }
+                                                        },
                                                         onSelectTab = contactsViewModel::onSelectTab,
                                                         onSearchQueryChange = contactsViewModel::onSearchQueryChange,
                                                         onClearSearch = contactsViewModel::onClearSearch,

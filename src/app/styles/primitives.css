@@ -6452,13 +6452,11 @@ body.gaslamp-mode .atlas-timeline-item.is-active .atlas-timeline-pct {
 /* 3. Leftover Pages & Duplicate / Double Border Removal Across App */
 .album-card,
 .profile-panel-card,
-.contacts-tab-panel,
 .edit-profile-preview-card,
 .auth-shell-v2,
 .transit-card,
 body.gaslamp-mode .album-card,
 body.gaslamp-mode .profile-panel-card,
-body.gaslamp-mode .contacts-tab-panel,
 body.gaslamp-mode .edit-profile-preview-card,
 body.gaslamp-mode .auth-shell-v2,
 body.gaslamp-mode .transit-card {
@@ -7638,6 +7636,7 @@ body.gaslamp-mode .desk-sheet-statusbar .word-count.at-limit {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .contacts-underline-tabs::-webkit-scrollbar {
@@ -7780,8 +7779,11 @@ body.gaslamp-mode .desk-sheet-statusbar .word-count.at-limit {
   flex-shrink: 0;
 }
 
-.contacts-sort-btn {
+.contacts-compact-sort .contacts-sort-btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 24px;
   padding: 0 8px;
   border: 1px solid transparent;
@@ -7798,24 +7800,35 @@ body.gaslamp-mode .desk-sheet-statusbar .word-count.at-limit {
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
-.contacts-sort-btn:hover:not(.is-active) {
+.contacts-compact-sort .contacts-sort-btn:hover:not(.is-active) {
   color: var(--fg-primary);
 }
 
-.contacts-sort-btn.is-active {
+.contacts-compact-sort .contacts-sort-btn.is-active {
   background-color: var(--bg-card);
   border-color: var(--line-subtle);
   color: var(--fg-primary);
   font-weight: 600;
 }
 
-#contactsSection .contacts-tab-panel {
-  border: none;
-  padding: 0;
-  background: transparent;
+.contacts-compact-sort .contacts-sort-btn:focus-visible {
+  outline: 2px solid var(--dk-wax);
+  outline-offset: -1px;
 }
 
-#contactsSection .contact-list {
+#contactsSection .contacts-tab-panel,
+html.gaslamp-mode #contactsSection .contacts-tab-panel,
+body.gaslamp-mode #contactsSection .contacts-tab-panel {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#contactsSection .contact-list,
+html.gaslamp-mode #contactsSection .contact-list,
+body.gaslamp-mode #contactsSection .contact-list {
   border: none;
   background-color: transparent;
 }
@@ -7912,7 +7925,7 @@ body.gaslamp-mode .desk-sheet-statusbar .word-count.at-limit {
     height: 32px;
   }
 
-  .contacts-sort-btn {
+  .contacts-compact-sort .contacts-sort-btn {
     height: 26px;
     padding: 0 6px;
     font-size: 0.54rem;
@@ -7943,6 +7956,68 @@ body.gaslamp-mode .desk-sheet-statusbar .word-count.at-limit {
     height: 34px;
     min-height: 34px;
     font-size: 15px;
+  }
+}
+
+@media (max-width: 640px) {
+  #contactsSection .contact-row-drawer {
+    padding: 10px 12px 12px 12px;
+  }
+
+  #contactsSection .contact-row-drawer .friend-note-form .ui-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .contacts-inline-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .contacts-compact-search-wrap {
+    flex: 1 1 100%;
+    min-height: 36px;
+  }
+
+  .contacts-compact-search {
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .contacts-compact-sort {
+    width: 100%;
+    height: 36px;
+  }
+
+  .contacts-compact-sort .contacts-sort-btn {
+    flex: 1 1 0;
+    height: 30px;
+    justify-content: center;
+    font-size: 0.6rem;
+  }
+}
+
+@media (max-width: 480px) {
+  #contactsSection .contact-request-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  #contactsSection .contact-request-actions {
+    width: 100%;
+    padding-left: 0;
+  }
+
+  #contactsSection .contact-request-actions > * {
+    flex: 1 1 auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .contacts-underline-tab {
+    min-height: 44px;
   }
 }
 
@@ -8082,7 +8157,7 @@ body.gaslamp-mode {
   }
 
   .skel-subpage-bar {
-    padding: 10px 12px;
+    padding: 4px 0;
     flex-wrap: wrap;
   }
 
