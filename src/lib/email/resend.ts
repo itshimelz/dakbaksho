@@ -19,7 +19,7 @@ export type ResendSendResult =
     };
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
-const DEFAULT_FROM_EMAIL = 'Dakbaksho <no-reply@mail.dakbaksho.org>';
+const DEFAULT_FROM_EMAIL = 'Dakbaksho <no-reply@dakbaksho.org>';
 const REQUEST_TIMEOUT_MS = 10_000;
 
 function readEnv(name: string): string {
