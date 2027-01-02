@@ -6193,6 +6193,118 @@ body.gaslamp-mode .atlas-timeline-item.is-active .atlas-timeline-pct {
   color: var(--fg-secondary);
 }
 
+@media (max-width: 720px) {
+  .atlas-shell.atlas-v2,
+  body.gaslamp-mode .atlas-shell.atlas-v2,
+  html.gaslamp-mode .atlas-shell.atlas-v2 {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    gap: 10px !important;
+  }
+
+  .atlas-v2-toolbar.atlas-controls,
+  body.gaslamp-mode .atlas-v2-toolbar.atlas-controls {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 4px 0 !important;
+    gap: 8px !important;
+  }
+
+  .atlas-summary-card,
+  body.gaslamp-mode .atlas-summary-card,
+  html.gaslamp-mode .atlas-summary-card {
+    background-color: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 6px 0 4px !important;
+    gap: 10px !important;
+  }
+
+  .atlas-summary-head {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+  }
+
+  .atlas-summary-route {
+    white-space: normal;
+    overflow-wrap: break-word;
+    font-size: 1rem;
+  }
+
+  .atlas-summary-right {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    text-align: start;
+  }
+
+  .atlas-summary-scrubber {
+    padding-block: 2px;
+  }
+
+  .ui-slider {
+    height: 32px;
+  }
+
+  .ui-slider-thumb {
+    width: 14px;
+    height: 14px;
+    left: calc(7px + (100% - 14px) * (var(--slider-pct, 0) / 100));
+    box-shadow: 0 0 0 2px var(--bg-page);
+  }
+
+  .atlas-timeline-node {
+    background-color: var(--bg-page);
+  }
+
+  .atlas-timeline-item.is-active .atlas-timeline-node {
+    border-color: var(--bg-page);
+  }
+
+  .atlas-timeline-btn {
+    min-height: 40px;
+    padding-block: 7px;
+    padding-inline: 6px;
+    gap: 8px;
+  }
+
+  .atlas-timeline-copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+
+  .atlas-timeline-title {
+    font-size: 0.86rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .atlas-summary-head {
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .atlas-summary-meta {
+    font-size: 0.72rem;
+  }
+
+  .atlas-timeline-item {
+    gap: 8px;
+  }
+
+  .atlas-timeline-btn {
+    padding-inline: 4px;
+  }
+}
+
 /* 3. Leftover Pages & Duplicate / Double Border Removal Across App */
 .album-card,
 .profile-panel-card,
