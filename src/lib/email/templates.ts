@@ -396,3 +396,93 @@ export function buildWelcomeEmail(params: {
       'আপনি dakbaksho.org-এ যুক্ত হওয়ায় এই স্বয়ংক্রিয় স্বাগতম বার্তাটি পেয়েছেন—এই ইমেইলে উত্তর দেওয়া যাবে না।',
   });
 }
+
+export type AdminEmailTemplateId = 'announcement' | 'official_notice' | 'custom';
+
+export interface AdminEmailTemplatePreset {
+  id: AdminEmailTemplateId;
+  label: string;
+  kicker: string;
+  titleLine: string;
+  highlightLine: string;
+  subject: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+}
+
+export const ADMIN_EMAIL_TEMPLATE_PRESETS: readonly AdminEmailTemplatePreset[] = [
+  {
+    id: 'announcement',
+    label: 'Announcement',
+    kicker: 'নতুন আপডেট',
+    titleLine: 'ডাকবাক্সে যুক্ত হলো',
+    highlightLine: 'নতুন সুবিধা',
+    subject: 'ডাকবাক্সে নতুন আপডেট এসেছে',
+    body: 'ডাকবাক্সে আমরা নতুন কিছু উন্নয়ন ও সুবিধা যুক্ত করেছি যা আপনার চিঠি লেখার অভিজ্ঞতাকে আরও সুন্দর ও সহজ করবে।\n\nনতুন পরিবর্তনগুলো ঘুরে দেখতে নিচের বাটনে ক্লিক করুন।',
+    ctaLabel: 'নতুন আপডেট দেখুন →',
+    ctaUrl: DEFAULT_APP_URL,
+  },
+  {
+    id: 'official_notice',
+    label: 'Official Notice',
+    kicker: 'জরুরি বিজ্ঞপ্তি',
+    titleLine: 'ডাকবাক্স',
+    highlightLine: 'প্রাতিষ্ঠানিক বিজ্ঞপ্তি',
+    subject: 'ডাকবাক্স থেকে গুরুত্বপূর্ণ বিজ্ঞপ্তি',
+    body: 'আপনার ডাকবাক্স অ্যাকাউন্ট ও সেবার মান উন্নত রাখতে আমাদের নীতিমালা বা ব্যবস্থাপনায় গুরুত্বপূর্ণ একটি পরিবর্তন আনা হচ্ছে।\n\nবিস্তারিত জানতে dakbaksho.org ভিজিট করুন।',
+    ctaLabel: 'বিস্তারিত দেখুন →',
+    ctaUrl: DEFAULT_APP_URL,
+  },
+  {
+    id: 'custom',
+    label: 'Custom Note',
+    kicker: 'ডাকবাক্স বার্তা',
+    titleLine: 'আপনার জন্য',
+    highlightLine: 'একটি বিশেষ বার্তা',
+    subject: 'ডাকবাক্স থেকে বার্তা',
+    body: 'এখানে আপনার বার্তাটি লিখুন। প্রতিটি প্যারাগ্রাফ আলাদা করতে মাঝখানে একটি ফাঁকা লাইন রাখুন।',
+    ctaLabel: '',
+    ctaUrl: '',
+  },
+];
+
+export function buildAdminCustomEmail(params: {
+  templateId: AdminEmailTemplateId;
+  subject: string;
+  kicker?: string;
+  titleLine?: string;
+  highlightLine?: string;
+  greetingName?: string | null;
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}): EmailMessage {
+  const preset =
+    ADMIN_EMAIL_TEMPLATE_PRESETS.find((item) => item.id === params.templateId) ??
+    ADMIN_EMAIL_TEMPLATE_PRESETS[2];
+  const paragraphs = params.body
+    .split(/\r?\n\s*\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+  const safeParagraphs = paragraphs.length > 0 ? paragraphs : [preset.body];
+  const subject = params.subject.trim() || preset.subject;
+  const ctaLabel = params.ctaLabel?.trim() || '';
+  const ctaUrl = ctaLabel ? params.ctaUrl?.trim() || DEFAULT_APP_URL : '';
+
+  return renderDakbakshoEmail({
+    subject,
+    preheader: safeParagraphs[0].slice(0, 120),
+    kicker: params.kicker?.trim() || preset.kicker,
+    titleLine: params.titleLine?.trim() || preset.titleLine,
+    highlightLine: params.highlightLine?.trim() || preset.highlightLine,
+    greetingName: params.greetingName,
+    paragraphs: safeParagraphs,
+    ctaLabel: ctaLabel || undefined,
+    ctaUrl: ctaUrl || undefined,
+    secondaryNote: 'যেকোনো সহায়তার জন্য সরাসরি dakbaksho.org ভিজিট করুন।',
+    legalNote:
+      'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় বার্তা—এই ইমেইলে উত্তর দেওয়া যাবে না।',
+  });
+}

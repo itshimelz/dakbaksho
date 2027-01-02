@@ -10,12 +10,14 @@ import type {
   EmailPurpose,
 } from '@/lib/email/controls';
 import { AdminDataTable, type AdminColumnDef } from './AdminDataTable';
+import { AdminEmailComposeModal } from './AdminEmailComposeModal';
 
 const PURPOSE_LABELS: Record<EmailPurpose, string> = {
   verification: 'Verification',
   password_reset: 'Password Reset',
   welcome: 'Welcome',
   admin_test: 'Admin Test',
+  admin_announcement: 'Admin Email',
 };
 
 const STATUS_LABELS: Record<EmailDeliveryStatus, string> = {
@@ -78,6 +80,7 @@ export function AdminEmailClient({
     initialSnapshot.settings.blockedDomains.join('\n')
   );
   const [busy, setBusy] = useState<'refresh' | 'save' | 'test' | null>(null);
+  const [composeOpen, setComposeOpen] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const syncForm = (next: EmailAdminSnapshot) => {
@@ -248,14 +251,24 @@ export function AdminEmailClient({
             <span>{busy === 'refresh' ? 'Refreshing...' : 'Refresh'}</span>
           </Button>
           {canEdit && (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={busy !== null || !snapshot.resendConfigured}
-              onClick={handleSendTest}
-            >
-              <span>{busy === 'test' ? 'Sending...' : 'Send test to me'}</span>
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy !== null || !snapshot.resendConfigured}
+                onClick={handleSendTest}
+              >
+                <span>{busy === 'test' ? 'Sending...' : 'Send test to me'}</span>
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={busy !== null || !snapshot.resendConfigured}
+                onClick={() => setComposeOpen(true)}
+              >
+                <span>Compose email</span>
+              </Button>
+            </>
           )}
         </div>
       </header>
@@ -456,6 +469,18 @@ export function AdminEmailClient({
           emptyMessage="No automated email events logged yet."
         />
       </section>
+
+      {canEdit && (
+        <AdminEmailComposeModal
+          open={composeOpen}
+          remainingToday={remainingToday}
+          onClose={() => setComposeOpen(false)}
+          onSent={(nextSnapshot, message) => {
+            syncForm(nextSnapshot);
+            setNotice({ tone: 'ok', text: message });
+          }}
+        />
+      )}
     </div>
   );
 }

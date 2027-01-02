@@ -3066,3 +3066,161 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
     min-height: 44px;
   }
 }
+
+.admin-compose-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(12, 9, 7, 0.72);
+  overscroll-behavior: contain;
+}
+
+.admin-compose-dialog {
+  width: min(100%, 1080px);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--admin-card);
+  color: var(--fg-primary);
+  border: 1px solid var(--admin-rule);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+
+.admin-compose-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--admin-rule-soft);
+  flex-shrink: 0;
+}
+
+.admin-compose-mobile-tabs {
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--admin-rule-soft);
+  flex-shrink: 0;
+}
+
+.admin-compose-tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  min-height: 44px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.admin-compose-tab.is-active {
+  color: var(--fg-primary);
+  border-bottom-color: var(--admin-accent);
+  background: var(--admin-card-hover);
+}
+
+.admin-compose-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.admin-compose-editor {
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  border-inline-end: 1px solid var(--admin-rule-soft);
+}
+
+.admin-compose-section {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.admin-compose-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-card-inset, var(--bg-page));
+}
+
+.admin-compose-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--admin-rule-soft);
+  flex-shrink: 0;
+}
+
+.admin-compose-iframe {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 360px;
+  border: none;
+  background: #FAF8F3;
+}
+
+.admin-compose-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--admin-rule-soft);
+  background: var(--admin-card);
+  flex-shrink: 0;
+}
+
+@media (max-width: 860px) {
+  .admin-compose-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .admin-compose-dialog {
+    width: 100%;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .admin-compose-mobile-tabs {
+    display: grid;
+  }
+
+  .admin-compose-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .admin-compose-editor {
+    border-inline-end: none;
+  }
+
+  .admin-compose-editor.is-mobile-hidden,
+  .admin-compose-preview.is-mobile-hidden {
+    display: none;
+  }
+
+  .admin-compose-foot {
+    padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+  }
+}

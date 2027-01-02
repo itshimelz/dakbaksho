@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  buildAdminCustomEmail,
   buildPasswordResetEmail,
   buildVerificationEmail,
   buildWelcomeEmail,
@@ -64,4 +65,20 @@ test('automated email templates do not instruct users to reply', () => {
     assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
     assert.ok(msg.text.includes('উত্তর দেওয়া যাবে না'));
   }
+});
+
+test('buildAdminCustomEmail escapes dynamic body, respects no-reply, and handles optional CTA', () => {
+  const msg = buildAdminCustomEmail({
+    templateId: 'announcement',
+    subject: 'New Stamp Release',
+    greetingName: 'Rahat',
+    body: 'First <script>alert(1)</script> line.\n\nSecond line.',
+    ctaLabel: 'Open Desk',
+    ctaUrl: 'https://dakbaksho.org/collection',
+  });
+  assert.ok(!msg.html.includes('<script>'));
+  assert.ok(msg.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(msg.html.includes('https://dakbaksho.org/collection'));
+  assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
+  assert.ok(msg.text.includes('Second line.'));
 });

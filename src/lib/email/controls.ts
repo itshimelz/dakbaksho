@@ -1,12 +1,17 @@
-import { desc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
-import { emailControlSettings, emailDeliveryLogs } from '@/db/schema';
+import { emailControlSettings, emailDeliveryLogs, users } from '@/db/schema';
 import {
   getResendFromEmail,
   getResendReplyTo,
   isResendConfigured,
+  sendResendBatch,
   sendResendEmail,
 } from '@/lib/email/resend';
+import {
+  buildAdminCustomEmail,
+  type AdminEmailTemplateId,
+} from '@/lib/email/templates';
 import { hashAnonFingerprint, hashEmailLookup } from '@/lib/security/crypto';
 import {
   describeEmailBlockReason,
@@ -16,7 +21,22 @@ import {
 } from '@/lib/security/email-policy';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
-export type EmailPurpose = 'verification' | 'password_reset' | 'welcome' | 'admin_test';
+export type EmailPurpose =
+  | 'verification'
+  | 'password_reset'
+  | 'welcome'
+  | 'admin_test'
+  | 'admin_announcement';
+
+export type AdminEmailSegment = 'verified_users' | 'active_7d' | 'all_active';
+
+export interface AdminEmailRecipient {
+  email: string;
+  name: string | null;
+}
+
+export const AUTH_RESERVE_BUFFER = 20;
+export const ADMIN_BATCH_CAP = 50;
 
 export type EmailDeliveryStatus =
   | 'sent'
@@ -300,7 +320,7 @@ async function getTodaySentCount(): Promise<number> {
 }
 
 function isPurposeEnabled(settings: EmailControlSettingsData, purpose: EmailPurpose): boolean {
-  if (purpose === 'admin_test') return true;
+  if (purpose === 'admin_test' || purpose === 'admin_announcement') return true;
   if (!settings.emailSendingEnabled) return false;
   if (purpose === 'verification') return settings.verificationEnabled;
   if (purpose === 'password_reset') return settings.passwordResetEnabled;
@@ -499,6 +519,7 @@ export async function getEmailAdminSnapshot(): Promise<EmailAdminSnapshot> {
     password_reset: 0,
     welcome: 0,
     admin_test: 0,
+    admin_announcement: 0,
   };
   let sentTotal = 0;
   let blockedTotal = 0;
@@ -533,7 +554,8 @@ export async function getEmailAdminSnapshot(): Promise<EmailAdminSnapshot> {
           row.purpose === 'verification' ||
           row.purpose === 'password_reset' ||
           row.purpose === 'welcome' ||
-          row.purpose === 'admin_test'
+          row.purpose === 'admin_test' ||
+          row.purpose === 'admin_announcement'
         ) {
           byPurpose[row.purpose] += n;
         }
@@ -569,5 +591,273 @@ export async function getEmailAdminSnapshot(): Promise<EmailAdminSnapshot> {
       byPurpose,
     },
     recentLogs,
+  };
+}
+
+export async function getAdminSegmentCounts(): Promise<Record<AdminEmailSegment, number>> {
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  try {
+    const [verifiedRow, active7dRow, allActiveRow] = await withDbSession(async () =>
+      Promise.all([
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(users)
+          .where(and(eq(users.status, 'ACTIVE'), eq(users.emailVerified, true))),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(users)
+          .where(and(eq(users.status, 'ACTIVE'), gte(users.updatedAt, sevenDaysAgo))),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(users)
+          .where(eq(users.status, 'ACTIVE')),
+      ])
+    );
+    return {
+      verified_users: Math.min(ADMIN_BATCH_CAP, Number(verifiedRow[0]?.count ?? 0)),
+      active_7d: Math.min(ADMIN_BATCH_CAP, Number(active7dRow[0]?.count ?? 0)),
+      all_active: Math.min(ADMIN_BATCH_CAP, Number(allActiveRow[0]?.count ?? 0)),
+    };
+  } catch {
+    return { verified_users: 0, active_7d: 0, all_active: 0 };
+  }
+}
+
+export async function resolveAdminEmailRecipients(input: {
+  mode: 'single' | 'list' | 'segment';
+  singleQuery?: string;
+  emailsText?: string;
+  segment?: AdminEmailSegment;
+  blockedDomains: readonly string[];
+}): Promise<{ recipients: AdminEmailRecipient[]; skipped: number; error?: string }> {
+  const unique = new Map<string, AdminEmailRecipient>();
+  let skipped = 0;
+
+  if (input.mode === 'single') {
+    const raw = (input.singleQuery ?? '').trim();
+    if (!raw) {
+      return { recipients: [], skipped: 0, error: 'Enter a user email, PO Box, or @handle.' };
+    }
+    const cleanHandle = raw.startsWith('@') ? raw.slice(1).toLowerCase() : raw.toLowerCase();
+    const upper = raw.toUpperCase();
+    const matched = await withDbSession(async () =>
+      db
+        .select({ email: users.email, name: users.name })
+        .from(users)
+        .where(
+          sql`${users.id} = ${raw} OR LOWER(${users.email}) = ${raw.toLowerCase()} OR UPPER(${users.poBoxCode}) = ${upper} OR LOWER(${users.handle}) = ${cleanHandle}`
+        )
+        .limit(1)
+    );
+    if (matched[0]) {
+      const em = matched[0].email.trim().toLowerCase();
+      unique.set(em, { email: em, name: matched[0].name });
+    } else if (raw.includes('@')) {
+      const policy = isBlockedTestOrDisposableEmail(raw, input.blockedDomains);
+      if (policy.blocked) {
+        return { recipients: [], skipped: 1, error: describeEmailBlockReason(policy.reason) };
+      }
+      const em = raw.toLowerCase();
+      unique.set(em, { email: em, name: null });
+    } else {
+      return {
+        recipients: [],
+        skipped: 0,
+        error: 'No matching correspondent found for that ID, PO Box, or @handle.',
+      };
+    }
+    return { recipients: Array.from(unique.values()), skipped };
+  }
+
+  if (input.mode === 'list') {
+    const tokens = (input.emailsText ?? '')
+      .split(/[\s,;]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    for (const token of tokens) {
+      if (unique.size >= ADMIN_BATCH_CAP) {
+        skipped += 1;
+        continue;
+      }
+      const policy = isBlockedTestOrDisposableEmail(token, input.blockedDomains);
+      if (policy.blocked) {
+        skipped += 1;
+        continue;
+      }
+      if (!unique.has(token)) {
+        unique.set(token, { email: token, name: null });
+      }
+    }
+    if (unique.size === 0) {
+      return { recipients: [], skipped, error: 'No valid, non-blocked email addresses found.' };
+    }
+    return { recipients: Array.from(unique.values()), skipped };
+  }
+
+  const segment = input.segment ?? 'verified_users';
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const rows = await withDbSession(async () => {
+    if (segment === 'verified_users') {
+      return db
+        .select({ email: users.email, name: users.name })
+        .from(users)
+        .where(and(eq(users.status, 'ACTIVE'), eq(users.emailVerified, true)))
+        .orderBy(desc(users.updatedAt))
+        .limit(ADMIN_BATCH_CAP);
+    }
+    if (segment === 'active_7d') {
+      return db
+        .select({ email: users.email, name: users.name })
+        .from(users)
+        .where(and(eq(users.status, 'ACTIVE'), gte(users.updatedAt, sevenDaysAgo)))
+        .orderBy(desc(users.updatedAt))
+        .limit(ADMIN_BATCH_CAP);
+    }
+    return db
+      .select({ email: users.email, name: users.name })
+      .from(users)
+      .where(eq(users.status, 'ACTIVE'))
+      .orderBy(desc(users.updatedAt))
+      .limit(ADMIN_BATCH_CAP);
+  });
+
+  for (const row of rows) {
+    const em = row.email.trim().toLowerCase();
+    const policy = isBlockedTestOrDisposableEmail(em, input.blockedDomains);
+    if (policy.blocked) {
+      skipped += 1;
+      continue;
+    }
+    if (!unique.has(em)) {
+      unique.set(em, { email: em, name: row.name });
+    }
+  }
+
+  if (unique.size === 0) {
+    return { recipients: [], skipped, error: 'No eligible recipients found in that segment.' };
+  }
+
+  return { recipients: Array.from(unique.values()), skipped };
+}
+
+export async function sendAdminOnDemandEmails(input: {
+  mode: 'single' | 'list' | 'segment';
+  singleQuery?: string;
+  emailsText?: string;
+  segment?: AdminEmailSegment;
+  templateId: AdminEmailTemplateId;
+  subject: string;
+  kicker?: string;
+  titleLine?: string;
+  highlightLine?: string;
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  ip?: string | null;
+}): Promise<{
+  ok: boolean;
+  sentCount: number;
+  skippedCount: number;
+  error?: string;
+}> {
+  if (!isResendConfigured()) {
+    return { ok: false, sentCount: 0, skippedCount: 0, error: 'RESEND_API_KEY is not configured.' };
+  }
+
+  const settings = await getEmailControlSettings({ bypassCache: true });
+  const resolved = await resolveAdminEmailRecipients({
+    mode: input.mode,
+    singleQuery: input.singleQuery,
+    emailsText: input.emailsText,
+    segment: input.segment,
+    blockedDomains: settings.blockedDomains,
+  });
+
+  if (resolved.error || resolved.recipients.length === 0) {
+    return {
+      ok: false,
+      sentCount: 0,
+      skippedCount: resolved.skipped,
+      error: resolved.error || 'No recipients resolved.',
+    };
+  }
+
+  const sentToday = await getTodaySentCount();
+  const rawRemaining = Math.max(0, settings.dailySendCap - sentToday);
+  const allowedBudget =
+    resolved.recipients.length === 1
+      ? rawRemaining
+      : Math.max(0, rawRemaining - AUTH_RESERVE_BUFFER);
+
+  if (resolved.recipients.length > allowedBudget) {
+    return {
+      ok: false,
+      sentCount: 0,
+      skippedCount: resolved.skipped,
+      error:
+        resolved.recipients.length === 1
+          ? `Daily cap reached (${sentToday}/${settings.dailySendCap}).`
+          : `Insufficient headroom: ${resolved.recipients.length} selected, ${allowedBudget} available after reserving ${AUTH_RESERVE_BUFFER} emails for auth verification/reset.`,
+    };
+  }
+
+  const ipHash = input.ip ? hashAnonFingerprint(input.ip, 'email') : null;
+  const messages = resolved.recipients.map((recipient) => {
+    const rendered = buildAdminCustomEmail({
+      templateId: input.templateId,
+      subject: input.subject,
+      kicker: input.kicker,
+      titleLine: input.titleLine,
+      highlightLine: input.highlightLine,
+      greetingName: recipient.name,
+      body: input.body,
+      ctaLabel: input.ctaLabel,
+      ctaUrl: input.ctaUrl,
+    });
+    return {
+      to: recipient.email,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    };
+  });
+
+  const batchResult = await sendResendBatch(messages);
+  if (!batchResult.ok) {
+    await Promise.all(
+      resolved.recipients.map((r) =>
+        recordEmailLog({
+          purpose: 'admin_announcement',
+          status: 'failed',
+          to: r.email,
+          ipHash,
+          reason: batchResult.message,
+        })
+      )
+    );
+    return {
+      ok: false,
+      sentCount: 0,
+      skippedCount: resolved.skipped,
+      error: batchResult.message,
+    };
+  }
+
+  await Promise.all(
+    resolved.recipients.map((r, idx) =>
+      recordEmailLog({
+        purpose: 'admin_announcement',
+        status: 'sent',
+        to: r.email,
+        ipHash,
+        resendId: batchResult.ids[idx] ?? null,
+      })
+    )
+  );
+
+  return {
+    ok: true,
+    sentCount: resolved.recipients.length,
+    skippedCount: resolved.skipped,
   };
 }
