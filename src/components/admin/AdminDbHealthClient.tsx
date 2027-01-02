@@ -83,7 +83,7 @@ export function AdminDbHealthClient({
   initialQueues: AdminQueueSnapshot;
   canWrite: boolean;
 }) {
-  const [pollMs, setPollMs] = useState<AdminPollIntervalMs>(15_000);
+  const [pollMs, setPollMs] = useState<AdminPollIntervalMs>(60_000);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   const [queueBanner, setQueueBanner] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);

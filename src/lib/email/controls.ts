@@ -278,6 +278,36 @@ function getUtcStartOfToday(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
 }
 
+async function recordEmailLogsBatch(
+  entries: Array<{
+    purpose: EmailPurpose;
+    status: EmailDeliveryStatus;
+    to: string;
+    ipHash?: string | null;
+    reason?: string | null;
+    resendId?: string | null;
+  }>
+): Promise<void> {
+  if (entries.length === 0) return;
+  try {
+    await withDbSession(async () => {
+      await db.insert(emailDeliveryLogs).values(
+        entries.map((input) => ({
+          purpose: input.purpose,
+          status: input.status,
+          recipientMasked: maskEmailAddress(input.to),
+          recipientHash: hashEmailLookup(input.to),
+          ipHash: input.ipHash ?? null,
+          reason: input.reason ? input.reason.slice(0, 240) : null,
+          resendId: input.resendId ?? null,
+        }))
+      );
+    });
+  } catch {
+    return;
+  }
+}
+
 async function recordEmailLog(input: {
   purpose: EmailPurpose;
   status: EmailDeliveryStatus;
@@ -286,21 +316,7 @@ async function recordEmailLog(input: {
   reason?: string | null;
   resendId?: string | null;
 }): Promise<void> {
-  try {
-    await withDbSession(async () => {
-      await db.insert(emailDeliveryLogs).values({
-        purpose: input.purpose,
-        status: input.status,
-        recipientMasked: maskEmailAddress(input.to),
-        recipientHash: hashEmailLookup(input.to),
-        ipHash: input.ipHash ?? null,
-        reason: input.reason ? input.reason.slice(0, 240) : null,
-        resendId: input.resendId ?? null,
-      });
-    });
-  } catch {
-    return;
-  }
+  await recordEmailLogsBatch([input]);
 }
 
 async function getTodaySentCount(): Promise<number> {
@@ -957,16 +973,14 @@ export async function sendAdminOnDemandEmails(input: {
 
   const batchResult = await sendResendBatch(messages);
   if (!batchResult.ok) {
-    await Promise.all(
-      resolved.recipients.map((r) =>
-        recordEmailLog({
-          purpose: 'admin_announcement',
-          status: 'failed',
-          to: r.email,
-          ipHash,
-          reason: batchResult.message,
-        })
-      )
+    await recordEmailLogsBatch(
+      resolved.recipients.map((r) => ({
+        purpose: 'admin_announcement',
+        status: 'failed',
+        to: r.email,
+        ipHash,
+        reason: batchResult.message,
+      }))
     );
     return {
       ok: false,
@@ -977,16 +991,14 @@ export async function sendAdminOnDemandEmails(input: {
     };
   }
 
-  await Promise.all(
-    resolved.recipients.map((r, idx) =>
-      recordEmailLog({
-        purpose: 'admin_announcement',
-        status: 'sent',
-        to: r.email,
-        ipHash,
-        resendId: batchResult.ids[idx] ?? null,
-      })
-    )
+  await recordEmailLogsBatch(
+    resolved.recipients.map((r, idx) => ({
+      purpose: 'admin_announcement',
+      status: 'sent',
+      to: r.email,
+      ipHash,
+      resendId: batchResult.ids[idx] ?? null,
+    }))
   );
 
   return {

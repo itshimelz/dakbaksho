@@ -55,6 +55,30 @@ function isSealedSharePath(pathname: string): boolean {
   );
 }
 
+const CSP_DIRECTIVES_SHARED = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' data: blob: https://*.mzstatic.com",
+  "media-src 'self' blob: https://*.itunes.apple.com https://*.mzstatic.com",
+  "connect-src 'self' https://cdn.jsdelivr.net",
+  "frame-src 'self' https://challenges.cloudflare.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+];
+const CSP_PROD = [
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  ...CSP_DIRECTIVES_SHARED,
+].join('; ');
+const CSP_DEV = [
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
+  ...CSP_DIRECTIVES_SHARED,
+].join('; ');
+
 function applySecurityHeaders(
   response: NextResponse,
   noStore = false,
@@ -90,27 +114,7 @@ function applySecurityHeaders(
       'max-age=63072000; includeSubDomains; preload'
     );
   }
-  response.headers.set(
-    'Content-Security-Policy',
-    [
-      "default-src 'self'",
-      isProd
-        ? "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com"
-        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' https://fonts.gstatic.com data:",
-      "img-src 'self' data: blob: https://*.mzstatic.com",
-      "media-src 'self' blob: https://*.itunes.apple.com https://*.mzstatic.com",
-      "connect-src 'self' https://cdn.jsdelivr.net",
-      "frame-src 'self' https://challenges.cloudflare.com",
-      "worker-src 'self'",
-      "manifest-src 'self'",
-      "object-src 'none'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join('; ')
-  );
+  response.headers.set('Content-Security-Policy', isProd ? CSP_PROD : CSP_DEV);
   return response;
 }
 
@@ -221,5 +225,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|og-image.jpg|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|assets/|icons/|\\.well-known/).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|og-image.jpg|robots.txt|sitemap.xml|sw.js|manifest.webmanifest|assets/|icons/|fonts/|downloads/|\\.well-known/).*)'],
 };

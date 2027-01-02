@@ -731,7 +731,10 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const serialized = JSON.stringify({ serverNowMs, ...payload });
+    const serialized =
+      stableSerialized.startsWith('{') && stableSerialized.length > 2
+        ? `{"serverNowMs":${serverNowMs},${stableSerialized.slice(1)}`
+        : `{"serverNowMs":${serverNowMs}}`;
     return new NextResponse(serialized, {
       status: 200,
       headers: {

@@ -3,7 +3,6 @@ import localFont from 'next/font/local';
 import {
   Atma,
   Caveat,
-  Cormorant_Garamond,
   Dancing_Script,
   EB_Garamond,
   Hind_Siliguri,
@@ -24,13 +23,6 @@ import './styles/primitives.css';
 import './styles/stamps.css';
 import './styles/popover-scroll.css';
 import './styles/archival-craft.css';
-
-const cormorant = Cormorant_Garamond({
-  subsets: ['latin'],
-  style: ['normal', 'italic'],
-  variable: '--font-display-next',
-  display: 'swap',
-});
 
 const newsreader = Newsreader({
   subsets: ['latin'],
@@ -134,7 +126,6 @@ const alinurNobin = localFont({
 
 const FONT_VARIABLES = [
   newsreader.variable,
-  cormorant.variable,
   ebGaramond.variable,
   notoBengali.variable,
   caveat.variable,

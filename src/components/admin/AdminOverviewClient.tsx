@@ -71,7 +71,7 @@ export function AdminOverviewClient({
   initialStats: AdminOverviewStats;
   canViewHealth: boolean;
 }) {
-  const [pollMs, setPollMs] = useState<AdminPollIntervalMs>(30_000);
+  const [pollMs, setPollMs] = useState<AdminPollIntervalMs>(60_000);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(

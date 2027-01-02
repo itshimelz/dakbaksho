@@ -1560,11 +1560,7 @@ function PostalDeskAppInner({
   }, [collectBusy, buckets.uncollected, authSession?.user, prefs.soundEnabled, showToast, syncFromServer]);
 
   const patchDraft = useCallback((patch: Partial<DeskDraft>) => {
-    setDraft((d) => {
-      const next = { ...d, ...patch };
-      saveDraft(next);
-      return next;
-    });
+    setDraft((d) => ({ ...d, ...patch }));
   }, []);
 
   const handleSendContactRequestByAddress = useCallback(
@@ -2481,8 +2477,6 @@ function PostalDeskAppInner({
                   aria-label="Notices"
                   aria-expanded={notifOpen}
                   aria-haspopup="dialog"
-                  onMouseEnter={prewarmAtlas}
-                  onFocus={prewarmAtlas}
                   onClick={() => {
                     setMenuOpen(false);
                     if (!notifOpen) {

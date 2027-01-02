@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { getCityById } from '@/lib/constants/cities';
@@ -17,7 +18,6 @@ import {
   paginateLetterText,
 } from '@/lib/postal/transit';
 import { measureLetterLayout } from '@/lib/postal/measure-pages';
-import { exportLetterAsPng } from '@/lib/postal/export-letter-png';
 import {
   registerNativeBackHandler,
   setNativeReaderEdgeGestures,
@@ -29,8 +29,12 @@ import {
   ReplyIcon,
   ShareIcon,
 } from '@/components/icons/PostalIcons';
-import { LetterShareModal } from '@/components/letterbox/LetterShareModal';
 import { CopyFallbackModal } from '@/components/ui/CopyFallbackModal';
+
+const LetterShareModal = dynamic(
+  () => import('@/components/letterbox/LetterShareModal').then((mod) => mod.LetterShareModal),
+  { ssr: false }
+);
 import { DispatchBannerStack } from '@/components/ui/DispatchBannerStack';
 import { IconButton } from '@/components/ui/primitives';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -874,6 +878,7 @@ export function LetterReaderModal({
                     if (!ok) return;
                     setExportingPng(true);
                     try {
+                      const { exportLetterAsPng } = await import('@/lib/postal/export-letter-png');
                       const res = await exportLetterAsPng(effectiveLetter, sheetRef.current);
                       if (!res.ok) {
                         setExportError('Could not export letter as PNG. Please try again.');
@@ -905,12 +910,14 @@ export function LetterReaderModal({
           </div>
         </div>
 
-        <LetterShareModal
-          open={shareOpen && !isLockedEncrypted}
-          letter={effectiveLetter}
-          sheetRef={sheetRef}
-          onClose={() => setShareOpen(false)}
-        />
+        {shareOpen && !isLockedEncrypted && (
+          <LetterShareModal
+            open
+            letter={effectiveLetter}
+            sheetRef={sheetRef}
+            onClose={() => setShareOpen(false)}
+          />
+        )}
         <CopyFallbackModal
           open={Boolean(copyFallbackText)}
           title="Copy Letter Text"

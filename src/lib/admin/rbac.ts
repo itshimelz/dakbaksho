@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
-import { db } from '@/db';
+import { db, withDbSession } from '@/db';
 import { users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 
@@ -138,11 +138,13 @@ export async function resolveAdminSession(
     return { status: 'forbidden', email };
   }
 
-  const [account] = await db
-    .select({ status: users.status })
-    .from(users)
-    .where(eq(users.id, session.user.id))
-    .limit(1);
+  const [account] = await withDbSession(async () =>
+    db
+      .select({ status: users.status })
+      .from(users)
+      .where(eq(users.id, session.user.id))
+      .limit(1)
+  );
   if (!account || account.status !== 'ACTIVE') {
     return { status: 'forbidden', email };
   }

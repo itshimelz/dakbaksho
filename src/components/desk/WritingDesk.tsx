@@ -4,10 +4,20 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import dynamic from 'next/dynamic';
 import '@/app/styles/desk-clarity.css';
 import '@/app/styles/guest-coupon.css';
-import {
-  DeskWalkthrough,
-  hasSeenDeskWalkthrough,
-} from '@/components/desk/DeskWalkthrough';
+import { DESK_WALKTHROUGH_STORAGE_KEY } from '@/lib/constants/walkthrough';
+
+const DeskWalkthrough = dynamic(
+  () => import('@/components/desk/DeskWalkthrough').then((mod) => mod.DeskWalkthrough),
+  { ssr: false }
+);
+
+function hasSeenDeskWalkthrough(): boolean {
+  try {
+    return window.localStorage.getItem(DESK_WALKTHROUGH_STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
 import { DeskToolbar } from '@/components/desk/DeskToolbar';
 import { DeskPaperSheet } from '@/components/desk/DeskPaperSheet';
 import { DeskRecipientForm } from '@/components/desk/DeskRecipientForm';
@@ -1785,12 +1795,14 @@ export const WritingDesk = React.memo(function WritingDesk({
         onOpenSharedLinks={onOpenSharedLinks}
       />
 
-      <DeskWalkthrough
-        open={walkthroughOpen}
-        canCreateSealedLink={canCreateSealedLink}
-        onPaneChange={setMobilePane}
-        onClose={handleCloseWalkthrough}
-      />
+      {walkthroughOpen && (
+        <DeskWalkthrough
+          open={walkthroughOpen}
+          canCreateSealedLink={canCreateSealedLink}
+          onPaneChange={setMobilePane}
+          onClose={handleCloseWalkthrough}
+        />
+      )}
     </main>
   );
 });

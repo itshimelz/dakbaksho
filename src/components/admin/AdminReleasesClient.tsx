@@ -214,7 +214,7 @@ export function AdminReleasesClient({
             <div className="admin-panel-head-copy">
               <h2 className="admin-panel-title">Effective Release Manifest</h2>
               <p className="admin-mod-hint">
-                Static files under <code>public/downloads/</code> are read-only on Cloudflare Workers; use env overrides or redeploy to change them.
+                Static files under <code>public/downloads/</code> are read-only in production builds; use env overrides or redeploy to change them.
               </p>
             </div>
             <a

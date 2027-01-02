@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { AdminPermission, AdminPrincipal } from '@/lib/admin/rbac';
-import { useAdminPrefetch } from '@/lib/admin/use-admin-queries';
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
 
 interface AdminNavItem {
@@ -36,7 +35,6 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const prefetchRoute = useAdminPrefetch();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
@@ -123,12 +121,6 @@ export function AdminShell({
                   className={`admin-nav-link${isActive ? ' active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => setMobileNavOpen(false)}
-                  onMouseEnter={() => {
-                    if (!isActive) prefetchRoute(item.href);
-                  }}
-                  onFocus={() => {
-                    if (!isActive) prefetchRoute(item.href);
-                  }}
                 >
                   {item.icon === 'overview' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

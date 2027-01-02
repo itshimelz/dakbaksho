@@ -253,6 +253,12 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
                 if (!plain) return;
                 document.execCommand('insertText', false, plain);
               }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const plain = e.dataTransfer?.getData('text/plain');
+                if (!plain) return;
+                document.execCommand('insertText', false, plain);
+              }}
               onInput={(e) => {
                 const el = e.currentTarget;
                 const next = domToInlineMarkup(el);
