@@ -623,6 +623,92 @@ export async function getAdminSegmentCounts(): Promise<Record<AdminEmailSegment,
   }
 }
 
+export interface AdminEmailLookupUser {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  poBoxCode: string;
+  handle: string | null;
+  homeCitySlug: string;
+  status: string;
+}
+
+export type AdminEmailLookupResult =
+  | {
+      found: true;
+      kind: 'user';
+      user: AdminEmailLookupUser;
+      blockedReason: string | null;
+    }
+  | {
+      found: true;
+      kind: 'external';
+      email: string;
+      blockedReason: string | null;
+    }
+  | {
+      found: false;
+      error: string;
+    };
+
+export async function lookupAdminEmailUser(rawQuery: string): Promise<AdminEmailLookupResult> {
+  const raw = rawQuery.trim();
+  if (!raw) {
+    return { found: false, error: 'Enter a user email, PO Box, or @handle.' };
+  }
+  const settings = await getEmailControlSettings();
+  const cleanHandle = raw.startsWith('@') ? raw.slice(1).toLowerCase() : raw.toLowerCase();
+  const upper = raw.toUpperCase();
+
+  const matched = await withDbSession(async () =>
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        emailVerified: users.emailVerified,
+        poBoxCode: users.poBoxCode,
+        handle: users.handle,
+        homeCitySlug: users.homeCitySlug,
+        status: users.status,
+      })
+      .from(users)
+      .where(
+        sql`${users.id} = ${raw} OR LOWER(${users.email}) = ${raw.toLowerCase()} OR UPPER(${users.poBoxCode}) = ${upper} OR LOWER(${users.handle}) = ${cleanHandle}`
+      )
+      .limit(1)
+  );
+
+  if (matched[0]) {
+    const policy = isBlockedTestOrDisposableEmail(matched[0].email, settings.blockedDomains);
+    return {
+      found: true,
+      kind: 'user',
+      user: {
+        ...matched[0],
+        email: matched[0].email.trim().toLowerCase(),
+      },
+      blockedReason: policy.blocked ? describeEmailBlockReason(policy.reason) : null,
+    };
+  }
+
+  if (raw.includes('@')) {
+    const policy = isBlockedTestOrDisposableEmail(raw, settings.blockedDomains);
+    return {
+      found: true,
+      kind: 'external',
+      email: raw.toLowerCase(),
+      blockedReason: policy.blocked ? describeEmailBlockReason(policy.reason) : null,
+    };
+  }
+
+  return {
+    found: false,
+    error: 'No matching correspondent found for that ID, PO Box, or @handle.',
+  };
+}
+
 export async function resolveAdminEmailRecipients(input: {
   mode: 'single' | 'list' | 'segment';
   singleQuery?: string;

@@ -7,6 +7,7 @@ import {
   AUTH_RESERVE_BUFFER,
   getAdminSegmentCounts,
   getEmailAdminSnapshot,
+  lookupAdminEmailUser,
   sendAdminOnDemandEmails,
 } from '@/lib/email/controls';
 import { ADMIN_EMAIL_TEMPLATE_IDS } from '@/lib/email/templates';
@@ -34,6 +35,12 @@ export async function GET(request: NextRequest) {
   const authResult = await requireAdminApi(request.headers, 'system:read');
   if (!authResult.ok) {
     return withCacheControl(authResult.response, CACHE_CONTROL.privateNoStore);
+  }
+
+  const lookupQuery = request.nextUrl.searchParams.get('lookup');
+  if (lookupQuery !== null) {
+    const lookup = await lookupAdminEmailUser(lookupQuery);
+    return withCacheControl(NextResponse.json({ lookup }), CACHE_CONTROL.privateNoStore);
   }
 
   const [snapshot, segmentCounts] = await Promise.all([

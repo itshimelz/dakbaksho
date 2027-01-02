@@ -3363,6 +3363,315 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
   }
 }
 
+.admin-compose-group-tight {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.admin-compose-lookup-note {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--fg-muted);
+}
+
+.admin-compose-lookup-err {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--admin-err-ink);
+}
+
+.admin-compose-user-card {
+  display: grid;
+  gap: 0.22rem;
+  padding-block: 0.6rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--admin-ok-border);
+  border-radius: 6px;
+  background: var(--admin-ok-bg);
+  color: var(--admin-ok-ink);
+  font-size: 0.78rem;
+}
+
+.admin-compose-user-card.is-warn {
+  border-color: var(--admin-warn-border);
+  background: var(--admin-warn-bg);
+  color: var(--admin-warn-ink);
+}
+
+.admin-compose-user-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.admin-compose-user-name {
+  font-size: 0.84rem;
+}
+
+.admin-compose-user-email {
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-compose-user-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.72rem;
+  opacity: 0.88;
+}
+
+.admin-mail-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(12, 9, 7, 0.76);
+  overscroll-behavior: contain;
+}
+
+.admin-mail-confirm-dialog {
+  width: min(100%, 640px);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--admin-rule);
+  border-radius: 8px;
+  background: var(--admin-card);
+  color: var(--fg-primary);
+  overflow: hidden;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.5);
+}
+
+.admin-mail-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.9rem;
+  padding-inline: 1.25rem;
+  border-bottom: 1px solid var(--admin-rule-soft);
+  flex-shrink: 0;
+}
+
+.admin-mail-confirm-head-copy {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.admin-mail-confirm-headers {
+  display: grid;
+  background: var(--bg-card-inset, var(--bg-page));
+  border-bottom: 1px solid var(--admin-rule-soft);
+  flex-shrink: 0;
+}
+
+.admin-mail-confirm-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.65rem;
+  padding-block: 0.55rem;
+  padding-inline: 1.25rem;
+  border-bottom: 1px solid var(--admin-rule-row);
+  font-size: 0.82rem;
+}
+
+.admin-mail-confirm-row:last-child {
+  border-bottom: none;
+}
+
+.admin-mail-confirm-key {
+  font-family: var(--font-stamp);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.admin-mail-confirm-val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  min-width: 0;
+  color: var(--fg-primary);
+  overflow-wrap: anywhere;
+}
+
+.admin-mail-confirm-val.is-subject {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.admin-mail-confirm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.admin-mail-confirm-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding-block: 0.2rem;
+  padding-inline: 0.55rem;
+  border: 1px solid var(--admin-rule);
+  border-radius: 5px;
+  background: var(--admin-card);
+  font-size: 0.78rem;
+}
+
+.admin-mail-confirm-meta {
+  font-size: 0.78rem;
+  color: var(--fg-secondary);
+}
+
+.admin-mail-confirm-body-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  background: var(--bg-card-inset, var(--bg-page));
+}
+
+.admin-mail-confirm-sheet {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid #E8E1D3;
+  border-top: 4px solid #C41E1E;
+  background: #FFFFFF;
+  color: #1A1A1A;
+  font-family: 'Hind Siliguri', 'Noto Sans Bengali', var(--font-body);
+}
+
+.admin-mail-confirm-sheet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #ECE5D8;
+}
+
+.admin-mail-confirm-kicker {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #C41E1E;
+}
+
+.admin-mail-confirm-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+  color: #111111;
+}
+
+.admin-mail-confirm-crest {
+  width: 14px;
+  height: 28px;
+  display: block;
+}
+
+.admin-mail-confirm-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #111111;
+  line-height: 1.25;
+}
+
+.admin-mail-confirm-banner {
+  justify-self: start;
+  padding: 0.25rem 0.65rem;
+  background: #C41E1E;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 1.02rem;
+  line-height: 1.3;
+}
+
+.admin-mail-confirm-greeting {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+  color: #111111;
+  font-size: 0.92rem;
+}
+
+.admin-mail-confirm-para {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: #2B2B2B;
+  white-space: pre-wrap;
+}
+
+.admin-mail-confirm-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-top: 0.35rem;
+}
+
+.admin-mail-confirm-cta {
+  display: inline-block;
+  padding: 0.45rem 0.95rem;
+  border-radius: 3px;
+  background: #C41E1E;
+  color: #FFFFFF;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.admin-mail-confirm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-block: 0.85rem;
+  padding-inline: 1.25rem;
+  border-top: 1px solid var(--admin-rule-soft);
+  background: var(--admin-card);
+  flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+  .admin-mail-confirm-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .admin-mail-confirm-dialog {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .admin-mail-confirm-row {
+    grid-template-columns: 60px minmax(0, 1fr);
+    padding-inline: 1rem;
+  }
+
+  .admin-mail-confirm-head,
+  .admin-mail-confirm-body-wrap,
+  .admin-mail-confirm-foot {
+    padding-inline: 1rem;
+  }
+
+  .admin-mail-confirm-foot {
+    padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .admin-copy-pair {
   display: inline-flex;
   align-items: center;
