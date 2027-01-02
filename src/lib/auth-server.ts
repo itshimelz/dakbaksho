@@ -10,6 +10,7 @@ interface ExtendedSessionUser {
   id: string;
   name?: string | null;
   email: string;
+  emailVerified?: boolean;
   createdAt?: Date | string;
   poBoxCode?: string | null;
   handle?: string | null;
@@ -29,6 +30,7 @@ export const getInitialDeskUser = cache(async (): Promise<DeskUser | null> => {
         id: u.id,
         name: u.name || 'Correspondent',
         email: u.email,
+        emailVerified: Boolean(u.emailVerified),
         homeCity,
         bio: 'A Dakbaksho correspondent.',
         poBox: u.poBoxCode || buildCanonicalPoBoxCode(homeCity),

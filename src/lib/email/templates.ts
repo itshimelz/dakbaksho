@@ -84,10 +84,10 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
     safeCtaLabel && safeCtaUrl
       ? `<tr>
             <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:4px 36px 26px 36px; background-color:#FFFFFF;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+              <table role="presentation" class="cta-table" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                 <tr>
                   <td align="center" bgcolor="#C41E1E" style="background-color:#C41E1E; border-radius:3px;">
-                    <a href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:13px 26px; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:16px; font-weight:600; color:#FFFFFF; text-decoration:none; border:1px solid #C41E1E; border-radius:3px; mso-padding-alt:0;">
+                    <a class="cta-btn" href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:13px 26px; font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:16px; font-weight:600; color:#FFFFFF; text-decoration:none; border:1px solid #C41E1E; border-radius:3px; mso-padding-alt:0;">
                       <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%; mso-text-raise:24pt;">&nbsp;</i><![endif]-->
                       <span style="mso-text-raise:12pt;">${safeCtaLabel}</span>
                       <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%;">&nbsp;</i><![endif]-->
@@ -181,6 +181,12 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
         width: 100% !important;
         text-align: left !important;
         padding-top: 14px !important;
+      }
+      .cta-table,
+      .cta-btn {
+        width: 100% !important;
+        box-sizing: border-box !important;
+        text-align: center !important;
       }
     }
   </style>
@@ -337,7 +343,7 @@ export function buildVerificationEmail(params: {
     ctaLabel: 'ইমেইল যাচাই করুন →',
     ctaUrl: params.verificationUrl,
     secondaryNote:
-      'আপনি যদি এই অ্যাকাউন্টটি না খুলে থাকেন, তবে এই ইমেইলটি নিশ্চিন্তে উপেক্ষা করতে পারেন।',
+      'নিরাপত্তার স্বার্থে এই লিংকটি সীমিত সময়ের জন্য (২৪ ঘণ্টা) কার্যকর থাকবে। আপনি যদি এই অ্যাকাউন্টটি না খুলে থাকেন, তবে এই ইমেইলটি নিশ্চিন্তে উপেক্ষা করতে পারেন।',
     legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় যাচাইকরণ বার্তা।',
   });
 }
@@ -359,7 +365,7 @@ export function buildPasswordResetEmail(params: {
     ctaLabel: 'নতুন পাসওয়ার্ড সেট করুন →',
     ctaUrl: params.resetUrl,
     secondaryNote:
-      'আপনি যদি এই অনুরোধ না করে থাকেন, তবে কিছুই করতে হবে না—আপনার বর্তমান পাসওয়ার্ডটি অপরিবর্তিত থাকবে।',
+      'নিরাপত্তার স্বার্থে এই লিংকটি ১ ঘণ্টা পর্যন্ত কার্যকর থাকবে। আপনি যদি এই অনুরোধ না করে থাকেন, তবে কিছুই করতে হবে না—আপনার বর্তমান পাসওয়ার্ডটি অপরিবর্তিত থাকবে।',
     legalNote: 'এটি dakbaksho.org থেকে পাঠানো একটি স্বয়ংক্রিয় নিরাপত্তা বার্তা।',
   });
 }

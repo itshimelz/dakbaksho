@@ -7,6 +7,10 @@ import { LocationPostOfficeField } from '@/components/ui/LocationPostOfficeField
 import type { PostalLocationState } from '@/lib/location/use-postal-location';
 import { TurnstileWidget } from '@/components/profile/TurnstileWidget';
 import {
+  describeEmailBlockReason,
+  isBlockedTestOrDisposableEmail,
+} from '@/lib/security/email-policy';
+import {
   ArrowRightIcon,
   ChevronDownIcon,
   QuillIcon,
@@ -45,11 +49,14 @@ export function AuthGateCard({
   onSignIn,
   onSignUp,
 }: AuthGateCardProps) {
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>(initialMode);
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>(initialMode);
   const [authBusy, setAuthBusy] = useState(false);
   const [authStatus, setAuthStatus] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotCooldown, setForgotCooldown] = useState(0);
+  const [showResendVerify, setShowResendVerify] = useState(false);
   const [signupName, setSignupName] = useState('');
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
@@ -120,11 +127,59 @@ export function AuthGateCard({
     void loadSignupChallenge();
   }, [authMode, loadSignupChallenge]);
 
-  const switchMode = (next: 'login' | 'signup') => {
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setForgotCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [forgotCooldown]);
+
+  const switchMode = (next: 'login' | 'signup' | 'forgot') => {
     if (authBusy || next === authMode) return;
     setAuthMode(next);
     setAuthStatus(null);
-    onModeChange?.(next);
+    setShowResendVerify(false);
+    if (next === 'forgot' && loginEmail.trim()) {
+      setForgotEmail(loginEmail.trim());
+    }
+    if (next === 'login' || next === 'signup') {
+      onModeChange?.(next);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const email = loginEmail.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      setAuthStatus({ tone: 'err', text: 'Enter your email address first.' });
+      return;
+    }
+    setAuthBusy(true);
+    setAuthStatus({ tone: 'info', text: 'Sending verification link...' });
+    try {
+      const res = await fetch('/api/auth/send-verification-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, callbackURL: '/verify-email' }),
+      });
+      const data = (await res.json().catch(() => null)) as { message?: string } | null;
+      if (!res.ok) {
+        setAuthStatus({
+          tone: 'err',
+          text: data?.message || 'Could not send verification link right now.',
+        });
+        return;
+      }
+      setAuthStatus({
+        tone: 'ok',
+        text: 'Verification link sent. Please check your inbox and spam folder.',
+      });
+      setShowResendVerify(false);
+    } catch {
+      setAuthStatus({ tone: 'err', text: 'Network error. Please try again.' });
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   return (
@@ -162,7 +217,11 @@ export function AuthGateCard({
 
         <div className="auth-mode-intro" key={`intro-${authMode}`}>
           <h2 className="auth-mode-heading">
-            {authMode === 'login' ? 'Open your Postbox' : 'Claim your PO Box'}
+            {authMode === 'login'
+              ? 'Open your Postbox'
+              : authMode === 'signup'
+                ? 'Claim your PO Box'
+                : 'Reset your password'}
           </h2>
         </div>
 
@@ -193,7 +252,9 @@ export function AuthGateCard({
                   const err = await onSignIn(loginEmail, loginPassword);
                   if (err) {
                     setAuthStatus({ tone: 'err', text: err });
+                    setShowResendVerify(err.toLowerCase().includes('verify your email'));
                   } else {
+                    setShowResendVerify(false);
                     setAuthStatus({ tone: 'ok', text: 'Signed in. Opening your account...' });
                   }
                 } catch {
@@ -240,6 +301,117 @@ export function AuthGateCard({
                 <span>{authBusy ? 'Signing in...' : 'Sign in'}</span>
                 {!authBusy && <ArrowRightIcon className="btn-svg-ico btn-ico-sm auth-submit-arrow" />}
               </Button>
+              <div className="auth-sublink-row">
+                <button
+                  type="button"
+                  className="auth-text-link"
+                  disabled={authBusy}
+                  onClick={() => switchMode('forgot')}
+                >
+                  Forgot password?
+                </button>
+                {showResendVerify && (
+                  <button
+                    type="button"
+                    className="auth-text-link"
+                    disabled={authBusy}
+                    onClick={handleResendVerification}
+                  >
+                    Resend verification
+                  </button>
+                )}
+              </div>
+            </form>
+          ) : authMode === 'forgot' ? (
+            <form
+              id="forgotPasswordForm"
+              className="auth-form-stack"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const cleaned = forgotEmail.trim().toLowerCase();
+                if (!cleaned || !cleaned.includes('@')) {
+                  setAuthStatus({ tone: 'err', text: 'Enter a valid email address.' });
+                  return;
+                }
+                setAuthBusy(true);
+                setAuthStatus({ tone: 'info', text: 'Requesting reset link...' });
+                try {
+                  const res = await fetch('/api/auth/request-password-reset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      email: cleaned,
+                      redirectTo: '/reset-password',
+                    }),
+                  });
+                  const data = (await res.json().catch(() => null)) as { message?: string } | null;
+                  if (!res.ok) {
+                    setAuthStatus({
+                      tone: 'err',
+                      text: data?.message || 'Unable to send reset link right now.',
+                    });
+                    return;
+                  }
+                  setForgotCooldown(60);
+                  setAuthStatus({
+                    tone: 'ok',
+                    text: 'If an account exists with this email, a reset link has been sent.',
+                  });
+                } catch {
+                  setAuthStatus({ tone: 'err', text: 'Network error. Please try again.' });
+                } finally {
+                  setAuthBusy(false);
+                }
+              }}
+            >
+              <p className="auth-helper-copy">
+                Enter the email connected to your PO Box. We&rsquo;ll send a single-use reset link
+                that expires in 1 hour.
+              </p>
+              <Field label="Email" htmlFor="forgotEmail" className="auth-field">
+                <TextInput
+                  id="forgotEmail"
+                  type="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="name@example.com"
+                  required
+                  disabled={authBusy}
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                />
+              </Field>
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                fullWidth
+                disabled={authBusy || forgotCooldown > 0}
+                className="auth-submit-btn"
+              >
+                <span>
+                  {authBusy
+                    ? 'Sending link...'
+                    : forgotCooldown > 0
+                      ? `Wait ${forgotCooldown}s`
+                      : 'Send reset link'}
+                </span>
+                {!authBusy && forgotCooldown === 0 && (
+                  <ArrowRightIcon className="btn-svg-ico btn-ico-sm auth-submit-arrow" />
+                )}
+              </Button>
+              <div className="auth-sublink-row">
+                <button
+                  type="button"
+                  className="auth-text-link"
+                  disabled={authBusy}
+                  onClick={() => switchMode('login')}
+                >
+                  Back to sign in
+                </button>
+              </div>
             </form>
           ) : (
             <form
@@ -249,6 +421,11 @@ export function AuthGateCard({
                 e.preventDefault();
                 if (!signupName.trim() || !signupEmail.trim()) {
                   setAuthStatus({ tone: 'err', text: 'Provide your full name and email address.' });
+                  return;
+                }
+                const emailPolicy = isBlockedTestOrDisposableEmail(signupEmail);
+                if (emailPolicy.blocked) {
+                  setAuthStatus({ tone: 'err', text: describeEmailBlockReason(emailPolicy.reason) });
                   return;
                 }
                 if (signupPassword.length < 10) {

@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
   smallint,
@@ -184,5 +185,47 @@ export const adminAuditLogs = pgTable(
     index('idx_admin_audit_logs_created_at').on(t.createdAt),
     index('idx_admin_audit_logs_actor_email').on(t.actorEmail, t.createdAt),
     index('idx_admin_audit_logs_target').on(t.targetType, t.targetId),
+  ]
+);
+
+export const emailControlSettings = pgTable('email_control_settings', {
+  id: text('id').primaryKey().default('default'),
+  emailSendingEnabled: boolean('email_sending_enabled').notNull().default(true),
+  verificationEnabled: boolean('verification_enabled').notNull().default(true),
+  passwordResetEnabled: boolean('password_reset_enabled').notNull().default(true),
+  welcomeEnabled: boolean('welcome_enabled').notNull().default(true),
+  requireVerifiedEmail: boolean('require_verified_email').notNull().default(false),
+  dailySendCap: integer('daily_send_cap').notNull().default(85),
+  cooldownSeconds: integer('cooldown_seconds').notNull().default(60),
+  hourlyPerEmailCap: integer('hourly_per_email_cap').notNull().default(3),
+  hourlyPerIpCap: integer('hourly_per_ip_cap').notNull().default(5),
+  blockedDomains: text('blocked_domains')
+    .array()
+    .notNull()
+    .default(sql`ARRAY[]::text[]`),
+  updatedByUserId: text('updated_by_user_id'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const emailDeliveryLogs = pgTable(
+  'email_delivery_logs',
+  {
+    logId: uuid('log_id').primaryKey().defaultRandom(),
+    purpose: text('purpose').notNull(),
+    status: text('status').notNull(),
+    recipientMasked: text('recipient_masked').notNull(),
+    recipientHash: text('recipient_hash').notNull(),
+    ipHash: text('ip_hash'),
+    reason: text('reason'),
+    resendId: text('resend_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_email_delivery_logs_created_at').on(t.createdAt.desc()),
+    index('idx_email_delivery_logs_purpose_status_created').on(
+      t.purpose,
+      t.status,
+      t.createdAt.desc()
+    ),
   ]
 );

@@ -5,16 +5,22 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
-import { isDisposableEmail } from '@/lib/postal/handles';
 import { hashEmailLookup } from '@/lib/security/crypto';
+import {
+  describeEmailBlockReason,
+  extractEmailDomain,
+  isBlockedTestOrDisposableEmail,
+  normalizeCanonicalEmail,
+} from '@/lib/security/email-policy';
 import { formatMonogram } from '@/lib/postal/transit';
 import { checkNameModeration } from '@/lib/security/moderation-store';
-import { isResendConfigured, sendResendEmail } from '@/lib/email/resend';
+import { getEmailControlSettings, sendGuardedEmail } from '@/lib/email/controls';
 import {
   buildPasswordResetEmail,
   buildVerificationEmail,
   buildWelcomeEmail,
 } from '@/lib/email/templates';
+import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const SESSION_TTL_DAYS = 14;
@@ -50,10 +56,11 @@ export const auth = betterAuth({
     minPasswordLength: 10,
     maxPasswordLength: 128,
     requireEmailVerification: process.env.REQUIRE_VERIFIED_EMAIL === 'true',
+    resetPasswordTokenExpiresIn: 3600,
     sendResetPassword: async ({ user, url }) => {
-      if (!isResendConfigured()) return;
       const email = buildPasswordResetEmail({ name: user.name, resetUrl: url });
-      await sendResendEmail({
+      await sendGuardedEmail({
+        purpose: 'password_reset',
         to: user.email,
         subject: email.subject,
         html: email.html,
@@ -64,10 +71,11 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
+    expiresIn: SECONDS_PER_DAY,
     sendVerificationEmail: async ({ user, url }) => {
-      if (!isResendConfigured()) return;
       const email = buildVerificationEmail({ name: user.name, verificationUrl: url });
-      await sendResendEmail({
+      await sendGuardedEmail({
+        purpose: 'verification',
         to: user.email,
         subject: email.subject,
         html: email.html,
@@ -101,10 +109,25 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          if (isDisposableEmail(user.email)) {
-            throw new Error(
-              'Disposable email addresses are not permitted for registering a permanent Dakbaksho account.'
-            );
+          const settings = await getEmailControlSettings();
+          const policy = isBlockedTestOrDisposableEmail(user.email, settings.blockedDomains);
+          if (policy.blocked) {
+            throw new Error(describeEmailBlockReason(policy.reason));
+          }
+          const canonical = normalizeCanonicalEmail(user.email);
+          const rawLower = user.email.trim().toLowerCase();
+          if (canonical !== rawLower) {
+            const domain = extractEmailDomain(canonical);
+            const domainMatches = await db
+              .select({ email: schema.users.email })
+              .from(schema.users)
+              .where(sql`LOWER(SPLIT_PART(${schema.users.email}, '@', 2)) IN (${domain}, 'googlemail.com')`)
+              .limit(200);
+            if (domainMatches.some((row) => normalizeCanonicalEmail(row.email) === canonical)) {
+              throw new Error(
+                'An account already exists for this email address. Please sign in instead.'
+              );
+            }
           }
           if (user.name) {
             const nameCheck = await checkNameModeration({ name: user.name });
@@ -175,27 +198,26 @@ export const auth = betterAuth({
             }
           });
 
-          if (isResendConfigured()) {
-            try {
-              const appUrl =
-                process.env.NEXT_PUBLIC_APP_URL ||
-                process.env.BETTER_AUTH_URL ||
-                'https://dakbaksho.org';
-              const welcome = buildWelcomeEmail({
-                name: user.name,
-                poBoxCode: (user as { poBoxCode?: string | null }).poBoxCode ?? null,
-                appUrl,
-              });
-              await sendResendEmail({
-                to: user.email,
-                subject: welcome.subject,
-                html: welcome.html,
-                text: welcome.text,
-                idempotencyKey: `welcome-${user.id}`,
-              });
-            } catch {
-              return;
-            }
+          try {
+            const appUrl =
+              process.env.NEXT_PUBLIC_APP_URL ||
+              process.env.BETTER_AUTH_URL ||
+              'https://dakbaksho.org';
+            const welcome = buildWelcomeEmail({
+              name: user.name,
+              poBoxCode: (user as { poBoxCode?: string | null }).poBoxCode ?? null,
+              appUrl,
+            });
+            await sendGuardedEmail({
+              purpose: 'welcome',
+              to: user.email,
+              subject: welcome.subject,
+              html: welcome.html,
+              text: welcome.text,
+              idempotencyKey: `welcome-${user.id}`,
+            });
+          } catch {
+            return;
           }
         },
       },
@@ -217,12 +239,24 @@ export const auth = betterAuth({
       create: {
         before: async (session) => {
           const [account] = await db
-            .select({ status: schema.users.status })
+            .select({
+              status: schema.users.status,
+              email: schema.users.email,
+              emailVerified: schema.users.emailVerified,
+            })
             .from(schema.users)
             .where(eq(schema.users.id, session.userId))
             .limit(1);
           if (account && account.status !== 'ACTIVE') {
             throw new Error('This account has been suspended.');
+          }
+          if (account && !account.emailVerified && !resolveAdminRoleForEmail(account.email)) {
+            const settings = await getEmailControlSettings();
+            if (settings.requireVerifiedEmail) {
+              throw new Error(
+                'Please verify your email address before signing in. You can request a fresh verification link on the sign-in screen.'
+              );
+            }
           }
           return { data: session };
         },

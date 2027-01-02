@@ -4,6 +4,12 @@ import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
 import { isBlockedBotUserAgent, verifyBotChallenge } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint, hashEmailLookup } from '@/lib/security/crypto';
+import { getEmailControlSettings } from '@/lib/email/controls';
+import {
+  describeEmailBlockReason,
+  isBlockedTestOrDisposableEmail,
+  normalizeCanonicalEmail,
+} from '@/lib/security/email-policy';
 import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { verifyTurnstileToken } from '@/lib/security/human-verify';
 import { checkPersistentRateLimit, consumeReplayNonce } from '@/lib/security/rate-limit';
@@ -79,6 +85,109 @@ export async function POST(request: NextRequest) {
             headers: { 'Retry-After': String(Math.max(1, retryAfter)) },
           }
         );
+      }
+
+      const peek = (await request.clone().json().catch(() => null)) as { email?: unknown } | null;
+      if (peek && typeof peek.email === 'string') {
+        const settings = await getEmailControlSettings();
+        const policy = isBlockedTestOrDisposableEmail(peek.email, settings.blockedDomains);
+        if (policy.blocked) {
+          return NextResponse.json(
+            { message: describeEmailBlockReason(policy.reason) },
+            { status: 400 }
+          );
+        }
+        const canonical = normalizeCanonicalEmail(peek.email);
+        const canonicalHash = hashEmailLookup(canonical);
+        const aliasRl = await checkPersistentRateLimit(
+          `rl:auth:signup:alias_24h:${canonicalHash}`,
+          2,
+          86400
+        );
+        if (!aliasRl.allowed) {
+          return NextResponse.json(
+            {
+              message:
+                'Too many registration attempts for this email address. Please wait before trying again.',
+            },
+            {
+              status: 429,
+              headers: { 'Retry-After': String(Math.max(1, aliasRl.retryAfterSec)) },
+            }
+          );
+        }
+      }
+    }
+
+    if (
+      pathname.endsWith('/request-password-reset') ||
+      pathname.endsWith('/send-verification-email')
+    ) {
+      const purpose = pathname.endsWith('/request-password-reset') ? 'reset' : 'verify';
+      const settings = await getEmailControlSettings();
+      const ipRl = await checkPersistentRateLimit(
+        `rl:auth:${purpose}:ip_1h:${ipHash}`,
+        settings.hourlyPerIpCap,
+        3600
+      );
+      if (!ipRl.allowed) {
+        return NextResponse.json(
+          { message: 'Too many email requests from this network. Please try again later.' },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(Math.max(1, ipRl.retryAfterSec)) },
+          }
+        );
+      }
+
+      const peek = (await request.clone().json().catch(() => null)) as { email?: unknown } | null;
+      if (peek && typeof peek.email === 'string' && peek.email.trim().length > 0) {
+        const policy = isBlockedTestOrDisposableEmail(peek.email, settings.blockedDomains);
+        if (policy.blocked) {
+          if (purpose === 'reset') {
+            return NextResponse.json({
+              status: true,
+              message: 'If an account exists with this email, a reset link has been sent.',
+            });
+          }
+          return NextResponse.json(
+            { message: describeEmailBlockReason(policy.reason) },
+            { status: 400 }
+          );
+        }
+
+        const canonicalHash = hashEmailLookup(normalizeCanonicalEmail(peek.email));
+        const cooldownRl = await checkPersistentRateLimit(
+          `rl:auth:${purpose}:cd:${canonicalHash}`,
+          1,
+          settings.cooldownSeconds
+        );
+        if (!cooldownRl.allowed) {
+          return NextResponse.json(
+            {
+              message: `Please wait ${cooldownRl.retryAfterSec}s before requesting another email.`,
+            },
+            {
+              status: 429,
+              headers: { 'Retry-After': String(Math.max(1, cooldownRl.retryAfterSec)) },
+            }
+          );
+        }
+
+        const emailHourRl = await checkPersistentRateLimit(
+          `rl:auth:${purpose}:email_1h:${canonicalHash}`,
+          settings.hourlyPerEmailCap,
+          3600
+        );
+        if (!emailHourRl.allowed) {
+          return NextResponse.json(
+            { message: 'Too many requests for this email address. Please try again later.' },
+            {
+              status: 429,
+              headers: { 'Retry-After': String(Math.max(1, emailHourRl.retryAfterSec)) },
+            }
+          );
+        }
       }
     }
 

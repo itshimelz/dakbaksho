@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, SectionHeader } from '@/components/ui/primitives';
 import { ActiveSessionsCard } from '@/components/settings/ActiveSessionsCard';
@@ -33,6 +33,43 @@ export function SettingsAccountSection({
   onSignOut: () => void;
   onToast: (msg: string) => void;
 }) {
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyCooldown, setVerifyCooldown] = useState(0);
+
+  useEffect(() => {
+    if (verifyCooldown <= 0) return;
+    const id = window.setInterval(() => {
+      setVerifyCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [verifyCooldown]);
+
+  const handleResendVerification = async () => {
+    if (!user?.email || verifyBusy || verifyCooldown > 0) return;
+    setVerifyBusy(true);
+    try {
+      const res = await fetch('/api/auth/send-verification-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          callbackURL: '/verify-email',
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as { message?: string } | null;
+      if (!res.ok) {
+        onToast(data?.message || 'Could not send verification link.');
+        return;
+      }
+      setVerifyCooldown(60);
+      onToast('Verification link sent to your email.');
+    } catch {
+      onToast('Network error sending verification link.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
   return (
     <div
       id="settings-panel-account"
@@ -56,6 +93,35 @@ export function SettingsAccountSection({
                 Open profile
               </Button>
             </div>
+
+            {user && (
+              <div className="setting-action-row">
+                <div className="setting-copy">
+                  <div className="setting-title">Email verification</div>
+                  <div className="setting-desc">
+                    {user.emailVerified
+                      ? `${user.email} is verified.`
+                      : 'Confirm your email address to protect account recovery and handles.'}
+                  </div>
+                </div>
+                {user.emailVerified ? (
+                  <span className="addr-resolve-pill tone-ok">Verified</span>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={verifyBusy || verifyCooldown > 0}
+                    onClick={handleResendVerification}
+                  >
+                    {verifyBusy
+                      ? 'Sending...'
+                      : verifyCooldown > 0
+                        ? `Wait ${verifyCooldown}s`
+                        : 'Verify email'}
+                  </Button>
+                )}
+              </div>
+            )}
 
             {!isInstalled && (canPrompt || isIos) && (
               <div className="setting-action-row">

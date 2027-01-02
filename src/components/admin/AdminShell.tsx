@@ -12,7 +12,7 @@ interface AdminNavItem {
   label: string;
   exact?: boolean;
   permission?: AdminPermission;
-  icon: 'overview' | 'insights' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas' | 'broadcasts';
+  icon: 'overview' | 'insights' | 'users' | 'health' | 'moderation' | 'prompts' | 'releases' | 'atlas' | 'broadcasts' | 'email';
 }
 
 const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
@@ -23,6 +23,7 @@ const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   { href: '/admin/prompts', label: 'Postal Prompts', permission: 'content:read', icon: 'prompts' },
   { href: '/admin/atlas', label: 'Atlas & Stamps', permission: 'content:read', icon: 'atlas' },
   { href: '/admin/broadcasts', label: 'Push Broadcasts', permission: 'system:read', icon: 'broadcasts' },
+  { href: '/admin/email', label: 'Email & Auth', permission: 'system:read', icon: 'email' },
   { href: '/admin/releases', label: 'Android Releases', permission: 'system:read', icon: 'releases' },
   { href: '/admin/health', label: 'DB & System Health', permission: 'system:read', icon: 'health' },
 ];
@@ -165,6 +166,11 @@ export function AdminShell({
                       <rect x="5.5" y="2.5" width="9" height="15" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
                       <path d="M8.5 14.75H11.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                       <path d="M10 6V10.5M10 10.5L8 8.75M10 10.5L12 8.75" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  ) : item.icon === 'email' ? (
+                    <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <rect x="2.75" y="4.5" width="14.5" height="11" rx="1.2" stroke="currentColor" strokeWidth="1.5" />
+                      <path d="M3.5 5.5L10 10.6L16.5 5.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   ) : item.icon === 'broadcasts' ? (
                     <svg className="admin-nav-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">

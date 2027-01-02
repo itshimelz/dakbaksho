@@ -10,7 +10,8 @@ export type AdminAuditTargetType =
   | 'prompt'
   | 'country'
   | 'gpo'
-  | 'push_broadcast';
+  | 'push_broadcast'
+  | 'email_controls';
 
 export async function recordAdminAuditLog(input: {
   actor: AdminPrincipal;

@@ -59,6 +59,7 @@ export interface DeskUser {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
   homeCity: string;
   bio: string;
   poBox: string;
