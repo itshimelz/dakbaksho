@@ -64,6 +64,7 @@ export function StandaloneAuthView({
               password: data.password,
               name: data.name,
               homeCitySlug: data.homeCity,
+              callbackURL: '/verify-email',
             } as Parameters<typeof signUp.email>[0],
             {
               headers: extraHeaders,

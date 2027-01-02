@@ -472,10 +472,20 @@ export function AuthGateCard({
                     turnstileToken: turnstileToken ?? undefined,
                   });
                   if (err) {
-                    setAuthStatus({ tone: 'err', text: err });
-                    setTurnstileToken(null);
-                    setTurnstileResetKey((k) => k + 1);
-                    void loadSignupChallenge();
+                    const needsVerifyAfterSignup =
+                      err.toLowerCase().includes('account created') &&
+                      err.toLowerCase().includes('verify your email');
+                    if (needsVerifyAfterSignup) {
+                      setLoginEmail(signupEmail.trim().toLowerCase());
+                      setAuthMode('login');
+                      setShowResendVerify(true);
+                      setAuthStatus({ tone: 'ok', text: err });
+                    } else {
+                      setAuthStatus({ tone: 'err', text: err });
+                      setTurnstileToken(null);
+                      setTurnstileResetKey((k) => k + 1);
+                      void loadSignupChallenge();
+                    }
                   } else {
                     setAuthStatus({ tone: 'ok', text: 'Account created! Preparing your Dakbaksho...' });
                   }

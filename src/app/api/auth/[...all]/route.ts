@@ -157,23 +157,6 @@ export async function POST(request: NextRequest) {
         }
 
         const canonicalHash = hashEmailLookup(normalizeCanonicalEmail(peek.email));
-        const cooldownRl = await checkPersistentRateLimit(
-          `rl:auth:${purpose}:cd:${canonicalHash}`,
-          1,
-          settings.cooldownSeconds
-        );
-        if (!cooldownRl.allowed) {
-          return NextResponse.json(
-            {
-              message: `Please wait ${cooldownRl.retryAfterSec}s before requesting another email.`,
-            },
-            {
-              status: 429,
-              headers: { 'Retry-After': String(Math.max(1, cooldownRl.retryAfterSec)) },
-            }
-          );
-        }
-
         const emailHourRl = await checkPersistentRateLimit(
           `rl:auth:${purpose}:email_1h:${canonicalHash}`,
           settings.hourlyPerEmailCap,

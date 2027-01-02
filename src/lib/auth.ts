@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -14,7 +15,11 @@ import {
 } from '@/lib/security/email-policy';
 import { formatMonogram } from '@/lib/postal/transit';
 import { checkNameModeration } from '@/lib/security/moderation-store';
-import { getEmailControlSettings, sendGuardedEmail } from '@/lib/email/controls';
+import {
+  getEmailControlSettings,
+  sendGuardedEmail,
+  type GuardedEmailSendResult,
+} from '@/lib/email/controls';
 import {
   buildPasswordResetEmail,
   buildVerificationEmail,
@@ -25,6 +30,42 @@ import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const SESSION_TTL_DAYS = 14;
 const MAX_POBOX_GENERATION_ATTEMPTS = 5;
+
+const DEFAULT_AUTH_BASE_URL = (
+  process.env.BETTER_AUTH_URL ||
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.NODE_ENV === 'production' ? 'https://dakbaksho.org' : 'http://localhost:3000')
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+const TRUSTED_AUTH_ORIGINS = Array.from(
+  new Set(
+    [
+      DEFAULT_AUTH_BASE_URL,
+      'https://dakbaksho.org',
+      'https://www.dakbaksho.org',
+      ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:3000']),
+    ].filter(Boolean)
+  )
+);
+
+function throwEmailSendError(result: GuardedEmailSendResult): never {
+  const message = result.error || 'Could not send email right now. Please try again shortly.';
+  switch (result.status) {
+    case 'blocked_missing_key':
+    case 'blocked_disabled':
+      throw new APIError('SERVICE_UNAVAILABLE', { message });
+    case 'blocked_quota':
+    case 'blocked_cooldown':
+      throw new APIError('TOO_MANY_REQUESTS', { message });
+    case 'blocked_domain':
+      throw new APIError('BAD_REQUEST', { message });
+    case 'failed':
+    case 'sent':
+      throw new APIError('BAD_GATEWAY', { message });
+  }
+}
 
 async function generateUniquePoBoxForCity(citySlug: string): Promise<string> {
   for (let attempt = 0; attempt < MAX_POBOX_GENERATION_ATTEMPTS; attempt++) {
@@ -42,6 +83,8 @@ async function generateUniquePoBoxForCity(citySlug: string): Promise<string> {
 }
 
 export const auth = betterAuth({
+  baseURL: DEFAULT_AUTH_BASE_URL,
+  trustedOrigins: TRUSTED_AUTH_ORIGINS,
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: {
@@ -59,13 +102,16 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 3600,
     sendResetPassword: async ({ user, url }) => {
       const email = buildPasswordResetEmail({ name: user.name, resetUrl: url });
-      await sendGuardedEmail({
+      const res = await sendGuardedEmail({
         purpose: 'password_reset',
         to: user.email,
         subject: email.subject,
         html: email.html,
         text: email.text,
       });
+      if (!res.ok) {
+        throwEmailSendError(res);
+      }
     },
   },
   emailVerification: {
@@ -74,13 +120,16 @@ export const auth = betterAuth({
     expiresIn: SECONDS_PER_DAY,
     sendVerificationEmail: async ({ user, url }) => {
       const email = buildVerificationEmail({ name: user.name, verificationUrl: url });
-      await sendGuardedEmail({
+      const res = await sendGuardedEmail({
         purpose: 'verification',
         to: user.email,
         subject: email.subject,
         html: email.html,
         text: email.text,
       });
+      if (!res.ok) {
+        throwEmailSendError(res);
+      }
     },
   },
   socialProviders:
@@ -112,7 +161,9 @@ export const auth = betterAuth({
           const settings = await getEmailControlSettings();
           const policy = isBlockedTestOrDisposableEmail(user.email, settings.blockedDomains);
           if (policy.blocked) {
-            throw new Error(describeEmailBlockReason(policy.reason));
+            throw new APIError('BAD_REQUEST', {
+              message: describeEmailBlockReason(policy.reason),
+            });
           }
           const canonical = normalizeCanonicalEmail(user.email);
           const rawLower = user.email.trim().toLowerCase();
@@ -124,17 +175,18 @@ export const auth = betterAuth({
               .where(sql`LOWER(SPLIT_PART(${schema.users.email}, '@', 2)) IN (${domain}, 'googlemail.com')`)
               .limit(200);
             if (domainMatches.some((row) => normalizeCanonicalEmail(row.email) === canonical)) {
-              throw new Error(
-                'An account already exists for this email address. Please sign in instead.'
-              );
+              throw new APIError('CONFLICT', {
+                message: 'An account already exists for this email address. Please sign in instead.',
+              });
             }
           }
           if (user.name) {
             const nameCheck = await checkNameModeration({ name: user.name });
             if (!nameCheck.allowed) {
-              throw new Error(
-                'That display name is not permitted on Dakbaksho. Please choose a respectful name.'
-              );
+              throw new APIError('BAD_REQUEST', {
+                message:
+                  'That display name is not permitted on Dakbaksho. Please choose a respectful name.',
+              });
             }
           }
           const emailHash = hashEmailLookup(user.email);
@@ -226,9 +278,10 @@ export const auth = betterAuth({
           if (user.name) {
             const nameCheck = await checkNameModeration({ name: user.name });
             if (!nameCheck.allowed) {
-              throw new Error(
-                'That display name is not permitted on Dakbaksho. Please choose a respectful name.'
-              );
+              throw new APIError('BAD_REQUEST', {
+                message:
+                  'That display name is not permitted on Dakbaksho. Please choose a respectful name.',
+              });
             }
           }
           return { data: user };
@@ -237,7 +290,7 @@ export const auth = betterAuth({
     },
     session: {
       create: {
-        before: async (session) => {
+        before: async (session, ctx) => {
           const [account] = await db
             .select({
               status: schema.users.status,
@@ -248,14 +301,19 @@ export const auth = betterAuth({
             .where(eq(schema.users.id, session.userId))
             .limit(1);
           if (account && account.status !== 'ACTIVE') {
-            throw new Error('This account has been suspended.');
+            throw new APIError('FORBIDDEN', {
+              message: 'This account has been suspended.',
+            });
           }
           if (account && !account.emailVerified && !resolveAdminRoleForEmail(account.email)) {
             const settings = await getEmailControlSettings();
             if (settings.requireVerifiedEmail) {
-              throw new Error(
-                'Please verify your email address before signing in. You can request a fresh verification link on the sign-in screen.'
-              );
+              const isSignUp = ctx?.path === '/sign-up/email';
+              throw new APIError('FORBIDDEN', {
+                message: isSignUp
+                  ? 'Account created! Please check your email and verify your address before signing in.'
+                  : 'Please verify your email address before signing in. You can request a fresh verification link on the sign-in screen.',
+              });
             }
           }
           return { data: session };

@@ -3276,6 +3276,7 @@ function PostalDeskAppInner({
                       password: data.password,
                       name: data.name.trim(),
                       homeCitySlug: data.homeCity || 'dhaka',
+                      callbackURL: '/verify-email',
                     } as Parameters<typeof signUp.email>[0],
                     {
                       headers: {
