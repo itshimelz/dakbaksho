@@ -354,26 +354,26 @@ export function buildHistoricalTransitLog(
   const rawSteps = [
     {
       id: 'postmark',
-      title: `${fromName} ${endpoints.from.tier === 'upazila' ? 'Sub-P.O.' : 'G.P.O.'} (${endpoints.from.postCode})`,
-      detail: `Wax-sealed, franked (${endpoints.postage}), and entered in the dispatch ledger.`,
+      title: `${fromName} ${endpoints.from.tier === 'upazila' ? 'Sub-P.O.' : 'G.P.O.'}`,
+      detail: `${endpoints.from.postCode} · ${endpoints.postage}`,
       threshold: 0,
     },
     {
       id: 'carrier',
       title: carrierStageTitle,
-      detail: `Underway by ${endpoints.carrier} across ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues).`,
+      detail: `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km`,
       threshold: 25,
     },
     {
       id: 'relay',
       title: relayName,
-      detail: `Mailbag transferred, customs seal verified, and logged en route to ${toName}.`,
+      detail: `Transfer → ${toName}`,
       threshold: 62,
     },
     {
       id: 'arrival',
-      title: `${toName} Post Office (${endpoints.to.postCode})`,
-      detail: `Scheduled arrival after ${formatDurationMinutes(endpoints.totalMinutes)} — placed in the Red Pillar Box.`,
+      title: `${toName} Post Office`,
+      detail: `${endpoints.to.postCode} · ${formatDurationMinutes(endpoints.totalMinutes)}`,
       threshold: 98,
     },
   ];

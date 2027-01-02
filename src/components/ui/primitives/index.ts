@@ -46,3 +46,5 @@ export type {
 } from './DropdownMenu';
 export { Alert } from './Alert';
 export type { AlertProps, AlertTone } from './Alert';
+export { Slider } from './Slider';
+export type { SliderProps } from './Slider';

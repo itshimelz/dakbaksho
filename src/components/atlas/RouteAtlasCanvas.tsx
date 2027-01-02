@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, SegmentedControl } from '@/components/ui/primitives';
+import { Button, SegmentedControl, Slider } from '@/components/ui/primitives';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
@@ -406,7 +406,6 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
   const coordsDomRef = useRef<HTMLDivElement | null>(null);
   const progressDomRef = useRef<HTMLDivElement | null>(null);
   const scrubberDomRef = useRef<HTMLInputElement | null>(null);
-  const scrubberPctDomRef = useRef<HTMLSpanElement | null>(null);
   const scalebarRuleDomRef = useRef<HTMLSpanElement | null>(null);
   const scalebarLabelDomRef = useRef<HTMLSpanElement | null>(null);
   const zoomLabelDomRef = useRef<HTMLSpanElement | null>(null);
@@ -1355,9 +1354,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
         }
         if (scrubberDomRef.current) {
           scrubberDomRef.current.value = String(pct);
-        }
-        if (scrubberPctDomRef.current) {
-          scrubberPctDomRef.current.textContent = `${pct}%`;
+          scrubberDomRef.current.parentElement?.style.setProperty('--slider-pct', String(pct));
         }
 
         const stage = pct >= 100 ? 3 : pct >= 62 ? 2 : pct >= 25 ? 1 : 0;
@@ -2381,23 +2378,19 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
         {hasActiveRoute && !isAllInTransit && (
           <div className="atlas-summary-scrubber">
-            <input
+            <Slider
               id="atlasScrubber"
               ref={scrubberDomRef}
-              type="range"
               min={0}
               max={100}
               defaultValue={0}
-              className="atlas-scrubber-input"
+              tone="wax"
               aria-label="Scrub letter position along route"
               onInput={(e) => {
-                const v = Number((e.target as HTMLInputElement).value);
+                const v = Number(e.currentTarget.value);
                 jumpToProgress(v);
               }}
             />
-            <span id="atlasScrubberPct" ref={scrubberPctDomRef} className="atlas-summary-pct">
-              0%
-            </span>
           </div>
         )}
 
@@ -2426,24 +2419,35 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
             </button>
 
             {logExpanded && (
-              <div id="transitLogList" className="transit-log-list atlas-v2-log-list">
-                {transitLog.map((step) => (
-                  <button
+              <div id="transitLogList" className="atlas-timeline" role="list" aria-label="Transit milestones">
+                {transitLog.map((step, idx) => (
+                  <div
                     key={step.id}
-                    type="button"
-                    className={`log-step log-step-btn ${step.status}`}
-                    onClick={() => jumpToProgress(step.threshold)}
+                    className={`atlas-timeline-item is-${step.status}${idx === transitLog.length - 1 ? ' is-last' : ''}`}
+                    role="listitem"
                   >
-                    <div className="log-step-status">
-                      {step.status === 'done'
-                        ? 'Completed'
-                        : step.status === 'active'
-                          ? 'Current Relay'
-                          : 'Scheduled'}
-                    </div>
-                    <div className="log-step-title">{step.title}</div>
-                    <div className="log-step-detail">{step.detail}</div>
-                  </button>
+                    <span className="atlas-timeline-rail" aria-hidden="true">
+                      <span className="atlas-timeline-node">
+                        {step.status === 'done' ? (
+                          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M2.5 6.2L5 8.7L9.5 3.5" />
+                          </svg>
+                        ) : null}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="atlas-timeline-btn"
+                      aria-current={step.status === 'active' ? 'step' : undefined}
+                      onClick={() => jumpToProgress(step.threshold)}
+                    >
+                      <span className="atlas-timeline-copy">
+                        <span className="atlas-timeline-title">{step.title}</span>
+                        <span className="atlas-timeline-meta">{step.detail}</span>
+                      </span>
+                      <span className="atlas-timeline-pct">{step.threshold}%</span>
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
