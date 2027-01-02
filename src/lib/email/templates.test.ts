@@ -82,3 +82,18 @@ test('buildAdminCustomEmail escapes dynamic body, respects no-reply, and handles
   assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
   assert.ok(msg.text.includes('Second line.'));
 });
+
+test('all email templates render the red pillar box crest instead of the envelope glyph', () => {
+  const samples = [
+    buildVerificationEmail({ name: 'A', verificationUrl: 'https://dakbaksho.org/verify' }),
+    buildPasswordResetEmail({ name: 'A', resetUrl: 'https://dakbaksho.org/reset' }),
+    buildWelcomeEmail({ name: 'A', poBoxCode: 'BD-1000-ABCDE' }),
+    buildAdminCustomEmail({ templateId: 'announcement', subject: 'S', body: 'Hello' }),
+    buildAdminCustomEmail({ templateId: 'official_notice', subject: 'S', body: 'Hello' }),
+    buildAdminCustomEmail({ templateId: 'custom', subject: 'S', body: 'Hello' }),
+  ];
+  for (const msg of samples) {
+    assert.ok(msg.html.includes('https://dakbaksho.org/assets/images/pillar-postbox-email.png'));
+    assert.ok(!msg.html.includes('&#9993;'));
+  }
+});

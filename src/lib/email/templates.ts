@@ -21,6 +21,7 @@ interface DakbakshoEmailLayoutOptions {
 }
 
 const DEFAULT_APP_URL = 'https://dakbaksho.org';
+const EMAIL_PILLAR_BOX_URL = `${DEFAULT_APP_URL}/assets/images/pillar-postbox-email.png`;
 
 export function escapeHtml(value: string): string {
   return value
@@ -217,7 +218,9 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
                   <td align="right" valign="middle">
                     <table role="presentation" align="right" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                       <tr>
-                        <td align="center" valign="middle" bgcolor="#C41E1E" width="24" height="20" style="background-color:#C41E1E; color:#FFFFFF; font-family:Arial,sans-serif; font-size:13px; line-height:20px; width:24px; height:20px; border-radius:3px;">&#9993;</td>
+                        <td valign="middle" width="18" style="width:18px; line-height:0; font-size:0;">
+                          <img src="${EMAIL_PILLAR_BOX_URL}" alt="" width="18" height="36" border="0" style="display:block; width:18px; height:36px; border:0; outline:none; text-decoration:none; -ms-interpolation-mode:bicubic;" />
+                        </td>
                         <td width="8" style="width:8px; font-size:1px; line-height:1px;">&nbsp;</td>
                         <td valign="middle" style="font-family:'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif; font-size:21px; font-weight:700; color:#111111; line-height:1; white-space:nowrap;">ডাকবাক্স</td>
                       </tr>
