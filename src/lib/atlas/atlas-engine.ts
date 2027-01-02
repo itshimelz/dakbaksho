@@ -355,7 +355,7 @@ export function buildHistoricalTransitLog(
     {
       id: 'postmark',
       title: `${fromName} ${endpoints.from.tier === 'upazila' ? 'Sub-P.O.' : 'G.P.O.'}`,
-      detail: `${endpoints.from.postCode} · ${endpoints.postage}`,
+      detail: `Post ${endpoints.from.postCode}`,
       threshold: 0,
     },
     {

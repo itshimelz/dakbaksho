@@ -6011,6 +6011,83 @@ body.gaslamp-mode .atlas-summary-log-wrap {
   padding-block-start: 8px !important;
 }
 
+.atlas-log-chevron {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center;
+}
+
+.atlas-log-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.atlas-log-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 170ms cubic-bezier(0.4, 0, 1, 1),
+    opacity 140ms ease;
+}
+
+.atlas-log-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atlas-log-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.atlas-log-collapse .atlas-timeline-item {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 130ms ease,
+    transform 150ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.atlas-log-collapse.is-open .atlas-timeline-item {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.atlas-log-collapse.is-open .atlas-timeline-item:nth-child(2) {
+  transition-delay: 25ms;
+}
+
+.atlas-log-collapse.is-open .atlas-timeline-item:nth-child(3) {
+  transition-delay: 50ms;
+}
+
+.atlas-log-collapse.is-open .atlas-timeline-item:nth-child(4) {
+  transition-delay: 75ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-log-chevron {
+    transition: none;
+  }
+
+  .atlas-log-collapse,
+  .atlas-log-collapse.is-open {
+    transition: opacity 120ms ease;
+  }
+
+  .atlas-log-collapse .atlas-timeline-item,
+  .atlas-log-collapse.is-open .atlas-timeline-item {
+    transform: none;
+    transition: opacity 120ms ease;
+    transition-delay: 0ms;
+  }
+}
+
 .atlas-timeline {
   display: flex;
   flex-direction: column;

@@ -60,7 +60,7 @@ import {
   loadWorldAtlasGeometry,
   type WorldAtlasGeometry,
 } from '@/lib/atlas/world-data';
-import { ChevronDownIcon, ChevronUpIcon } from '@/components/icons/PostalIcons';
+import { ChevronDownIcon } from '@/components/icons/PostalIcons';
 import type { CarrierMode, LetterRecord } from '@/types/postal';
 
 interface AtlasOption {
@@ -2356,7 +2356,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
               {isAllInTransit
                 ? `${inTransitItems.length} active ${inTransitItems.length === 1 ? 'dispatch' : 'dispatches'} · Tap a chip to inspect`
                 : hasActiveRoute
-                  ? `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km (${endpoints.leagues} leagues)`
+                  ? `${endpoints.carrier} · ${endpoints.distanceKm.toLocaleString()} km`
                   : hiddenInTransitCount > 0
                     ? `Private mail in transit (${hiddenInTransitCount}) · City locations concealed`
                     : 'Address a letter to plot its dispatch route'}
@@ -2400,6 +2400,7 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
               type="button"
               className="atlas-log-toggle"
               aria-expanded={logExpanded}
+              aria-controls="transitLogList"
               onClick={() => setLogExpanded((v) => !v)}
             >
               <span className="atlas-log-toggle-left">
@@ -2409,48 +2410,49 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
                 )}
               </span>
               <span className="atlas-log-toggle-right">
-                <span className="word-count">{endpoints.postage}</span>
-                {logExpanded ? (
-                  <ChevronUpIcon className="btn-svg-ico btn-ico-xs" />
-                ) : (
-                  <ChevronDownIcon className="btn-svg-ico btn-ico-xs" />
-                )}
+                <ChevronDownIcon className={`btn-svg-ico btn-ico-xs atlas-log-chevron${logExpanded ? ' is-open' : ''}`} />
               </span>
             </button>
 
-            {logExpanded && (
-              <div id="transitLogList" className="atlas-timeline" role="list" aria-label="Transit milestones">
-                {transitLog.map((step, idx) => (
-                  <div
-                    key={step.id}
-                    className={`atlas-timeline-item is-${step.status}${idx === transitLog.length - 1 ? ' is-last' : ''}`}
-                    role="listitem"
-                  >
-                    <span className="atlas-timeline-rail" aria-hidden="true">
-                      <span className="atlas-timeline-node">
-                        {step.status === 'done' ? (
-                          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M2.5 6.2L5 8.7L9.5 3.5" />
-                          </svg>
-                        ) : null}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      className="atlas-timeline-btn"
-                      aria-current={step.status === 'active' ? 'step' : undefined}
-                      onClick={() => jumpToProgress(step.threshold)}
+            <div
+              className={`atlas-log-collapse${logExpanded ? ' is-open' : ''}`}
+              aria-hidden={!logExpanded}
+              inert={!logExpanded}
+            >
+              <div className="atlas-log-collapse-inner">
+                <div id="transitLogList" className="atlas-timeline" role="list" aria-label="Transit milestones">
+                  {transitLog.map((step, idx) => (
+                    <div
+                      key={step.id}
+                      className={`atlas-timeline-item is-${step.status}${idx === transitLog.length - 1 ? ' is-last' : ''}`}
+                      role="listitem"
                     >
-                      <span className="atlas-timeline-copy">
-                        <span className="atlas-timeline-title">{step.title}</span>
-                        <span className="atlas-timeline-meta">{step.detail}</span>
+                      <span className="atlas-timeline-rail" aria-hidden="true">
+                        <span className="atlas-timeline-node">
+                          {step.status === 'done' ? (
+                            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M2.5 6.2L5 8.7L9.5 3.5" />
+                            </svg>
+                          ) : null}
+                        </span>
                       </span>
-                      <span className="atlas-timeline-pct">{step.threshold}%</span>
-                    </button>
-                  </div>
-                ))}
+                      <button
+                        type="button"
+                        className="atlas-timeline-btn"
+                        aria-current={step.status === 'active' ? 'step' : undefined}
+                        onClick={() => jumpToProgress(step.threshold)}
+                      >
+                        <span className="atlas-timeline-copy">
+                          <span className="atlas-timeline-title">{step.title}</span>
+                          <span className="atlas-timeline-meta">{step.detail}</span>
+                        </span>
+                        <span className="atlas-timeline-pct">{step.threshold}%</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
+            </div>
           </div>
         )}
       </div>
