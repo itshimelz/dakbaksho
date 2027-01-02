@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ADMIN_EMAIL_TEMPLATE_IDS,
+  ADMIN_EMAIL_TEMPLATE_PRESETS,
   buildAdminCustomEmail,
   buildPasswordResetEmail,
   buildVerificationEmail,
@@ -84,16 +86,35 @@ test('buildAdminCustomEmail escapes dynamic body, respects no-reply, and handles
 });
 
 test('all email templates render the red pillar box crest instead of the envelope glyph', () => {
+  const presetMessages = ADMIN_EMAIL_TEMPLATE_PRESETS.map((preset) =>
+    buildAdminCustomEmail({
+      templateId: preset.id,
+      subject: preset.subject,
+      body: preset.body,
+      ctaLabel: preset.ctaLabel,
+      ctaUrl: preset.ctaUrl,
+    })
+  );
+  assert.deepEqual(
+    ADMIN_EMAIL_TEMPLATE_PRESETS.map((preset) => preset.id),
+    [...ADMIN_EMAIL_TEMPLATE_IDS]
+  );
   const samples = [
     buildVerificationEmail({ name: 'A', verificationUrl: 'https://dakbaksho.org/verify' }),
     buildPasswordResetEmail({ name: 'A', resetUrl: 'https://dakbaksho.org/reset' }),
     buildWelcomeEmail({ name: 'A', poBoxCode: 'BD-1000-ABCDE' }),
-    buildAdminCustomEmail({ templateId: 'announcement', subject: 'S', body: 'Hello' }),
-    buildAdminCustomEmail({ templateId: 'official_notice', subject: 'S', body: 'Hello' }),
-    buildAdminCustomEmail({ templateId: 'custom', subject: 'S', body: 'Hello' }),
+    ...presetMessages,
   ];
   for (const msg of samples) {
     assert.ok(msg.html.includes('https://dakbaksho.org/assets/images/pillar-postbox-email.png'));
     assert.ok(!msg.html.includes('&#9993;'));
+    assert.ok(!msg.html.includes('উত্তর দিন'));
+    assert.ok(!msg.text.includes('উত্তর দিন'));
+    assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
+  }
+  for (const preset of ADMIN_EMAIL_TEMPLATE_PRESETS) {
+    if (preset.ctaUrl) {
+      assert.ok(preset.ctaUrl.startsWith('https://dakbaksho.org'));
+    }
   }
 });

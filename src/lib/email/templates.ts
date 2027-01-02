@@ -400,7 +400,18 @@ export function buildWelcomeEmail(params: {
   });
 }
 
-export type AdminEmailTemplateId = 'announcement' | 'official_notice' | 'custom';
+export const ADMIN_EMAIL_TEMPLATE_IDS = [
+  'welcome',
+  'announcement',
+  'reminder',
+  'reengagement',
+  'verify_reminder',
+  'maintenance',
+  'official_notice',
+  'custom',
+] as const;
+
+export type AdminEmailTemplateId = (typeof ADMIN_EMAIL_TEMPLATE_IDS)[number];
 
 export interface AdminEmailTemplatePreset {
   id: AdminEmailTemplateId;
@@ -416,6 +427,17 @@ export interface AdminEmailTemplatePreset {
 
 export const ADMIN_EMAIL_TEMPLATE_PRESETS: readonly AdminEmailTemplatePreset[] = [
   {
+    id: 'welcome',
+    label: 'Welcome Note',
+    kicker: 'স্বাগতম',
+    titleLine: 'ডাকবাক্সে আপনাকে',
+    highlightLine: 'আন্তরিক স্বাগতম',
+    subject: 'ডাকবাক্সে আপনাকে স্বাগতম',
+    body: 'ডাকবাক্সের পরিবারের সাথে যুক্ত হওয়ার জন্য আন্তরিক ধন্যবাদ। দ্রুতগতির এই সময়ে আমরা পুরোনো চিঠির সেই শান্ত, আন্তরিক অনুভূতিকে ফিরিয়ে আনতে চাই—যেখানে প্রতিটি শব্দের পেছনে থাকে একটুখানি সময় আর যত্ন।\n\nআপনার প্রথম চিঠি লিখতে বা ব্যক্তিগত পিও বক্স ঘুরে দেখতে নিচের বাটনে ক্লিক করুন।',
+    ctaLabel: 'আপনার প্রথম চিঠি লিখুন →',
+    ctaUrl: DEFAULT_APP_URL,
+  },
+  {
     id: 'announcement',
     label: 'Announcement',
     kicker: 'নতুন আপডেট',
@@ -424,6 +446,50 @@ export const ADMIN_EMAIL_TEMPLATE_PRESETS: readonly AdminEmailTemplatePreset[] =
     subject: 'ডাকবাক্সে নতুন আপডেট এসেছে',
     body: 'ডাকবাক্সে আমরা নতুন কিছু উন্নয়ন ও সুবিধা যুক্ত করেছি যা আপনার চিঠি লেখার অভিজ্ঞতাকে আরও সুন্দর ও সহজ করবে।\n\nনতুন পরিবর্তনগুলো ঘুরে দেখতে নিচের বাটনে ক্লিক করুন।',
     ctaLabel: 'নতুন আপডেট দেখুন →',
+    ctaUrl: DEFAULT_APP_URL,
+  },
+  {
+    id: 'reminder',
+    label: 'Letter Reminder',
+    kicker: 'চিঠির স্মরণ',
+    titleLine: 'আপনার ডাকবাক্স',
+    highlightLine: 'একবার ঘুরে আসুন',
+    subject: 'আপনার ডাকবাক্সে একবার ঘুরে আসুন',
+    body: 'কেমন আছেন? ব্যস্ততার ভিড়ে কখনো কখনো প্রিয়জনের পাঠানো চিঠি বা পুরোনো স্মৃতিগুলো অগোচরেই থেকে যায়।\n\nআপনার লেটারবক্সে নতুন কোনো চিঠি অপেক্ষা করছে কি না তা দেখতে এখনই ডাকবাক্স খুলে নিন।',
+    ctaLabel: 'লেটারবক্স খুলুন →',
+    ctaUrl: `${DEFAULT_APP_URL}/letterbox`,
+  },
+  {
+    id: 'reengagement',
+    label: 'Write Again',
+    kicker: 'ফিরে আসুন',
+    titleLine: 'অনেকদিন হলো',
+    highlightLine: 'নতুন চিঠি লেখেননি',
+    subject: 'একটি শান্ত চিঠি লেখার সময় হয়েছে',
+    body: 'কথা বলার হাজারো মাধ্যমের মাঝেও হাতে-লেখা অনুভূতির মতো একটি চিঠির জায়গা আলাদা। অনেকদিন হলো আপনার ডেস্ক থেকে নতুন কোনো চিঠি যায়নি।\n\nআজই পছন্দের কোনো বন্ধু বা নিজের জন্য দুটি লাইন লিখে পাঠান—চাইলে সিলগালা লিংক হিসেবেও পাঠাতে পারেন।',
+    ctaLabel: 'ডেস্কে ফিরে চলুন →',
+    ctaUrl: DEFAULT_APP_URL,
+  },
+  {
+    id: 'verify_reminder',
+    label: 'Verify Email',
+    kicker: 'ইমেইল যাচাই',
+    titleLine: 'অ্যাকাউন্ট নিরাপদ রাখতে',
+    highlightLine: 'ইমেইল যাচাই করুন',
+    subject: 'অনুগ্রহ করে আপনার ডাকবাক্স ইমেইল যাচাই করুন',
+    body: 'আমাদের রেকর্ডে দেখা যাচ্ছে আপনার ডাকবাক্স অ্যাকাউন্টের ইমেইল ঠিকানাটি এখনো যাচাই করা হয়নি।\n\nপাসওয়ার্ড রিকভারি ও অ্যাকাউন্টের পূর্ণ নিরাপত্তা নিশ্চিত করতে সেটিংস পাতায় গিয়ে যাচাইকরণ লিংকটি আবার পাঠিয়ে নিশ্চিত করে নিন।',
+    ctaLabel: 'সেটিংসে যান →',
+    ctaUrl: `${DEFAULT_APP_URL}/settings`,
+  },
+  {
+    id: 'maintenance',
+    label: 'Maintenance',
+    kicker: 'রক্ষণাবেক্ষণ',
+    titleLine: 'নির্ধারিত সাময়িক',
+    highlightLine: 'রক্ষণাবেক্ষণ বিজ্ঞপ্তি',
+    subject: 'ডাকবাক্স সাময়িক রক্ষণাবেক্ষণ বিজ্ঞপ্তি',
+    body: 'সেবার মান ও গতি আরও উন্নত করতে ডাকবাক্সে একটি সংক্ষিপ্ত রক্ষণাবেক্ষণ কাজ পরিচালনা করা হবে। এই সময়ে কিছু মুহূর্তের জন্য সাইটে প্রবেশে সাময়িক অসুবিধা হতে পারে।\n\nআপনার কোনো চিঠি বা তথ্য এতে প্রভাবিত হবে না। অসুবিধার জন্য আমরা আন্তরিকভাবে দুঃখিত।',
+    ctaLabel: 'ডাকবাক্সে যান →',
     ctaUrl: DEFAULT_APP_URL,
   },
   {
@@ -463,7 +529,7 @@ export function buildAdminCustomEmail(params: {
 }): EmailMessage {
   const preset =
     ADMIN_EMAIL_TEMPLATE_PRESETS.find((item) => item.id === params.templateId) ??
-    ADMIN_EMAIL_TEMPLATE_PRESETS[2];
+    ADMIN_EMAIL_TEMPLATE_PRESETS[ADMIN_EMAIL_TEMPLATE_PRESETS.length - 1];
   const paragraphs = params.body
     .split(/\r?\n\s*\r?\n/)
     .map((line) => line.trim())

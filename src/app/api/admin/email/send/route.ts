@@ -9,6 +9,7 @@ import {
   getEmailAdminSnapshot,
   sendAdminOnDemandEmails,
 } from '@/lib/email/controls';
+import { ADMIN_EMAIL_TEMPLATE_IDS } from '@/lib/email/templates';
 import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
@@ -19,7 +20,7 @@ const sendEmailSchema = z.object({
   singleQuery: z.string().max(200).optional(),
   emailsText: z.string().max(8000).optional(),
   segment: z.enum(['verified_users', 'active_7d', 'all_active']).optional(),
-  templateId: z.enum(['announcement', 'official_notice', 'custom']),
+  templateId: z.enum(ADMIN_EMAIL_TEMPLATE_IDS),
   subject: z.string().trim().min(3).max(120),
   kicker: z.string().max(40).optional(),
   titleLine: z.string().max(80).optional(),
