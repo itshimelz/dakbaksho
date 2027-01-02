@@ -64,8 +64,10 @@ test('automated email templates do not instruct users to reply', () => {
   for (const msg of samples) {
     assert.ok(!msg.html.includes('উত্তর দিন'));
     assert.ok(!msg.text.includes('উত্তর দিন'));
-    assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
-    assert.ok(msg.text.includes('উত্তর দেওয়া যাবে না'));
+    assert.ok(!msg.html.includes('রিপ্লাই দিন'));
+    assert.ok(!msg.text.includes('রিপ্লাই দিন'));
+    assert.ok(msg.html.includes('রিপ্লাই দেওয়া যাবে না'));
+    assert.ok(msg.text.includes('রিপ্লাই দেওয়া যাবে না'));
   }
 });
 
@@ -81,7 +83,7 @@ test('buildAdminCustomEmail escapes dynamic body, respects no-reply, and handles
   assert.ok(!msg.html.includes('<script>'));
   assert.ok(msg.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(msg.html.includes('https://dakbaksho.org/collection'));
-  assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
+  assert.ok(msg.html.includes('রিপ্লাই দেওয়া যাবে না'));
   assert.ok(msg.text.includes('Second line.'));
 });
 
@@ -110,7 +112,10 @@ test('all email templates render the red pillar box crest instead of the envelop
     assert.ok(!msg.html.includes('&#9993;'));
     assert.ok(!msg.html.includes('উত্তর দিন'));
     assert.ok(!msg.text.includes('উত্তর দিন'));
-    assert.ok(msg.html.includes('উত্তর দেওয়া যাবে না'));
+    assert.ok(!msg.html.includes('রিপ্লাই দিন'));
+    assert.ok(!msg.text.includes('রিপ্লাই দিন'));
+    assert.ok(!msg.html.includes('যাচাই'));
+    assert.ok(msg.html.includes('রিপ্লাই দেওয়া যাবে না'));
   }
   for (const preset of ADMIN_EMAIL_TEMPLATE_PRESETS) {
     if (preset.ctaUrl) {

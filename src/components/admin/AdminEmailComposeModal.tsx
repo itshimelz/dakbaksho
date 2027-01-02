@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CloseIcon } from '@/components/icons/PostalIcons';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { Button, IconButton } from '@/components/ui/primitives';
@@ -26,6 +26,8 @@ const SEGMENT_LABELS: Record<AdminEmailSegment, string> = {
   all_active: 'All active correspondents',
 };
 
+const LOCAL_PREVIEW_CREST_PATH = '/assets/images/pillar-postbox-email.png';
+
 export function AdminEmailComposeModal({
   open,
   remainingToday,
@@ -38,6 +40,8 @@ export function AdminEmailComposeModal({
   onSent: (snapshot: EmailAdminSnapshot, message: string) => void;
 }) {
   const confirm = useConfirm();
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const iframeInitializedRef = useRef(false);
   const initialPreset = ADMIN_EMAIL_TEMPLATE_PRESETS[0];
   const [templateId, setTemplateId] = useState<AdminEmailTemplateId>(initialPreset.id);
   const [mode, setMode] = useState<'single' | 'list' | 'segment'>('single');
@@ -55,10 +59,12 @@ export function AdminEmailComposeModal({
   const [meta, setMeta] = useState<QuotaMeta | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [previewCrestDataUrl, setPreviewCrestDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      iframeInitializedRef.current = false;
+      return;
+    }
     setError(null);
     let active = true;
     void fetch('/api/admin/email/send', { cache: 'no-store' })
@@ -80,27 +86,6 @@ export function AdminEmailComposeModal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, sending, onClose]);
-
-  useEffect(() => {
-    if (!open || previewCrestDataUrl) return;
-    let active = true;
-    void fetch('/assets/images/pillar-postbox-email.png')
-      .then((res) => (res.ok ? res.blob() : null))
-      .then((blob) => {
-        if (!active || !blob) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (active && typeof reader.result === 'string') {
-            setPreviewCrestDataUrl(reader.result);
-          }
-        };
-        reader.readAsDataURL(blob);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [open, previewCrestDataUrl]);
 
   const parsedListCount = useMemo(() => {
     const tokens = emailsText
@@ -128,20 +113,39 @@ export function AdminEmailComposeModal({
       ctaLabel,
       ctaUrl,
     }).html;
-    return previewCrestDataUrl
-      ? html.replaceAll(EMAIL_PILLAR_BOX_URL, previewCrestDataUrl)
-      : html;
-  }, [
-    templateId,
-    subject,
-    kicker,
-    titleLine,
-    highlightLine,
-    body,
-    ctaLabel,
-    ctaUrl,
-    previewCrestDataUrl,
-  ]);
+    return html.replaceAll(EMAIL_PILLAR_BOX_URL, LOCAL_PREVIEW_CREST_PATH);
+  }, [templateId, subject, kicker, titleLine, highlightLine, body, ctaLabel, ctaUrl]);
+
+  useEffect(() => {
+    if (!open) return;
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+
+    const writeFresh = () => {
+      doc.open();
+      doc.write(previewHtml);
+      doc.close();
+      iframeInitializedRef.current = true;
+    };
+
+    if (!iframeInitializedRef.current || !doc.body || !doc.head?.childElementCount) {
+      writeFresh();
+      return;
+    }
+
+    try {
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(previewHtml, 'text/html');
+      const scrollY = iframe.contentWindow?.scrollY ?? 0;
+      doc.title = parsed.title;
+      doc.body.innerHTML = parsed.body.innerHTML;
+      iframe.contentWindow?.scrollTo(0, scrollY);
+    } catch {
+      writeFresh();
+    }
+  }, [open, previewHtml, mobilePane]);
 
   if (!open) return null;
 
@@ -241,14 +245,17 @@ export function AdminEmailComposeModal({
     >
       <div className="admin-compose-dialog">
         <header className="admin-compose-head">
-          <div>
+          <div className="admin-compose-head-copy">
             <h2 id="admin-email-compose-title" className="admin-panel-title">
-              Compose On-Demand Email
+              Compose Email
             </h2>
-            <p className="admin-page-subtitle">
-              Remaining today: {liveRemaining} · Batch budget (reserving {meta?.authReserveBuffer ?? 20}{' '}
-              for auth): {liveBatchBudget}
-            </p>
+            <div className="admin-compose-meta-row" aria-label="Daily sending budget">
+              <span className="admin-status-pill">Remaining: {liveRemaining}</span>
+              <span className="admin-status-pill is-ok">Batch budget: {liveBatchBudget}</span>
+              <span className="admin-compose-meta-note">
+                {meta?.authReserveBuffer ?? 20} reserved for auth
+              </span>
+            </div>
           </div>
           <IconButton
             variant="ghost"
@@ -286,50 +293,57 @@ export function AdminEmailComposeModal({
           <div
             className={`admin-compose-editor${mobilePane === 'preview' ? ' is-mobile-hidden' : ''}`}
           >
-            <div className="admin-compose-section">
-              <span className="admin-mini-label">Template</span>
-              <div className="admin-broadcast-templates">
-                {ADMIN_EMAIL_TEMPLATE_PRESETS.map((preset) => (
-                  <Button
-                    key={preset.id}
-                    variant={templateId === preset.id ? 'primary' : 'outline'}
-                    size="xs"
+            <section className="admin-compose-group" aria-label="Template and recipients">
+              <div className="admin-compose-row-2col">
+                <label className="admin-broadcast-field">
+                  <span className="admin-mini-label">Template</span>
+                  <select
+                    id="admin-compose-template"
+                    className="admin-input admin-compose-select"
                     disabled={sending}
-                    onClick={() => applyPreset(preset.id)}
+                    value={templateId}
+                    onChange={(e) => applyPreset(e.target.value as AdminEmailTemplateId)}
                   >
-                    {preset.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
+                    {ADMIN_EMAIL_TEMPLATE_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-            <div className="admin-compose-section">
-              <span className="admin-mini-label">Recipients</span>
-              <div className="admin-broadcast-templates">
-                <Button
-                  variant={mode === 'single' ? 'primary' : 'outline'}
-                  size="xs"
-                  disabled={sending}
-                  onClick={() => setMode('single')}
-                >
-                  Single user
-                </Button>
-                <Button
-                  variant={mode === 'list' ? 'primary' : 'outline'}
-                  size="xs"
-                  disabled={sending}
-                  onClick={() => setMode('list')}
-                >
-                  Email list
-                </Button>
-                <Button
-                  variant={mode === 'segment' ? 'primary' : 'outline'}
-                  size="xs"
-                  disabled={sending}
-                  onClick={() => setMode('segment')}
-                >
-                  Segment (max {meta?.batchCap ?? 50})
-                </Button>
+                <div className="admin-broadcast-field">
+                  <span className="admin-mini-label">Recipients</span>
+                  <div className="admin-compose-segmented" role="group" aria-label="Recipient mode">
+                    <button
+                      type="button"
+                      className={`admin-compose-seg-btn${mode === 'single' ? ' is-active' : ''}`}
+                      disabled={sending}
+                      aria-pressed={mode === 'single'}
+                      onClick={() => setMode('single')}
+                    >
+                      Single
+                    </button>
+                    <button
+                      type="button"
+                      className={`admin-compose-seg-btn${mode === 'list' ? ' is-active' : ''}`}
+                      disabled={sending}
+                      aria-pressed={mode === 'list'}
+                      onClick={() => setMode('list')}
+                    >
+                      List
+                    </button>
+                    <button
+                      type="button"
+                      className={`admin-compose-seg-btn${mode === 'segment' ? ' is-active' : ''}`}
+                      disabled={sending}
+                      aria-pressed={mode === 'segment'}
+                      onClick={() => setMode('segment')}
+                    >
+                      Segment
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {mode === 'single' ? (
@@ -347,7 +361,7 @@ export function AdminEmailComposeModal({
               ) : mode === 'list' ? (
                 <label className="admin-broadcast-field">
                   <span className="admin-mini-label">
-                    Addresses (comma or newline, {parsedListCount} valid)
+                    Addresses (comma or newline, {parsedListCount} valid, max {meta?.batchCap ?? 50})
                   </span>
                   <textarea
                     rows={3}
@@ -360,9 +374,9 @@ export function AdminEmailComposeModal({
                 </label>
               ) : (
                 <label className="admin-broadcast-field">
-                  <span className="admin-mini-label">Segment (capped at {meta?.batchCap ?? 50})</span>
+                  <span className="admin-mini-label">Segment (max {meta?.batchCap ?? 50} per send)</span>
                   <select
-                    className="admin-input"
+                    className="admin-input admin-compose-select"
                     disabled={sending}
                     value={segment}
                     onChange={(e) => setSegment(e.target.value as AdminEmailSegment)}
@@ -375,99 +389,101 @@ export function AdminEmailComposeModal({
                   </select>
                 </label>
               )}
-            </div>
+            </section>
 
-            <label className="admin-broadcast-field">
-              <span className="admin-mini-label">Subject ({subject.trim().length}/120)</span>
-              <input
-                type="text"
-                className="admin-input"
-                maxLength={120}
-                required
-                disabled={sending}
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-              />
-            </label>
-
-            <div className="admin-broadcast-row-2col">
+            <section className="admin-compose-group" aria-label="Email subject and banner">
               <label className="admin-broadcast-field">
-                <span className="admin-mini-label">Kicker</span>
+                <span className="admin-mini-label">Subject ({subject.trim().length}/120)</span>
                 <input
                   type="text"
                   className="admin-input"
-                  maxLength={40}
+                  maxLength={120}
+                  required
                   disabled={sending}
-                  value={kicker}
-                  onChange={(e) => setKicker(e.target.value)}
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
                 />
               </label>
+
+              <div className="admin-compose-row-2col">
+                <label className="admin-broadcast-field">
+                  <span className="admin-mini-label">Kicker</span>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    maxLength={40}
+                    disabled={sending}
+                    value={kicker}
+                    onChange={(e) => setKicker(e.target.value)}
+                  />
+                </label>
+                <label className="admin-broadcast-field">
+                  <span className="admin-mini-label">Headline</span>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    maxLength={80}
+                    disabled={sending}
+                    value={titleLine}
+                    onChange={(e) => setTitleLine(e.target.value)}
+                  />
+                </label>
+              </div>
+
               <label className="admin-broadcast-field">
-                <span className="admin-mini-label">Headline</span>
+                <span className="admin-mini-label">Highlighted Banner</span>
                 <input
                   type="text"
                   className="admin-input"
                   maxLength={80}
                   disabled={sending}
-                  value={titleLine}
-                  onChange={(e) => setTitleLine(e.target.value)}
+                  value={highlightLine}
+                  onChange={(e) => setHighlightLine(e.target.value)}
                 />
               </label>
-            </div>
+            </section>
 
-            <label className="admin-broadcast-field">
-              <span className="admin-mini-label">Highlighted Banner Line</span>
-              <input
-                type="text"
-                className="admin-input"
-                maxLength={80}
-                disabled={sending}
-                value={highlightLine}
-                onChange={(e) => setHighlightLine(e.target.value)}
-              />
-            </label>
-
-            <label className="admin-broadcast-field">
-              <span className="admin-mini-label">
-                Message Body (blank line = new paragraph)
-              </span>
-              <textarea
-                rows={5}
-                className="admin-input"
-                maxLength={4000}
-                required
-                disabled={sending}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-              />
-            </label>
-
-            <div className="admin-broadcast-row-2col">
+            <section className="admin-compose-group" aria-label="Message content and button">
               <label className="admin-broadcast-field">
-                <span className="admin-mini-label">Button Label (optional)</span>
-                <input
-                  type="text"
-                  className="admin-input"
-                  maxLength={60}
+                <span className="admin-mini-label">Message Body (blank line = new paragraph)</span>
+                <textarea
+                  rows={6}
+                  className="admin-input admin-compose-textarea"
+                  maxLength={4000}
+                  required
                   disabled={sending}
-                  placeholder="e.g. আপডেট দেখুন →"
-                  value={ctaLabel}
-                  onChange={(e) => setCtaLabel(e.target.value)}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
                 />
               </label>
-              <label className="admin-broadcast-field">
-                <span className="admin-mini-label">Button URL</span>
-                <input
-                  type="url"
-                  className="admin-input"
-                  maxLength={300}
-                  disabled={sending}
-                  placeholder="https://dakbaksho.org"
-                  value={ctaUrl}
-                  onChange={(e) => setCtaUrl(e.target.value)}
-                />
-              </label>
-            </div>
+
+              <div className="admin-compose-row-2col">
+                <label className="admin-broadcast-field">
+                  <span className="admin-mini-label">Button Label (optional)</span>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    maxLength={60}
+                    disabled={sending}
+                    placeholder="e.g. আপডেট দেখুন →"
+                    value={ctaLabel}
+                    onChange={(e) => setCtaLabel(e.target.value)}
+                  />
+                </label>
+                <label className="admin-broadcast-field">
+                  <span className="admin-mini-label">Button URL</span>
+                  <input
+                    type="url"
+                    className="admin-input"
+                    maxLength={300}
+                    disabled={sending}
+                    placeholder="https://dakbaksho.org"
+                    value={ctaUrl}
+                    onChange={(e) => setCtaUrl(e.target.value)}
+                  />
+                </label>
+              </div>
+            </section>
 
             {error && (
               <div className="admin-alert" role="alert">
@@ -480,16 +496,27 @@ export function AdminEmailComposeModal({
             className={`admin-compose-preview${mobilePane === 'compose' ? ' is-mobile-hidden' : ''}`}
           >
             <div className="admin-compose-preview-bar">
-              <span className="admin-mini-label">Live Template Preview (no-reply)</span>
-              <span className="admin-status-pill is-ok">
+              <div className="admin-compose-envelope">
+                <div className="admin-compose-env-line">
+                  <span className="admin-compose-env-label">From</span>
+                  <span className="admin-compose-env-val">Dakbaksho &lt;no-reply@dakbaksho.org&gt;</span>
+                </div>
+                <div className="admin-compose-env-line">
+                  <span className="admin-compose-env-label">Subject</span>
+                  <span className="admin-compose-env-val is-subject">
+                    {subject.trim() || '(no subject)'}
+                  </span>
+                </div>
+              </div>
+              <span className="admin-status-pill is-ok admin-nowrap">
                 {estimatedRecipients} recipient{estimatedRecipients === 1 ? '' : 's'}
               </span>
             </div>
             <iframe
+              ref={iframeRef}
               title="Email template preview"
               className="admin-compose-iframe"
-              sandbox=""
-              srcDoc={previewHtml}
+              sandbox="allow-same-origin"
             />
           </div>
 
