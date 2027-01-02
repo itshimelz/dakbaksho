@@ -186,12 +186,47 @@ async function encryptAes128GcmPayload(
   return concatBytes(header, ciphertext);
 }
 
+const ALLOWED_PUSH_EXACT_HOSTS = new Set([
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'updates.push.services.mozilla.com',
+  'push.services.mozilla.com',
+]);
+
+function isIpLiteralHost(hostname: string): boolean {
+  if (hostname.includes(':') || hostname.startsWith('[')) return true;
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
+}
+
+export function isAllowedWebPushEndpoint(raw: string): boolean {
+  if (!raw || raw.length > 2048 || raw.includes('\\')) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (parsed.port && parsed.port !== '443') return false;
+  const host = parsed.hostname.toLowerCase();
+  if (!host || isIpLiteralHost(host)) return false;
+  if (ALLOWED_PUSH_EXACT_HOSTS.has(host)) return true;
+  if (host.endsWith('.push.apple.com')) return true;
+  if (host.endsWith('.notify.windows.com')) return true;
+  if (host.endsWith('.push.services.mozilla.com')) return true;
+  return false;
+}
+
 export async function sendWebPushNotification(
   sub: PushSubscriptionRecord,
   payload: WebPushPayload
 ): Promise<{ ok: boolean; status: number; expired: boolean }> {
   if (isFcmTokenEndpoint(sub.endpoint)) {
     return sendFcmNotification(extractFcmToken(sub.endpoint), payload);
+  }
+  if (!isAllowedWebPushEndpoint(sub.endpoint)) {
+    return { ok: false, status: 400, expired: true };
   }
   if (!hasVapidKeys()) {
     return { ok: false, status: 503, expired: false };
@@ -205,6 +240,8 @@ export async function sendWebPushNotification(
 
   const response = await fetch(sub.endpoint, {
     method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(8_000),
     headers: {
       Authorization: authorization,
       'Content-Encoding': 'aes128gcm',

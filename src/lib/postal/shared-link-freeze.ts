@@ -177,7 +177,9 @@ export async function unfreezeSealedLink(
   if (!updated) return 'not_found';
 
   await db
-    .execute(sql`DELETE FROM security_rate_buckets WHERE bucket_key = ${`sl_uip:${slug}`}`)
+    .execute(
+      sql`DELETE FROM security_rate_buckets WHERE bucket_key = ${`sl_uip:${slug}`} OR bucket_key LIKE ${`sl_seen:${slug}:%`}`
+    )
     .catch(() => {});
 
   return 'unfrozen';

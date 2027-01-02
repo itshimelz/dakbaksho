@@ -35,7 +35,7 @@ export async function GET(
         );
       }
 
-      const ipHash = hashAnonFingerprint(getClientIp(request), 'share_get');
+      const ipHash = hashAnonFingerprint(getClientIp(request), 'share');
       const rl = await checkPersistentRateLimit(`rl:share_get_ip:${ipHash}`, 45, 60);
       if (!rl.allowed) {
         return NextResponse.json(
@@ -109,7 +109,7 @@ export async function GET(
         );
       }
 
-      if (result.payload.accessMode !== 'PUBLIC' && !claimToken && !viewerUserId) {
+      if (result.payload.accessMode !== 'PUBLIC' && !result.isAuthorizedViewer) {
         const shouldFreeze = await recordSharedLinkVisitorAndCheckFreeze(slug, ipHash);
         if (shouldFreeze) {
           await freezeSealedLinkAtomic(slug);

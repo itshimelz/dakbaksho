@@ -41,7 +41,7 @@ function isPrivateNoStorePath(pathname: string): boolean {
 }
 
 const LINK_PREVIEW_BOT_RE =
-  /facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|Messenger|WhatsApp|Instagram|FBAN|FBAV|FBIOS|FB_IAB|TelegramBot|Twitterbot|Discordbot|Slackbot|LinkedInBot|Applebot|Signal|Viber|Line/i;
+  /facebookexternalhit|facebookcatalog|Facebot|meta-externalagent|meta-externalfetcher|WhatsApp|TelegramBot|Twitterbot|Discordbot|Slackbot|LinkedInBot|Applebot|Signal|Viber|Line/i;
 
 function isLinkPreviewBot(userAgent: string | null): boolean {
   return Boolean(userAgent && LINK_PREVIEW_BOT_RE.test(userAgent));
@@ -206,12 +206,16 @@ export function middleware(request: NextRequest) {
     (request.method === 'GET' || request.method === 'HEAD') &&
     pathname.startsWith('/l/');
   const previewBot = isLinkPreviewBot(request.headers.get('user-agent'));
-  const effectiveNoStore = isSealedLinkPage && previewBot ? false : noStore;
+  const hasCookieHeader = Boolean(request.headers.get('cookie'));
+  const effectiveNoStore =
+    isSealedLinkPage && previewBot && !hasCookieHeader ? false : noStore;
 
   return applySecurityHeaders(
     NextResponse.next(),
     effectiveNoStore,
-    isShareOgImage || (isSealedLinkPage && previewBot) ? 'cross-origin' : 'same-origin',
+    isShareOgImage || (isSealedLinkPage && previewBot && !hasCookieHeader)
+      ? 'cross-origin'
+      : 'same-origin',
     isSealedSharePath(pathname)
   );
 }

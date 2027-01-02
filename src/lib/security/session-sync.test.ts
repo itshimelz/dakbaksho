@@ -12,6 +12,8 @@ test('sanitizeRedirectPath blocks open redirects and auth loops', () => {
   assert.equal(sanitizeRedirectPath('https://evil.example/phish'), '/profile');
   assert.equal(sanitizeRedirectPath('//evil.example/phish'), '/profile');
   assert.equal(sanitizeRedirectPath('/\\evil.example'), '/profile');
+  assert.equal(sanitizeRedirectPath('/.//evil.example'), '/profile');
+  assert.equal(sanitizeRedirectPath('/a/..//evil.example'), '/profile');
   assert.equal(sanitizeRedirectPath('/login?next=/profile'), '/profile');
   assert.equal(sanitizeRedirectPath('/signup'), '/profile');
   assert.equal(sanitizeRedirectPath('/api/auth/sign-out'), '/profile');

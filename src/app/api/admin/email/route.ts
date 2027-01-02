@@ -10,7 +10,7 @@ import {
 import { buildVerificationEmail } from '@/lib/email/templates';
 import { parseBlockedDomainsInput } from '@/lib/security/email-policy';
 import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +33,11 @@ export async function GET(request: NextRequest) {
     return withCacheControl(authResult.response, CACHE_CONTROL.privateNoStore);
   }
 
-  const rl = await checkRateLimit(`rl:admin:email:get:${authResult.principal.userId}`, 40, 1);
+  const rl = await checkPersistentRateLimit(
+    `rl:admin:email:get:${authResult.principal.userId}`,
+    40,
+    60
+  );
   if (!rl.allowed) {
     return withCacheControl(
       NextResponse.json({ error: 'Too many requests.' }, { status: 429 }),
@@ -59,7 +63,11 @@ export async function PATCH(request: NextRequest) {
     return withCacheControl(authResult.response, CACHE_CONTROL.privateNoStore);
   }
 
-  const rl = await checkRateLimit(`rl:admin:email:patch:${authResult.principal.userId}`, 20, 2);
+  const rl = await checkPersistentRateLimit(
+    `rl:admin:email:patch:${authResult.principal.userId}`,
+    20,
+    60
+  );
   if (!rl.allowed) {
     return withCacheControl(
       NextResponse.json({ error: 'Too many updates. Please wait a moment.' }, { status: 429 }),
@@ -127,7 +135,11 @@ export async function POST(request: NextRequest) {
     return withCacheControl(authResult.response, CACHE_CONTROL.privateNoStore);
   }
 
-  const rl = await checkRateLimit(`rl:admin:email:test:${authResult.principal.userId}`, 3, 1);
+  const rl = await checkPersistentRateLimit(
+    `rl:admin:email:test:${authResult.principal.userId}`,
+    3,
+    60
+  );
   if (!rl.allowed) {
     return withCacheControl(
       NextResponse.json({ error: 'Wait before sending another test email.' }, { status: 429 }),

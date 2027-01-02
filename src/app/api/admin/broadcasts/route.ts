@@ -8,7 +8,7 @@ import {
   sendAdminPushBroadcast,
 } from '@/lib/admin/broadcasts';
 import { requireAdminApi } from '@/lib/admin/rbac';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { isWebPushConfigured } from '@/lib/security/web-push';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,11 @@ export async function GET(request: NextRequest) {
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:broadcasts:get:${authResult.principal.userId}`, 40, 1);
+    const rl = await checkPersistentRateLimit(
+      `rl:admin:broadcasts:get:${authResult.principal.userId}`,
+      40,
+      60
+    );
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Too many requests.' },
@@ -43,7 +47,11 @@ export async function POST(request: NextRequest) {
       return authResult.response;
     }
 
-    const rl = await checkRateLimit(`rl:admin:broadcasts:post:${authResult.principal.userId}`, 10, 5);
+    const rl = await checkPersistentRateLimit(
+      `rl:admin:broadcasts:post:${authResult.principal.userId}`,
+      10,
+      300
+    );
     if (!rl.allowed) {
       return NextResponse.json(
         { error: 'Rate limit reached. Please wait a few minutes before sending another broadcast.' },

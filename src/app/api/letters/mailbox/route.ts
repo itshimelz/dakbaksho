@@ -133,6 +133,10 @@ export async function GET(request: NextRequest) {
               salutation: null,
               bodyText: null,
               closing: null,
+              encryptedPayload: null,
+              payloadIv: null,
+              recipientWrappedKey: null,
+              senderWrappedKey: null,
             }
           : row;
         return sanitizeLetterForClient(maskedRow, {

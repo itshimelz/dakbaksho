@@ -14,6 +14,7 @@ import {
   getClaimTokenForSlug,
   getSealedClaimCookieOptions,
   serializeClaimCookie,
+  verifyRecipientClaimToken,
 } from '@/lib/postal/shared-link-claim';
 import {
   freezeSealedLinkAtomic,
@@ -51,17 +52,32 @@ export async function POST(
 
       const { slug } = await context.params;
       const ip = getClientIp(request);
-      const ipHash = hashAnonFingerprint(ip, 'share_open');
+      const ipHash = hashAnonFingerprint(ip, 'share');
 
-      const [ipLimit, slugLimit, linkAccess] = await Promise.all([
+      const rawClaimCookie = request.cookies.get(SEALED_CLAIM_COOKIE_NAME)?.value;
+      const claimToken = getClaimTokenForSlug(rawClaimCookie, slug);
+      let viewerUserId: string | null = null;
+      if (getSessionCookie(request)) {
+        try {
+          viewerUserId = (await auth.api.getSession({ headers: request.headers }))?.user?.id ?? null;
+        } catch {
+          viewerUserId = null;
+        }
+      }
+
+      const [ipLimit, slugLimit, linkMeta] = await Promise.all([
         checkPersistentRateLimit(`rl:share_open_ip:${ipHash}`, 30, 60),
         checkPersistentRateLimit(`rl:share_open_slug:${ipHash}:${slug.slice(0, 32)}`, 10, 60),
         db
-          .select({ accessMode: sharedLetterLinks.accessMode })
+          .select({
+            accessMode: sharedLetterLinks.accessMode,
+            senderUserId: sharedLetterLinks.senderUserId,
+            claimedTokenHash: sharedLetterLinks.claimedTokenHash,
+          })
           .from(sharedLetterLinks)
           .where(eq(sharedLetterLinks.slug, slug))
           .limit(1)
-          .then((rows) => rows[0]?.accessMode ?? null),
+          .then((rows) => rows[0] ?? null),
       ]);
       if (!ipLimit.allowed || !slugLimit.allowed) {
         return NextResponse.json(
@@ -69,7 +85,13 @@ export async function POST(
           { status: 429, headers: NO_STORE_HEADERS }
         );
       }
-      if (linkAccess !== 'PUBLIC') {
+      const isAuthorizedViewer = Boolean(
+        linkMeta &&
+          ((viewerUserId && viewerUserId === linkMeta.senderUserId) ||
+            (linkMeta.accessMode !== 'PUBLIC' &&
+              verifyRecipientClaimToken(slug, claimToken, linkMeta.claimedTokenHash)))
+      );
+      if (linkMeta && linkMeta.accessMode !== 'PUBLIC' && !isAuthorizedViewer) {
         const globalSlugLimit = await checkPersistentRateLimit(
           `rl:share_open_global:${slug.slice(0, 32)}`,
           25,
@@ -83,24 +105,13 @@ export async function POST(
         }
       }
 
-      const rawClaimCookie = request.cookies.get(SEALED_CLAIM_COOKIE_NAME)?.value;
-      const claimToken = getClaimTokenForSlug(rawClaimCookie, slug);
-      let viewerUserId: string | null = null;
-      if (getSessionCookie(request)) {
-        try {
-          viewerUserId = (await auth.api.getSession({ headers: request.headers }))?.user?.id ?? null;
-        } catch {
-          viewerUserId = null;
-        }
-      }
-
       const deviceType = classifyDeviceType(request.headers.get('user-agent'));
       const countryCode = sanitizeTrustedGeoHeader(
-        request.headers.get('x-vercel-ip-country') || request.headers.get('cf-ipcountry'),
+        request.headers.get('cf-ipcountry') || request.headers.get('x-vercel-ip-country'),
         'country'
       );
       const city = sanitizeTrustedGeoHeader(
-        request.headers.get('x-vercel-ip-city') || request.headers.get('cf-ipcity'),
+        request.headers.get('cf-ipcity') || request.headers.get('x-vercel-ip-city'),
         'city'
       );
 

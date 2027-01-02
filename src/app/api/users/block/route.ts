@@ -64,11 +64,13 @@ export async function POST(request: NextRequest) {
 
     let blockedUserId: string | null = null;
     let blockedAnonFpHash: string | null = null;
+    let isAnonOrigin = false;
 
     if (parsed.data.letterId) {
       const [letter] = await db
         .select({
           senderType: letters.senderType,
+          isAnonymous: letters.isAnonymous,
           senderUserId: letters.senderUserId,
           senderAnonFpHash: letters.senderAnonFpHash,
         })
@@ -84,12 +86,11 @@ export async function POST(request: NextRequest) {
       if (!letter) {
         return NextResponse.json({ error: 'Letter not found.' }, { status: 404 });
       }
+      isAnonOrigin = letter.senderType === 'ANONYMOUS' || Boolean(letter.isAnonymous);
       blockedUserId = letter.senderUserId;
-      blockedAnonFpHash =
-        letter.senderAnonFpHash ??
-        (letter.senderType === 'ANONYMOUS'
-          ? hashAnonFingerprint('anon-letter', parsed.data.letterId)
-          : null);
+      blockedAnonFpHash = isAnonOrigin
+        ? (letter.senderAnonFpHash ?? hashAnonFingerprint('anon-letter', parsed.data.letterId))
+        : letter.senderAnonFpHash;
     } else if (parsed.data.poBoxCode) {
       if (!isAcceptedPoBoxCode(parsed.data.poBoxCode)) {
         return NextResponse.json({ error: 'Invalid PO Box code format.' }, { status: 400 });
@@ -129,16 +130,19 @@ export async function POST(request: NextRequest) {
         .onConflictDoNothing()
         .returning({ id: userBlockedSenders.id, createdAt: userBlockedSenders.createdAt });
 
-      if (blockedUserId) {
+      if (blockedUserId && !isAnonOrigin) {
         await severMutualContactsAndPendingRequests(tx, session.user.id, blockedUserId);
       }
 
       if (created) {
-        return { created, existingId: null as string | null };
+        return { created, existingId: null as string | null, isAnonBlock: false };
       }
 
       const [existing] = await tx
-        .select({ id: userBlockedSenders.id })
+        .select({
+          id: userBlockedSenders.id,
+          blockedAnonFpHash: userBlockedSenders.blockedAnonFpHash,
+        })
         .from(userBlockedSenders)
         .where(
           blockedUserId
@@ -152,10 +156,17 @@ export async function POST(request: NextRequest) {
               )
         )
         .limit(1);
-      return { created: null, existingId: existing?.id ?? null };
+      return {
+        created: null,
+        existingId: existing?.id ?? null,
+        isAnonBlock: Boolean(existing?.blockedAnonFpHash),
+      };
     });
 
     if (!outcome.created) {
+      if (parsed.data.poBoxCode && outcome.isAnonBlock) {
+        return NextResponse.json({ status: 'blocked', id: outcome.existingId }, { status: 201 });
+      }
       return NextResponse.json({ status: 'already_blocked', id: outcome.existingId });
     }
 

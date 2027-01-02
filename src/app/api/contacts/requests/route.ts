@@ -225,6 +225,7 @@ export async function POST(request: NextRequest) {
       .select({
         userId: userBlockedSenders.userId,
         blockedUserId: userBlockedSenders.blockedUserId,
+        blockedAnonFpHash: userBlockedSenders.blockedAnonFpHash,
       })
       .from(userBlockedSenders)
       .where(
@@ -241,8 +242,10 @@ export async function POST(request: NextRequest) {
       )
       .limit(2);
 
-    const blockedByRequester = blockRows.some((r) => r.userId === session.user.id);
-    if (blockedByRequester) {
+    const directBlockByRequester = blockRows.some(
+      (r) => r.userId === session.user.id && !r.blockedAnonFpHash
+    );
+    if (directBlockByRequester) {
       return NextResponse.json(
         {
           error:

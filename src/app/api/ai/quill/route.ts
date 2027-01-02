@@ -48,6 +48,8 @@ export async function POST(request: NextRequest) {
 
     const result = streamText({
       model: google('gemini-2.5-flash'),
+      maxTokens: 350,
+      abortSignal: request.signal,
       system:
         'You are an 1886 literary correspondence editor. Gently refine the user draft into warm, natural, authentic late-19th-century epistolary prose while strictly preserving the original meaning and keeping the response under 220 words. Return only the polished letter body.',
       prompt,

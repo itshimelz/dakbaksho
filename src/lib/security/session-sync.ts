@@ -15,6 +15,14 @@ export function sanitizeRedirectPath(
   try {
     const parsed = new URL(trimmed, 'http://localhost');
     if (parsed.origin !== 'http://localhost') return fallback;
+    if (
+      !parsed.pathname.startsWith('/') ||
+      parsed.pathname.startsWith('//') ||
+      parsed.pathname.startsWith('/\\') ||
+      /^\/(api|login|signup)(\/|\?|$)/i.test(parsed.pathname)
+    ) {
+      return fallback;
+    }
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return fallback;

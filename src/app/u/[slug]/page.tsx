@@ -16,7 +16,12 @@ import type { FrameStyleId, InkColorId, LetterFontId, PaperStockId } from '@/typ
 export const dynamic = 'force-dynamic';
 
 async function findPublicCorrespondent(slug: string) {
-  const raw = decodeURIComponent(slug || '').trim();
+  let raw = '';
+  try {
+    raw = decodeURIComponent(slug || '').trim();
+  } catch {
+    return null;
+  }
   if (!raw || raw.length > 100) return null;
 
   const normalizedHandle = raw.toLowerCase().replace(/^@/, '').replace(/@dakbaksho\.org$/i, '');
@@ -72,7 +77,7 @@ export async function generateMetadata({
       robots: { index: false, follow: false },
     };
   }
-  const isPrivateName = row.nameVisibility === 'ONLY_ME';
+  const isPrivateName = row.nameVisibility !== 'EVERYONE';
   const city = getCityById(row.homeCitySlug || 'dhaka');
   const displayName = isPrivateName ? 'PO Box Correspondent' : row.name;
   const visibleHandle = row.handle && !row.hideHandle ? formatPostalEmail(row.handle) : null;
@@ -124,7 +129,7 @@ export default async function PublicCallingCardPage({
   const city = getCityById(row.homeCitySlug || 'dhaka');
   const visibleHandle = row.handle && !row.hideHandle ? formatPostalEmail(row.handle) : null;
   const deliverableAddress = visibleHandle || row.poBoxCode;
-  const displayName = row.nameVisibility === 'ONLY_ME' ? 'PO Box Correspondent' : row.name;
+  const displayName = row.nameVisibility !== 'EVERYONE' ? 'PO Box Correspondent' : row.name;
   const policyMeta = getReceivingPolicyMeta(row.receivingPolicy);
   const hasE2ee = Boolean(row.e2eeEnabled && row.publicKeyJwk);
   const composeHref = `/?to=${encodeURIComponent(deliverableAddress)}`;

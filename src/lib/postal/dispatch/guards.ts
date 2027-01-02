@@ -83,8 +83,7 @@ export async function verifySenderGuards(params: {
 > {
   const { request, input, sessionUser, isAnon, hideOrigin } = params;
   const ip = getClientIp(request);
-  const ua = request.headers.get('user-agent') || 'unknown';
-  const anonFpHash = isAnon ? hashAnonFingerprint(ip, ua) : null;
+  const anonFpHash = isAnon ? hashAnonFingerprint(ip, 'dispatch') : null;
 
   if (!sessionUser) {
     const botCheck = verifyBotHeuristics({

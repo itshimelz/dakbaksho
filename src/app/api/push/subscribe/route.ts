@@ -7,7 +7,12 @@ import { auth } from '@/lib/auth';
 import { isFcmConfigured, toFcmEndpoint } from '@/lib/security/fcm-push';
 import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
-import { hasVapidKeys, isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
+import {
+  hasVapidKeys,
+  isAllowedWebPushEndpoint,
+  isWebPushConfigured,
+  sendWebPushNotification,
+} from '@/lib/security/web-push';
 
 const webSubscribeSchema = z.object({
   platform: z.literal('web').optional(),
@@ -15,7 +20,7 @@ const webSubscribeSchema = z.object({
     .string()
     .url()
     .max(2048)
-    .refine((u) => u.startsWith('https://'), 'Push endpoint must use HTTPS'),
+    .refine((u) => isAllowedWebPushEndpoint(u), 'Unsupported push service endpoint'),
   keys: z.object({
     p256dh: z.string().min(20).max(512),
     auth: z.string().min(10).max(256),
@@ -98,6 +103,19 @@ export async function POST(request: NextRequest) {
     const p256dh = parsed.data.platform === 'fcm' ? 'fcm' : parsed.data.keys.p256dh;
     const authSecret = parsed.data.platform === 'fcm' ? 'fcm' : parsed.data.keys.auth;
 
+    const [existingEndpoint] = await db
+      .select({ id: pushSubscriptions.id, userId: pushSubscriptions.userId })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .limit(1);
+
+    if (existingEndpoint && existingEndpoint.userId !== session.user.id) {
+      return NextResponse.json(
+        { error: 'This push subscription is already registered to another account.' },
+        { status: 409 }
+      );
+    }
+
     await db
       .insert(pushSubscriptions)
       .values({
@@ -111,12 +129,12 @@ export async function POST(request: NextRequest) {
       .onConflictDoUpdate({
         target: pushSubscriptions.endpoint,
         set: {
-          userId: session.user.id,
           p256dh,
           auth: authSecret,
           userAgent: ua,
           updatedAt: new Date(),
         },
+        setWhere: eq(pushSubscriptions.userId, session.user.id),
       });
 
     if (parsed.data.platform !== 'fcm' && ua) {

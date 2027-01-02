@@ -104,8 +104,27 @@ export async function checkPersistentRateLimit(
 }
 
 export async function consumeReplayNonce(nonce: string, ttlSec: number): Promise<boolean> {
-  const res = await checkPersistentRateLimit(`nonce:${nonce}`, 1, ttlSec);
-  return res.allowed;
+  const safeTtlSec = Math.max(1, Math.floor(ttlSec));
+  try {
+    const result = await db.execute(sql`
+      INSERT INTO security_rate_buckets (bucket_key, hit_count, reset_at)
+      VALUES (${`nonce:${nonce}`}, 1, NOW() + (${safeTtlSec} * INTERVAL '1 second'))
+      ON CONFLICT (bucket_key) DO UPDATE SET
+        hit_count = CASE
+          WHEN security_rate_buckets.reset_at <= NOW() THEN 1
+          ELSE security_rate_buckets.hit_count + 1
+        END,
+        reset_at = CASE
+          WHEN security_rate_buckets.reset_at <= NOW() THEN NOW() + (${safeTtlSec} * INTERVAL '1 second')
+          ELSE security_rate_buckets.reset_at
+        END
+      RETURNING hit_count
+    `);
+    const row = result.rows[0] as { hit_count?: number | string } | undefined;
+    return Number(row?.hit_count ?? 2) === 1;
+  } catch {
+    return false;
+  }
 }
 
 export async function checkRateLimit(

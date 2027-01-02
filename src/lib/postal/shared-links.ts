@@ -396,7 +396,7 @@ export async function createSharedLetterLink(
 }
 
 export type PublicSealedLinkLookupResult =
-  | { status: 'ok'; payload: PublicSealedLinkPayload }
+  | { status: 'ok'; payload: PublicSealedLinkPayload; isAuthorizedViewer: boolean }
   | { status: 'claimed' }
   | { status: 'frozen' }
   | { status: 'revoked' }
@@ -473,6 +473,7 @@ export async function fetchPublicSealedLink(
 
   return {
     status: 'ok',
+    isAuthorizedViewer: isSender || isClaimant,
     payload: buildPublicSealedLinkPayload(
       {
         slug: row.slug,

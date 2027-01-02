@@ -109,9 +109,21 @@ export async function verifyTurnstileToken(
     if (!res.ok) {
       return { ok: false, error: 'Verification service temporarily unavailable.' };
     }
-    const data = (await res.json()) as { success?: boolean };
+    const data = (await res.json()) as { success?: boolean; hostname?: string };
     if (!data.success) {
       return { ok: false, error: 'Human verification failed. Please retry.' };
+    }
+    if (process.env.NODE_ENV === 'production' && data.hostname) {
+      const configured = (process.env.TURNSTILE_ALLOWED_HOSTNAMES || '')
+        .split(/[\s,;]+/)
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean);
+      const allowedHosts = new Set(
+        configured.length > 0 ? configured : ['dakbaksho.org', 'www.dakbaksho.org']
+      );
+      if (!allowedHosts.has(data.hostname.toLowerCase())) {
+        return { ok: false, error: 'Human verification failed host check. Please retry.' };
+      }
     }
     return { ok: true };
   } catch {

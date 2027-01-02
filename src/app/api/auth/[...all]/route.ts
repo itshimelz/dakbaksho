@@ -27,6 +27,36 @@ export async function POST(request: NextRequest) {
     const ua = request.headers.get('user-agent');
     const ipHash = hashAnonFingerprint(ip, 'auth');
 
+    const contentType = (request.headers.get('content-type') || '').toLowerCase();
+    const isJsonSensitiveAuthPath =
+      pathname.endsWith('/sign-up/email') ||
+      pathname.endsWith('/sign-in/email') ||
+      pathname.endsWith('/request-password-reset') ||
+      pathname.endsWith('/send-verification-email') ||
+      pathname.endsWith('/reset-password') ||
+      pathname.endsWith('/change-password');
+
+    if (isJsonSensitiveAuthPath && !contentType.includes('application/json')) {
+      return NextResponse.json(
+        { message: 'Content-Type must be application/json.' },
+        { status: 415 }
+      );
+    }
+
+    if (pathname.endsWith('/reset-password') || pathname.endsWith('/change-password')) {
+      const action = pathname.endsWith('/reset-password') ? 'reset_pw' : 'change_pw';
+      const rl = await checkPersistentRateLimit(`rl:auth:${action}:ip:${ipHash}`, 10, 900);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { message: 'Too many password update attempts. Please wait a few minutes and try again.' },
+          {
+            status: 429,
+            headers: { 'Retry-After': String(Math.max(1, rl.retryAfterSec)) },
+          }
+        );
+      }
+    }
+
     if (pathname.endsWith('/sign-up/email')) {
       if (isBlockedBotUserAgent(ua)) {
         return NextResponse.json(

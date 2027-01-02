@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      if (process.env.NODE_ENV !== 'development' && input.turnstileToken) {
+      if (process.env.NODE_ENV !== 'development') {
         const turnstile = await verifyTurnstileToken(input.turnstileToken, getClientIp(request));
         if (!turnstile.ok) {
           return NextResponse.json(
