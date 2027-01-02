@@ -1026,6 +1026,21 @@ body.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn:hover {
   flex-shrink: 0;
 }
 
+.desk-mobile-utils {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.desk-tool-btn--compact {
+  height: 24px;
+  padding: 0 7px;
+  font-size: 0.56rem;
+  letter-spacing: 0.05em;
+  border-radius: 3px;
+}
+
 .desk-tool-btn {
   appearance: none;
   height: 30px;
@@ -1168,21 +1183,18 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   }
 
   #view-desk .desk-toolbar .desk-toolbar-utils {
-    width: 100%;
-    display: flex;
+    display: none;
+  }
+
+  #view-desk .desk-status-actions {
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    margin-inline-start: 0;
-    padding-top: 6px;
-    border-top: 1px solid var(--line-subtle);
+    gap: 5px;
+    flex-wrap: wrap;
   }
 
-  #view-desk .desk-toolbar .desk-tool-btn {
-    min-height: 30px;
-  }
-
-  #view-desk .desk-toolbar .desk-toolbar-utils:has(> :nth-child(2)) .desk-tool-btn {
-    flex: 1 1 0;
+  #view-desk .desk-mobile-utils {
+    display: inline-flex;
   }
 
   #view-desk .desk-toolbar .popover-trigger {
@@ -1198,7 +1210,9 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
 
   #view-desk .desk-sheet-statusbar {
     margin-top: 10px;
-    padding: 10px 12px;
+    padding: 8px 10px;
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
 }
 
