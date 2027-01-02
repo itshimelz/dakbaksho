@@ -214,7 +214,7 @@
   padding: 8px 12px;
   margin-bottom: 12px;
   border: 1px solid var(--rule-dark);
-  border-left: 3px solid var(--wax-red);
+  border-radius: 0;
   background-color: var(--parchment);
 }
 
@@ -324,11 +324,15 @@
   flex-shrink: 0;
 }
 
+.gramophone-play-btn svg {
+  width: 11px !important;
+  height: 11px !important;
+}
+
 body.gaslamp-mode .desk-attached-track-bar,
 body.gaslamp-mode .gramophone-bar {
   background-color: #2B231B;
   border-color: rgba(240, 230, 210, 0.22);
-  border-left-color: #E06B64;
 }
 
 body.gaslamp-mode .gramophone-track-rail {
@@ -410,10 +414,11 @@ body.gaslamp-mode .gramophone-disc {
 
 .gramophone-waveform {
   flex: 1 1 auto;
-  height: 22px;
+  height: 20px;
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -421,9 +426,11 @@ body.gaslamp-mode .gramophone-disc {
   appearance: none;
   border: none;
   padding: 0;
-  flex: 1 1 0;
+  flex: 0 1 3px;
+  width: 3px;
+  max-width: 3px;
   min-width: 2px;
-  border-radius: 1px;
+  border-radius: 999px;
   background-color: rgba(36, 28, 24, 0.22);
   cursor: pointer;
   transform-origin: center;
@@ -469,11 +476,225 @@ body.gaslamp-mode .gramophone-wave-bar.is-active {
 @media (max-width: 720px) {
   .gramophone-waveform {
     height: 18px;
-    gap: 1.5px;
+    gap: 2px;
   }
 
   .gramophone-controls {
     gap: 4px;
+  }
+}
+
+.gramophone-bar.is-attached,
+html.gaslamp-mode .gramophone-bar.is-attached,
+body.gaslamp-mode .gramophone-bar.is-attached {
+  --attached-paper-bg: #FAF5EA;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  width: 100%;
+  padding: 8px 14px;
+  background-color: var(--attached-paper-bg) !important;
+  border: 1px solid rgba(43, 31, 23, 0.22) !important;
+  border-bottom: 1px dashed rgba(43, 31, 23, 0.26) !important;
+  box-shadow: none !important;
+  color: #2B1F17 !important;
+}
+
+.gramophone-bar.is-attached.stock-cream,
+html.gaslamp-mode .gramophone-bar.is-attached.stock-cream,
+body.gaslamp-mode .gramophone-bar.is-attached.stock-cream {
+  --attached-paper-bg: #FAF5EA;
+  background-color: #FAF5EA !important;
+}
+
+.gramophone-bar.is-attached.stock-parchment,
+html.gaslamp-mode .gramophone-bar.is-attached.stock-parchment,
+body.gaslamp-mode .gramophone-bar.is-attached.stock-parchment {
+  --attached-paper-bg: #F2E6CC;
+  background-color: #F2E6CC !important;
+}
+
+.gramophone-bar.is-attached.stock-foreign,
+html.gaslamp-mode .gramophone-bar.is-attached.stock-foreign,
+body.gaslamp-mode .gramophone-bar.is-attached.stock-foreign {
+  --attached-paper-bg: #F4EFE3;
+  background-color: #F4EFE3 !important;
+}
+
+.gramophone-bar.is-attached.stock-botanical,
+html.gaslamp-mode .gramophone-bar.is-attached.stock-botanical,
+body.gaslamp-mode .gramophone-bar.is-attached.stock-botanical {
+  --attached-paper-bg: #EFECE0;
+  background-color: #EFECE0 !important;
+}
+
+.gramophone-bar.is-attached.stock-aged,
+html.gaslamp-mode .gramophone-bar.is-attached.stock-aged,
+body.gaslamp-mode .gramophone-bar.is-attached.stock-aged {
+  --attached-paper-bg: #E7D4AF;
+  background-color: #E7D4AF !important;
+}
+
+.gramophone-bar.is-attached.stock-lined,
+html.gaslamp-mode .gramophone-bar.is-attached.stock-lined,
+body.gaslamp-mode .gramophone-bar.is-attached.stock-lined {
+  --attached-paper-bg: #FAF6EC;
+  background-color: #FAF6EC !important;
+}
+
+.gramophone-bar.is-attached .gramophone-title,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-title,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-title {
+  color: #2B1F17 !important;
+}
+
+.gramophone-bar.is-attached .gramophone-artist,
+.gramophone-bar.is-attached .gramophone-clock,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-artist,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-artist,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-clock,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-clock {
+  color: #5E4E40 !important;
+}
+
+.gramophone-bar.is-attached .gramophone-disc,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-disc,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-disc {
+  border: 1.5px solid rgba(43, 31, 23, 0.28) !important;
+  background-color: rgba(43, 31, 23, 0.08) !important;
+  box-shadow: none !important;
+}
+
+.gramophone-bar.is-attached .gramophone-disc-fallback,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-disc-fallback,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-disc-fallback {
+  background-color: rgba(43, 31, 23, 0.08) !important;
+  color: #5E4E40 !important;
+}
+
+.gramophone-bar.is-attached .gramophone-disc-hole,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-disc-hole,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-disc-hole {
+  background-color: var(--attached-paper-bg, #FAF5EA) !important;
+  border-color: rgba(43, 31, 23, 0.28) !important;
+}
+
+.gramophone-bar.is-attached .gramophone-wave-bar,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-wave-bar,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-wave-bar {
+  background-color: rgba(43, 31, 23, 0.24) !important;
+}
+
+.gramophone-bar.is-attached .gramophone-wave-bar:hover,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-wave-bar:hover,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-wave-bar:hover {
+  background-color: rgba(134, 32, 29, 0.56) !important;
+}
+
+.gramophone-bar.is-attached .gramophone-wave-bar.is-active,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-wave-bar.is-active,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-wave-bar.is-active {
+  background-color: var(--dk-wax) !important;
+}
+
+.gramophone-bar.is-attached .gramophone-play-btn,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn {
+  border: 1px solid rgba(43, 31, 23, 0.3) !important;
+  border-radius: 3px !important;
+  background-color: transparent !important;
+  color: #2B1F17 !important;
+  clip-path: none !important;
+}
+
+.gramophone-bar.is-attached .gramophone-play-btn:hover:not(.ui-btn--wax):not(.btn-crimson),
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn:hover:not(.ui-btn--wax):not(.btn-crimson),
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn:hover:not(.ui-btn--wax):not(.btn-crimson) {
+  background-color: rgba(43, 31, 23, 0.06) !important;
+  border-color: rgba(43, 31, 23, 0.48) !important;
+  color: #2B1F17 !important;
+}
+
+.gramophone-bar.is-attached .gramophone-play-btn.ui-btn--wax,
+.gramophone-bar.is-attached .gramophone-play-btn.btn-crimson,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn.ui-btn--wax,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn.ui-btn--wax,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn.btn-crimson,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-play-btn.btn-crimson {
+  background-color: var(--dk-wax) !important;
+  border-color: var(--dk-wax) !important;
+  border-bottom-color: var(--dk-wax-ledge, #4D100E) !important;
+  color: #FAF4E8 !important;
+}
+
+.gramophone-bar.is-attached .gramophone-remove-btn,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn {
+  border: 1px solid rgba(134, 32, 29, 0.32) !important;
+  border-radius: 3px !important;
+  background-color: rgba(134, 32, 29, 0.06) !important;
+  color: #7A1F1F !important;
+  clip-path: none !important;
+}
+
+.gramophone-bar.is-attached .gramophone-remove-btn:hover,
+html.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn:hover,
+body.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn:hover {
+  background-color: var(--dk-wax) !important;
+  border-color: var(--dk-wax) !important;
+  color: #FAF4E8 !important;
+}
+
+.letter-sheet-frame:has(.gramophone-bar.is-attached) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.letter-sheet-frame:has(.gramophone-bar.is-attached) #letterSheet {
+  margin-top: 0;
+  border-top: none;
+}
+
+@media (max-width: 640px) {
+  .gramophone-bar.is-attached,
+  html.gaslamp-mode .gramophone-bar.is-attached,
+  body.gaslamp-mode .gramophone-bar.is-attached {
+    padding: 7px 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .gramophone-bar.is-attached .gramophone-info {
+    min-width: 0;
+  }
+
+  .gramophone-bar.is-attached .gramophone-wave-row {
+    gap: 6px;
+  }
+
+  .gramophone-bar.is-attached .gramophone-waveform {
+    min-width: 0;
+    overflow: hidden;
+    gap: 1.5px;
+  }
+
+  .gramophone-bar.is-attached .gramophone-wave-bar {
+    min-width: 1px;
+  }
+
+  .gramophone-bar.is-attached .gramophone-controls {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .gramophone-bar.is-attached .gramophone-controls .gramophone-play-btn,
+  .gramophone-bar.is-attached .gramophone-controls .gramophone-remove-btn {
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 7px !important;
+    font-size: 0.54rem !important;
   }
 }
 
@@ -788,9 +1009,67 @@ body.gaslamp-mode .gramophone-wave-bar.is-active {
 }
 
 .desk-toolbar {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
   border-color: rgba(36, 28, 24, 0.16);
+}
+
+.desk-toolbar-utils {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.desk-tool-btn {
+  appearance: none;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-family: var(--font-stamp);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.desk-tool-btn:hover {
+  background-color: var(--bg-card-hover);
+  border-color: var(--line-strong);
+  color: var(--fg-primary);
+}
+
+.desk-tool-btn:focus-visible {
+  outline: 1.5px solid var(--focus-ring, var(--wax-red));
+  outline-offset: 2px;
+}
+
+.desk-tool-btn--clear:hover {
+  background-color: rgba(134, 32, 29, 0.08);
+  border-color: rgba(134, 32, 29, 0.36);
+  color: var(--dk-wax);
+}
+
+html.gaslamp-mode .desk-tool-btn--clear:hover,
+body.gaslamp-mode .desk-tool-btn--clear:hover {
+  background-color: rgba(166, 43, 36, 0.18);
+  border-color: rgba(214, 92, 82, 0.44);
+  color: #F49E97;
 }
 
 .desk-toolbar .popover-trigger {
@@ -875,6 +1154,8 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
   }
 
   #view-desk .desk-toolbar {
+    flex-direction: column;
+    align-items: stretch;
     padding: 6px 8px;
     gap: 6px;
   }
@@ -884,6 +1165,24 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+
+  #view-desk .desk-toolbar .desk-toolbar-utils {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--line-subtle);
+  }
+
+  #view-desk .desk-toolbar .desk-tool-btn {
+    min-height: 30px;
+  }
+
+  #view-desk .desk-toolbar .desk-toolbar-utils:has(> :nth-child(2)) .desk-tool-btn {
+    flex: 1 1 0;
   }
 
   #view-desk .desk-toolbar .popover-trigger {
@@ -1519,9 +1818,23 @@ body.gaslamp-mode .dispatch-ledger-head {
 
 #letterSheet.letter-sheet .salutation-input::placeholder,
 #letterSheet.letter-sheet .closing-input::placeholder,
-#letterSheet.letter-sheet .signature-inline-input::placeholder {
-  color: inherit;
-  opacity: 0.56;
+#letterSheet.letter-sheet .signature-inline-input::placeholder,
+html.gaslamp-mode #letterSheet.letter-sheet .salutation-input::placeholder,
+body.gaslamp-mode #letterSheet.letter-sheet .salutation-input::placeholder,
+html.gaslamp-mode #letterSheet.letter-sheet .closing-input::placeholder,
+body.gaslamp-mode #letterSheet.letter-sheet .closing-input::placeholder,
+html.gaslamp-mode #letterSheet.letter-sheet .signature-inline-input::placeholder,
+body.gaslamp-mode #letterSheet.letter-sheet .signature-inline-input::placeholder {
+  color: rgba(43, 31, 23, 0.72) !important;
+  color: color-mix(in srgb, currentColor 70%, transparent) !important;
+  opacity: 1;
+}
+
+#letterSheet.letter-sheet .letter-rich-editor:empty::before,
+#letterSheet.letter-sheet .letter-rich-editor[data-empty="true"]::before {
+  color: rgba(43, 31, 23, 0.7);
+  color: color-mix(in srgb, currentColor 68%, transparent);
+  opacity: 1;
 }
 
 #letterSheet.letter-sheet .salutation-input:hover,
@@ -1547,13 +1860,160 @@ body.gaslamp-mode .dispatch-ledger-head {
   flex-shrink: 0;
 }
 
+#letterSheet.letter-sheet .letterhead-monogram {
+  border: 1px solid rgba(43, 31, 23, 0.34);
+  border-color: color-mix(in srgb, #2B1F17 34%, transparent);
+  border-radius: 3px;
+  padding: 4px 14px;
+  letter-spacing: 0.18em;
+  color: #3A2C22;
+  font-variant-numeric: tabular-nums;
+}
+
+#letterSheet.letter-sheet .letterhead-monogram.letterhead-monogram--indic {
+  letter-spacing: 0.02em;
+}
+
+#letterSheet.letter-sheet .letter-signoff-block {
+  padding-bottom: 14px;
+}
+
+#letterSheet.letter-sheet .signoff-right {
+  flex: 0 1 240px;
+  max-width: min(240px, 100%);
+  width: auto;
+  padding-right: 0;
+  padding-bottom: 0;
+}
+
 #letterSheet.letter-sheet .signature-inline-input {
   text-align: right;
   background: transparent;
   border: none;
+  border-bottom: 1px dashed rgba(43, 31, 23, 0.28);
+  border-bottom: 1px dashed color-mix(in srgb, currentColor 28%, transparent);
   width: 100%;
-  padding: 1px 0;
+  padding: 3px 4px 4px 4px;
   color: inherit;
+}
+
+#letterSheet.letter-sheet .signature-inline-input:focus,
+html.gaslamp-mode #letterSheet.letter-sheet .signature-inline-input:focus,
+body.gaslamp-mode #letterSheet.letter-sheet .signature-inline-input:focus {
+  border-bottom: 1px solid rgba(43, 31, 23, 0.6) !important;
+  border-bottom-color: color-mix(in srgb, currentColor 60%, transparent) !important;
+  box-shadow: none;
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  #letterSheet.letter-sheet .letter-signoff-block {
+    padding-inline: 18px;
+    padding-bottom: 16px;
+  }
+
+  #letterSheet.letter-sheet .signoff-right {
+    flex: 0 1 240px;
+    max-width: min(240px, 100%);
+    width: auto;
+    padding-right: 0;
+    padding-bottom: 0;
+  }
+}
+
+#letterSheet.letter-sheet.stock-lined .vintage-textarea,
+#readerModal .letter-sheet.stock-lined .reader-clean-body {
+  padding-inline-start: 22px;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 0,
+      transparent 10px,
+      rgba(156, 72, 68, 0.22) 10px,
+      rgba(156, 72, 68, 0.22) 11px,
+      transparent 11px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(110, 126, 144, 0.28) 31px,
+      rgba(110, 126, 144, 0.28) 32px
+    );
+  background-size: 100% 100%, 100% 32px;
+  background-position: 0 0, 0 0;
+}
+
+html.gaslamp-mode #letterSheet.letter-sheet.stock-lined .vintage-textarea,
+body.gaslamp-mode #letterSheet.letter-sheet.stock-lined .vintage-textarea,
+html.gaslamp-mode #readerModal .letter-sheet.stock-lined .reader-clean-body,
+body.gaslamp-mode #readerModal .letter-sheet.stock-lined .reader-clean-body {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 0,
+      transparent 10px,
+      rgba(134, 52, 48, 0.24) 10px,
+      rgba(134, 52, 48, 0.24) 11px,
+      transparent 11px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 31px,
+      rgba(92, 102, 114, 0.3) 31px,
+      rgba(92, 102, 114, 0.3) 32px
+    );
+}
+
+#letterSheet.letter-sheet.stock-lined[class*="font-bn-"] .vintage-textarea,
+#readerModal .letter-sheet.stock-lined[class*="font-bn-"] .reader-clean-body {
+  line-height: 36px !important;
+  padding-top: 2px;
+  padding-bottom: 0;
+  padding-inline-start: 22px;
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 0,
+      transparent 10px,
+      rgba(156, 72, 68, 0.22) 10px,
+      rgba(156, 72, 68, 0.22) 11px,
+      transparent 11px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 35px,
+      rgba(110, 126, 144, 0.28) 35px,
+      rgba(110, 126, 144, 0.28) 36px
+    );
+  background-size: 100% 100%, 100% 36px;
+  background-position: 0 0, 0 2px;
+}
+
+html.gaslamp-mode #letterSheet.letter-sheet.stock-lined[class*="font-bn-"] .vintage-textarea,
+body.gaslamp-mode #letterSheet.letter-sheet.stock-lined[class*="font-bn-"] .vintage-textarea,
+html.gaslamp-mode #readerModal .letter-sheet.stock-lined[class*="font-bn-"] .reader-clean-body,
+body.gaslamp-mode #readerModal .letter-sheet.stock-lined[class*="font-bn-"] .reader-clean-body {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 0,
+      transparent 10px,
+      rgba(134, 52, 48, 0.24) 10px,
+      rgba(134, 52, 48, 0.24) 11px,
+      transparent 11px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 35px,
+      rgba(92, 102, 114, 0.3) 35px,
+      rgba(92, 102, 114, 0.3) 36px
+    );
+  background-size: 100% 100%, 100% 36px;
+  background-position: 0 0, 0 2px;
 }
 
 .postcard-sender-fields.is-single {

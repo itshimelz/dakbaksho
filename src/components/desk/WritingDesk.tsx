@@ -669,9 +669,12 @@ export const WritingDesk = React.memo(function WritingDesk({
   const activeSenderDisplay = draft.anonymous
     ? (draft.anonymousAlias?.trim() || '')
     : draft.senderName.trim() || defaultSignedInSenderName || publicSenderAddress;
-  const monogramLabel = formatMonogram(
-    draft.anonymous ? activeSenderDisplay || 'A C' : activeSenderDisplay || 'C'
-  );
+  const rawMonogramSource = draft.anonymous
+    ? activeSenderDisplay || 'A C'
+    : activeSenderDisplay || 'C';
+  const monogramLabel = /^[A-Z]{2}-\d{4}-[A-Z0-9]+$/i.test(rawMonogramSource)
+    ? rawMonogramSource.slice(0, 2).toUpperCase()
+    : formatMonogram(rawMonogramSource).replace(/^([A-Z])\.$/, '$1');
   const monogramIsIndic = hasNonAscii(monogramLabel);
   const monogram = `${monogramLabel} · ${new Date().getFullYear()}`;
   const previewTheme = useMemo(() => {
@@ -1688,15 +1691,47 @@ export const WritingDesk = React.memo(function WritingDesk({
                 onSelectTrack={(track) => onDraftChange({ attachedTrack: track })}
               />
             </div>
+            {(canInsertRandomNote || !isBodyEmpty) && (
+              <div className="desk-toolbar-utils">
+                {canInsertRandomNote && (
+                  <button
+                    type="button"
+                    className="desk-tool-btn"
+                    title={
+                      selectedFontLang === 'bn'
+                        ? 'Insert a random short Bengali postcard note'
+                        : 'Insert a random short English postcard note'
+                    }
+                    onClick={() => {
+                      if (!canInsertRandomNote) return;
+                      const nextNote = pickRandomDeskNote(
+                        promptLang,
+                        activeRandomNote?.id ?? null,
+                        randomPromptsPool
+                      );
+                      setActiveRandomNote(nextNote);
+                      onDraftChange({ body: nextNote.body });
+                    }}
+                  >
+                    Random
+                  </button>
+                )}
+                {!isBodyEmpty && (
+                  <button
+                    type="button"
+                    className="desk-tool-btn desk-tool-btn--clear"
+                    onClick={() => {
+                      setActiveRandomNote(null);
+                      onDraftChange({ body: '' });
+                      bodyEditorRef.current?.focus();
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-
-          {draft.attachedTrack && (
-            <LetterGramophoneBar
-              track={draft.attachedTrack}
-              compact
-              onRemove={() => onDraftChange({ attachedTrack: null })}
-            />
-          )}
 
           {replyLabel && (
             <div id="replyContextBar" className="reply-context-bar visible" role="status">
@@ -1714,6 +1749,15 @@ export const WritingDesk = React.memo(function WritingDesk({
           )}
 
           <div className="letter-sheet-frame">
+            {draft.attachedTrack && (
+              <LetterGramophoneBar
+                track={draft.attachedTrack}
+                compact
+                attached
+                paperStock={draft.paper}
+                onRemove={() => onDraftChange({ attachedTrack: null })}
+              />
+            )}
             <div
               id="letterSheet"
               className={`letter-sheet ${draft.paper} ${draft.frame} ${draft.ink} ${draft.font}`}
@@ -1774,52 +1818,9 @@ export const WritingDesk = React.memo(function WritingDesk({
               </div>
 
               <div className="letter-body-field">
-                <div className="letter-body-head">
-                  <label
-                    htmlFor="letterBody"
-                    className="sr-only"
-                  >
-                    Correspondence
-                  </label>
-                  <div className="letter-body-tools">
-                    {canInsertRandomNote && (
-                      <button
-                        type="button"
-                        className="icon-btn compact-chip-btn"
-                        title={
-                          selectedFontLang === 'bn'
-                            ? 'Insert a random short Bengali postcard note'
-                            : 'Insert a random short English postcard note'
-                        }
-                        onClick={() => {
-                          if (!canInsertRandomNote) return;
-                          const nextNote = pickRandomDeskNote(
-                            promptLang,
-                            activeRandomNote?.id ?? null,
-                            randomPromptsPool
-                          );
-                          setActiveRandomNote(nextNote);
-                          onDraftChange({ body: nextNote.body });
-                        }}
-                      >
-                        Random
-                      </button>
-                    )}
-                    {!isBodyEmpty && (
-                      <button
-                        type="button"
-                        className="icon-btn compact-chip-btn"
-                        onClick={() => {
-                          setActiveRandomNote(null);
-                          onDraftChange({ body: '' });
-                          bodyEditorRef.current?.focus();
-                        }}
-                      >
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <label htmlFor="letterBody" className="sr-only">
+                  Correspondence
+                </label>
                 <div
                   id="letterBody"
                   ref={bodyEditorRef}

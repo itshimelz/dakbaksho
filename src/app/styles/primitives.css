@@ -3400,7 +3400,7 @@ body.gaslamp-mode .letter-sheet .letter-heading-input {
   background-color: var(--bg-card-inset);
 }
 
-body.gaslamp-mode input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.letter-heading-input),
+body.gaslamp-mode input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.letter-heading-input):not(.postcard-line-input):not(.salutation-input):not(.closing-input):not(.signature-inline-input),
 body.gaslamp-mode textarea:not(.letter-body-input),
 body.gaslamp-mode select {
   background-color: var(--input-bg);
@@ -3408,7 +3408,7 @@ body.gaslamp-mode select {
   color: var(--fg-primary);
 }
 
-body.gaslamp-mode input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+body.gaslamp-mode input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.letter-heading-input):not(.postcard-line-input):not(.salutation-input):not(.closing-input):not(.signature-inline-input):focus,
 body.gaslamp-mode textarea:not(.letter-body-input):focus,
 body.gaslamp-mode select:focus {
   border-color: var(--input-focus);
@@ -7265,6 +7265,25 @@ body.gaslamp-mode .desk-sheet-statusbar .word-count.at-limit {
   color: #E66E6A;
 }
 
+html.gaslamp-mode #view-desk .desk-sheet-statusbar .draft-pill,
+body.gaslamp-mode #view-desk .desk-sheet-statusbar .draft-pill,
+html.gaslamp-mode .desk-sheet-statusbar .draft-pill,
+body.gaslamp-mode .desk-sheet-statusbar .draft-pill,
+html.gaslamp-mode #view-desk .desk-sheet-statusbar .word-count,
+body.gaslamp-mode #view-desk .desk-sheet-statusbar .word-count,
+html.gaslamp-mode .desk-sheet-statusbar .word-count,
+body.gaslamp-mode .desk-sheet-statusbar .word-count {
+  color: #D8CBB6;
+}
+
+html.gaslamp-mode .desk-sheet-statusbar .desk-default-chip.is-default,
+body.gaslamp-mode .desk-sheet-statusbar .desk-default-chip.is-default,
+html.gaslamp-mode .desk-default-chip.is-default,
+body.gaslamp-mode .desk-default-chip.is-default {
+  color: var(--fg-secondary);
+  opacity: 0.92;
+}
+
 @media (max-width: 720px) {
   #view-desk .desk-sheet-statusbar,
   .desk-sheet-statusbar {
@@ -8085,8 +8104,7 @@ html.gaslamp-mode .gramophone-bar,
 body.gaslamp-mode .gramophone-bar {
   background-color: var(--bg-card) !important;
   border: 1px solid var(--line-subtle) !important;
-  border-left: 3px solid var(--dk-wax) !important;
-  border-radius: 6px !important;
+  border-radius: 0 !important;
   color: var(--fg-primary) !important;
   box-shadow: none !important;
 }
@@ -8136,7 +8154,7 @@ body.gaslamp-mode .gramophone-track-fill {
 html.gaslamp-mode .gramophone-wave-bar,
 body.gaslamp-mode .gramophone-wave-bar {
   background-color: var(--line-strong) !important;
-  border-radius: 1px;
+  border-radius: 999px;
 }
 
 .gramophone-wave-bar:hover,

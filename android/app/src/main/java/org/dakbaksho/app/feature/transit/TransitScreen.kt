@@ -33,7 +33,6 @@ import org.dakbaksho.app.core.ui.ArchivalButtonVariant
 import org.dakbaksho.app.core.ui.ArchivalEmptyState
 import org.dakbaksho.app.core.ui.ArchivalEnvelopeCard
 import org.dakbaksho.app.core.ui.ArchivalEnvelopeSkeletonList
-import org.dakbaksho.app.core.ui.ArchivalSectionHeader
 import org.dakbaksho.app.core.ui.EnvelopeCardMode
 import org.dakbaksho.app.core.ui.SheetBodyFrame
 import org.dakbaksho.app.domain.model.LetterItem
@@ -73,6 +72,9 @@ fun TransitContent(
     }
     val recalledInfoText =
         "Recalled letters stay here for 7 days, then are removed automatically."
+    val errorMessage = state.errorMessage?.takeIf { it.isNotBlank() }
+    val showGuestStrip = !state.isSignedIn && state.guestPassUrl != null
+    val showHeader = errorMessage != null || showGuestStrip || state.hasAny
 
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
@@ -102,45 +104,37 @@ fun TransitContent(
                 bottom = bottomPadding + 12.dp,
             ),
         ) {
-            item(key = "transit_header", contentType = "header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(palette.parchment, RectangleShape)
-                        .padding(horizontal = 14.dp)
-                        .padding(top = 14.dp, bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    val headerMeta = when {
-                        !state.hasAny -> null
-                        state.inTransit.isNotEmpty() -> "${state.inTransit.size} active"
-                        else -> "${state.recalled.size} recalled"
-                    }
-                    ArchivalSectionHeader(
-                        title = "In Transit",
-                        meta = headerMeta,
-                    )
+            if (showHeader) {
+                item(key = "transit_header", contentType = "header") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(palette.parchment, RectangleShape)
+                            .padding(horizontal = 14.dp)
+                            .padding(top = 14.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (errorMessage != null) {
+                            TransitErrorBanner(
+                                message = errorMessage,
+                                retrying = state.isRefreshing,
+                                onRetry = onRetry,
+                            )
+                        }
 
-                    if (!state.errorMessage.isNullOrBlank()) {
-                        TransitErrorBanner(
-                            message = state.errorMessage,
-                            retrying = state.isRefreshing,
-                            onRetry = onRetry,
-                        )
-                    }
+                        if (showGuestStrip) {
+                            TransitGuestStrip(
+                                onCopyGuestPass = onCopyGuestPass,
+                            )
+                        }
 
-                    if (!state.isSignedIn && state.guestPassUrl != null) {
-                        TransitGuestStrip(
-                            onCopyGuestPass = onCopyGuestPass,
-                        )
-                    }
-
-                    if (state.hasAny) {
-                        TransitFilterToolbar(
-                            counts = state.counts,
-                            selected = state.selectedFilter,
-                            onSelect = onSelectFilter,
-                        )
+                        if (state.hasAny) {
+                            TransitFilterToolbar(
+                                counts = state.counts,
+                                selected = state.selectedFilter,
+                                onSelect = onSelectFilter,
+                            )
+                        }
                     }
                 }
             }
@@ -148,7 +142,9 @@ fun TransitContent(
             when {
                 state.isLoading && !state.hasAny -> {
                     item(key = "transit_loading", contentType = "loading") {
-                        SheetBodyFrame {
+                        SheetBodyFrame(
+                            modifier = Modifier.padding(top = if (showHeader) 0.dp else 14.dp),
+                        ) {
                             Box(modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) {
                                 ArchivalEnvelopeSkeletonList(count = 4)
                             }
@@ -158,7 +154,9 @@ fun TransitContent(
 
                 !state.hasAny -> {
                     item(key = "transit_empty", contentType = "empty") {
-                        SheetBodyFrame {
+                        SheetBodyFrame(
+                            modifier = Modifier.padding(top = if (showHeader) 0.dp else 14.dp),
+                        ) {
                             ArchivalEmptyState(
                                 title = "No dispatches in transit",
                                 description = "Every posted letter has reached its destination. Write a new letter from the Writing Desk or share your PO Box.",

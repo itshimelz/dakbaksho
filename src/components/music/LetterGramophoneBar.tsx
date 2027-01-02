@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AttachedMusicTrack } from '@/types/postal';
 import { Button } from '@/components/ui/primitives';
 
-const WAVEFORM_BAR_COUNT = 28;
+const WAVEFORM_BAR_COUNT = 40;
 
 function formatClock(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -34,10 +34,14 @@ function buildWaveformBars(seedText: string): number[] {
 export function LetterGramophoneBar({
   track,
   compact = false,
+  attached = false,
+  paperStock,
   onRemove,
 }: {
   track: AttachedMusicTrack;
   compact?: boolean;
+  attached?: boolean;
+  paperStock?: string;
   onRemove?: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -130,7 +134,7 @@ export function LetterGramophoneBar({
 
   return (
     <div
-      className={`gramophone-bar${compact ? ' is-compact' : ''}${playing ? ' is-playing' : ''}`}
+      className={`gramophone-bar${compact ? ' is-compact' : ''}${attached ? ' is-attached' : ''}${attached && paperStock ? ` ${paperStock}` : ''}${playing ? ' is-playing' : ''}`}
       role="region"
       aria-label={`Attached song: ${track.title} by ${track.artist}`}
     >
@@ -209,7 +213,16 @@ export function LetterGramophoneBar({
           aria-label={playing ? 'Pause attached song' : 'Play attached song'}
           onClick={togglePlay}
         >
-          <span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>
+          {playing ? (
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor" aria-hidden="true">
+              <rect x="2.25" y="1.75" width="2.25" height="7.5" rx="0.5" />
+              <rect x="6.5" y="1.75" width="2.25" height="7.5" rx="0.5" />
+            </svg>
+          ) : (
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor" aria-hidden="true">
+              <path d="M2.5 1.75L9.25 5.5L2.5 9.25V1.75Z" />
+            </svg>
+          )}
           <span>{playing ? 'Pause' : 'Play'}</span>
         </Button>
 
