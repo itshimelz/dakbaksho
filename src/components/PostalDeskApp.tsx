@@ -19,6 +19,7 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { WritingDesk } from '@/components/desk/WritingDesk';
 import { useReplyShareHandoff } from '@/components/desk/useReplyShareHandoff';
 import { Popover } from '@/components/ui/Popover';
+import { Button } from '@/components/ui/primitives';
 import { ConfirmProvider, useConfirm } from '@/components/ui/ConfirmDialog';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { DispatchBannerStack, type DispatchBannerItem } from '@/components/ui/DispatchBannerStack';
@@ -2564,20 +2565,20 @@ function PostalDeskAppInner({
                                 {req.requesterAddress} wants to connect.
                               </span>
                               <div className="notif-request-actions">
-                                <button
-                                  type="button"
-                                  className="icon-btn btn-crimson compact-chip-btn"
+                                <Button
+                                  variant="primary"
+                                  size="sm"
                                   onClick={() => void handleRespondContactRequest(req.requestId, 'accept')}
                                 >
                                   Accept
-                                </button>
-                                <button
-                                  type="button"
-                                  className="icon-btn compact-chip-btn"
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => void handleRespondContactRequest(req.requestId, 'decline')}
                                 >
                                   Decline
-                                </button>
+                                </Button>
                               </div>
                             </div>
                             <span className="notif-unread-dot" aria-hidden="true" />

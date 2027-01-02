@@ -4894,6 +4894,7 @@ body.gaslamp-mode .pwa-install-modal {
 .reader-toolbar .icon-btn:not(.btn-crimson),
 .reader-share-actions .icon-btn:not(.btn-crimson) {
   border-radius: 3px !important;
+  clip-path: none !important;
   border: 1px solid var(--btn-outline-border) !important;
   border-bottom-width: 2px !important;
   background-color: transparent !important;
@@ -5148,6 +5149,7 @@ body.gaslamp-mode .desk-tour-skip:hover {
 .desk-tour-btn,
 body.gaslamp-mode .desk-tour-btn {
   border-radius: 3px !important;
+  clip-path: none !important;
   border: 1px solid var(--btn-outline-border) !important;
   border-bottom-width: 2px !important;
   background-color: transparent !important;
@@ -5248,6 +5250,7 @@ body.gaslamp-mode .dispatch-banner-tag.tone-contact {
 
 .dispatch-banner-btn:not(.btn-crimson) {
   border-radius: 3px !important;
+  clip-path: none !important;
   border: 1px solid var(--btn-outline-border) !important;
   border-bottom-width: 2px !important;
   background-color: transparent !important;
@@ -5684,6 +5687,7 @@ body.gaslamp-mode .atlas-v2-toolbar .atlas-dim-seg .seg-btn.active {
 .atlas-motion-btn,
 body.gaslamp-mode .atlas-motion-btn {
   border-radius: 3px !important;
+  clip-path: none !important;
   border: 1px solid var(--btn-outline-border) !important;
   border-bottom-width: 2px !important;
   background-color: transparent !important;
@@ -7089,6 +7093,7 @@ body.gaslamp-mode .dispatch-disclosure-btn {
   padding: 0 10px !important;
   margin: 0 !important;
   border-radius: 3px !important;
+  clip-path: none !important;
   border: 1px solid var(--btn-outline-border) !important;
   border-bottom-width: 2px !important;
   background-color: transparent !important;
