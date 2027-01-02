@@ -360,9 +360,11 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
           <div className="desk-status-actions">
             <div className="desk-mobile-utils">
               {canInsertRandomNote && (
-                <button
+                <Button
                   type="button"
-                  className="desk-tool-btn desk-tool-btn--compact"
+                  variant="ghost"
+                  size="xs"
+                  className="desk-ghost-action"
                   title={
                     selectedFontLang === 'bn'
                       ? 'Insert a random short Bengali postcard note'
@@ -371,16 +373,18 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
                   onClick={onInsertRandomNote}
                 >
                   Random
-                </button>
+                </Button>
               )}
               {!isBodyEmpty && (
-                <button
+                <Button
                   type="button"
-                  className="desk-tool-btn desk-tool-btn--compact desk-tool-btn--clear"
+                  variant="ghost"
+                  size="xs"
+                  className="desk-ghost-action desk-ghost-action--clear"
                   onClick={onClearBody}
                 >
                   Clear
-                </button>
+                </Button>
               )}
             </div>
           </div>

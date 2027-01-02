@@ -293,9 +293,11 @@ export const DeskToolbar = React.memo(function DeskToolbar({
       {(canInsertRandomNote || !isBodyEmpty) && (
         <div className="desk-toolbar-utils">
           {canInsertRandomNote && (
-            <button
+            <Button
               type="button"
-              className="desk-tool-btn"
+              variant="ghost"
+              size="xs"
+              className="desk-ghost-action"
               title={
                 selectedFontLang === 'bn'
                   ? 'Insert a random short Bengali postcard note'
@@ -304,16 +306,18 @@ export const DeskToolbar = React.memo(function DeskToolbar({
               onClick={onInsertRandomNote}
             >
               Random
-            </button>
+            </Button>
           )}
           {!isBodyEmpty && (
-            <button
+            <Button
               type="button"
-              className="desk-tool-btn desk-tool-btn--clear"
+              variant="ghost"
+              size="xs"
+              className="desk-ghost-action desk-ghost-action--clear"
               onClick={onClearBody}
             >
               Clear
-            </button>
+            </Button>
           )}
         </div>
       )}

@@ -1033,92 +1033,46 @@ body.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn:hover {
   flex-shrink: 0;
 }
 
-.desk-tool-btn--compact {
+.desk-ghost-action {
+  padding-inline: 6px;
+  min-height: 26px;
   height: auto;
-  min-height: 28px;
-  padding: 4px 6px;
-  border: none;
-  border-radius: 3px;
-  background: transparent;
-  box-shadow: none;
-  font-size: 0.56rem;
-  letter-spacing: 0.05em;
-  color: var(--fg-secondary);
-}
-
-.desk-tool-btn--compact:hover,
-.desk-tool-btn--compact:active {
-  background: rgba(36, 28, 24, 0.07);
-  color: var(--fg-primary);
-}
-
-html.gaslamp-mode .desk-tool-btn--compact:hover,
-body.gaslamp-mode .desk-tool-btn--compact:hover,
-html.gaslamp-mode .desk-tool-btn--compact:active,
-body.gaslamp-mode .desk-tool-btn--compact:active {
-  background: rgba(235, 220, 195, 0.1);
-  color: var(--fg-primary);
-}
-
-.desk-tool-btn--compact.desk-tool-btn--clear {
-  color: rgba(140, 45, 35, 0.88);
-}
-
-html.gaslamp-mode .desk-tool-btn--compact.desk-tool-btn--clear,
-body.gaslamp-mode .desk-tool-btn--compact.desk-tool-btn--clear {
-  color: rgba(230, 138, 130, 0.9);
-}
-
-.desk-tool-btn--compact:focus-visible {
-  outline: 1.5px solid var(--focus-ring, var(--wax-red));
-  outline-offset: 0;
-  border: none;
-}
-
-.desk-tool-btn {
-  appearance: none;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line-subtle);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--fg-secondary);
-  font-family: var(--font-stamp);
   font-size: 0.62rem;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  cursor: pointer;
+  border-color: transparent;
+  background-color: transparent;
   box-shadow: none;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.desk-tool-btn:hover {
-  background-color: var(--bg-card-hover);
-  border-color: var(--line-strong);
-  color: var(--fg-primary);
+.desk-ghost-action--clear {
+  color: rgba(140, 45, 35, 0.9);
 }
 
-.desk-tool-btn:focus-visible {
-  outline: 1.5px solid var(--focus-ring, var(--wax-red));
-  outline-offset: 2px;
-}
-
-.desk-tool-btn--clear:hover {
+.desk-ghost-action--clear:hover:not(:disabled) {
   background-color: rgba(134, 32, 29, 0.08);
-  border-color: rgba(134, 32, 29, 0.36);
+  border-color: transparent;
   color: var(--dk-wax);
 }
 
-html.gaslamp-mode .desk-tool-btn--clear:hover,
-body.gaslamp-mode .desk-tool-btn--clear:hover {
+html.gaslamp-mode .desk-ghost-action--clear,
+body.gaslamp-mode .desk-ghost-action--clear {
+  color: rgba(230, 138, 130, 0.92);
+}
+
+html.gaslamp-mode .desk-ghost-action--clear:hover:not(:disabled),
+body.gaslamp-mode .desk-ghost-action--clear:hover:not(:disabled) {
   background-color: rgba(166, 43, 36, 0.18);
-  border-color: rgba(214, 92, 82, 0.44);
+  border-color: transparent;
   color: #F49E97;
+}
+
+@media (max-width: 960px) {
+  #view-desk .desk-ghost-action {
+    padding: 3px 5px;
+    min-height: 24px;
+    font-size: 0.56rem;
+    letter-spacing: 0.05em;
+  }
 }
 
 .desk-toolbar .popover-trigger {
