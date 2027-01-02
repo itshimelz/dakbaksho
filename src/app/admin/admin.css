@@ -830,20 +830,37 @@ body.gaslamp-mode .admin-root {
 .admin-stat-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
-  margin-top: 1rem;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
   padding-top: 0.85rem;
   border-top: 1px solid var(--admin-rule-soft);
+}
+
+.admin-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.admin-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin-bottom: 1.25rem;
 }
 
 .admin-mini-stat {
   display: flex;
   flex-direction: column;
-  gap: 0.16rem;
-  padding: 0.5rem 0.65rem;
+  justify-content: center;
+  gap: 0.14rem;
+  padding: 0.52rem 0.68rem;
   background: var(--bg-card-inset, var(--bg-page));
-  border: 1px solid var(--line-subtle);
+  border: 1px solid var(--admin-rule-soft);
   border-radius: 5px;
+  min-width: 0;
 }
 
 .admin-mini-label {
@@ -2771,8 +2788,9 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
     gap: 0.12rem;
   }
 
-  .admin-stat-strip {
-    grid-template-columns: 1fr;
+  .admin-stat-strip,
+  .admin-mini-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .admin-kv-row {
@@ -3020,6 +3038,10 @@ body.gaslamp-mode .admin-mod-textarea:focus-visible {
 }
 
 @media (max-width: 960px) {
+  .admin-panel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .admin-quota-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

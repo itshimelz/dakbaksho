@@ -320,15 +320,15 @@ export function AdminBroadcastsClient({
 
   return (
     <div className="admin-page">
-      <header className="admin-header">
+      <header className="admin-page-head">
         <div>
           <h1 className="admin-title">Push Broadcasts</h1>
-          <p className="admin-subtitle">
+          <p className="admin-page-subtitle">
             Send occasional announcements, feature updates, and celebratory notes to subscribed
             Web Push and Android FCM devices.
           </p>
         </div>
-        <div className="admin-header-actions">
+        <div className="admin-head-actions">
           <Button
             variant="outline"
             size="sm"
