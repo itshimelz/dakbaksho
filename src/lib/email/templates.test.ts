@@ -132,5 +132,6 @@ test('all email templates render the red pillar box crest instead of the envelop
     if (preset.ctaUrl) {
       assert.ok(preset.ctaUrl.startsWith('https://dakbaksho.org'));
     }
+    assert.ok(!preset.body.includes('ডাকবাক্স'));
   }
 });
