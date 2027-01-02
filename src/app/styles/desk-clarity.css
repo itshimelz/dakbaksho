@@ -1731,19 +1731,24 @@ body.gaslamp-mode .dispatch-ledger-head {
 .smooth-collapse {
   display: grid;
   grid-template-rows: 0fr;
+  min-height: 0;
+  overflow: hidden;
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
   width: 100%;
   transition:
     grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 190ms ease,
-    visibility 240ms;
+    visibility 240ms,
+    margin-bottom 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .smooth-collapse.is-open {
   grid-template-rows: 1fr;
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
 .smooth-collapse-inner {

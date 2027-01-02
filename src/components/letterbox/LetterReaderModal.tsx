@@ -548,6 +548,7 @@ export function LetterReaderModal({
           <div
             className={`smooth-collapse${showDetails ? ' is-open' : ''}`}
             aria-hidden={!showDetails}
+            inert={!showDetails}
           >
             <div className="smooth-collapse-inner">
               <div className="reader-details-drawer">
@@ -568,7 +569,11 @@ export function LetterReaderModal({
                   className="reader-details-hide-btn"
                   aria-label="Hide postal details"
                   title="Hide postal details"
-                  onClick={() => setShowDetails(false)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.blur();
+                    setShowDetails(false);
+                  }}
                 >
                   <ChevronUpIcon className="btn-svg-ico btn-ico-sm" />
                 </IconButton>

@@ -698,6 +698,10 @@ body:has(.sealed-stage) {
   flex-shrink: 0;
 }
 
+#readerModal.sealed-reader-host > .smooth-collapse {
+  margin-bottom: 0;
+}
+
 #readerModal.sealed-reader-host > .smooth-collapse.is-open {
   margin-bottom: 14px;
 }
