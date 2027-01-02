@@ -60,6 +60,7 @@ class SealedLinksViewModel(
     private var countdownTickerJob: Job? = null
     private var isScreenVisible: Boolean = false
     private var lastLoadedAtMs: Long = 0L
+    private var lastOwnerPoBox: String? = null
 
     val uiState: StateFlow<SealedLinksUiState> = combine(
         localState,
@@ -94,9 +95,19 @@ class SealedLinksViewModel(
 
     fun onScreenVisible() {
         isScreenVisible = true
-        val signedIn = shellStateRepository.chromeState.value.isSignedIn
-        if (!signedIn) {
+        val chrome = shellStateRepository.chromeState.value
+        val currentPoBox = if (chrome.isSignedIn) chrome.poBoxCode else null
+        if (lastOwnerPoBox != null && lastOwnerPoBox != currentPoBox) {
+            refreshJob?.cancel()
+            loadMoreJob?.cancel()
+            localState.value = SealedLinksLocalState(nowMs = clockMs())
+            lastLoadedAtMs = 0L
+        }
+        lastOwnerPoBox = currentPoBox
+        if (!chrome.isSignedIn) {
             stopCountdownTicker()
+            localState.value = SealedLinksLocalState(nowMs = clockMs())
+            lastLoadedAtMs = 0L
             return
         }
         val state = localState.value

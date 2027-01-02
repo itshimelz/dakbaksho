@@ -257,6 +257,9 @@ class WebViewSessionHost(
                 }
             }
             is DeskDestination.WebRoute -> {
+                if (!navCoordinator.isTrustedHttpsUrl(targetUrl)) {
+                    return
+                }
                 if (isPop && wv.canGoBack()) {
                     val history = wv.copyBackForwardList()
                     val previous = if (history.currentIndex > 0) {
@@ -458,7 +461,7 @@ class WebViewSessionHost(
             val selfWebView = this
             CookieManager.getInstance().apply {
                 setAcceptCookie(true)
-                setAcceptThirdPartyCookies(selfWebView, true)
+                setAcceptThirdPartyCookies(selfWebView, false)
             }
 
             val bridge = DakbakshoBridge(
@@ -501,18 +504,19 @@ class WebViewSessionHost(
                     view: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
-                    val uri = request?.url ?: return false
-                    if (uri.scheme == "https" && navCoordinator.isInternalHost(uri)) {
+                    val uri = request?.url ?: return true
+                    if (navCoordinator.isInternalHost(uri)) {
                         return false
                     }
                     if (uri.scheme == "http" || uri.scheme == "https" || uri.scheme == "mailto") {
                         navCoordinator.openExternal(activity, uri, launchActivitySafely)
                         return true
                     }
-                    return false
+                    return true
                 }
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    bridgeRef?.updateCurrentPageUrl(url)
                     if (isStaleSealedUrl(url) || isNativeScreenActive()) {
                         if (isStaleSealedUrl(url)) {
                             view?.stopLoading()
@@ -537,6 +541,7 @@ class WebViewSessionHost(
                     if (isStaleSealedUrl(url) || isNativeScreenActive()) {
                         return
                     }
+                    bridgeRef?.updateCurrentPageUrl(url)
                     viewModel.onPageFinished(url)
                     if (!url.isNullOrBlank() && url.startsWith("https://")) {
                         lastKnownUrl = url
@@ -556,6 +561,7 @@ class WebViewSessionHost(
 
                 override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                     super.doUpdateVisitedHistory(view, url, isReload)
+                    bridgeRef?.updateCurrentPageUrl(url)
                     if (isStaleSealedUrl(url) || isNativeScreenActive()) {
                         return
                     }

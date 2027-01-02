@@ -556,6 +556,9 @@ class MainActivity : ComponentActivity() {
         if (::webViewHost.isInitialized) {
             webViewHost.onResume()
         }
+        if (::transitViewModel.isInitialized) {
+            transitViewModel.onAppResumed()
+        }
         if (::appUpdater.isInitialized) {
             appUpdater.resumePendingInstallIfPermitted()
         }

@@ -126,7 +126,7 @@ class TransitViewModel(
                 }
             }
         } else {
-            syncTicker(hasInTransit = snapshotFlow.value.inTransit.isNotEmpty())
+            restartTicker(hasInTransit = snapshotFlow.value.inTransit.isNotEmpty())
         }
 
         if (!canSyncMailbox()) {
@@ -146,6 +146,17 @@ class TransitViewModel(
         }
     }
 
+    fun onAppResumed() {
+        if (!isScreenVisible) return
+        nowMsFlow.value = currentNowMs()
+        restartTicker(hasInTransit = snapshotFlow.value.inTransit.isNotEmpty())
+        if (!canSyncMailbox()) return
+        val isStale = clockMs() - lastSyncedAtMs > RESUME_SYNC_STALE_MS
+        if (refreshJob?.isActive != true && isStale) {
+            refresh(force = true, silent = true)
+        }
+    }
+
     fun onScreenHidden() {
         isScreenVisible = false
         stopTicker()
@@ -158,11 +169,21 @@ class TransitViewModel(
         isSignedInFlow.value = isSignedIn
         lastSyncedAtMs = 0L
         hasLoadedOnce = false
+        serverClockOffsetMs = 0L
+        snapshotFlow.value = TransitSnapshot(
+            incoming = emptyList(),
+            outgoing = emptyList(),
+            inTransit = emptyList(),
+            recalled = emptyList(),
+        )
+        stopTicker()
+        viewModelScope.launch {
+            lettersRepository.clearLocalCache()
+        }
         if (!isScreenVisible) return
         if (canSyncMailbox()) {
             refresh(force = true)
         } else {
-            stopTicker()
             localState.update {
                 it.copy(
                     isLoading = false,
@@ -347,6 +368,11 @@ class TransitViewModel(
         nowMsFlow.value = currentNowMs()
     }
 
+    private fun restartTicker(hasInTransit: Boolean) {
+        stopTicker()
+        syncTicker(hasInTransit = hasInTransit)
+    }
+
     private fun syncTicker(hasInTransit: Boolean) {
         if (!isScreenVisible || !hasInTransit) {
             stopTicker()
@@ -377,6 +403,7 @@ class TransitViewModel(
 
     companion object {
         private const val STALE_WINDOW_MS = 120_000L
+        private const val RESUME_SYNC_STALE_MS = 30_000L
         private const val DEFAULT_TICK_INTERVAL_MS = 1000L
         private const val FAST_WINDOW_THRESHOLD_MS = 10_000L
         private const val MAX_IDLE_TICK_MS = 60_000L

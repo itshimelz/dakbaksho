@@ -23,6 +23,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -47,6 +48,23 @@ class DakbakshoBridge(
     private val onGuestTokenChange: (String?) -> Unit = {},
 ) {
     private val appContext: Context = context.applicationContext
+    @Volatile
+    private var currentPageUrl: String? = null
+
+    fun updateCurrentPageUrl(url: String?) {
+        currentPageUrl = url
+    }
+
+    private fun isTrustedOrigin(): Boolean {
+        val raw = currentPageUrl ?: return false
+        if (raw.contains('\\')) return false
+        val parsed = raw.toHttpUrlOrNull() ?: return false
+        if (!parsed.isHttps || parsed.username.isNotEmpty() || parsed.password.isNotEmpty() || parsed.port != 443) {
+            return false
+        }
+        val host = parsed.host.lowercase()
+        return host == "dakbaksho.org" || host == "www.dakbaksho.org"
+    }
 
     companion object {
         const val CHANNEL_MAIL = "dakbaksho_mail"
@@ -54,6 +72,7 @@ class DakbakshoBridge(
         const val CHANNEL_CONTACTS = "dakbaksho_contacts"
         const val CHANNEL_SEALED_LINKS = "dakbaksho_sealed_links"
         const val CHANNEL_ANNOUNCEMENTS = "dakbaksho_announcements"
+        private const val MAX_BASE64_PAYLOAD_CHARS = 22_000_000
         private val ioExecutor = Executors.newSingleThreadExecutor()
 
         internal data class NotificationPresentation(
@@ -280,7 +299,8 @@ class DakbakshoBridge(
 
     @JavascriptInterface
     fun downloadAndInstallUpdate(url: String?) {
-        hostView()?.post { onDownloadAndInstallUpdate(url) }
+        if (!isTrustedOrigin()) return
+        hostView()?.post { onCheckForUpdate() }
     }
 
     @JavascriptInterface
@@ -399,14 +419,22 @@ class DakbakshoBridge(
 
     @JavascriptInterface
     fun saveBase64File(dataUrl: String?, filename: String?, mimeType: String?) {
-        if (dataUrl.isNullOrBlank()) {
+        if (!isTrustedOrigin()) return
+        if (dataUrl.isNullOrBlank() || dataUrl.length > MAX_BASE64_PAYLOAD_CHARS) {
             hostView()?.post {
                 Toast.makeText(appContext, "Could not prepare file to save.", Toast.LENGTH_SHORT).show()
             }
             return
         }
-        val safeName = (filename ?: "dakbaksho-export.png").replace(Regex("[^a-zA-Z0-9._-]"), "-")
-        val resolvedMime = mimeType?.ifBlank { "image/png" } ?: "image/png"
+        val allowedMimes = setOf("image/png", "image/jpeg", "image/webp", "text/plain", "application/json")
+        val normalizedMime = mimeType?.trim()?.lowercase()?.ifBlank { "image/png" } ?: "image/png"
+        val resolvedMime = if (normalizedMime in allowedMimes) normalizedMime else "image/png"
+        val safeName = (filename ?: "dakbaksho-export.png")
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .replace(Regex("[^a-zA-Z0-9._-]"), "-")
+            .take(80)
+            .ifBlank { "dakbaksho-export.png" }
         hostView()?.post {
             Toast.makeText(appContext, "Saving $safeName…", Toast.LENGTH_SHORT).show()
         }
@@ -457,7 +485,10 @@ class DakbakshoBridge(
     }
 
     @JavascriptInterface
-    fun getFcmToken(): String = DakbakshoMessagingService.getSavedToken(appContext).orEmpty()
+    fun getFcmToken(): String {
+        if (!isTrustedOrigin()) return ""
+        return DakbakshoMessagingService.getSavedToken(appContext).orEmpty()
+    }
 
     @JavascriptInterface
     fun requestNotificationPermission() {
@@ -466,7 +497,7 @@ class DakbakshoBridge(
 
     @JavascriptInterface
     fun showNotification(title: String?, body: String?, kind: String?, url: String?) {
-        if (!isNotificationsEnabled()) return
+        if (!isTrustedOrigin() || !isNotificationsEnabled()) return
         ensureNotificationChannels(appContext)
         val resolvedKind = kind?.ifBlank { "arrival" } ?: "arrival"
         val spec = notificationPresentationFor(resolvedKind)

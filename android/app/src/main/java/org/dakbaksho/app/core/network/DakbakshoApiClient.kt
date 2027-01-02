@@ -59,7 +59,10 @@ class DakbakshoApiClient(
         guestToken: String?,
         headers: Map<String, String>,
     ): ApiResponse = withContext(Dispatchers.IO) {
-        val fullUrl = if (path.startsWith("http")) path else "${baseUrl.trimEnd('/')}$path"
+        require(path.startsWith("/") && !path.startsWith("//") && !path.contains('\\')) {
+            "API requests must use relative paths"
+        }
+        val fullUrl = "${baseUrl.trimEnd('/')}$path"
         val builder = Request.Builder()
             .url(fullUrl)
             .header("Accept", "application/json")

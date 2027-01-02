@@ -11,6 +11,7 @@ interface AndroidReleaseManifest {
   minSupportedVersionCode: number;
   downloadUrl: string;
   releaseNotes: string;
+  sha256?: string;
 }
 
 const DEFAULT_MANIFEST: AndroidReleaseManifest = {
@@ -47,6 +48,10 @@ async function readStaticManifest(): Promise<AndroidReleaseManifest> {
         typeof parsed.releaseNotes === 'string' && parsed.releaseNotes.trim()
           ? parsed.releaseNotes.trim()
           : DEFAULT_MANIFEST.releaseNotes,
+      sha256:
+        typeof parsed.sha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(parsed.sha256.trim())
+          ? parsed.sha256.trim().toLowerCase()
+          : undefined,
     };
   } catch {
     return DEFAULT_MANIFEST;
@@ -61,6 +66,7 @@ async function handleGet() {
   const envVersionName = process.env.ANDROID_LATEST_VERSION_NAME?.trim();
   const envDownloadUrl = process.env.ANDROID_APK_URL?.trim();
   const envReleaseNotes = process.env.ANDROID_RELEASE_NOTES?.trim();
+  const envSha256 = process.env.ANDROID_APK_SHA256?.trim().toLowerCase();
 
   const payload: AndroidReleaseManifest = {
     latestVersionCode:
@@ -77,6 +83,11 @@ async function handleGet() {
         ? envDownloadUrl
         : fileManifest.downloadUrl,
     releaseNotes: envReleaseNotes || fileManifest.releaseNotes,
+    ...(envSha256 && /^[a-f0-9]{64}$/.test(envSha256)
+      ? { sha256: envSha256 }
+      : fileManifest.sha256
+        ? { sha256: fileManifest.sha256 }
+        : {}),
   };
 
   return NextResponse.json(payload, {

@@ -2,6 +2,7 @@ package org.dakbaksho.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -17,12 +18,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+
+private const val MAX_APK_DOWNLOAD_BYTES = 100L * 1024L * 1024L
 
 @Immutable
 data class AppUpdateInfo(
@@ -31,6 +36,7 @@ data class AppUpdateInfo(
     val minSupportedVersionCode: Int,
     val downloadUrl: String,
     val releaseNotes: String,
+    val sha256: String? = null,
 )
 
 @Immutable
@@ -59,6 +65,8 @@ class AppUpdater(
     private val downloadClient: OkHttpClient = baseHttpClient.newBuilder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -183,6 +191,9 @@ class AppUpdater(
                     }
                     val body = response.body ?: throw IllegalStateException("Empty response body")
                     val totalBytes = body.contentLength()
+                    if (totalBytes > MAX_APK_DOWNLOAD_BYTES) {
+                        throw IllegalStateException("Update package exceeds maximum allowed size")
+                    }
                     var downloadedBytes = 0L
                     var lastPct = -1
 
@@ -192,8 +203,11 @@ class AppUpdater(
                             while (true) {
                                 val read = input.read(buffer)
                                 if (read <= 0) break
-                                output.write(buffer, 0, read)
                                 downloadedBytes += read
+                                if (downloadedBytes > MAX_APK_DOWNLOAD_BYTES) {
+                                    throw IllegalStateException("Update package exceeds maximum allowed size")
+                                }
+                                output.write(buffer, 0, read)
                                 if (totalBytes > 0L) {
                                     val pct = ((downloadedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
                                     if (pct != lastPct) {
@@ -208,6 +222,13 @@ class AppUpdater(
                             output.flush()
                         }
                     }
+                }
+
+                val expectedSha = (_uiState.value as? AppUpdateUiState.Available)?.info?.sha256
+                    ?: fetchVersionInfo()?.sha256
+                if (!verifyDownloadedApk(targetFile, expectedSha)) {
+                    targetFile.delete()
+                    throw IllegalStateException("Update package integrity verification failed")
                 }
 
                 withContext(Dispatchers.Main) {
@@ -251,6 +272,7 @@ class AppUpdater(
             val minCode = json.optInt("minSupportedVersionCode", 1)
             val downloadUrl = json.optString("downloadUrl", "").trim()
             val releaseNotes = json.optString("releaseNotes", "").trim()
+            val sha256 = json.optString("sha256", "").trim().lowercase().takeIf { it.length == 64 }
             if (latestCode <= 0 || latestName.isEmpty() || !isTrustedUpdateUrl(downloadUrl)) {
                 return null
             }
@@ -260,14 +282,70 @@ class AppUpdater(
                 minSupportedVersionCode = minCode,
                 downloadUrl = downloadUrl,
                 releaseNotes = releaseNotes,
+                sha256 = sha256,
             )
         }
     }
 
     private fun isTrustedUpdateUrl(raw: String): Boolean {
-        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return false
-        val host = uri.host?.lowercase() ?: return false
-        return uri.scheme == "https" && (host == "dakbaksho.org" || host == "www.dakbaksho.org")
+        if (raw.contains('\\')) return false
+        val parsed = raw.toHttpUrlOrNull() ?: return false
+        if (!parsed.isHttps) return false
+        if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return false
+        if (parsed.port != 443) return false
+        val host = parsed.host.lowercase()
+        return host == "dakbaksho.org" || host == "www.dakbaksho.org"
+    }
+
+    private fun verifyDownloadedApk(apkFile: File, expectedSha256: String?): Boolean {
+        if (!apkFile.exists() || apkFile.length() <= 0L) return false
+        if (!expectedSha256.isNullOrBlank()) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            apkFile.inputStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    digest.update(buf, 0, read)
+                }
+            }
+            val actualHex = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actualHex.equals(expectedSha256, ignoreCase = true)) {
+                return false
+            }
+        }
+        val pm = appContext.packageManager
+        val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNATURES)
+        } ?: return false
+
+        if (archiveInfo.packageName != appContext.packageName) return false
+        val archiveVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archiveInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archiveInfo.versionCode.toLong()
+        }
+        if (archiveVersionCode <= BuildConfig.VERSION_CODE.toLong()) return false
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val installedInfo = runCatching {
+                pm.getPackageInfo(appContext.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            }.getOrNull() ?: return false
+            val archiveSigners = archiveInfo.signingInfo?.apkContentsSigners?.map {
+                MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).toList()
+            }?.toSet().orEmpty()
+            val installedSigners = installedInfo.signingInfo?.apkContentsSigners?.map {
+                MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).toList()
+            }?.toSet().orEmpty()
+            if (archiveSigners.isEmpty() || installedSigners.isEmpty() || archiveSigners.intersect(installedSigners).isEmpty()) {
+                return false
+            }
+        }
+        return true
     }
 
     private fun installApkOrRequestPermission(apkFile: File) {

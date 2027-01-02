@@ -420,4 +420,40 @@ class TransitViewModelTest {
         assertFalse(recalledCard.showTrackButton)
         assertFalse(recalledCard.showRecallButton)
     }
+
+    @Test
+    fun onAppResumed_snapsClockForwardAndRefreshesWhenStale() = runTest {
+        var nowMs = 1_767_000_000_000L
+        val letter = makeLetter(
+            id = "transit-resume-1",
+            direction = LetterDirection.INCOMING,
+            deliveryState = DeliveryState.IN_TRANSIT,
+            sentAtMs = nowMs - 92L * 60_000L,
+            arrivesAtMs = nowMs + 92L * 60_000L,
+        )
+        val repo = FakeLettersRepository(listOf(letter))
+        val vm = TransitViewModel(
+            observeTransitLettersUseCase = ObserveTransitLettersUseCase(repo),
+            recallLetterUseCase = RecallLetterUseCase(repo),
+            lettersRepository = repo,
+            clockMs = { nowMs },
+        )
+
+        vm.onScreenVisible()
+        runCurrent()
+        assertEquals(nowMs, vm.uiState.value.nowMs)
+        assertEquals(1, repo.syncCallCount)
+
+        nowMs += 44L * 60_000L
+        vm.onAppResumed()
+        runCurrent()
+
+        assertEquals(nowMs, vm.uiState.value.nowMs)
+        assertEquals(2, repo.syncCallCount)
+        assertEquals(true, repo.lastSyncForce)
+        val updatedCard = vm.uiState.value.incoming.single()
+            .toEnvelopeCardModel(nowMs = vm.uiState.value.nowMs, isRecalledMode = false)
+        assertEquals("48m remaining", updatedCard.remainingText)
+        vm.onScreenHidden()
+    }
 }

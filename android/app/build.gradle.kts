@@ -53,10 +53,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
         debug {
@@ -144,16 +142,4 @@ tasks.register<Copy>("copyReleaseApkToDownloads") {
     from(releaseApkFile)
     into(publicDownloadsDir)
     rename { "dakbaksho.apk" }
-}
-
-tasks.matching { it.name == "assembleRelease" }.configureEach {
-    doLast {
-        val src = releaseApkFile.get().asFile
-        if (src.exists()) {
-            val dest = publicDownloadsDir.file("dakbaksho.apk").asFile
-            dest.parentFile.mkdirs()
-            src.copyTo(dest, overwrite = true)
-            logger.lifecycle("Copied release APK to ${dest.absolutePath}")
-        }
-    }
 }

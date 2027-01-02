@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.browser.customtabs.CustomTabsIntent
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import kotlinx.coroutines.channels.Channel
@@ -102,15 +103,24 @@ class DeskNavCoordinator {
             ?: DeskDestination.Tab(DeskTab.DESK)
     }
 
-    fun isInternalHost(uri: Uri?): Boolean {
-        val host = uri?.host?.lowercase() ?: return false
+    fun isTrustedHttpsUrl(raw: String?): Boolean {
+        if (raw.isNullOrBlank() || raw.contains('\\')) return false
+        val parsed = raw.toHttpUrlOrNull() ?: return false
+        if (!parsed.isHttps) return false
+        if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return false
+        if (parsed.port != 443) return false
+        val host = parsed.host.lowercase()
         return host == "dakbaksho.org" || host == "www.dakbaksho.org"
+    }
+
+    fun isInternalHost(uri: Uri?): Boolean {
+        val raw = uri?.toString() ?: return false
+        return isTrustedHttpsUrl(raw)
     }
 
     fun resolveAllowedUrl(intent: Intent?): String? {
         val raw = intent?.getStringExtra("target_url") ?: intent?.dataString ?: return null
-        val uri = Uri.parse(raw)
-        return if (uri.scheme == "https" && isInternalHost(uri)) uri.toString() else null
+        return if (isTrustedHttpsUrl(raw)) raw else null
     }
 
     fun openExternal(

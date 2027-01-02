@@ -74,7 +74,7 @@ class FcmSyncCoordinator(
         if (!isPageLoadedOnce()) return
         val quoted = JSONObject.quote(token)
         evaluateScript(
-            "window.dispatchEvent(new CustomEvent('dakbaksho:fcm-token',{detail:{token:$quoted}}));",
+            "if(location.origin==='https://dakbaksho.org'||location.origin==='https://www.dakbaksho.org'){window.dispatchEvent(new CustomEvent('dakbaksho:fcm-token',{detail:{token:$quoted}}));}",
         )
     }
 
