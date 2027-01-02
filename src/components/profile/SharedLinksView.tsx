@@ -227,7 +227,6 @@ export function SharedLinksView({ user, onBackToProfile, onOpenDesk, onToast }: 
                 revoking={s.revokingSlug === item.slug}
                 unfreezing={s.unfreezingSlug === item.slug}
                 onPreview={(row) => setPreviewSlug(row.slug)}
-                onCopy={(row) => void s.copyLink(row)}
                 onShare={(row) => void s.shareLink(row)}
                 onUnfreeze={(row) => void s.unfreezeLink(row)}
                 onRequestRevoke={(row) => {

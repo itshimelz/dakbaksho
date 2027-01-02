@@ -4,7 +4,6 @@ import React from 'react';
 import {
   CheckIcon,
   ClockIcon,
-  CopyIcon,
   ShareIcon,
 } from '@/components/icons/PostalIcons';
 import { StampSvg } from '@/components/postal/StampSvg';
@@ -46,7 +45,6 @@ export interface SharedLinkRowProps {
   revoking: boolean;
   unfreezing?: boolean;
   onPreview: (item: SharedLinkListItem) => void;
-  onCopy: (item: SharedLinkListItem) => void;
   onShare: (item: SharedLinkListItem) => void;
   onUnfreeze?: (item: SharedLinkListItem) => void;
   onRequestRevoke: (item: SharedLinkListItem) => void;
@@ -60,7 +58,6 @@ export function SharedLinkRow({
   revoking,
   unfreezing = false,
   onPreview,
-  onCopy,
   onShare,
   onUnfreeze,
   onRequestRevoke,
@@ -213,27 +210,17 @@ export function SharedLinkRow({
                 variant="secondary"
                 size="sm"
                 className="shared-links-ctrl-btn"
-                aria-label={`Copy link for ${targetLabel}`}
+                aria-label={`Share or copy link for ${targetLabel}`}
                 leftIcon={
                   copied ? (
                     <CheckIcon className="btn-svg-ico btn-ico-sm" />
                   ) : (
-                    <CopyIcon className="btn-svg-ico btn-ico-sm" />
+                    <ShareIcon className="btn-svg-ico btn-ico-sm" />
                   )
                 }
-                onClick={() => onCopy(item)}
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="shared-links-ctrl-btn"
-                aria-label={`Share link for ${targetLabel}`}
-                leftIcon={<ShareIcon className="btn-svg-ico btn-ico-sm" />}
                 onClick={() => onShare(item)}
               >
-                Share
+                {copied ? 'Copied' : 'Share'}
               </Button>
               <button
                 type="button"

@@ -6557,7 +6557,6 @@ body.gaslamp-mode .settings-card .settings-card-inner {
    ========================================================================== */
 
 /* 1. Remove Bold 2px White Borders Across UI Chrome (Headers, Cards, Sheets, Popovers) */
-.shared-links-bar,
 .shared-links-feedback,
 .shared-links-empty,
 .social-profile-sheet,
@@ -6565,7 +6564,6 @@ body.gaslamp-mode .settings-card .settings-card-inner {
 .calling-card-preview,
 .public-card-frame,
 .profile-subnav-bar,
-body.gaslamp-mode .shared-links-bar,
 body.gaslamp-mode .shared-links-feedback,
 body.gaslamp-mode .shared-links-empty,
 body.gaslamp-mode .social-profile-sheet,
@@ -6577,6 +6575,17 @@ body.gaslamp-mode .profile-subnav-bar {
   border: 1px solid var(--line-subtle) !important;
   border-radius: 6px !important;
   box-shadow: none !important;
+  color: var(--fg-primary) !important;
+}
+
+.shared-links-bar,
+body.gaslamp-mode .shared-links-bar,
+html.gaslamp-mode .shared-links-bar {
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 0 !important;
   color: var(--fg-primary) !important;
 }
 
