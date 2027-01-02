@@ -1,4 +1,6 @@
 .popover-panel.always-popover {
+  display: flex;
+  flex-direction: column;
   padding: 10px 12px;
 }
 
@@ -50,6 +52,10 @@
   padding-inline-end: 0;
 }
 
+.popover-panel.always-popover:has(> .popover-footer) > :not(.popover-header):not(.popover-footer):not(.notif-footer) {
+  max-height: calc(var(--always-popover-max-height, calc(100vh - 96px)) - 104px);
+}
+
 .popover-panel.always-popover > .popover-footer,
 .popover-panel.always-popover > .notif-footer {
   flex: 0 0 auto;
@@ -63,6 +69,34 @@
   margin-top: 8px;
   border-top: 1px solid var(--rule-light);
   background-color: var(--parchment);
+}
+
+.popover-default-footer {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popover-default-hint {
+  font-family: var(--font-stamp);
+  font-size: 0.56rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popover-default-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.popover-default-btn.is-default {
+  opacity: 0.72;
 }
 
 .popover-panel.always-popover .notif-mark-read-btn {

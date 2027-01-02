@@ -19,6 +19,7 @@ import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
 import { MusicPickerPopover } from '@/components/music/MusicPickerPopover';
+import { Button } from '@/components/ui/primitives';
 import type { DeskDraft } from '@/types/desk';
 import type {
   AttachedMusicTrack,
@@ -44,6 +45,9 @@ export interface DeskToolbarProps {
   canInsertRandomNote: boolean;
   isBodyEmpty: boolean;
   selectedFontLang: 'en' | 'bn';
+  hasSavedDefaultTheme: boolean;
+  isUsingDefaultTheme: boolean;
+  onApplyDefaultTheme: () => void;
   onTogglePopover: (target: 'stationery' | 'stamp' | 'music') => void;
   onClosePopover: () => void;
   onPickStyle: (patch: Partial<DeskDraft>, sound?: 'paper' | 'stamp') => void;
@@ -66,6 +70,9 @@ export const DeskToolbar = React.memo(function DeskToolbar({
   canInsertRandomNote,
   isBodyEmpty,
   selectedFontLang,
+  hasSavedDefaultTheme,
+  isUsingDefaultTheme,
+  onApplyDefaultTheme,
   onTogglePopover,
   onClosePopover,
   onPickStyle,
@@ -97,6 +104,27 @@ export const DeskToolbar = React.memo(function DeskToolbar({
             title="Stationery & script"
             triggerRef={stationeryTriggerRef}
             alwaysPopover
+            footer={
+              hasSavedDefaultTheme ? (
+                <div className="popover-default-footer">
+                  <span className="popover-default-hint">
+                    {isUsingDefaultTheme ? 'Using saved default' : 'Reset to saved style'}
+                  </span>
+                  <Button
+                    type="button"
+                    id="useDefaultThemeBtn"
+                    variant={isUsingDefaultTheme ? 'ghost' : 'outline'}
+                    size="xs"
+                    className={`popover-default-btn${isUsingDefaultTheme ? ' is-default' : ''}`}
+                    aria-pressed={isUsingDefaultTheme}
+                    disabled={isUsingDefaultTheme}
+                    onClick={onApplyDefaultTheme}
+                  >
+                    {isUsingDefaultTheme ? 'Default style' : 'Use default'}
+                  </Button>
+                </div>
+              ) : undefined
+            }
           >
             <div className="style-popover-stack">
               <div className="popover-section style-group-box">

@@ -49,9 +49,6 @@ export interface DeskPaperSheetProps {
   lastValidBodyHtmlRef: React.MutableRefObject<string>;
   draftPill: string;
   wordCount: number;
-  hasSavedDefaultTheme: boolean;
-  isUsingDefaultTheme: boolean;
-  onApplyDefaultTheme: () => void;
   canInsertRandomNote: boolean;
   isBodyEmpty: boolean;
   selectedFontLang: 'en' | 'bn';
@@ -91,9 +88,6 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
   lastValidBodyHtmlRef,
   draftPill,
   wordCount,
-  hasSavedDefaultTheme,
-  isUsingDefaultTheme,
-  onApplyDefaultTheme,
   canInsertRandomNote,
   isBodyEmpty,
   selectedFontLang,
@@ -362,50 +356,33 @@ export const DeskPaperSheet = React.memo(function DeskPaperSheet({
             </div>
           </div>
         </div>
-        {(hasSavedDefaultTheme || canInsertRandomNote || !isBodyEmpty) && (
+        {(canInsertRandomNote || !isBodyEmpty) && (
           <div className="desk-status-actions">
-            {(canInsertRandomNote || !isBodyEmpty) && (
-              <div className="desk-mobile-utils">
-                {canInsertRandomNote && (
-                  <button
-                    type="button"
-                    className="desk-tool-btn desk-tool-btn--compact"
-                    title={
-                      selectedFontLang === 'bn'
-                        ? 'Insert a random short Bengali postcard note'
-                        : 'Insert a random short English postcard note'
-                    }
-                    onClick={onInsertRandomNote}
-                  >
-                    Random
-                  </button>
-                )}
-                {!isBodyEmpty && (
-                  <button
-                    type="button"
-                    className="desk-tool-btn desk-tool-btn--compact desk-tool-btn--clear"
-                    onClick={onClearBody}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            )}
-            {hasSavedDefaultTheme && (
-              <button
-                type="button"
-                id="useDefaultThemeBtn"
-                className={`desk-default-chip${isUsingDefaultTheme ? ' is-default' : ''}`}
-                aria-pressed={isUsingDefaultTheme}
-                disabled={isUsingDefaultTheme}
-                onClick={onApplyDefaultTheme}
-              >
-                <span className="desk-status-full-label">
-                  {isUsingDefaultTheme ? 'Default style' : 'Use default'}
-                </span>
-                <span className="desk-status-short-label">Default</span>
-              </button>
-            )}
+            <div className="desk-mobile-utils">
+              {canInsertRandomNote && (
+                <button
+                  type="button"
+                  className="desk-tool-btn desk-tool-btn--compact"
+                  title={
+                    selectedFontLang === 'bn'
+                      ? 'Insert a random short Bengali postcard note'
+                      : 'Insert a random short English postcard note'
+                  }
+                  onClick={onInsertRandomNote}
+                >
+                  Random
+                </button>
+              )}
+              {!isBodyEmpty && (
+                <button
+                  type="button"
+                  className="desk-tool-btn desk-tool-btn--compact desk-tool-btn--clear"
+                  onClick={onClearBody}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

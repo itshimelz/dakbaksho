@@ -1033,10 +1033,6 @@ body.gaslamp-mode .gramophone-bar.is-attached .gramophone-remove-btn:hover {
   flex-shrink: 0;
 }
 
-.desk-status-short-label {
-  display: none;
-}
-
 .desk-tool-btn--compact {
   height: auto;
   min-height: 28px;
@@ -1236,43 +1232,8 @@ body.gaslamp-mode .dispatch-banner-stack.is-single-banner .dispatch-banner-card 
     display: inline-flex;
   }
 
-  #view-desk .desk-status-full-label,
   #view-desk .desk-sheet-statusbar .word-count-unit {
     display: none;
-  }
-
-  #view-desk .desk-status-short-label {
-    display: inline;
-  }
-
-  #view-desk .desk-sheet-statusbar .desk-default-chip {
-    min-height: 28px;
-    height: auto;
-    padding: 4px 6px;
-    border: none;
-    border-radius: 3px;
-    background: transparent;
-    box-shadow: none;
-    font-size: 0.56rem;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  #view-desk .desk-sheet-statusbar .desk-mobile-utils + .desk-default-chip {
-    margin-inline-start: 2px;
-    padding-inline-start: 7px;
-    border-inline-start: 1px solid var(--line-subtle);
-  }
-
-  #view-desk .desk-sheet-statusbar .desk-default-chip:hover:not(:disabled),
-  #view-desk .desk-sheet-statusbar .desk-default-chip:active:not(:disabled) {
-    background: rgba(36, 28, 24, 0.07);
-  }
-
-  html.gaslamp-mode #view-desk .desk-sheet-statusbar .desk-default-chip:hover:not(:disabled),
-  body.gaslamp-mode #view-desk .desk-sheet-statusbar .desk-default-chip:hover:not(:disabled) {
-    background: rgba(235, 220, 195, 0.1);
   }
 
   #view-desk .desk-toolbar .popover-trigger {
