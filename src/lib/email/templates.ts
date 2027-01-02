@@ -89,11 +89,11 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
             <td class="mobile-pad" bgcolor="#FFFFFF" style="padding:4px 36px 26px 36px; background-color:#FFFFFF;">
               <table role="presentation" class="cta-table" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                 <tr>
-                  <td align="center" bgcolor="#86201D" style="background-color:#86201D; border:1px solid #86201D; border-bottom:3px solid #4D100E; border-radius:2px; -webkit-clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px); clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px);">
-                    <a class="cta-btn" href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:10px 20px; font-family:'Hind Siliguri','Noto Sans Bengali','Courier New',Courier,Arial,sans-serif; font-size:13px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#FAF4E8; text-decoration:none; mso-padding-alt:0;">
-                      <!--[if mso]><i style="letter-spacing:20px; mso-font-width:-100%; mso-text-raise:20pt;">&nbsp;</i><![endif]-->
-                      <span style="mso-text-raise:10pt;">${safeCtaLabel}</span>
-                      <!--[if mso]><i style="letter-spacing:20px; mso-font-width:-100%;">&nbsp;</i><![endif]-->
+                  <td align="center" bgcolor="#86201D" style="background-color:#86201D; border:1px solid #86201D; border-bottom:3px solid #4D100E; border-radius:2px;">
+                    <a class="cta-btn" href="${escapedCtaUrl}" target="_blank" style="display:inline-block; padding:12px 24px; font-family:'Hind Siliguri','Noto Sans Bengali','Courier New',Courier,Arial,sans-serif; font-size:14px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#FAF4E8; text-decoration:none; border-radius:2px; mso-padding-alt:0;">
+                      <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%; mso-text-raise:24pt;">&nbsp;</i><![endif]-->
+                      <span style="mso-text-raise:12pt;">${safeCtaLabel}</span>
+                      <!--[if mso]><i style="letter-spacing:24px; mso-font-width:-100%;">&nbsp;</i><![endif]-->
                     </a>
                   </td>
                 </tr>
@@ -185,8 +185,6 @@ function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessag
         text-align: left !important;
         padding-top: 14px !important;
       }
-    }
-    @media only screen and (max-width: 420px) {
       .cta-table,
       .cta-btn {
         width: 100% !important;
