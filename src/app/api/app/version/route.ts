@@ -87,5 +87,5 @@ async function handleGet() {
 }
 
 export async function GET() {
-  return withCacheControl(await handleGet(), CACHE_CONTROL.privateNoStore);
+  return withCacheControl(await handleGet(), CACHE_CONTROL.publicShort);
 }

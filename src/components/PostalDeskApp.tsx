@@ -210,6 +210,7 @@ import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import {
   isDevTestContact,
   isDevTestLetter,
+  isDevTestNotificationId,
   isDevTestRequestId,
   mergeDevTestContactRequests,
   mergeDevTestContacts,
@@ -531,6 +532,9 @@ function PostalDeskAppInner({
         prev?.poBox ||
         buildCanonicalPoBoxCode(sessionUser.homeCitySlug || 'dhaka'),
       handle: sessionUser.handle || prev?.handle || undefined,
+      emailVerified: Boolean(
+        (sessionUser as { emailVerified?: boolean }).emailVerified ?? prev?.emailVerified
+      ),
       defaultSeal: prev?.defaultSeal || 'rose',
       defaultWaxColor: prev?.defaultWaxColor || '#7A1F1F',
       defaultPaper: prev?.defaultPaper,
@@ -687,7 +691,7 @@ function PostalDeskAppInner({
 
   useEffect(() => {
     if (!hydrated) return;
-    saveContacts(contacts);
+    saveContacts(contacts.filter((c) => !isDevTestContact(c.poBox)));
   }, [hydrated, contacts]);
 
   useEffect(() => {
@@ -697,7 +701,7 @@ function PostalDeskAppInner({
 
   useEffect(() => {
     if (!hydrated) return;
-    saveNotifications(notifications);
+    saveNotifications(notifications.filter((n) => !isDevTestNotificationId(n.id)));
   }, [hydrated, notifications]);
 
   const syncFromServer = useCallback(
@@ -1749,7 +1753,7 @@ function PostalDeskAppInner({
         showToast('Unable to reach server right now');
       }
     },
-    [showToast, syncFromServer]
+    [incomingContactRequests, showToast, syncFromServer]
   );
 
   useEffect(() => {

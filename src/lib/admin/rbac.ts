@@ -125,7 +125,11 @@ export async function resolveAdminSession(
   }
 
   const email = normalizeAdminEmail(session.user.email);
-  if (process.env.ADMIN_REQUIRE_EMAIL_VERIFIED === 'true' && !session.user.emailVerified) {
+  const requireVerified =
+    process.env.NODE_ENV === 'production'
+      ? process.env.ADMIN_REQUIRE_EMAIL_VERIFIED !== 'false'
+      : process.env.ADMIN_REQUIRE_EMAIL_VERIFIED === 'true';
+  if (requireVerified && !session.user.emailVerified) {
     return { status: 'forbidden', email };
   }
 

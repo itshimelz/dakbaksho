@@ -134,6 +134,31 @@ export function SealedLinkViewer({
 
   const handleNoopCancel = useCallback(() => {}, []);
 
+  const isOpened = stage === 'OPENED';
+  const isLocked = stage === 'LOCKED_COUNTDOWN';
+
+  useEffect(() => {
+    if (linkStatus !== 'ok' || !payload || !envelopeRecord || isOpened || isLocked) return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(() => {
+        void loadSealedLetterView();
+      }, { timeout: 2500 });
+      return () => {
+        if (typeof win.cancelIdleCallback === 'function') {
+          win.cancelIdleCallback(idleId);
+        }
+      };
+    }
+    const timerId = window.setTimeout(() => {
+      void loadSealedLetterView();
+    }, 1500);
+    return () => window.clearTimeout(timerId);
+  }, [linkStatus, payload, envelopeRecord, isOpened, isLocked]);
+
   if (linkStatus === 'revoked') {
     return <SealedErrorView variant="revoked" />;
   }
@@ -159,31 +184,6 @@ export function SealedLinkViewer({
   const displayDate = mounted
     ? format1886Date(payload.sentAtMs)
     : formatUtcDateLabel(payload.sentAtMs);
-
-  const isOpened = stage === 'OPENED';
-  const isLocked = stage === 'LOCKED_COUNTDOWN';
-
-  useEffect(() => {
-    if (linkStatus !== 'ok' || isOpened || isLocked) return;
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      const idleId = win.requestIdleCallback(() => {
-        void loadSealedLetterView();
-      }, { timeout: 2500 });
-      return () => {
-        if (typeof win.cancelIdleCallback === 'function') {
-          win.cancelIdleCallback(idleId);
-        }
-      };
-    }
-    const timerId = window.setTimeout(() => {
-      void loadSealedLetterView();
-    }, 1500);
-    return () => window.clearTimeout(timerId);
-  }, [linkStatus, isOpened, isLocked]);
   const metaLine = [senderAddressBadge, senderCityLabel, displayDate]
     .filter(Boolean)
     .join(' · ');

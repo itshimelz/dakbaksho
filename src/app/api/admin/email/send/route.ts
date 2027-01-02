@@ -13,7 +13,7 @@ import {
 } from '@/lib/email/controls';
 import { ADMIN_EMAIL_TEMPLATE_IDS } from '@/lib/email/templates';
 import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
-import { checkRateLimit } from '@/lib/security/rate-limit';
+import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +75,20 @@ export async function GET(request: NextRequest) {
   try {
     const lookupQuery = request.nextUrl.searchParams.get('lookup');
     if (lookupQuery !== null) {
+      const rl = await checkPersistentRateLimit(
+        `rl:admin:email:lookup:${authResult.principal.userId}`,
+        30,
+        60
+      );
+      if (!rl.allowed) {
+        return withCacheControl(
+          NextResponse.json(
+            { error: 'Too many lookups. Please wait a moment before searching again.' },
+            { status: 429 }
+          ),
+          CACHE_CONTROL.privateNoStore
+        );
+      }
       const lookup = await lookupAdminEmailUser(lookupQuery);
       return withCacheControl(NextResponse.json({ lookup }), CACHE_CONTROL.privateNoStore);
     }
@@ -111,7 +125,11 @@ export async function POST(request: NextRequest) {
     return withCacheControl(authResult.response, CACHE_CONTROL.privateNoStore);
   }
 
-  const rl = await checkRateLimit(`rl:admin:email:send:${authResult.principal.userId}`, 5, 5);
+  const rl = await checkPersistentRateLimit(
+    `rl:admin:email:send:${authResult.principal.userId}`,
+    5,
+    300
+  );
   if (!rl.allowed) {
     return withCacheControl(
       NextResponse.json(

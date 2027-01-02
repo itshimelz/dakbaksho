@@ -665,6 +665,7 @@ export function LetterReaderModal({
                   <div
                     className={`smooth-collapse${showForgotHelp ? ' is-open' : ''}`}
                     aria-hidden={!showForgotHelp}
+                    inert={!showForgotHelp}
                   >
                     <div className="smooth-collapse-inner">
                       <div className="e2ee-forgot-box">

@@ -25,7 +25,7 @@ import {
   buildVerificationEmail,
   buildWelcomeEmail,
 } from '@/lib/email/templates';
-import { resolveAdminRoleForEmail } from '@/lib/admin/rbac';
+import { CITY_MAP } from '@/lib/constants/cities';
 
 const SECONDS_PER_DAY = 60 * 60 * 24;
 const SESSION_TTL_DAYS = 14;
@@ -118,7 +118,7 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     expiresIn: SECONDS_PER_DAY,
-    sendVerificationEmail: async ({ user, url }) => {
+    sendVerificationEmail: async ({ user, url }, request) => {
       const email = buildVerificationEmail({ name: user.name, verificationUrl: url });
       const res = await sendGuardedEmail({
         purpose: 'verification',
@@ -128,6 +128,13 @@ export const auth = betterAuth({
         text: email.text,
       });
       if (!res.ok) {
+        const isSignUpRequest = Boolean(request?.url?.includes('/sign-up'));
+        if (isSignUpRequest) {
+          const settings = await getEmailControlSettings();
+          if (!settings.requireVerifiedEmail) {
+            return;
+          }
+        }
         throwEmailSendError(res);
       }
     },
@@ -143,15 +150,15 @@ export const auth = betterAuth({
       : undefined,
   user: {
     additionalFields: {
-      poBoxCode: { type: 'string', required: false },
-      handle: { type: 'string', required: false },
-      emailLookupHash: { type: 'string', required: false },
-      monogram: { type: 'string', required: false },
+      poBoxCode: { type: 'string', required: false, input: false },
+      handle: { type: 'string', required: false, input: false },
+      emailLookupHash: { type: 'string', required: false, input: false },
+      monogram: { type: 'string', required: false, input: false },
       homeCitySlug: { type: 'string', required: false, defaultValue: 'dhaka' },
-      receivingPolicy: { type: 'string', required: false, defaultValue: 'EVERYONE' },
-      allowAnonymousMail: { type: 'boolean', required: false, defaultValue: true },
-      hideHandle: { type: 'boolean', required: false, defaultValue: false },
-      anonDailyCap: { type: 'number', required: false, defaultValue: 1000 },
+      receivingPolicy: { type: 'string', required: false, defaultValue: 'EVERYONE', input: false },
+      allowAnonymousMail: { type: 'boolean', required: false, defaultValue: true, input: false },
+      hideHandle: { type: 'boolean', required: false, defaultValue: false, input: false },
+      anonDailyCap: { type: 'number', required: false, defaultValue: 1000, input: false },
     },
   },
   databaseHooks: {
@@ -190,16 +197,19 @@ export const auth = betterAuth({
             }
           }
           const emailHash = hashEmailLookup(user.email);
+          const rawCitySlug = (user as { homeCitySlug?: unknown }).homeCitySlug;
           const homeCitySlug =
-            (user as { homeCitySlug?: string }).homeCitySlug || 'dhaka';
-          const poBoxCode =
-            (user as { poBoxCode?: string }).poBoxCode ||
-            (await generateUniquePoBoxForCity(homeCitySlug));
+            typeof rawCitySlug === 'string' &&
+            Object.prototype.hasOwnProperty.call(CITY_MAP, rawCitySlug)
+              ? rawCitySlug
+              : 'dhaka';
+          const poBoxCode = await generateUniquePoBoxForCity(homeCitySlug);
           const initials = formatMonogram(user.name || 'E R');
           return {
             data: {
               ...user,
               poBoxCode,
+              handle: null,
               emailLookupHash: emailHash,
               monogram: initials,
               homeCitySlug,
@@ -275,7 +285,8 @@ export const auth = betterAuth({
       },
       update: {
         before: async (user) => {
-          if (user.name) {
+          const allowedUpdate: Record<string, unknown> = {};
+          if (typeof user.name === 'string') {
             const nameCheck = await checkNameModeration({ name: user.name });
             if (!nameCheck.allowed) {
               throw new APIError('BAD_REQUEST', {
@@ -283,8 +294,12 @@ export const auth = betterAuth({
                   'That display name is not permitted on Dakbaksho. Please choose a respectful name.',
               });
             }
+            allowedUpdate.name = user.name;
           }
-          return { data: user };
+          if (user.image === null || typeof user.image === 'string') {
+            allowedUpdate.image = user.image;
+          }
+          return { data: allowedUpdate };
         },
       },
     },
@@ -305,13 +320,13 @@ export const auth = betterAuth({
               message: 'This account has been suspended.',
             });
           }
-          if (account && !account.emailVerified && !resolveAdminRoleForEmail(account.email)) {
+          if (account && !account.emailVerified) {
             const settings = await getEmailControlSettings();
             if (settings.requireVerifiedEmail) {
               const isSignUp = ctx?.path === '/sign-up/email';
               throw new APIError('FORBIDDEN', {
                 message: isSignUp
-                  ? 'Account created! Please check your email and verify your address before signing in.'
+                  ? 'Account created! Please check your inbox and verify your email before signing in.'
                   : 'Please verify your email address before signing in. You can request a fresh verification link on the sign-in screen.',
               });
             }

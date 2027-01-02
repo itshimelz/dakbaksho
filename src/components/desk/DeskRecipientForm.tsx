@@ -603,6 +603,7 @@ export const DeskRecipientForm = React.memo(function DeskRecipientForm({
                     <div
                       className={`dispatch-collapse${showRecipientName ? ' is-open' : ''}`}
                       aria-hidden={!showRecipientName}
+                      inert={!showRecipientName}
                     >
                       <div className="dispatch-collapse-inner">
                         <div className="dispatch-optional-field-body">
@@ -639,6 +640,7 @@ export const DeskRecipientForm = React.memo(function DeskRecipientForm({
               <div
                 className={`dispatch-collapse dispatch-route-reveal${routeReady ? ' is-open' : ''}`}
                 aria-hidden={!routeReady}
+                inert={!routeReady}
               >
                 <div className="dispatch-collapse-inner">
                   {dest && transit && (
@@ -697,6 +699,7 @@ export const DeskRecipientForm = React.memo(function DeskRecipientForm({
                       <div
                         className={`dispatch-collapse${showPostalDetails ? ' is-open' : ''}`}
                         aria-hidden={!showPostalDetails}
+                        inert={!showPostalDetails}
                       >
                         <div className="dispatch-collapse-inner">
                           <div className="dispatch-route-ledger">
@@ -822,6 +825,7 @@ export const DeskRecipientForm = React.memo(function DeskRecipientForm({
                 <div
                   className={`dispatch-collapse${showSenderDetails ? ' is-open' : ''}`}
                   aria-hidden={!showSenderDetails}
+                  inert={!showSenderDetails}
                 >
                   <div className="dispatch-collapse-inner">
                     <div className="dispatch-sender-drawer">

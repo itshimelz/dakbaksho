@@ -19,6 +19,7 @@ import {
   maskEmailAddress,
   parseBlockedDomainsInput,
 } from '@/lib/security/email-policy';
+import { normalizeHandleInput } from '@/lib/postal/handles';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export type EmailPurpose =
@@ -661,7 +662,7 @@ export async function lookupAdminEmailUser(rawQuery: string): Promise<AdminEmail
     return { found: false, error: 'Enter a user email, PO Box, or @handle.' };
   }
   const settings = await getEmailControlSettings();
-  const cleanHandle = raw.startsWith('@') ? raw.slice(1).toLowerCase() : raw.toLowerCase();
+  const cleanHandle = normalizeHandleInput(raw);
   const upper = raw.toUpperCase();
 
   const matched = await withDbSession(async () =>
@@ -678,13 +679,17 @@ export async function lookupAdminEmailUser(rawQuery: string): Promise<AdminEmail
       })
       .from(users)
       .where(
-        sql`${users.id} = ${raw} OR LOWER(${users.email}) = ${raw.toLowerCase()} OR UPPER(${users.poBoxCode}) = ${upper} OR LOWER(${users.handle}) = ${cleanHandle}`
+        sql`${users.id} = ${raw} OR LOWER(${users.email}) = ${raw.toLowerCase()} OR UPPER(${users.poBoxCode}) = ${upper} OR (${cleanHandle} <> '' AND LOWER(${users.handle}) = ${cleanHandle})`
       )
       .limit(1)
   );
 
   if (matched[0]) {
     const policy = isBlockedTestOrDisposableEmail(matched[0].email, settings.blockedDomains);
+    const inactiveReason =
+      matched[0].status !== 'ACTIVE'
+        ? `Account is ${matched[0].status} and cannot receive on-demand email.`
+        : null;
     return {
       found: true,
       kind: 'user',
@@ -692,11 +697,12 @@ export async function lookupAdminEmailUser(rawQuery: string): Promise<AdminEmail
         ...matched[0],
         email: matched[0].email.trim().toLowerCase(),
       },
-      blockedReason: policy.blocked ? describeEmailBlockReason(policy.reason) : null,
+      blockedReason:
+        inactiveReason ?? (policy.blocked ? describeEmailBlockReason(policy.reason) : null),
     };
   }
 
-  if (raw.includes('@')) {
+  if (raw.includes('@') && !raw.startsWith('@')) {
     const policy = isBlockedTestOrDisposableEmail(raw, settings.blockedDomains);
     return {
       found: true,
@@ -727,21 +733,32 @@ export async function resolveAdminEmailRecipients(input: {
     if (!raw) {
       return { recipients: [], skipped: 0, error: 'Enter a user email, PO Box, or @handle.' };
     }
-    const cleanHandle = raw.startsWith('@') ? raw.slice(1).toLowerCase() : raw.toLowerCase();
+    const cleanHandle = normalizeHandleInput(raw);
     const upper = raw.toUpperCase();
     const matched = await withDbSession(async () =>
       db
-        .select({ email: users.email, name: users.name })
+        .select({ email: users.email, name: users.name, status: users.status })
         .from(users)
         .where(
-          sql`${users.id} = ${raw} OR LOWER(${users.email}) = ${raw.toLowerCase()} OR UPPER(${users.poBoxCode}) = ${upper} OR LOWER(${users.handle}) = ${cleanHandle}`
+          sql`${users.id} = ${raw} OR LOWER(${users.email}) = ${raw.toLowerCase()} OR UPPER(${users.poBoxCode}) = ${upper} OR (${cleanHandle} <> '' AND LOWER(${users.handle}) = ${cleanHandle})`
         )
         .limit(1)
     );
     if (matched[0]) {
+      if (matched[0].status !== 'ACTIVE') {
+        return {
+          recipients: [],
+          skipped: 1,
+          error: `Account is ${matched[0].status} and cannot receive on-demand email.`,
+        };
+      }
       const em = matched[0].email.trim().toLowerCase();
+      const policy = isBlockedTestOrDisposableEmail(em, input.blockedDomains);
+      if (policy.blocked) {
+        return { recipients: [], skipped: 1, error: describeEmailBlockReason(policy.reason) };
+      }
       unique.set(em, { email: em, name: matched[0].name });
-    } else if (raw.includes('@')) {
+    } else if (raw.includes('@') && !raw.startsWith('@')) {
       const policy = isBlockedTestOrDisposableEmail(raw, input.blockedDomains);
       if (policy.blocked) {
         return { recipients: [], skipped: 1, error: describeEmailBlockReason(policy.reason) };

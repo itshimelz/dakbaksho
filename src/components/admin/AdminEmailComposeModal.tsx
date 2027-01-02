@@ -143,12 +143,15 @@ export function AdminEmailComposeModal({
       return;
     }
 
+    const controller = new AbortController();
     let active = true;
-    setLookupLoading(true);
+    setLookupResult(null);
     setLookupError(null);
+    setLookupLoading(true);
     const timer = window.setTimeout(() => {
       void fetch(`/api/admin/email/send?lookup=${encodeURIComponent(query)}`, {
         cache: 'no-store',
+        signal: controller.signal,
       })
         .then(async (res) => {
           const data = (await res.json().catch(() => null)) as
@@ -167,11 +170,10 @@ export function AdminEmailComposeModal({
           }
           setLookupResult(data?.lookup ?? null);
         })
-        .catch(() => {
-          if (active) {
-            setLookupResult(null);
-            setLookupError('Network error looking up correspondent.');
-          }
+        .catch((err: unknown) => {
+          if (!active || (err instanceof DOMException && err.name === 'AbortError')) return;
+          setLookupResult(null);
+          setLookupError('Network error looking up correspondent.');
         })
         .finally(() => {
           if (active) setLookupLoading(false);
@@ -181,6 +183,7 @@ export function AdminEmailComposeModal({
     return () => {
       active = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [open, mode, singleQuery]);
 
@@ -286,6 +289,14 @@ export function AdminEmailComposeModal({
         ? lookupResult.blockedReason
         : null;
 
+  const liveRemaining = meta?.remainingToday ?? remainingToday;
+  const liveBatchBudget = meta?.batchBudget ?? Math.max(0, liveRemaining - 20);
+  const effectiveBudget = estimatedRecipients === 1 ? liveRemaining : liveBatchBudget;
+  const budgetAfterSend = Math.max(0, effectiveBudget - estimatedRecipients);
+  const isOverBudget = estimatedRecipients > 0 && estimatedRecipients > effectiveBudget;
+  const singleLookupReady =
+    mode !== 'single' || (!lookupLoading && Boolean(lookupResult?.found) && !singleBlockedError);
+
   const handleOpenConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -295,8 +306,20 @@ export function AdminEmailComposeModal({
       setError('Add at least one valid recipient before sending.');
       return;
     }
+    if (mode === 'single' && lookupLoading) {
+      setError('Wait for the correspondent lookup to finish before sending.');
+      return;
+    }
     if (singleBlockedError) {
       setError(singleBlockedError);
+      return;
+    }
+    if (mode === 'single' && !lookupResult?.found) {
+      setError('Enter a valid user email, PO Box, or @handle before sending.');
+      return;
+    }
+    if (isOverBudget) {
+      setError(`Recipient count (${estimatedRecipients}) exceeds available budget (${effectiveBudget}).`);
       return;
     }
     if (subject.trim().length < 3 || body.trim().length < 5) {
@@ -366,6 +389,11 @@ export function AdminEmailComposeModal({
       }
       const skipNote = data.skippedCount ? ` (${data.skippedCount} skipped)` : '';
       setConfirmOpen(false);
+      setSingleQuery('');
+      setEmailsText('');
+      setLookupResult(null);
+      setLookupError(null);
+      applyPreset(initialPreset.id);
       onSent(
         data.snapshot,
         `Sent ${data.sentCount} email${data.sentCount === 1 ? '' : 's'}${skipNote}.`
@@ -379,11 +407,6 @@ export function AdminEmailComposeModal({
       setSending(false);
     }
   };
-
-  const liveRemaining = meta?.remainingToday ?? remainingToday;
-  const liveBatchBudget = meta?.batchBudget ?? Math.max(0, liveRemaining - 20);
-  const effectiveBudget = estimatedRecipients === 1 ? liveRemaining : liveBatchBudget;
-  const budgetAfterSend = Math.max(0, effectiveBudget - estimatedRecipients);
 
   return (
     <div
@@ -779,7 +802,7 @@ export function AdminEmailComposeModal({
               type="submit"
               variant="primary"
               size="sm"
-              disabled={sending || estimatedRecipients === 0 || Boolean(singleBlockedError)}
+              disabled={sending || estimatedRecipients === 0 || !singleLookupReady || isOverBudget}
             >
               {sending
                 ? 'Sending…'
@@ -848,6 +871,10 @@ export function AdminEmailComposeModal({
                     <div className="admin-mail-confirm-chip">
                       <span className="admin-mono">{lookupResult.email}</span>
                       <span className="admin-tag">External</span>
+                    </div>
+                  ) : mode === 'single' ? (
+                    <div className="admin-mail-confirm-chip">
+                      <span className="admin-mono">{singleQuery.trim()}</span>
                     </div>
                   ) : mode === 'list' ? (
                     <div className="admin-mail-confirm-chips">

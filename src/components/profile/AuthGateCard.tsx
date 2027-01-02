@@ -252,7 +252,7 @@ export function AuthGateCard({
                   const err = await onSignIn(loginEmail, loginPassword);
                   if (err) {
                     setAuthStatus({ tone: 'err', text: err });
-                    setShowResendVerify(err.toLowerCase().includes('verify your email'));
+                    setShowResendVerify(/verify your (email|address)|email not verified/i.test(err));
                   } else {
                     setShowResendVerify(false);
                     setAuthStatus({ tone: 'ok', text: 'Signed in. Opening your account...' });
@@ -474,7 +474,7 @@ export function AuthGateCard({
                   if (err) {
                     const needsVerifyAfterSignup =
                       err.toLowerCase().includes('account created') &&
-                      err.toLowerCase().includes('verify your email');
+                      /verify your (email|address)|email not verified/i.test(err);
                     if (needsVerifyAfterSignup) {
                       setLoginEmail(signupEmail.trim().toLowerCase());
                       setAuthMode('login');
