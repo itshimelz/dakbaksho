@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, SegmentedControl, Slider } from '@/components/ui/primitives';
+import { Button, IconButton, SegmentedControl, Slider } from '@/components/ui/primitives';
 import { useIsMobile } from '@/lib/hooks/useIsMobile';
 import { useModalLock } from '@/lib/hooks/useModalLock';
 import { useSheetDrag } from '@/lib/hooks/useSheetDrag';
@@ -2198,48 +2198,63 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
           <span ref={zoomLabelDomRef} className="atlas-v2-hud-zoom">1.0×</span>
         </div>
 
-        <div className="atlas-zoom-controls atlas-v2-controls-stack" aria-label="Map Controls">
-          <button
-            type="button"
+        <div className="atlas-zoom-controls atlas-v2-controls-stack" role="group" aria-label="Map Controls">
+          <IconButton
             id="atlasZoomInBtn"
-            className="atlas-zoom-btn"
+            variant="outline"
+            size="sm"
+            className="atlas-overlay-icon-btn"
             aria-label="Zoom in"
             title="Zoom In (+)"
             onClick={() => zoomStep(1.55)}
           >
-            +
-          </button>
-          <button
-            type="button"
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M10 4.5v11M4.5 10h11" />
+            </svg>
+          </IconButton>
+          <IconButton
             id="atlasZoomOutBtn"
-            className="atlas-zoom-btn"
+            variant="outline"
+            size="sm"
+            className="atlas-overlay-icon-btn"
             aria-label="Zoom out"
             title="Zoom Out (-)"
             onClick={() => zoomStep(1 / 1.55)}
           >
-            −
-          </button>
-          <button
-            type="button"
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4.5 10h11" />
+            </svg>
+          </IconButton>
+          <IconButton
             id="atlasCenterBtn"
-            className={`atlas-zoom-btn${cameraMode === 'follow' ? ' is-following' : cameraMode === 'free' && hasActiveRoute && !isAllInTransit ? ' is-recenter' : ''}`}
+            variant={cameraMode === 'follow' ? 'primary' : 'outline'}
+            size="sm"
+            active={cameraMode === 'follow'}
+            className={`atlas-overlay-icon-btn${cameraMode === 'follow' ? ' is-following' : cameraMode === 'free' && hasActiveRoute && !isAllInTransit ? ' is-recenter' : ''}`}
             aria-label={cameraMode === 'follow' ? 'Following carrier' : 'Follow and recenter on carrier'}
             aria-pressed={cameraMode === 'follow'}
             title={cameraMode === 'follow' ? 'Following carrier (pan to explore freely)' : 'Follow & Recenter on Carrier'}
             onClick={centerOnCarrier}
           >
-            ◎
-          </button>
-          <button
-            type="button"
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="5.5" />
+              <circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none" />
+              <path d="M10 2.2v2.2M10 15.6v2.2M2.2 10h2.2M15.6 10h2.2" />
+            </svg>
+          </IconButton>
+          <IconButton
             id="atlasResetBtn"
-            className="atlas-zoom-btn"
+            variant="outline"
+            size="sm"
+            className="atlas-overlay-icon-btn"
             aria-label="Fit full route"
             title="Fit Full Route (0)"
             onClick={resetCamera}
           >
-            ⌂
-          </button>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4" />
+            </svg>
+          </IconButton>
         </div>
 
         <div
@@ -2277,13 +2292,13 @@ export const RouteAtlasCanvas = React.memo(function RouteAtlasCanvas({
 
         <div className="atlas-compass atlas-v2-compass" aria-hidden="true">
           <svg width="36" height="36" viewBox="0 0 42 42" fill="none">
-            <circle cx="21" cy="21" r="18.5" stroke="#211914" strokeWidth="1" strokeDasharray="2 2" />
-            <polygon points="21,4 24.2,21 21,18.2 17.8,21" fill="#86201D" />
-            <polygon points="21,38 24.2,21 21,23.8 17.8,21" fill="#211914" />
-            <polygon points="38,21 21,23.2 23.4,21 21,18.8" fill="#534438" />
-            <polygon points="4,21 21,23.2 18.6,21 21,18.8" fill="#534438" />
-            <circle cx="21" cy="21" r="2.2" fill="#F6EFE0" stroke="#211914" strokeWidth="1" />
-            <text x="21" y="10.5" textAnchor="middle" fontFamily="serif" fontSize="6.5" fontWeight="700" fill="#86201D">
+            <circle cx="21" cy="21" r="18.5" className="atlas-compass-ring" strokeWidth="1" strokeDasharray="2 2" />
+            <polygon points="21,4 24.2,21 21,18.2 17.8,21" className="atlas-compass-north" />
+            <polygon points="21,38 24.2,21 21,23.8 17.8,21" className="atlas-compass-south" />
+            <polygon points="38,21 21,23.2 23.4,21 21,18.8" className="atlas-compass-axis" />
+            <polygon points="4,21 21,23.2 18.6,21 21,18.8" className="atlas-compass-axis" />
+            <circle cx="21" cy="21" r="2.2" className="atlas-compass-hub" strokeWidth="1" />
+            <text x="21" y="10.5" textAnchor="middle" fontFamily="serif" fontSize="6.5" fontWeight="700" className="atlas-compass-label">
               N
             </text>
           </svg>

@@ -5908,47 +5908,154 @@ body.gaslamp-mode .atlas-v2-stage.atlas-stage {
 
 .atlas-v2-hud.atlas-overlay-badge,
 body.gaslamp-mode .atlas-v2-hud.atlas-overlay-badge {
-  background-color: var(--bg-popover) !important;
+  background-color: color-mix(in srgb, var(--bg-popover) 92%, transparent) !important;
   border: 1px solid var(--line-strong) !important;
   border-radius: 4px !important;
   color: var(--fg-primary) !important;
-  box-shadow: none !important;
+  font-family: var(--font-stamp) !important;
+  font-variant-numeric: tabular-nums !important;
+  box-shadow: 0 2px 8px rgba(20, 14, 10, 0.14) !important;
 }
 
-.atlas-v2-controls-stack .atlas-zoom-btn,
-body.gaslamp-mode .atlas-v2-controls-stack .atlas-zoom-btn {
-  background-color: var(--bg-popover) !important;
+.atlas-v2-hud-sep {
+  color: var(--fg-muted);
+}
+
+.atlas-v2-hud-zoom {
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-v2-controls-stack.atlas-zoom-controls,
+body.gaslamp-mode .atlas-v2-controls-stack.atlas-zoom-controls {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  gap: 5px !important;
+}
+
+.atlas-v2-controls-stack .atlas-overlay-icon-btn,
+body.gaslamp-mode .atlas-v2-controls-stack .atlas-overlay-icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  background-color: color-mix(in srgb, var(--bg-popover) 92%, transparent) !important;
   border: 1px solid var(--line-strong) !important;
   border-radius: 4px !important;
   color: var(--fg-primary) !important;
-  box-shadow: none !important;
+  box-shadow: 0 2px 8px rgba(20, 14, 10, 0.14) !important;
 }
 
-.atlas-v2-controls-stack .atlas-zoom-btn:hover:not(:disabled),
-body.gaslamp-mode .atlas-v2-controls-stack .atlas-zoom-btn:hover:not(:disabled) {
+.atlas-v2-controls-stack .atlas-overlay-icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.atlas-v2-controls-stack .atlas-overlay-icon-btn:hover:not(:disabled),
+body.gaslamp-mode .atlas-v2-controls-stack .atlas-overlay-icon-btn:hover:not(:disabled) {
   background-color: var(--bg-card-hover) !important;
   border-color: var(--dk-brass) !important;
+  color: var(--fg-primary) !important;
 }
 
-.atlas-v2-controls-stack .atlas-zoom-btn.is-following,
-body.gaslamp-mode .atlas-v2-controls-stack .atlas-zoom-btn.is-following {
+.atlas-v2-controls-stack .atlas-overlay-icon-btn:focus-visible,
+body.gaslamp-mode .atlas-v2-controls-stack .atlas-overlay-icon-btn:focus-visible {
+  outline: 2px solid var(--dk-focus-ring) !important;
+  outline-offset: 2px !important;
+}
+
+.atlas-v2-controls-stack .atlas-overlay-icon-btn.is-following,
+body.gaslamp-mode .atlas-v2-controls-stack .atlas-overlay-icon-btn.is-following {
   background-color: var(--dk-wax) !important;
   border-color: var(--dk-wax-ledge) !important;
-  color: #FAF4E8 !important;
+  color: #FAF5EA !important;
 }
 
-.atlas-v2-controls-stack .atlas-zoom-btn.is-recenter,
-body.gaslamp-mode .atlas-v2-controls-stack .atlas-zoom-btn.is-recenter {
+.atlas-v2-controls-stack .atlas-overlay-icon-btn.is-recenter,
+body.gaslamp-mode .atlas-v2-controls-stack .atlas-overlay-icon-btn.is-recenter {
   border-color: var(--dk-brass) !important;
   color: var(--dk-brass) !important;
 }
 
+.atlas-v2-stage .atlas-scalebar,
+body.gaslamp-mode .atlas-v2-stage .atlas-scalebar {
+  bottom: 10px !important;
+  left: 10px !important;
+  background-color: color-mix(in srgb, var(--bg-popover) 90%, transparent) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 4px !important;
+  color: var(--fg-primary) !important;
+  font-family: var(--font-stamp) !important;
+  font-variant-numeric: tabular-nums !important;
+  box-shadow: 0 2px 6px rgba(20, 14, 10, 0.12) !important;
+}
+
+.atlas-v2-stage .scalebar-rule,
+body.gaslamp-mode .atlas-v2-stage .scalebar-rule {
+  border-color: var(--fg-secondary) !important;
+}
+
+.atlas-v2-stage .atlas-tooltip,
+body.gaslamp-mode .atlas-v2-stage .atlas-tooltip {
+  background-color: color-mix(in srgb, var(--bg-popover) 96%, transparent) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 4px !important;
+  color: var(--fg-primary) !important;
+  box-shadow: 0 4px 14px rgba(20, 14, 10, 0.18) !important;
+}
+
+.atlas-tooltip-title {
+  color: var(--fg-primary);
+  font-weight: 700;
+}
+
+.atlas-tooltip-meta {
+  color: var(--fg-secondary);
+}
+
+.atlas-tooltip-role {
+  color: var(--dk-brass);
+  margin-top: 2px;
+}
+
 .atlas-v2-compass.atlas-compass,
 body.gaslamp-mode .atlas-v2-compass.atlas-compass {
-  background-color: var(--bg-popover) !important;
+  background-color: color-mix(in srgb, var(--bg-popover) 92%, transparent) !important;
   border: 1px solid var(--line-strong) !important;
   color: var(--fg-primary) !important;
-  box-shadow: none !important;
+  box-shadow: 0 2px 8px rgba(20, 14, 10, 0.14) !important;
+}
+
+.atlas-compass-ring {
+  stroke: var(--line-strong);
+}
+
+.atlas-compass-north,
+.atlas-compass-label {
+  fill: var(--dk-wax);
+}
+
+html.gaslamp-mode .atlas-compass-north,
+html.gaslamp-mode .atlas-compass-label,
+body.gaslamp-mode .atlas-compass-north,
+body.gaslamp-mode .atlas-compass-label {
+  fill: #D45D57;
+}
+
+.atlas-compass-south {
+  fill: var(--fg-primary);
+}
+
+.atlas-compass-axis {
+  fill: var(--fg-secondary);
+}
+
+.atlas-compass-hub {
+  fill: var(--bg-popover);
+  stroke: var(--fg-primary);
 }
 
 .atlas-v2-chips .atlas-intransit-chip,
