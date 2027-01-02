@@ -94,13 +94,15 @@ export function SharedLinkPreviewModal({
 
         <SharedLinkDetailsPanel item={item} nowMs={nowMs} />
 
-        {item.stationery.attachedTrack ? (
-          <div className="shared-preview-track-wrap">
-            <LetterGramophoneBar track={item.stationery.attachedTrack} />
-          </div>
-        ) : null}
-
         <div className="letter-sheet-frame shared-preview-letter-wrap">
+          {item.stationery.attachedTrack ? (
+            <LetterGramophoneBar
+              track={item.stationery.attachedTrack}
+              compact
+              attached
+              paperStock={item.stationery.paper}
+            />
+          ) : null}
           <article
             className={`letter-sheet reader-clean-sheet ${item.stationery.paper} ${item.stationery.frame} ${item.stationery.ink} ${item.stationery.font}`}
           >

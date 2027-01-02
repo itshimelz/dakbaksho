@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AttachedMusicTrack } from '@/types/postal';
 import { Button } from '@/components/ui/primitives';
+import '@/app/styles/desk-clarity.css';
 
 const WAVEFORM_BAR_COUNT = 40;
 

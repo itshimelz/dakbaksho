@@ -436,10 +436,18 @@ export function SealedLetterView({
         </div>
       </div>
 
-      {attachedTrack ? <LetterGramophoneBar track={attachedTrack} /> : null}
-
       <LetterFlipBook
         ref={flipBookRef}
+        headerSlot={
+          attachedTrack ? (
+            <LetterGramophoneBar
+              track={attachedTrack}
+              compact
+              attached
+              paperStock={exportRecord.paper}
+            />
+          ) : undefined
+        }
         letterId={exportRecord.id}
         pages={pages}
         pageIdx={pageIdx}

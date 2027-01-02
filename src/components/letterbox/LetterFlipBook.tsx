@@ -29,6 +29,7 @@ interface LetterFlipBookProps {
   fitContainerHeight?: boolean;
   renderSheet: (pageText: string, idx: number, total: number) => React.ReactNode;
   activeSheetRef: React.MutableRefObject<HTMLDivElement | null>;
+  headerSlot?: React.ReactNode;
 }
 
 interface ActiveTurn {
@@ -121,9 +122,12 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       fitContainerHeight = false,
       renderSheet,
       activeSheetRef,
+      headerSlot,
     },
     ref
   ) {
+    const headerRef = useRef<HTMLDivElement | null>(null);
+    const hasHeader = Boolean(headerSlot);
     const stageRef = useRef<HTMLDivElement | null>(null);
     const shellRef = useRef<HTMLDivElement | null>(null);
     const leafRef = useRef<HTMLDivElement | null>(null);
@@ -244,11 +248,12 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       const measure = () => {
         const rect = stage.getBoundingClientRect();
         if (rect.width <= 0) return;
+        const headerHeight = headerRef.current?.offsetHeight ?? 0;
         const next = computeFolioMetrics(
           rect.width,
           window.innerHeight,
           window.innerWidth,
-          fitContainerHeight ? rect.height : undefined
+          fitContainerHeight ? Math.max(0, rect.height - headerHeight) : undefined
         );
         setFolioSize((prev) =>
           Math.abs(prev.width - next.width) <= 4 && Math.abs(prev.height - next.height) <= 4
@@ -259,12 +264,13 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
       measure();
       const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
       ro?.observe(stage);
+      if (headerRef.current) ro?.observe(headerRef.current);
       window.addEventListener('resize', measure);
       return () => {
         ro?.disconnect();
         window.removeEventListener('resize', measure);
       };
-    }, [fitContainerHeight]);
+    }, [fitContainerHeight, hasHeader]);
 
     useLayoutEffect(() => {
       lastBackVisibleRef.current = null;
@@ -579,9 +585,18 @@ export const LetterFlipBook = forwardRef<LetterFlipBookHandle, LetterFlipBookPro
 
     return (
       <div ref={stageRef} className="reader-flipbook-stage">
+        {headerSlot ? (
+          <div
+            ref={headerRef}
+            className="reader-flipbook-header"
+            style={{ width: `${folioSize.width}px` }}
+          >
+            {headerSlot}
+          </div>
+        ) : null}
         <div
           ref={shellRef}
-          className={`reader-flipbook-shell${activeTurn ? ' is-turning' : ''}${
+          className={`reader-flipbook-shell${hasHeader ? ' has-attached-header' : ''}${activeTurn ? ' is-turning' : ''}${
             remainingSheets > 0 ? ' has-stack' : ''
           }${remainingSheets > 1 ? ' has-deep-stack' : ''}`}
           style={{

@@ -375,3 +375,55 @@ html.android-webview #readerModal.reader-sheet-backdrop {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+.reader-flipbook-stage {
+  gap: 0;
+}
+
+.reader-flipbook-header {
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  z-index: 2;
+  touch-action: manipulation;
+}
+
+.reader-flipbook-shell.has-attached-header {
+  margin-top: 0;
+}
+
+.reader-flipbook-shell.has-attached-header .letter-sheet-frame,
+.reader-flipbook-shell.has-attached-header .reader-clean-sheet {
+  margin-top: 0;
+  border-top: none;
+}
+
+.shared-preview-letter-wrap:has(.gramophone-bar.is-attached) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.shared-preview-letter-wrap:has(.gramophone-bar.is-attached) > .reader-clean-sheet {
+  margin-top: 0;
+  border-top: none;
+}
+
+@media (max-width: 520px) {
+  .reader-flipbook-header .gramophone-bar.is-attached {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .reader-flipbook-header .gramophone-bar.is-attached .gramophone-info {
+    flex: 1 1 calc(100% - 52px);
+    min-width: 0;
+  }
+
+  .reader-flipbook-header .gramophone-bar.is-attached .gramophone-controls {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+}

@@ -704,11 +704,18 @@ export function LetterReaderModal({
             </div>
           ) : (
             <>
-              {effectiveLetter.attachedTrack && (
-                <LetterGramophoneBar track={effectiveLetter.attachedTrack} />
-              )}
               <LetterFlipBook
                 ref={flipBookRef}
+                headerSlot={
+                  effectiveLetter.attachedTrack ? (
+                    <LetterGramophoneBar
+                      track={effectiveLetter.attachedTrack}
+                      compact
+                      attached
+                      paperStock={effectiveLetter.paper}
+                    />
+                  ) : undefined
+                }
                 letterId={effectiveLetter.id}
                 pages={pages}
                 pageIdx={pageIdx}
