@@ -5,13 +5,13 @@ import { userPoBoxAliases, users } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { buildCanonicalPoBoxCode } from '@/lib/postal/addressing';
 import { formatPostalEmail } from '@/lib/postal/handles';
-import { readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { checkNameModeration } from '@/lib/security/moderation-store';
 import { updatePreferencesSchema } from '@/lib/security/validation';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -57,10 +57,11 @@ export async function GET(request: NextRequest) {
       aliases,
     });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function PATCH(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -170,4 +171,5 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ preferences: updated });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

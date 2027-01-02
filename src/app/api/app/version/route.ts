@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { NextResponse } from 'next/server';
+import { CACHE_CONTROL, withCacheControl } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ async function readStaticManifest(): Promise<AndroidReleaseManifest> {
   }
 }
 
-export async function GET() {
+async function handleGet() {
   const fileManifest = await readStaticManifest();
 
   const envVersionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE);
@@ -80,7 +81,11 @@ export async function GET() {
 
   return NextResponse.json(payload, {
     headers: {
-      'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+      'Cache-Control': CACHE_CONTROL.publicShort,
     },
   });
+}
+
+export async function GET() {
+  return withCacheControl(await handleGet(), CACHE_CONTROL.privateNoStore);
 }

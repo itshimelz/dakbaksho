@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { postalPrompts } from '@/db/schema';
 import { getRandomNotesByLanguage } from '@/lib/constants/random-notes';
+import { CACHE_CONTROL, withCacheControl } from '@/lib/security/http';
 import type { RandomNoteKind, RandomNoteLanguage, RandomNoteMood, RandomPostcardNote } from '@/types/random-notes';
 
 const VALID_MOODS = new Set<RandomNoteMood>([
@@ -24,7 +25,7 @@ function normalizeKind(raw: string | null): RandomNoteKind | undefined {
   return undefined;
 }
 
-export async function GET(request: NextRequest) {
+async function handleGet(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const lang = normalizeLang(searchParams.get('lang'));
   const kind = normalizeKind(searchParams.get('kind'));
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
         { prompts, source: 'db' },
         {
           headers: {
-            'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+            'Cache-Control': CACHE_CONTROL.publicShort,
           },
         }
       );
@@ -72,8 +73,12 @@ export async function GET(request: NextRequest) {
     { prompts: fallback, source: 'fallback' },
     {
       headers: {
-        'Cache-Control': 'public, max-age=300, stale-while-revalidate=600',
+        'Cache-Control': CACHE_CONTROL.publicShort,
       },
     }
   );
+}
+
+export async function GET(request: NextRequest) {
+  return withCacheControl(await handleGet(request), CACHE_CONTROL.privateNoStore);
 }

@@ -3,7 +3,7 @@ import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
 import { checkHandleAvailability } from '@/lib/postal/handle-registry';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import {
   GUEST_SESSION_COOKIE_NAME,
   verifySignedGuestSession,
@@ -11,7 +11,7 @@ import {
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const startedAt = Date.now();
     const rawHandle = request.nextUrl.searchParams.get('handle') ?? '';
 
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(result, {
       status: result.code === 'INVALID_FORMAT' ? 400 : 200,
-      headers: { 'Cache-Control': 'no-store' },
+      headers: { 'Cache-Control': CACHE_CONTROL.privateNoStore },
     });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

@@ -1,5 +1,37 @@
 import { NextRequest } from 'next/server';
 
+export const CACHE_CONTROL = {
+  privateNoStore: 'private, no-store',
+  privateNoCache: 'private, no-cache',
+  publicShort: 'public, max-age=300, stale-while-revalidate=600',
+  publicMedium: 'public, max-age=1800, stale-while-revalidate=86400',
+} as const;
+
+export const PRIVATE_NO_STORE_HEADERS = {
+  'Cache-Control': CACHE_CONTROL.privateNoStore,
+} as const;
+
+export function withCacheControl<T extends Response>(
+  response: T,
+  cacheControl: string = CACHE_CONTROL.privateNoStore
+): T | Response {
+  if (response.headers.has('Cache-Control')) {
+    return response;
+  }
+  try {
+    response.headers.set('Cache-Control', cacheControl);
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', cacheControl);
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+}
+
 export const MAX_API_BODY_BYTES = 65_536;
 
 const UUID_REGEX =

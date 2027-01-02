@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withDbSession } from '@/db';
 import { issueBotChallenge, type BotChallengePurpose } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const ip = getClientIp(request);
     const ipHash = hashAnonFingerprint(ip, 'challenge');
     const rl = await checkRateLimit(`rl:challenge:${ipHash}`, 30, 30 / 300);
@@ -31,9 +31,9 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          'Cache-Control': 'no-store',
+          'Cache-Control': CACHE_CONTROL.privateNoStore,
         },
       }
     );
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

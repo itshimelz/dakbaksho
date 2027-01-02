@@ -3,11 +3,11 @@ import { withDbSession } from '@/db';
 import { parsePostalAddress } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { constantTimePadding, hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const startedAt = Date.now();
     const rawInput =
       request.nextUrl.searchParams.get('address') ??
@@ -49,5 +49,5 @@ export async function GET(request: NextRequest) {
         },
       }
     );
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

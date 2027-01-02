@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { runArrivalSweepTick } from '@/lib/postal/background-sweeper';
+import { CACHE_CONTROL, withCacheControl } from '@/lib/security/http';
 
 function verifyCronSecret(header: string | null, expected: string | undefined): boolean {
   if (!header || !expected) return false;
@@ -14,17 +15,23 @@ function verifyCronSecret(header: string | null, expected: string | undefined): 
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
   if (!verifyCronSecret(authHeader, process.env.CRON_SECRET)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return withCacheControl(
+      NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
+      CACHE_CONTROL.privateNoStore
+    );
   }
 
   const summary = await runArrivalSweepTick();
-  return NextResponse.json({
-    ok: true,
-    departedCount: summary.departedCount,
-    arrivedCount: summary.arrivedCount,
-    pushSentCount: summary.pushSentCount,
-    expiredCount: summary.expiredClaimCount,
-    prunedRateBuckets: summary.prunedRateBuckets,
-    durationMs: summary.durationMs,
-  });
+  return withCacheControl(
+    NextResponse.json({
+      ok: true,
+      departedCount: summary.departedCount,
+      arrivedCount: summary.arrivedCount,
+      pushSentCount: summary.pushSentCount,
+      expiredCount: summary.expiredClaimCount,
+      prunedRateBuckets: summary.prunedRateBuckets,
+      durationMs: summary.durationMs,
+    }),
+    CACHE_CONTROL.privateNoStore
+  );
 }

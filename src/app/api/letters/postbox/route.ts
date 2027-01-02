@@ -4,10 +4,11 @@ import { db, withDbSession } from '@/db';
 import { clientLetterColumns, letters } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
+import { CACHE_CONTROL, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -39,4 +40,5 @@ export async function GET(request: NextRequest) {
       ),
     });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

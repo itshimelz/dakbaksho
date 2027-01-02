@@ -3,13 +3,13 @@ import { streamText } from 'ai';
 import { google } from '@ai-sdk/google';
 import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
-import { readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 const GLOBAL_DAILY_AI_LIMIT = 500;
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json(
@@ -54,5 +54,5 @@ export async function POST(request: NextRequest) {
     });
 
     return result.toDataStreamResponse();
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

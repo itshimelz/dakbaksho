@@ -3,11 +3,11 @@ import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, isValidUuid, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -71,4 +71,5 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, collectedCount: collectedIds.length, collectedIds });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

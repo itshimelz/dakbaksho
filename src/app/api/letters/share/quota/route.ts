@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
 import { getSharedLinkQuota } from '@/lib/postal/shared-links';
+import { CACHE_CONTROL, PRIVATE_NO_STORE_HEADERS, withCacheControl } from '@/lib/security/http';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     try {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) {
@@ -12,11 +13,12 @@ export async function GET(request: NextRequest) {
       }
       const quota = await getSharedLinkQuota(session.user.id);
       return NextResponse.json(quota, {
-        headers: { 'Cache-Control': 'no-store' },
+        headers: PRIVATE_NO_STORE_HEADERS,
       });
     } catch (err) {
       console.error('Share quota error:', err);
       return NextResponse.json({ error: 'Unable to load sealed link quota.' }, { status: 500 });
     }
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

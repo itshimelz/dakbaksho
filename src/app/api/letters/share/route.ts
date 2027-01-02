@@ -5,18 +5,18 @@ import { auth } from '@/lib/auth';
 import { runDispatchModeration } from '@/lib/postal/dispatch-moderation';
 import { isHoldTimestampValid } from '@/lib/postal/shared-link-utils';
 import { createSharedLetterLink } from '@/lib/postal/shared-links';
-import { getClientIp, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, PRIVATE_NO_STORE_HEADERS, getClientIp, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { verifyBotHeuristics, verifyTurnstileToken } from '@/lib/security/human-verify';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { createSharedLetterSchema } from '@/lib/security/validation';
 
 const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store',
+  ...PRIVATE_NO_STORE_HEADERS,
   'X-Robots-Tag': 'noindex, nofollow',
 };
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     try {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) {
@@ -161,4 +161,5 @@ export async function POST(request: NextRequest) {
       );
     }
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

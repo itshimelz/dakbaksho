@@ -5,7 +5,7 @@ import { letters, userMailboxCounters } from '@/db/schema';
 import { resolvePostalActor } from '@/lib/security/actor';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { resolveSenderContactStatusForLetter } from '@/lib/postal/mutual-contact';
-import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, isValidUuid, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { archiveLetterSchema } from '@/lib/security/validation';
 
@@ -13,7 +13,7 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const actor = await resolvePostalActor(request);
     if (actor.scope === 'UNINITIALIZED_GUEST') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -145,4 +145,5 @@ export async function PATCH(
       ),
     });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

@@ -3,12 +3,12 @@ import { eq } from 'drizzle-orm';
 import { db, withDbSession } from '@/db';
 import { users } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { registerUserKeysSchema, toggleE2eeSchema } from '@/lib/security/validation';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -43,10 +43,11 @@ export async function GET(request: NextRequest) {
       keyHistory: Array.isArray(row.keyHistory) ? row.keyHistory : [],
     });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -140,10 +141,11 @@ export async function POST(request: NextRequest) {
       { status: 200 }
     );
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function PATCH(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -197,4 +199,5 @@ export async function PATCH(request: NextRequest) {
       { status: 200 }
     );
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

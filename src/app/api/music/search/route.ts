@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import type { AttachedMusicTrack } from '@/types/postal';
 
@@ -122,7 +122,7 @@ async function fetchItunesTracks(q: string): Promise<AttachedMusicTrack[]> {
   return tracks;
 }
 
-export async function GET(req: NextRequest) {
+async function handleGet(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = await checkRateLimit(`rl:music:${ip}`, 30, 0.5);
   if (!rl.allowed) {
@@ -148,7 +148,7 @@ export async function GET(req: NextRequest) {
       {
         status: 200,
         headers: {
-          'Cache-Control': 'public, max-age=1800, stale-while-revalidate=86400',
+          'Cache-Control': CACHE_CONTROL.publicMedium,
           'X-Cache': 'HIT',
         },
       }
@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
       {
         status: 200,
         headers: {
-          'Cache-Control': 'public, max-age=1800, stale-while-revalidate=86400',
+          'Cache-Control': CACHE_CONTROL.publicMedium,
           'X-Cache': 'MISS',
         },
       }
@@ -189,4 +189,8 @@ export async function GET(req: NextRequest) {
       { status: 502 }
     );
   }
+}
+
+export async function GET(req: NextRequest) {
+  return withCacheControl(await handleGet(req), CACHE_CONTROL.privateNoStore);
 }

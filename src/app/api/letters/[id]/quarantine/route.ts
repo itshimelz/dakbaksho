@@ -6,7 +6,7 @@ import { auth } from '@/lib/auth';
 import { sanitizeLetterForClient } from '@/lib/postal/addressing';
 import { severMutualContactsAndPendingRequests } from '@/lib/postal/mutual-contact';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
-import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, isValidUuid, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { quarantineActionSchema } from '@/lib/security/validation';
 
@@ -14,7 +14,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -145,4 +145,5 @@ export async function POST(
 
     return NextResponse.json({ status: 'rejected', blocked: parsed.data.blockSender });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

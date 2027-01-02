@@ -4,18 +4,18 @@ import { withDbSession } from '@/db';
 import { auth } from '@/lib/auth';
 import { isBlockedBotUserAgent, verifyBotChallenge } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint, hashEmailLookup } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { verifyTurnstileToken } from '@/lib/security/human-verify';
 import { checkPersistentRateLimit, consumeReplayNonce } from '@/lib/security/rate-limit';
 
 const handler = toNextJsHandler(auth);
 
 export async function GET(request: NextRequest) {
-  return withDbSession(() => handler.GET(request));
+  return withCacheControl(await withDbSession(() => handler.GET(request)), CACHE_CONTROL.privateNoStore);
 }
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const pathname = request.nextUrl.pathname;
     const ip = getClientIp(request);
     const ua = request.headers.get('user-agent');
@@ -115,5 +115,5 @@ export async function POST(request: NextRequest) {
     }
 
     return handler.POST(request);
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

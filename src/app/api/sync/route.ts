@@ -21,6 +21,7 @@ import {
   sanitizeLetterForClient,
 } from '@/lib/postal/addressing';
 import { formatPostalEmail } from '@/lib/postal/handles';
+import { CACHE_CONTROL, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import type { ContactStatus } from '@/types/postal';
 
@@ -669,7 +670,7 @@ async function buildGuestSyncPayload(
 }
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const actor = await resolvePostalActor(request);
     if (actor.scope === 'UNINITIALIZED_GUEST') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -740,5 +741,5 @@ export async function GET(request: NextRequest) {
         'X-Server-Now-Ms': String(serverNowMs),
       },
     });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

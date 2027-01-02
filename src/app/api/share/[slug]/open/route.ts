@@ -26,12 +26,12 @@ import {
 import { openSealedLinkAtomic } from '@/lib/postal/shared-links';
 import { isBlockedBotUserAgent } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, PRIVATE_NO_STORE_HEADERS, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 
 const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store',
+  ...PRIVATE_NO_STORE_HEADERS,
   'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
   'Referrer-Policy': 'no-referrer',
 };
@@ -40,7 +40,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     try {
       if (isBlockedBotUserAgent(request.headers.get('user-agent'))) {
         return NextResponse.json(
@@ -296,4 +296,5 @@ export async function POST(
       );
     }
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

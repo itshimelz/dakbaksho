@@ -4,7 +4,7 @@ import { db, withDbSession } from '@/db';
 import { letters, userMailboxCounters } from '@/db/schema';
 import { resolvePostalActor } from '@/lib/security/actor';
 import { RECALL_WINDOW_MS, sanitizeLetterForClient } from '@/lib/postal/addressing';
-import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, isValidUuid, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { versionedMutationSchema } from '@/lib/security/validation';
 
@@ -12,7 +12,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const actor = await resolvePostalActor(request);
   if (actor.scope === 'UNINITIALIZED_GUEST') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -100,4 +100,5 @@ export async function POST(
 
     return NextResponse.json({ letter: sanitizeLetterForClient(recalled) });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

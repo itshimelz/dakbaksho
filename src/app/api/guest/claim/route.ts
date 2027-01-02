@@ -11,7 +11,7 @@ import {
   hashAnonReplyToken,
 } from '@/lib/security/crypto';
 import { isValidCouponFormat } from '@/lib/security/guest-token';
-import { getClientIp, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,7 @@ const claimSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const startedAt = Date.now();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user?.id) {
@@ -209,5 +209,5 @@ export async function POST(request: NextRequest) {
 
     await constantTimePadding(startedAt, 80);
     return NextResponse.json(result, { status: 200 });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

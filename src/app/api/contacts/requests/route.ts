@@ -25,7 +25,7 @@ import {
   getPostalEmailCandidates,
   parsePostalAddress,
 } from '@/lib/postal/handles';
-import { readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { isWebPushConfigured, sendWebPushNotification, type WebPushPayload } from '@/lib/security/web-push';
 import type { NameVisibility } from '@/types/postal';
@@ -134,7 +134,7 @@ async function upsertMutualContacts(
 }
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const startedAt = Date.now();
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
@@ -458,10 +458,11 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ status: 'pending', requestId: created.requestId }, { status: 201 });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function PATCH(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -590,10 +591,11 @@ export async function PATCH(request: NextRequest) {
       },
     });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function DELETE(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -629,4 +631,5 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ status: 'cancelled' });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

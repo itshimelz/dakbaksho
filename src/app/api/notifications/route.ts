@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { db, withDbSession } from '@/db';
 import { notifications, userMailboxCounters } from '@/db/schema';
 import { auth } from '@/lib/auth';
-import { isValidUuid, readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, isValidUuid, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 const markReadSchema = z.object({
@@ -13,7 +13,7 @@ const markReadSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -48,11 +48,11 @@ export async function GET(request: NextRequest) {
         read: r.isRead,
       })),
     });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }
 
 export async function PATCH(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -109,11 +109,11 @@ export async function PATCH(request: NextRequest) {
   }
 
     return NextResponse.json({ error: 'Provide id or markAllRead.' }, { status: 400 });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }
 
 export async function DELETE(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -127,5 +127,5 @@ export async function DELETE(request: NextRequest) {
         .where(eq(userMailboxCounters.userId, session.user.id));
     });
     return NextResponse.json({ ok: true });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

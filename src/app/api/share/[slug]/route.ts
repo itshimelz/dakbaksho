@@ -13,11 +13,11 @@ import {
 import { fetchPublicSealedLink, revokeSealedLink } from '@/lib/postal/shared-links';
 import { isBlockedBotUserAgent } from '@/lib/security/bot-shield';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, PRIVATE_NO_STORE_HEADERS, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 const NO_STORE_HEADERS = {
-  'Cache-Control': 'no-store',
+  ...PRIVATE_NO_STORE_HEADERS,
   'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
   'Referrer-Policy': 'no-referrer',
 };
@@ -26,7 +26,7 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     try {
       if (isBlockedBotUserAgent(request.headers.get('user-agent'))) {
         return NextResponse.json(
@@ -133,13 +133,14 @@ export async function GET(
       );
     }
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     try {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) {
@@ -164,13 +165,14 @@ export async function DELETE(
       );
     }
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     try {
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session?.user) {
@@ -203,4 +205,5 @@ export async function PATCH(
       );
     }
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

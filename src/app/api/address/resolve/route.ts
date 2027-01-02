@@ -5,11 +5,11 @@ import { parsePostalAddress } from '@/lib/postal/handles';
 import { resolveRecipientByAddress } from '@/lib/postal/handle-registry';
 import { areMutualContacts } from '@/lib/postal/mutual-contact';
 import { constantTimePadding } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const startedAt = Date.now();
     const rawInput =
       request.nextUrl.searchParams.get('address') ??
@@ -114,5 +114,5 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ valid: false }, { status: 404 });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

@@ -6,12 +6,12 @@ import { auth } from '@/lib/auth';
 import { formatBlockedSenderForClient, isAcceptedPoBoxCode, normalizePoBoxCode } from '@/lib/postal/addressing';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
 import { severMutualContactsAndPendingRequests } from '@/lib/postal/mutual-contact';
-import { readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkPersistentRateLimit } from '@/lib/security/rate-limit';
 import { blockSenderSchema, unblockSenderSchema } from '@/lib/security/validation';
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -37,10 +37,11 @@ export async function GET(request: NextRequest) {
       blocked: rows.map((r) => formatBlockedSenderForClient(r)),
     });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -163,10 +164,11 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     );
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }
 
 export async function DELETE(request: NextRequest) {
-  return withDbSession(async () => {
+  const response = await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -198,4 +200,5 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ status: 'unblocked', id: deleted.id });
   });
+  return withCacheControl(response, CACHE_CONTROL.privateNoStore);
 }

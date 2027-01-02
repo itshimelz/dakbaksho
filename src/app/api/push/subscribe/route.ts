@@ -5,7 +5,7 @@ import { db, withDbSession } from '@/db';
 import { pushSubscriptions } from '@/db/schema';
 import { auth } from '@/lib/auth';
 import { isFcmConfigured, toFcmEndpoint } from '@/lib/security/fcm-push';
-import { readJsonBody } from '@/lib/security/http';
+import { CACHE_CONTROL, readJsonBody, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { hasVapidKeys, isWebPushConfigured, sendWebPushNotification } from '@/lib/security/web-push';
 
@@ -40,7 +40,7 @@ const unsubscribeSchema = z.union([
 ]);
 
 export async function GET(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     const vapidReady = hasVapidKeys();
     const fcmReady = isFcmConfigured();
@@ -67,11 +67,11 @@ export async function GET(request: NextRequest) {
       subscribed: existing.length > 0,
       fcmSubscribed: existing.some((row) => row.endpoint.startsWith('fcm:')),
     });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }
 
 export async function POST(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -133,11 +133,11 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ ok: true, platform: parsed.data.platform ?? 'web' });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }
 
 export async function PATCH(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -193,11 +193,11 @@ export async function PATCH(request: NextRequest) {
     }
 
     return NextResponse.json({ ok: sent > 0, sent, total: subs.length });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }
 
 export async function DELETE(request: NextRequest) {
-  return withDbSession(async () => {
+  return withCacheControl(await withDbSession(async () => {
     const session = await auth.api.getSession({ headers: request.headers });
     if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -228,5 +228,5 @@ export async function DELETE(request: NextRequest) {
       );
 
     return NextResponse.json({ ok: true });
-  });
+  }), CACHE_CONTROL.privateNoStore);
 }

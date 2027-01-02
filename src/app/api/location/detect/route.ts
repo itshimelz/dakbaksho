@@ -3,7 +3,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { CITIES, CITY_MAP, findNearestCityByCoords } from '@/lib/constants/cities';
 import { resolveCityIdFromTimezone } from '@/lib/location/timezone';
 import { hashAnonFingerprint } from '@/lib/security/crypto';
-import { getClientIp } from '@/lib/security/http';
+import { CACHE_CONTROL, getClientIp, withCacheControl } from '@/lib/security/http';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 export const dynamic = 'force-dynamic';
@@ -100,7 +100,7 @@ function resolveCfGeo(request: NextRequest): CfGeoFields {
   };
 }
 
-export async function GET(request: NextRequest) {
+async function detectLocation(request: NextRequest) {
   const geo = resolveCfGeo(request);
   const latitude = Number(geo.latitude);
   const longitude = Number(geo.longitude);
@@ -126,4 +126,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ detected: true, cityId: countryCityId, distanceKm: null, source: 'network' });
   }
   return NextResponse.json({ detected: false, cityId: null, distanceKm: null, source: null });
+}
+
+export async function GET(request: NextRequest) {
+  return withCacheControl(await detectLocation(request), CACHE_CONTROL.privateNoStore);
 }

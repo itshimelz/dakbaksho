@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { checkDbHealth } from '@/db';
+import { CACHE_CONTROL, withCacheControl } from '@/lib/security/http';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,27 +12,30 @@ export async function GET() {
       ? Math.round(process.memoryUsage().rss / (1024 * 1024))
       : null;
 
-  return NextResponse.json(
-    {
-      ok,
-      status: ok ? 'healthy' : 'degraded',
-      uptimeSec:
-        typeof process !== 'undefined' && typeof process.uptime === 'function'
-          ? Math.floor(process.uptime())
-          : null,
-      memoryRssMb: mem,
-      db: {
-        configured: dbHealth.configured,
-        ok: dbHealth.ok,
-        latencyMs: dbHealth.latencyMs,
+  return withCacheControl(
+    NextResponse.json(
+      {
+        ok,
+        status: ok ? 'healthy' : 'degraded',
+        uptimeSec:
+          typeof process !== 'undefined' && typeof process.uptime === 'function'
+            ? Math.floor(process.uptime())
+            : null,
+        memoryRssMb: mem,
+        db: {
+          configured: dbHealth.configured,
+          ok: dbHealth.ok,
+          latencyMs: dbHealth.latencyMs,
+        },
+        timestamp: new Date().toISOString(),
       },
-      timestamp: new Date().toISOString(),
-    },
-    {
-      status: ok ? 200 : 503,
-      headers: {
-        'Cache-Control': 'no-store',
-      },
-    }
+      {
+        status: ok ? 200 : 503,
+        headers: {
+          'Cache-Control': CACHE_CONTROL.privateNoStore,
+        },
+      }
+    ),
+    CACHE_CONTROL.privateNoStore
   );
 }
