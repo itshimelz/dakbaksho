@@ -55,6 +55,10 @@
                 <data android:pathPrefix="/privacy" />
                 <data android:pathPrefix="/login" />
                 <data android:pathPrefix="/signup" />
+                <data android:pathPrefix="/verify-email" />
+                <data android:pathPrefix="/reset-password" />
+                <data android:pathPrefix="/api/auth/verify-email" />
+                <data android:pathPrefix="/api/auth/reset-password" />
             </intent-filter>
         </activity>
 

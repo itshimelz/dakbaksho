@@ -21,7 +21,7 @@ interface DakbakshoEmailLayoutOptions {
 }
 
 const DEFAULT_APP_URL = 'https://dakbaksho.org';
-export const EMAIL_PILLAR_BOX_URL = `${DEFAULT_APP_URL}/assets/images/pillar-postbox-email.png`;
+export const EMAIL_PILLAR_BOX_URL = `${DEFAULT_APP_URL}/assets/images/pillar-postbox-email.png?v=1`;
 
 export function escapeHtml(value: string): string {
   return value
