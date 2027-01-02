@@ -12,6 +12,7 @@ import {
   ADMIN_EMAIL_TEMPLATE_PRESETS,
   EMAIL_PILLAR_BOX_URL,
   buildAdminCustomEmail,
+  normalizeGreetingName,
   type AdminEmailTemplateId,
 } from '@/lib/email/templates';
 
@@ -163,7 +164,7 @@ export function AdminEmailComposeModal({
       ? lookupResult.user
       : null;
 
-  const greetingName = matchedUser?.name ?? 'পাঠক';
+  const greetingName = matchedUser ? normalizeGreetingName(matchedUser.name) : 'পাঠক';
 
   const previewHtml = useMemo(() => {
     const html = buildAdminCustomEmail({

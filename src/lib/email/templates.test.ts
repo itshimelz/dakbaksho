@@ -8,6 +8,7 @@ import {
   buildVerificationEmail,
   buildWelcomeEmail,
   escapeHtml,
+  normalizeGreetingName,
   sanitizeEmailUrl,
 } from '@/lib/email/templates';
 
@@ -30,11 +31,21 @@ test('sanitizeEmailUrl allows http/https and blocks javascript/data URLs', () =>
 
 test('buildVerificationEmail escapes name and includes CTA and plain-text link', () => {
   const url = 'https://dakbaksho.org/api/auth/verify-email?token=tok_123';
-  const msg = buildVerificationEmail({ name: 'Rahat <b>', verificationUrl: url });
+  const msg = buildVerificationEmail({ name: 'Rahat<b>', verificationUrl: url });
   assert.ok(msg.subject.length > 0);
-  assert.ok(msg.html.includes('Rahat &lt;b&gt;'));
+  assert.ok(msg.html.includes('Rahat&lt;b&gt;'));
   assert.ok(msg.html.includes(url));
   assert.ok(msg.text.includes(url));
+});
+
+test('normalizeGreetingName keeps only the first name and falls back cleanly', () => {
+  assert.equal(normalizeGreetingName('Rahat H. Himel'), 'Rahat');
+  assert.equal(normalizeGreetingName('  মেজবাহুর   রহমান '), 'মেজবাহুর');
+  assert.equal(normalizeGreetingName(''), 'বন্ধু');
+  assert.equal(normalizeGreetingName(null), 'বন্ধু');
+  const msg = buildWelcomeEmail({ name: 'Rahat H. Himel', poBoxCode: 'BD-1000-ABCDE' });
+  assert.ok(msg.html.includes('প্রিয় Rahat,'));
+  assert.ok(!msg.html.includes('Himel'));
 });
 
 test('buildPasswordResetEmail rejects unsafe URLs and preserves plain-text fallback', () => {

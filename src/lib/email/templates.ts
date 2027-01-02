@@ -45,9 +45,11 @@ export function sanitizeEmailUrl(raw: string | undefined): string {
   return DEFAULT_APP_URL;
 }
 
-function normalizeGreetingName(name?: string | null): string {
+export function normalizeGreetingName(name?: string | null): string {
   const cleaned = typeof name === 'string' ? name.trim() : '';
-  return cleaned.length > 0 ? cleaned.slice(0, 80) : 'বন্ধু';
+  if (!cleaned) return 'বন্ধু';
+  const firstToken = cleaned.split(/\s+/)[0] ?? '';
+  return firstToken.length > 0 ? firstToken.slice(0, 40) : 'বন্ধু';
 }
 
 function renderDakbakshoEmail(options: DakbakshoEmailLayoutOptions): EmailMessage {
