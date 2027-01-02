@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AdminPermission, AdminPrincipal } from '@/lib/admin/rbac';
 import { useAdminPrefetch } from '@/lib/admin/use-admin-queries';
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
@@ -36,30 +36,79 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const prefetchRoute = useAdminPrefetch();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMobileNavOpen(false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileNavOpen]);
+
   const visibleItems = ADMIN_NAV_ITEMS.filter(
     (item) => !item.permission || principal.permissions.includes(item.permission)
+  );
+  const activeItem = visibleItems.find((item) =>
+    item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`)
   );
 
   return (
     <ConfirmProvider>
       <div className="admin-root">
-      <aside className="admin-sidebar" aria-label="Admin control navigation">
-        <div>
-          <div className="admin-brand">
-            <div className="admin-brand-lockup">
-              <img
-                src="/assets/images/pillar-postbox.webp?v=2"
-                alt=""
-                aria-hidden="true"
-                className="admin-brand-crest"
-              />
-              <div className="admin-brand-copy">
-                <span className="admin-brand-eyebrow">Dakbaksho Control</span>
-                <h1 className="admin-brand-title">Postmaster Ledger</h1>
-              </div>
-            </div>
+      <aside className={`admin-sidebar${mobileNavOpen ? ' is-open' : ''}`} aria-label="Admin control navigation">
+        <div className="admin-mobile-bar">
+          <div className="admin-brand-copy">
+            <span className="admin-brand-title">Dakbaksho</span>
+            {activeItem ? (
+              <span className="admin-mobile-route-pill">{activeItem.label}</span>
+            ) : null}
           </div>
+          <button
+            type="button"
+            className="admin-mobile-toggle"
+            aria-expanded={mobileNavOpen}
+            aria-controls="admin-sidebar-body"
+            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+            onClick={() => setMobileNavOpen((prev) => !prev)}
+          >
+            <svg viewBox="0 0 20 20" width={20} height={20} fill="none" aria-hidden="true">
+              {mobileNavOpen ? (
+                <path
+                  d="M5 5L15 15M15 5L5 15"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+              ) : (
+                <path
+                  d="M3.5 5.5H16.5M3.5 10H16.5M3.5 14.5H16.5"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+              )}
+            </svg>
+          </button>
+        </div>
 
+        <div className="admin-brand admin-brand-desktop">
+          <div className="admin-brand-copy">
+            <span className="admin-brand-title">Dakbaksho</span>
+            <span className="admin-brand-sub">Postmaster Ledger</span>
+          </div>
+        </div>
+
+        <div id="admin-sidebar-body" className="admin-sidebar-body">
           <nav className="admin-nav">
             <div className="admin-nav-label">Control</div>
             {visibleItems.map((item) => {
@@ -72,6 +121,7 @@ export function AdminShell({
                   href={item.href}
                   className={`admin-nav-link${isActive ? ' active' : ''}`}
                   aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setMobileNavOpen(false)}
                   onMouseEnter={() => {
                     if (!isActive) prefetchRoute(item.href);
                   }}
@@ -138,21 +188,21 @@ export function AdminShell({
               );
             })}
           </nav>
-        </div>
 
-        <div className="admin-sidebar-footer">
-          <div className="admin-principal">
-            <span className="admin-role-pill">{principal.role.replace('_', ' ')}</span>
-            <span className="admin-principal-name" title={principal.name}>
-              {principal.name}
-            </span>
-            <span className="admin-principal-email" title={principal.email}>
-              {principal.email}
-            </span>
+          <div className="admin-sidebar-footer">
+            <div className="admin-principal">
+              <span className="admin-role-pill">{principal.role.replace('_', ' ')}</span>
+              <span className="admin-principal-name" title={principal.name}>
+                {principal.name}
+              </span>
+              <span className="admin-principal-email" title={principal.email}>
+                {principal.email}
+              </span>
+            </div>
+            <Link href="/" className="admin-back-link">
+              Return to Desk
+            </Link>
           </div>
-          <Link href="/" className="admin-back-link">
-            Return to Desk
-          </Link>
         </div>
       </aside>
 

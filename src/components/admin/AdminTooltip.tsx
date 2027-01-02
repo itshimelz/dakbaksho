@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export interface AdminTooltipRow {
   label: string;
@@ -27,16 +27,73 @@ export function AdminTooltip({
 }) {
   const [open, setOpen] = useState(false);
   const tooltipId = useId();
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const pointerTypeRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (anchorRef.current && !anchorRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
 
   return (
     <span
+      ref={anchorRef}
       className="admin-tip-anchor"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-      onFocus={() => setOpen(true)}
-      onBlur={() => setOpen(false)}
+      onPointerDown={(event) => {
+        pointerTypeRef.current = event.pointerType;
+      }}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') {
+          setOpen(true);
+        }
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') {
+          setOpen(false);
+        }
+      }}
+      onFocus={() => {
+        if (pointerTypeRef.current === 'touch' || pointerTypeRef.current === 'pen') {
+          return;
+        }
+        setOpen(true);
+      }}
+      onBlur={(event) => {
+        if (!anchorRef.current?.contains(event.relatedTarget as Node | null)) {
+          setOpen(false);
+        }
+      }}
+      onClick={() => {
+        const pointerType = pointerTypeRef.current;
+        pointerTypeRef.current = '';
+        if (pointerType === 'mouse') {
+          setOpen(true);
+          return;
+        }
+        setOpen((prev) => !prev);
+      }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') setOpen(false);
+        if (event.key === 'Escape') {
+          setOpen(false);
+        }
       }}
       aria-describedby={open ? tooltipId : undefined}
     >

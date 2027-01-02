@@ -244,8 +244,7 @@ export function AdminOverviewClient({
     <div>
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Site Overview</p>
-          <h2 className="admin-page-title">User Activity &amp; Postal Analytics</h2>
+          <h1 className="admin-page-title">User Activity &amp; Postal Analytics</h1>
         </div>
         <div className="admin-head-actions">
           {canViewHealth ? (
@@ -425,7 +424,7 @@ export function AdminOverviewClient({
       <section className="admin-section-grid">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Last {stats.windowDays} Days (UTC)</h3>
+            <h2 className="admin-panel-title">Last {stats.windowDays} Days (UTC)</h2>
             <div className="admin-chart-legend">
               <span>
                 <i className="admin-legend-dot letters" />
@@ -496,7 +495,7 @@ export function AdminOverviewClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">24-Hour Live Pulse (UTC)</h3>
+            <h2 className="admin-panel-title">24-Hour Live Pulse (UTC)</h2>
             <AdminInfoTip
               title="Hourly Traffic"
               text="Letters dispatched and accounts registered in each UTC hour over the last 24 hours."
@@ -562,7 +561,7 @@ export function AdminOverviewClient({
       <section className="admin-section-grid">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Mail Pipeline &amp; Privacy</h3>
+            <h2 className="admin-panel-title">Mail Pipeline &amp; Privacy</h2>
             <span className="admin-panel-meta">
               {formatNumber(stats.mail.totalDistanceKm)} km carried
             </span>
@@ -614,7 +613,7 @@ export function AdminOverviewClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Carriers, Social &amp; System</h3>
+            <h2 className="admin-panel-title">Carriers, Social &amp; System</h2>
             {canViewHealth ? (
               <Link href="/admin/health" className="admin-inline-link">
                 Open DB Audit →
@@ -714,7 +713,7 @@ export function AdminOverviewClient({
 
       <section className="admin-card" aria-label="Recent registrations">
         <div className="admin-panel-head">
-          <h3 className="admin-panel-title">Recent Correspondents</h3>
+          <h2 className="admin-panel-title">Recent Correspondents</h2>
           <div className="admin-head-actions">
             <span className="admin-panel-meta">Latest {stats.recentUsers.length} accounts</span>
             <Link href="/admin/insights" className="admin-inline-link">

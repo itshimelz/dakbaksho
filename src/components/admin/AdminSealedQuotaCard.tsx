@@ -131,7 +131,7 @@ export function AdminSealedQuotaCard() {
     <section className="admin-card" aria-label="Sealed link quota controls">
       <div className="admin-panel-head">
         <div>
-          <h3 className="admin-panel-title">Sealed Link Limits &amp; On-Demand Reset</h3>
+          <h2 className="admin-panel-title">Sealed Link Limits &amp; On-Demand Reset</h2>
           <p className="admin-panel-meta" style={{ marginTop: 4 }}>
             Standard cap: {SHARED_LINK_DAILY_LIMIT}/day · {SHARED_LINK_MONTHLY_LIMIT}/month · Auto-resets
             00:00 UTC (daily &amp; 1st of month) · Admins exempt

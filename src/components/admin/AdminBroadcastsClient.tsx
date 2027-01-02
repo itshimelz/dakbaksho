@@ -322,8 +322,7 @@ export function AdminBroadcastsClient({
     <div className="admin-page">
       <header className="admin-header">
         <div>
-          <p className="admin-eyebrow">Postmaster Dispatch</p>
-          <h2 className="admin-title">Push Broadcasts</h2>
+          <h1 className="admin-title">Push Broadcasts</h1>
           <p className="admin-subtitle">
             Send occasional announcements, feature updates, and celebratory notes to subscribed
             Web Push and Android FCM devices.
@@ -387,7 +386,7 @@ export function AdminBroadcastsClient({
       <section className="admin-panel-grid" aria-label="Compose push notification">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Compose Announcement</h3>
+            <h2 className="admin-panel-title">Compose Announcement</h2>
             <span className="admin-panel-meta">
               {snapshot.pushConfigured ? 'Live delivery enabled' : 'Push keys missing'}
             </span>
@@ -520,7 +519,7 @@ export function AdminBroadcastsClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Live Notification Preview</h3>
+            <h2 className="admin-panel-title">Live Notification Preview</h2>
             <span className="admin-panel-meta">{category}</span>
           </div>
 
@@ -573,7 +572,7 @@ export function AdminBroadcastsClient({
 
       <section className="admin-card" aria-label="Recent push broadcasts">
         <div className="admin-panel-head">
-          <h3 className="admin-panel-title">Recent Push Broadcasts</h3>
+          <h2 className="admin-panel-title">Recent Push Broadcasts</h2>
           <span className="admin-panel-meta">Last 15 Dispatches</span>
         </div>
 

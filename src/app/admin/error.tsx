@@ -18,7 +18,6 @@ export default function AdminError({
   return (
     <section className="async-admin-error" role="alert">
       <div className="async-error-card">
-        <span className="async-error-eyebrow">Admin Console</span>
         <h1 className="async-error-title">Unable to render this admin view</h1>
         <p className="async-error-copy">
           Live telemetry or database diagnostics could not be loaded right now. Retry the request or return to the overview.

@@ -389,8 +389,7 @@ export function AdminDbHealthClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Database Diagnostics</p>
-          <h2 className="admin-page-title">PostgreSQL Health &amp; Queue Controls</h2>
+          <h1 className="admin-page-title">PostgreSQL Health &amp; Queue Controls</h1>
         </div>
         <div className="admin-head-actions">
           <span className={`admin-live-pill status-${health.status.toLowerCase()}`}>
@@ -521,7 +520,7 @@ export function AdminDbHealthClient({
       <section className="admin-card admin-chart-card" aria-label="Outbox and sweeper controls">
         <div className="admin-panel-head">
           <div className="admin-panel-head-copy">
-            <h3 className="admin-panel-title">Outbox &amp; Sweeper Controls</h3>
+            <h2 className="admin-panel-title">Outbox &amp; Sweeper Controls</h2>
             <p className="admin-mod-hint">
               Trigger due mail arrivals, prune expired sessions, and acknowledge stuck outbox events.
               {queues.counts.recalledCleanupReady > 0
@@ -598,9 +597,9 @@ export function AdminDbHealthClient({
         <div className="admin-queue-grid">
           <div className="admin-queue-pane">
             <div className="admin-queue-subhead">
-              <h4 className="admin-subblock-title">
+              <h3 className="admin-subblock-title">
                 Overdue Letters ({formatNumber(queues.counts.overdueLetters)})
-              </h4>
+              </h3>
               <span className="admin-panel-meta">Metadata only · oldest 30</span>
             </div>
             <AdminDataTable
@@ -617,9 +616,9 @@ export function AdminDbHealthClient({
 
           <div className="admin-queue-pane">
             <div className="admin-queue-subhead">
-              <h4 className="admin-subblock-title">
+              <h3 className="admin-subblock-title">
                 Unprocessed Outbox ({formatNumber(queues.counts.unprocessedOutbox)})
-              </h4>
+              </h3>
               {canWrite && queues.counts.unprocessedOutbox > 0 ? (
                 confirmBulk === 'mark_all_outbox' ? (
                   <span className="admin-mod-manage-group">
@@ -670,7 +669,7 @@ export function AdminDbHealthClient({
 
       <section className="admin-card admin-chart-card" aria-label="Counter coverage">
         <div className="admin-panel-head">
-          <h3 className="admin-panel-title">Denormalized Counter Integrity</h3>
+          <h2 className="admin-panel-title">Denormalized Counter Integrity</h2>
           <span className="admin-panel-meta">user_mailbox_counters vs users</span>
         </div>
         <div className="admin-kv-list">
@@ -694,7 +693,7 @@ export function AdminDbHealthClient({
       <section className="admin-section-grid">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Table Size &amp; Index Scan Ratio</h3>
+            <h2 className="admin-panel-title">Table Size &amp; Index Scan Ratio</h2>
             <AdminInfoTip
               title="Table Diagnostics"
               text="High index scan ratios mean queries hit indexes instead of sequential scans. High dead-row ratios indicate autovacuum pressure."
@@ -713,7 +712,7 @@ export function AdminDbHealthClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Top Indexes by Usage</h3>
+            <h2 className="admin-panel-title">Top Indexes by Usage</h2>
             <AdminInfoTip
               title="Index Usage Audit"
               text="Verifies that your partial and composite indexes (letters, notifications, contacts) are actively scanned by PostgreSQL."

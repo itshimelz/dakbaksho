@@ -363,8 +363,7 @@ export function AdminUsersClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Correspondents</p>
-          <h2 className="admin-page-title">Correspondents Directory</h2>
+          <h1 className="admin-page-title">Correspondents Directory</h1>
         </div>
         <div className="admin-head-actions">
           {!canWrite && <span className="admin-tag warn">Read-Only</span>}
@@ -456,7 +455,7 @@ export function AdminUsersClient({
       <section className="admin-card" aria-label="Correspondents ledger">
         <div className="admin-panel-head">
           <div className="admin-panel-head-copy">
-            <h3 className="admin-panel-title">Directory Ledger ({formatNumber(data.total)})</h3>
+            <h2 className="admin-panel-title">Directory Ledger ({formatNumber(data.total)})</h2>
           </div>
           <div className="admin-mod-filters">
             <input

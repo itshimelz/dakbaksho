@@ -411,8 +411,7 @@ export function AdminPromptsClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Product Content</p>
-          <h2 className="admin-page-title">Postal Prompts Editor</h2>
+          <h1 className="admin-page-title">Postal Prompts Editor</h1>
         </div>
         <div className="admin-head-actions">
           {!canWrite && <span className="admin-tag warn">Read-Only</span>}
@@ -510,9 +509,9 @@ export function AdminPromptsClient({
         <section className="admin-card admin-chart-card" aria-label="Prompt editor form">
           <div className="admin-panel-head">
             <div className="admin-panel-head-copy">
-              <h3 className="admin-panel-title">
+              <h2 className="admin-panel-title">
                 {editingId ? 'Edit Prompt' : 'Add Postal Prompt or Question'}
-              </h3>
+              </h2>
               <p className="admin-mod-hint">
                 Public clients cache prompt lists for 5 minutes (<code>max-age=300</code>).
               </p>
@@ -673,7 +672,7 @@ export function AdminPromptsClient({
       <section className="admin-card" aria-label="Prompts ledger">
         <div className="admin-panel-head">
           <div className="admin-panel-head-copy">
-            <h3 className="admin-panel-title">Prompt Ledger ({filteredPrompts.length})</h3>
+            <h2 className="admin-panel-title">Prompt Ledger ({filteredPrompts.length})</h2>
           </div>
           <div className="admin-mod-filters">
             <input

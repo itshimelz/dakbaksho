@@ -5,7 +5,6 @@ export default function AdminLoading() {
   return (
     <div className="async-admin-loading" aria-busy="true" aria-label="Loading admin console">
       <div className="async-admin-loading-head">
-        <SkeletonLine width={140} height={11} />
         <SkeletonLine width={240} height={24} />
         <SkeletonLine width={320} height={12} />
       </div>

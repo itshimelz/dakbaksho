@@ -560,8 +560,7 @@ export function AdminAtlasClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Postal Atlas</p>
-          <h2 className="admin-page-title">Stamps, Cities &amp; GPO Directory</h2>
+          <h1 className="admin-page-title">Stamps, Cities &amp; GPO Directory</h1>
         </div>
         <div className="admin-head-actions">
           {!canWrite && <span className="admin-tag warn">Read-Only</span>}
@@ -838,9 +837,9 @@ export function AdminAtlasClient({
                   </span>
                   <span className="admin-mono admin-lightbox-id">{selectedStamp.id}</span>
                 </div>
-                <h3 id="admin-stamp-lightbox-title" className="admin-lightbox-title">
+                <h2 id="admin-stamp-lightbox-title" className="admin-lightbox-title">
                   {selectedStamp.label}
-                </h3>
+                </h2>
                 <p className="admin-lightbox-sub">
                   {selectedStamp.sub}
                   {selectedStamp.division ? ` · ${selectedStamp.division}` : ''}

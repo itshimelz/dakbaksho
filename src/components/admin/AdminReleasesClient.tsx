@@ -84,8 +84,7 @@ export function AdminReleasesClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Mobile Distribution</p>
-          <h2 className="admin-page-title">Android Release &amp; APK Inspector</h2>
+          <h1 className="admin-page-title">Android Release &amp; APK Inspector</h1>
         </div>
         <div className="admin-head-actions">
           <span
@@ -213,7 +212,7 @@ export function AdminReleasesClient({
         <article className="admin-card">
           <div className="admin-panel-head">
             <div className="admin-panel-head-copy">
-              <h3 className="admin-panel-title">Effective Release Manifest</h3>
+              <h2 className="admin-panel-title">Effective Release Manifest</h2>
               <p className="admin-mod-hint">
                 Static files under <code>public/downloads/</code> are read-only on Cloudflare Workers; use env overrides or redeploy to change them.
               </p>
@@ -252,6 +251,7 @@ export function AdminReleasesClient({
                   <button
                     type="button"
                     className="admin-btn admin-btn-ghost admin-btn-sm"
+                    aria-label={copiedKey === 'sha' ? 'APK SHA-256 copied' : 'Copy APK SHA-256'}
                     onClick={() => void copyText('sha', snapshot.apk.sha256!)}
                   >
                     {copiedKey === 'sha' ? 'Copied' : 'Copy'}
@@ -278,7 +278,7 @@ export function AdminReleasesClient({
         <article className="admin-card">
           <div className="admin-panel-head">
             <div className="admin-panel-head-copy">
-              <h3 className="admin-panel-title">Update Prompt Simulator</h3>
+              <h2 className="admin-panel-title">Update Prompt Simulator</h2>
               <p className="admin-mod-hint">
                 Preview what <code>AppUpdater</code> shows for any installed Android <code>versionCode</code>.
               </p>
@@ -334,6 +334,7 @@ export function AdminReleasesClient({
                 <button
                   type="button"
                   className="admin-btn admin-btn-sm"
+                  aria-label={copiedKey === 'cmd' ? 'Release command copied' : 'Copy release command'}
                   onClick={() => void copyText('cmd', bumpCommand)}
                 >
                   {copiedKey === 'cmd' ? 'Copied' : 'Copy'}

@@ -239,8 +239,7 @@ export function AdminInsightsClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · User Insights</p>
-          <h2 className="admin-page-title">Activation, Retention &amp; Platforms</h2>
+          <h1 className="admin-page-title">Activation, Retention &amp; Platforms</h1>
         </div>
         <div className="admin-head-actions">
           <span className="admin-updated-at" aria-live="polite">
@@ -332,7 +331,7 @@ export function AdminInsightsClient({
       <section className="admin-section-grid">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Activation &amp; Guest Funnel</h3>
+            <h2 className="admin-panel-title">Activation &amp; Guest Funnel</h2>
             <span className="admin-panel-meta">All-Time Cohort</span>
           </div>
 
@@ -399,7 +398,7 @@ export function AdminInsightsClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Engagement Depth &amp; Backlog</h3>
+            <h2 className="admin-panel-title">Engagement Depth &amp; Backlog</h2>
             <span className="admin-panel-meta">
               {formatNumber(retention.activeUsers24h)} DAU · {formatNumber(retention.activeUsers7d)} WAU
             </span>
@@ -482,7 +481,7 @@ export function AdminInsightsClient({
       <section className="admin-section-grid">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Sign-In Providers &amp; Devices</h3>
+            <h2 className="admin-panel-title">Sign-In Providers &amp; Devices</h2>
             <span className="admin-panel-meta">
               {formatNumber(devices.activeSessionsTotal)} active sessions
             </span>
@@ -548,7 +547,7 @@ export function AdminInsightsClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Platform Mix &amp; Push Reach</h3>
+            <h2 className="admin-panel-title">Platform Mix &amp; Push Reach</h2>
             <span className="admin-panel-meta">
               {formatNumber(devices.pushSubscriptionsTotal)} push subs
             </span>
@@ -612,7 +611,7 @@ export function AdminInsightsClient({
 
       <section className="admin-card" aria-label="Weekly signup cohort retention">
         <div className="admin-panel-head">
-          <h3 className="admin-panel-title">Weekly Signup Cohort Retention</h3>
+          <h2 className="admin-panel-title">Weekly Signup Cohort Retention</h2>
           <span className="admin-panel-meta">Last 8 UTC Weeks</span>
         </div>
 
@@ -676,7 +675,7 @@ export function AdminInsightsClient({
       <section className="admin-panel-grid" aria-label="Sealed letters breakdown">
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Sealed Link Access &amp; Lifecycle</h3>
+            <h2 className="admin-panel-title">Sealed Link Access &amp; Lifecycle</h2>
             <span className="admin-panel-meta">
               {formatNumber(sealed.totalLinks)} total
             </span>
@@ -725,7 +724,7 @@ export function AdminInsightsClient({
 
         <article className="admin-card">
           <div className="admin-panel-head">
-            <h3 className="admin-panel-title">Sealed Reader Devices &amp; Regions</h3>
+            <h2 className="admin-panel-title">Sealed Reader Devices &amp; Regions</h2>
             <span className="admin-panel-meta">
               {formatNumber(sealed.opens7d)} opens (7d)
             </span>

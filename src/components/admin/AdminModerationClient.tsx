@@ -436,8 +436,7 @@ export function AdminModerationClient({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <p className="admin-page-eyebrow">Admin Control · Community Protection</p>
-          <h2 className="admin-page-title">Safety &amp; Word Filter</h2>
+          <h1 className="admin-page-title">Safety &amp; Word Filter</h1>
         </div>
         <div className="admin-head-actions">
           {!canWrite && <span className="admin-tag warn">Read-Only</span>}
@@ -539,7 +538,7 @@ export function AdminModerationClient({
         <article className="admin-card">
           <div className="admin-panel-head">
             <div className="admin-panel-head-copy">
-              <h3 className="admin-panel-title">Add Blocked Word, Slang or Phrase</h3>
+              <h2 className="admin-panel-title">Add Blocked Word, Slang or Phrase</h2>
               <p className="admin-mod-hint">
                 Automatically normalizes Bengali spelling variants, zero-width characters,
                 leetspeak (e.g. m4gi), and spaced letters (k.h.a.n.k.i).
@@ -698,7 +697,7 @@ export function AdminModerationClient({
         <article className="admin-card">
           <div className="admin-panel-head">
             <div className="admin-panel-head-copy">
-              <h3 className="admin-panel-title">Live Filter Tester</h3>
+              <h2 className="admin-panel-title">Live Filter Tester</h2>
               <p className="admin-mod-hint">
                 Verify any Bengali name, Banglish handle, or letter snippet against all active rules.
               </p>
@@ -789,7 +788,7 @@ export function AdminModerationClient({
       <section className="admin-card admin-mod-table-panel" aria-label="Active filter ledger">
         <div className="admin-panel-head">
           <div className="admin-panel-head-copy">
-            <h3 className="admin-panel-title">Active Filter Ledger ({filteredTerms.length})</h3>
+            <h2 className="admin-panel-title">Active Filter Ledger ({filteredTerms.length})</h2>
           </div>
           <div className="admin-mod-filters">
             <input
