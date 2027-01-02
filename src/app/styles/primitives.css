@@ -3,11 +3,6 @@
    Zero inner strokes, zero double borders, adaptive across all viewports.
    ========================================================================== */
 :root {
-  --dk-wax: #86201D;
-  --dk-wax-hover: #9B2824;
-  --dk-wax-press: #691715;
-  --dk-wax-ledge: #4D100E;
-
   --dk-ink-bg: #211914;
   --dk-ink-hover: #352921;
   --dk-ink-fg: #F6EFE0;
@@ -24,19 +19,10 @@
   --dk-outline-border-hover: rgba(33, 25, 20, 0.64);
   --dk-outline-fg: #211914;
 
-  --dk-brass: #AF8E4B;
-  --dk-brass-hover: #C2A05B;
-  --dk-brass-ledge: #7E6430;
-  --dk-brass-ink: #1C150F;
-
   --dk-ghost-hover: rgba(33, 25, 20, 0.07);
   --dk-ghost-border-hover: rgba(33, 25, 20, 0.22);
   --dk-ghost-fg: #4A3B30;
   --dk-ghost-fg-hover: #1B1410;
-
-  --dk-pine: #244836;
-  --dk-pine-hover: #2E5B44;
-  --dk-pine-ledge: #173023;
 
   --dk-danger-bg: rgba(134, 32, 29, 0.08);
   --dk-danger-hover: #86201D;
@@ -577,16 +563,6 @@
   color: var(--ink-primary);
 }
 
-.ui-segmented {
-  display: inline-flex;
-  align-items: stretch;
-  padding: 3px;
-  gap: 3px;
-  border: 1px solid var(--dk-outline-border);
-  border-radius: 5px;
-  background-color: var(--parchment-alt);
-}
-
 .ui-segmented--full {
   display: grid;
   grid-auto-flow: column;
@@ -627,11 +603,6 @@
   min-height: 34px;
   padding: 6px 14px;
   font-size: 0.74rem;
-}
-
-.ui-segmented-btn:hover:not(:disabled):not(.is-active) {
-  background-color: var(--dk-ghost-hover);
-  color: var(--ink-primary);
 }
 
 .ui-segmented--wax .ui-segmented-btn.is-active {
@@ -1366,10 +1337,7 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-thumb {
   display: inline-block;
   width: 34px;
   height: 42px;
-  border: 1px dashed var(--rule-dark);
-  background-color: var(--parchment-alt);
   flex-shrink: 0;
-  animation: async-skeleton-pulse 1.5s ease-in-out infinite;
 }
 
 .async-skeleton-card {
@@ -1431,7 +1399,6 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-thumb {
   align-items: center;
   justify-content: space-between;
   padding-top: 10px;
-  border-top: 1px solid var(--rule-light);
 }
 
 .async-route-shell {
@@ -1444,8 +1411,6 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-thumb {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 20px;
-  background-color: var(--parchment);
-  border-bottom: 2px solid var(--ink-primary);
 }
 
 .async-route-brand {
@@ -1466,8 +1431,6 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-thumb {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 16px;
-  background-color: color-mix(in srgb, var(--desk-bg) 92%, var(--parchment));
-  border-bottom: 1px solid var(--rule-dark);
 }
 
 .async-route-body {
@@ -1776,7 +1739,6 @@ body.gaslamp-mode .ui-slider--wax .ui-slider-thumb {
 
 html {
   min-height: 100%;
-  background-color: #16100C;
 }
 
 body {
@@ -1784,16 +1746,9 @@ body {
   min-height: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: #16100C;
-  background-image: none;
 }
 
 body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
   background-color: #16100C;
   background-image:
     radial-gradient(ellipse at 50% 0%, rgba(175, 142, 75, 0.08) 0%, transparent 56%),
@@ -1802,10 +1757,6 @@ body::before {
   background-size: cover, cover, 180px 180px;
   background-position: center top, center center, 0 0;
   background-repeat: no-repeat, no-repeat, repeat;
-}
-
-body.gaslamp-mode {
-  background-image: none;
 }
 
 body.gaslamp-mode::before {
@@ -2767,15 +2718,6 @@ body.gaslamp-mode .ui-toggle.is-pressed {
   bottom: calc(100% + 9px);
 }
 
-.ui-dropdown-menu--top::before {
-  top: auto;
-  bottom: -6px;
-  border-top: none;
-  border-left: none;
-  border-right: 1px solid var(--ink-primary);
-  border-bottom: 1px solid var(--ink-primary);
-}
-
 @keyframes uiDropdownIn {
   from {
     opacity: 0;
@@ -3458,25 +3400,6 @@ body.gaslamp-mode .letter-sheet .letter-heading-input {
   background-color: var(--bg-card-inset);
 }
 
-.popover-panel,
-.ui-dropdown-menu {
-  background-color: var(--bg-popover);
-  border-color: var(--line-strong);
-  color: var(--fg-primary);
-}
-
-.popover-panel::before,
-.ui-dropdown-menu::before {
-  background-color: var(--bg-popover);
-  border-top-color: var(--line-strong);
-  border-left-color: var(--line-strong);
-}
-
-.ui-dropdown-menu--top::before {
-  border-right-color: var(--line-strong);
-  border-bottom-color: var(--line-strong);
-}
-
 body.gaslamp-mode input:not([type='checkbox']):not([type='radio']):not([type='range']):not(.letter-heading-input),
 body.gaslamp-mode textarea:not(.letter-body-input),
 body.gaslamp-mode select {
@@ -3648,31 +3571,8 @@ body.gaslamp-mode select:focus {
 }
 
 /* Settings & top-level dark desk tabs sit directly on #1E1713 desk even in Parchment mode */
-.settings-section-nav {
-  border-bottom-color: rgba(236, 222, 198, 0.16);
-}
-
-.settings-section-nav .profile-subtab {
-  color: #B9AA96;
-}
-
-.settings-section-nav .profile-subtab:hover:not(:disabled),
-.settings-section-nav .profile-subtab.active {
-  color: #F5EEE0;
-}
-
 .settings-section-nav .profile-subtab.active {
   border-bottom-color: var(--dk-wax);
-}
-
-.settings-section-nav .profile-subtab .subtab-count {
-  background-color: rgba(246, 239, 224, 0.09);
-  color: #B9AA96;
-}
-
-.settings-section-nav .profile-subtab.active .subtab-count {
-  background-color: var(--dk-wax);
-  color: #FAF4E8;
 }
 
 @media (max-width: 720px) {
@@ -3705,7 +3605,6 @@ body.gaslamp-mode select:focus {
   margin-bottom: 14px !important;
   background: transparent !important;
   border: none !important;
-  border-bottom: 1px solid rgba(236, 222, 198, 0.14) !important;
   border-radius: 0 !important;
   overflow-x: auto !important;
   scrollbar-width: none !important;
@@ -3727,7 +3626,6 @@ body.gaslamp-mode select:focus {
   border-bottom: 2px solid transparent !important;
   border-radius: 0 !important;
   background: transparent !important;
-  color: #B9AA96 !important;
   font-family: var(--font-display) !important;
   font-size: 0.94rem !important;
   font-weight: 600 !important;
@@ -3735,7 +3633,6 @@ body.gaslamp-mode select:focus {
   text-transform: none !important;
   white-space: nowrap !important;
   cursor: pointer !important;
-  outline: none !important;
   box-shadow: none !important;
   transform: none !important;
   transition: color 0.15s ease, border-color 0.15s ease !important;
@@ -3755,7 +3652,6 @@ body.gaslamp-mode select:focus {
   color: #F5EEE0 !important;
   background: transparent !important;
   border: none !important;
-  border-bottom: 2px solid var(--dk-wax) !important;
 }
 
 .nav-bar .nav-tab:focus-visible {
@@ -3774,18 +3670,10 @@ body.gaslamp-mode select:focus {
   margin: 0 !important;
   border: none !important;
   border-radius: 3px !important;
-  background-color: rgba(246, 239, 224, 0.11) !important;
-  color: #B9AA96 !important;
   font-family: var(--font-stamp) !important;
   font-size: 0.68rem !important;
   font-weight: 500 !important;
   line-height: 1 !important;
-}
-
-.nav-bar .nav-tab.active .tab-badge,
-.nav-bar .nav-tab .tab-badge.alert {
-  background-color: var(--dk-wax) !important;
-  color: #FAF4E8 !important;
 }
 
 /* Match all inner & settings tabs to the exact editorial serif style */
@@ -3809,18 +3697,7 @@ body.gaslamp-mode select:focus {
 
 @media (max-width: 720px) {
   .nav-bar {
-    gap: 2px !important;
     margin-bottom: 10px !important;
-  }
-
-  .nav-bar .nav-tab {
-    min-height: 38px !important;
-    padding: 8px 10px !important;
-    font-size: 0.86rem !important;
-  }
-
-  .nav-bar .nav-tab-label {
-    font-size: inherit !important;
   }
 
   .nav-bar .nav-tab-label::after {
@@ -3945,21 +3822,6 @@ body.gaslamp-mode .letter-sheet button:not(.ui-btn--primary) {
 body.gaslamp-mode .letter-sheet .icon-btn:hover,
 body.gaslamp-mode .letter-sheet button:not(.ui-btn--primary):hover {
   background-color: #EFE5D2 !important;
-}
-
-/* Desk Stepper high-contrast on dark mahogany desk in BOTH themes */
-.desk-stepper .desk-step-title {
-  color: #B9AA96 !important;
-}
-
-.desk-stepper .desk-step-item.is-active .desk-step-title,
-.desk-stepper .desk-step-item.is-complete .desk-step-title,
-.desk-stepper .desk-step-btn:hover .desk-step-title {
-  color: #F5EEE0 !important;
-}
-
-.desk-stepper .desk-step-item.is-active .desk-step-node {
-  color: #FAF4E8 !important;
 }
 
 /* Dispatch Panel & Sealed Link adaptive contrast */
@@ -4272,10 +4134,6 @@ body.gaslamp-mode .route-party-badge:not(.to-badge) {
    MOBILE BOTTOM NAVIGATION BAR (<= 720px)
    ========================================================================== */
 @media (max-width: 720px) {
-  .app-shell {
-    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
   .nav-bar {
     position: fixed !important;
     top: auto !important;
@@ -4285,42 +4143,19 @@ body.gaslamp-mode .route-party-badge:not(.to-badge) {
     z-index: 95 !important;
     display: grid !important;
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    gap: 0 !important;
     margin: 0 !important;
-    padding: 0 0 env(safe-area-inset-bottom, 0px) !important;
-    background-color: var(--bg-card) !important;
     border: none !important;
-    border-top: 1px solid var(--line-strong) !important;
     overflow: visible !important;
   }
 
   .nav-bar .nav-tab {
-    min-height: 48px !important;
-    padding: 8px 4px !important;
-    margin: 0 !important;
-    border: none !important;
-    border-top: 2px solid transparent !important;
-    border-bottom: none !important;
-    color: var(--fg-secondary) !important;
     font-size: 0.78rem !important;
-    gap: 4px !important;
   }
 
   .nav-bar .nav-tab:hover:not(:disabled),
   .nav-bar .nav-tab.active {
     color: var(--fg-primary) !important;
     border-bottom: none !important;
-  }
-
-  .nav-bar .nav-tab.active {
-    border-top: 2px solid var(--dk-wax) !important;
-  }
-
-  .nav-bar .nav-tab .tab-badge {
-    min-width: 16px !important;
-    height: 15px !important;
-    padding: 0 4px !important;
-    font-size: 0.6rem !important;
   }
 
   html.android-native-chrome .nav-bar {
@@ -4528,7 +4363,7 @@ footer a:hover {
 
 .ui-dropdown-menu--top::before {
   top: auto !important;
-  bottom: -6px !important;
+  bottom: -6px;
   border-top: none !important;
   border-left: none !important;
   border-right: 1px solid var(--line-strong) !important;
@@ -4546,12 +4381,6 @@ footer a:hover {
   border-radius: 4px !important;
   border: none !important;
   color: var(--fg-primary) !important;
-}
-
-.popover-panel .desk-menu-item:hover:not(:disabled),
-.popover-panel .popover-menu-item:hover:not(:disabled),
-.ui-dropdown-item:hover:not(:disabled) {
-  background-color: var(--btn-tonal-bg) !important;
 }
 
 /* Antique-brass focus ring matching Canvas (replaces red focus ring on Notices/Menu buttons) */
@@ -4837,12 +4666,6 @@ body.gaslamp-mode .settings-section-nav .profile-subtab.active {
 
 /* Mobile (<= 720px): Edge-to-Edge Masthead & Toolbars (Zero Rounded Corners), Restored Tab Labels & Icons */
 @media (max-width: 720px) {
-  .app-shell {
-    padding-top: 0 !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-
   .masthead,
   .filter-bar,
   .letterbox-filter-bar,
@@ -4855,10 +4678,6 @@ body.gaslamp-mode .settings-section-nav .profile-subtab.active {
     margin-left: 0 !important;
     margin-right: 0 !important;
     width: 100% !important;
-  }
-
-  .masthead {
-    border-top: none !important;
   }
 
   .popover-panel.notif-popover-panel,
@@ -5217,13 +5036,6 @@ body.gaslamp-mode .shared-link-status-badge.status-REPLIED {
 
 /* 6. Mobile (<= 720px): Edge-to-Edge ONLY on Top Nav, Top Tabs/Toolbars & Bottom Nav; Standard Body Spacing for Layout */
 @media (max-width: 720px) {
-  .app-shell {
-    padding-top: 0 !important;
-    padding-left: 12px !important;
-    padding-right: 12px !important;
-    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-
   .masthead,
   .filter-bar,
   .letterbox-filter-bar,
@@ -5235,11 +5047,6 @@ body.gaslamp-mode .shared-link-status-badge.status-REPLIED {
     border-radius: 0 !important;
     border-left: none !important;
     border-right: none !important;
-  }
-
-  .masthead {
-    border-top: none !important;
-    margin-bottom: 10px !important;
   }
 
   .desk-status-strip {
@@ -5913,7 +5720,7 @@ body.gaslamp-mode .atlas-v2-hud.atlas-overlay-badge {
   border-radius: 4px !important;
   color: var(--fg-primary) !important;
   font-family: var(--font-stamp) !important;
-  font-variant-numeric: tabular-nums !important;
+  font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 8px rgba(20, 14, 10, 0.14) !important;
 }
 
@@ -5989,7 +5796,7 @@ body.gaslamp-mode .atlas-v2-stage .atlas-scalebar {
   border-radius: 4px !important;
   color: var(--fg-primary) !important;
   font-family: var(--font-stamp) !important;
-  font-variant-numeric: tabular-nums !important;
+  font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 6px rgba(20, 14, 10, 0.12) !important;
 }
 
@@ -6088,19 +5895,13 @@ html.gaslamp-mode .atlas-summary-card {
 
 .atlas-summary-route,
 .atlas-log-toggle,
-.atlas-log-toggle-preview,
-body.gaslamp-mode .atlas-summary-route,
-body.gaslamp-mode .atlas-log-toggle,
-body.gaslamp-mode .atlas-log-toggle-preview {
+.atlas-log-toggle-preview {
   color: var(--fg-primary) !important;
 }
 
 .atlas-summary-meta,
 .atlas-summary-coords,
-.atlas-log-toggle-kicker,
-body.gaslamp-mode .atlas-summary-meta,
-body.gaslamp-mode .atlas-summary-coords,
-body.gaslamp-mode .atlas-log-toggle-kicker {
+.atlas-log-toggle-kicker {
   color: var(--fg-secondary) !important;
 }
 
@@ -6499,19 +6300,6 @@ body.gaslamp-mode .settings-card .settings-card-inner {
     padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  .masthead {
-    margin-left: -12px !important;
-    margin-right: -12px !important;
-    width: calc(100% + 24px) !important;
-    max-width: none !important;
-    margin-bottom: 12px !important;
-    border-radius: 0 !important;
-    border-top: none !important;
-    border-left: none !important;
-    border-right: none !important;
-    border-bottom: 1px solid var(--line-subtle) !important;
-  }
-
   #deskGrid,
   #deskGrid[data-mobile-pane="write"],
   #deskGrid[data-mobile-pane="write"] #deskWritePane,
@@ -6602,8 +6390,7 @@ body.gaslamp-mode .shared-links-quota-inline {
   color: var(--fg-secondary) !important;
 }
 
-.shared-links-title,
-body.gaslamp-mode .shared-links-title {
+.shared-links-title {
   color: var(--fg-primary) !important;
 }
 
@@ -7026,10 +6813,7 @@ body.gaslamp-mode .popover-panel .font-picker-tabs {
 /* 2. Public Calling Card (/u/[slug]) & Sealed Viewer/Reply (/l/[slug], /reply/[token]) Chrome Parity */
 .public-card-page,
 .sealed-viewer-page,
-.sealed-reply-page,
-body.gaslamp-mode .public-card-page,
-body.gaslamp-mode .sealed-viewer-page,
-body.gaslamp-mode .sealed-reply-page {
+.sealed-reply-page {
   background-color: var(--bg-page) !important;
   color: var(--fg-primary) !important;
 }
@@ -8284,34 +8068,8 @@ body.gaslamp-mode .music-picker-status.is-error {
   color: var(--fg-muted) !important;
 }
 
-.music-preview-btn {
-  border-radius: 4px !important;
-  border: 1px solid var(--line-strong) !important;
-  background-color: var(--bg-card) !important;
-  color: var(--fg-primary) !important;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-
-.music-preview-btn:hover:not(.is-playing) {
-  background-color: var(--bg-card-hover) !important;
-  border-color: var(--dk-brass) !important;
-}
-
-.music-preview-btn.is-playing {
-  background-color: var(--dk-wax) !important;
-  border-color: var(--dk-wax) !important;
-  color: #FAF4E8 !important;
-}
-
 .music-picker-remove {
-  border-radius: 4px;
-  color: var(--fg-muted) !important;
   transition: background-color 0.14s ease, color 0.14s ease;
-}
-
-.music-picker-remove:hover {
-  background-color: var(--bg-card-hover) !important;
-  color: var(--dk-wax) !important;
 }
 
 .desk-toolbar .popover-trigger.has-music {
@@ -8502,15 +8260,11 @@ body.gaslamp-mode .env-music-pill {
 
   .nav-bar .nav-tab.active {
     color: #211914 !important;
-    border-top: 2px solid #86201D !important;
-    border-bottom: none !important;
   }
 
   html.gaslamp-mode .nav-bar .nav-tab.active,
   body.gaslamp-mode .nav-bar .nav-tab.active {
     color: #F5EEE0 !important;
-    border-top: 2px solid #9C2E2B !important;
-    border-bottom: none !important;
   }
 
   .nav-bar .nav-tab-icon {
@@ -8539,35 +8293,6 @@ body.gaslamp-mode .env-music-pill {
 
   .nav-bar .nav-tab-label-short {
     display: inline !important;
-  }
-
-  .nav-bar .nav-tab .tab-badge {
-    position: absolute !important;
-    top: 6px !important;
-    right: 8px !important;
-    left: auto !important;
-    bottom: auto !important;
-    min-width: 17px !important;
-    min-height: 16px !important;
-    height: 16px !important;
-    padding: 1px 4px !important;
-    margin: 0 !important;
-    border-radius: 4px !important;
-    border: none !important;
-    box-shadow: none !important;
-    box-sizing: border-box !important;
-    pointer-events: none !important;
-    background-color: #EDE3CB !important;
-    color: #534438 !important;
-    font-family: var(--font-stamp), 'Special Elite', serif !important;
-    font-size: 9.5px !important;
-    font-weight: 400 !important;
-    line-height: 10px !important;
-    letter-spacing: 0 !important;
-    font-variant-numeric: tabular-nums !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
   }
 }
 
@@ -9838,7 +9563,6 @@ body.gaslamp-mode .reader-share-actions {
   gap: 8px !important;
   margin: 0 !important;
   padding: 12px 16px 14px !important;
-  border-top: 1px solid var(--line-subtle) !important;
   background-color: var(--bg-card) !important;
   box-sizing: border-box !important;
 }
@@ -9959,19 +9683,6 @@ body.gaslamp-mode .masthead-inner {
 }
 
 @media (max-width: 720px) {
-  .masthead,
-  html.gaslamp-mode .masthead,
-  body.gaslamp-mode .masthead {
-    width: calc(100% + 16px) !important;
-    max-width: none !important;
-    margin: 0 -8px 0 !important;
-    padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px !important;
-    border-radius: 0 !important;
-    border: none !important;
-    border-bottom: 1px solid var(--line-subtle) !important;
-    box-shadow: none !important;
-  }
-
   .masthead-inner,
   html.gaslamp-mode .masthead-inner,
   body.gaslamp-mode .masthead-inner {
@@ -10129,21 +9840,6 @@ body.gaslamp-mode .shared-spec-paper-chip {
 /* =========================================================================
    2. MOBILE MASTHEAD — TRUE 100% EDGE-TO-EDGE SCREEN WIDTH
    ========================================================================= */
-
-@media (max-width: 720px) {
-  .masthead,
-  html.gaslamp-mode .masthead,
-  body.gaslamp-mode .masthead {
-    width: calc(100% + 24px) !important;
-    max-width: none !important;
-    margin: 0 -12px 0 !important;
-    padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px !important;
-    border-radius: 0 !important;
-    border: none !important;
-    border-bottom: 1px solid var(--line-subtle) !important;
-    box-shadow: none !important;
-  }
-}
 
 /* =========================================================================
    3. REPLY STRIP — ATTACHED FLUSH TO LETTER PAPER, UNROUNDED

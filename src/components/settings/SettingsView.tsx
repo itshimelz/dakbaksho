@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import '@/app/styles/profile-craft.css';
 import { usePwaInstall } from '@/components/pwa/PwaBootstrap';
 import {
   getNativeBridge,

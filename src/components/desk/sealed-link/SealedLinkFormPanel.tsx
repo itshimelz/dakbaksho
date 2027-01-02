@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import '@/app/styles/shared-links.css';
 import { AtlasIcon, CalendarIcon, SealLinkIcon } from '@/components/icons/PostalIcons';
 import {
   ArchivalDateTimePicker,

@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import '@/app/styles/profile-craft.css';
+import dynamic from 'next/dynamic';
 import '@/app/styles/desk-clarity.css';
 import '@/app/styles/guest-coupon.css';
-import '@/app/styles/shared-links.css';
 import {
   DeskWalkthrough,
   hasSeenDeskWalkthrough,
@@ -64,10 +63,29 @@ import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
 import { FontPicker } from '@/components/ui/FontPicker';
 import { Popover } from '@/components/ui/Popover';
 import { hasNativeBottomSheets, openNativePickerSheet } from '@/lib/native-bridge';
-import { SealedLinkFormPanel } from '@/components/desk/sealed-link/SealedLinkFormPanel';
-import { SealedLinkPreviewCard } from '@/components/desk/sealed-link/SealedLinkPreviewCard';
-import { SealedLinkResultModal } from '@/components/desk/sealed-link/SealedLinkResultModal';
 import { useSealedLinkDispatch } from '@/components/desk/sealed-link/useSealedLinkDispatch';
+
+const SealedLinkFormPanel = dynamic(
+  () =>
+    import('@/components/desk/sealed-link/SealedLinkFormPanel').then(
+      (m) => m.SealedLinkFormPanel
+    ),
+  { ssr: false }
+);
+const SealedLinkPreviewCard = dynamic(
+  () =>
+    import('@/components/desk/sealed-link/SealedLinkPreviewCard').then(
+      (m) => m.SealedLinkPreviewCard
+    ),
+  { ssr: false }
+);
+const SealedLinkResultModal = dynamic(
+  () =>
+    import('@/components/desk/sealed-link/SealedLinkResultModal').then(
+      (m) => m.SealedLinkResultModal
+    ),
+  { ssr: false }
+);
 import { MusicPickerPopover } from '@/components/music/MusicPickerPopover';
 import { LetterGramophoneBar } from '@/components/music/LetterGramophoneBar';
 import { InfoTip } from '@/components/ui/InfoTip';

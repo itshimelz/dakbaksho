@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import '@/app/styles/shared-links.css';
 import { PostcardEmblem } from '@/components/postal/PostcardEmblem';
 import { StampSvg } from '@/components/postal/StampSvg';
 import { WaxSealSvg } from '@/components/postal/WaxSealSvg';
